@@ -49,6 +49,12 @@ class AndroidDeviceTools(
     /** The app's pre-dexed copies of the jars it adds to user apps itself, by name (`kotlin-stdlib`,
      *  `applog-runtime`): each a zip of D8's merged `classes*.dex`. See [dev.ide.android.support.pack.BundledDex]. */
     val predexedJars: Map<String, java.nio.file.Path> = emptyMap(),
+    /** Where this install's own debug keystore lives (made on first use, app-private). Null keeps every debug
+     *  build on the shared [debugKeystore]. See [dev.ide.core.services.DeviceDebugSigning]. */
+    val userDebugKeystore: Path? = null,
+    /** SHA-256 (hex) of the certificate an installed app is signed with, or null when it is not installed or
+     *  not visible to this app. Lets an app first installed with the shared key keep updating with it. */
+    val installedSignerSha256: (packageName: String) -> String? = { null },
 )
 
 /**

@@ -1356,6 +1356,10 @@ class ProjectManager private constructor(
             pluginPrivateDataRoot: Path? = null,
             /** Directories plugins used before `privateDataDir`, by plugin id. */
             legacyPluginDirs: Map<String, List<Path>> = emptyMap(),
+            /** This install's own debug keystore (see [AndroidDeviceTools.userDebugKeystore]). */
+            userDebugKeystore: Path? = null,
+            /** Who signed an installed app (see [AndroidDeviceTools.installedSignerSha256]). */
+            installedSignerSha256: (String) -> String? = { null },
         ): ProjectManager {
 
 
@@ -1371,7 +1375,8 @@ class ProjectManager private constructor(
             val tools = AndroidDeviceTools(Paths.get(bootClasspath.first()), androidToolsDir, debugKeystore, deviceApiLevel,
                 desugarStubs = bootClasspath.drop(1).map { Paths.get(it) }, r8Shrinker = r8Shrinker, r8MergeDexer = r8MergeDexer,
                 mergeChunkProvider = mergeChunkProvider, appLogRuntimeJar = appLogRuntimeJar, appLogEnabled = appLogEnabledProvider,
-                dexPackUrl = dexPackUrlProvider, predexedJars = predexedJars)
+                dexPackUrl = dexPackUrlProvider, predexedJars = predexedJars,
+                userDebugKeystore = userDebugKeystore, installedSignerSha256 = installedSignerSha256)
             return ProjectManager(
                 projectsRoot,
                 projectsRoot.parent ?: projectsRoot,

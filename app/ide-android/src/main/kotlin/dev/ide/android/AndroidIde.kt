@@ -558,6 +558,10 @@ object AndroidIde {
             legacyPluginDirs = if (sandbox) emptyMap() else mapOf(
                 "dev.codeassist.dart" to listOf(File(context.filesDir, "dart-plugin").toPath()),
             ),
+            // Debug builds sign with this install's own key (private storage), so apps can be registered with
+            // Android's developer verification; an app installed with the old shared key keeps it for updates.
+            userDebugKeystore = File(context.filesDir, "signing/debug.keystore").toPath(),
+            installedSignerSha256 = { pkg -> InstalledSigner.sha256(context, pkg) },
         ).also {
             managerRef.set(it)
             it.applyMemoryMode()

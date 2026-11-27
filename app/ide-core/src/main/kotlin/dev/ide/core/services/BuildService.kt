@@ -213,6 +213,8 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
                 it
             )
         }
+            // No keystore of its own: on a device, the user's own debug key (see DeviceDebugSigning).
+            ?: ctx.androidTools?.let { DeviceDebugSigning.choose(it, module, buildType) }
     }
 
     /** The installed platform `android.jar` for a compileSdk, from the `android-<level>` SDK the IDE registers
