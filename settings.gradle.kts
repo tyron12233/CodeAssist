@@ -107,6 +107,7 @@ include(
     ":build-api",
     ":build-engine",
     ":android-support",
+    ":adb-client", // a pure-JVM adb client: wireless-debugging pairing (SPAKE2), TLS connect, streamed installs
     ":android-sdk-metadata", // build-time generator: SDK attrs.xml + android.jar → bundled metadata asset
     ":applog-runtime", // tiny Java runtime injected into DEBUG apps: a ContentProvider that forwards the app's logs to the IDE
 
@@ -274,7 +275,7 @@ val layers = mapOf(
     // Android as a target platform: the facet/variant model, the SDK metadata, the XML layout
     // preview, and the ART compatibility shims.
     "android" to listOf(
-        "android-support", "android-sdk-metadata", "art-compat",
+        "android-support", "android-sdk-metadata", "art-compat", "adb-client",
         "layout-preview-api", "layout-preview-impl", "realview-layoutlib", "applog-runtime", "android-layout-api", "layout-editor",
     ),
     // Cross-cutting services, each an api/impl pair (plus its own Compose UI where it has one):
