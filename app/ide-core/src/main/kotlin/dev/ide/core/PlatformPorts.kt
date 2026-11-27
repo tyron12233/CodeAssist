@@ -134,6 +134,63 @@ interface ReturnNudgeHost {
 }
 
 /**
+ * This device's own Wireless debugging as a way to install a Run (Android 11+): the IDE pairs with it once,
+ * then installs over adb, which needs no install prompt and is the route Android's developer verification
+ * leaves open for developers. Registered by the Android launcher; absent elsewhere, where the settings page for
+ * it is not listed.
+ *
+ * Narrow on purpose. Anything in the application container is reachable from plugin code, and a connection to
+ * adbd is a shell on the device, so this only reports state and starts or forgets pairing. The install itself
+ * stays inside the launcher's installer, behind its check that the APK is one this IDE built.
+ */
+val WIRELESS_ADB = ServiceKey<WirelessAdbPort>("platform.wirelessAdb")
+
+/** Implemented by the Android launcher; see [WIRELESS_ADB]. */
+interface WirelessAdbPort {
+    enum class State {
+        /** Below Android 11: there is no Wireless debugging to pair with. */
+        UNSUPPORTED,
+        NOT_PAIRED,
+        PAIRED,
+    }
+
+    fun state(): State
+
+    /** Where the phone is on the way to pairing, which the step-by-step guide checks off live. */
+    data class Readiness(
+        val developerOptions: Boolean,
+        val wifi: Boolean,
+        /** Null when this app may not read the setting. */
+        val wirelessDebugging: Boolean?,
+        val notifications: Boolean,
+        val pairing: Pairing,
+        val paired: Boolean,
+    )
+
+    enum class Pairing {
+        IDLE,
+        /** The code notification is up; the user is fetching the code. */
+        WAITING_FOR_CODE,
+        PAIRING,
+        /** The last code did not pair (wrong code, or the dialog was closed); the notification asks again. */
+        FAILED,
+    }
+
+    /** The system screens the guide sends the user to. */
+    enum class SystemScreen { ABOUT_PHONE, WIFI, DEVELOPER_OPTIONS }
+
+    fun readiness(): Readiness
+
+    fun openSystemScreen(screen: SystemScreen)
+
+    /** Starts pairing (the host walks the user through it); returns one of the fixed lines for the settings page. */
+    fun startPairing(): String
+
+    /** Drops the pairing, so Runs go back to the system installer. Returns a fixed status line. */
+    fun forget(): String
+}
+
+/**
  * A host that can restart the whole application.
  *
  * Plugins are loaded once per process, so a plugin the user installs, updates, uninstalls or toggles takes

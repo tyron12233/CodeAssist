@@ -215,8 +215,13 @@ fun SettingsScreen(
     val onSet: (String, String, String) -> Unit = { pageId, key, encoded ->
         state.set(pageId, key, encoded, onSettingsChanged)
     }
+    // The Wireless debugging pairing guide: null while closed, else whether this is "Pair again".
+    var wirelessAdbGuide by remember { mutableStateOf<Boolean?>(null) }
     val onAction: (String, UiSettingControl.Action) -> Unit = { pageId, action ->
-        when (action.key) {
+        if (pageId == WIRELESS_ADB_PAGE_ID && action.key == WIRELESS_ADB_PAIR_KEY) {
+            wirelessAdbGuide = pages.firstOrNull { it.id == WIRELESS_ADB_PAGE_ID }
+                ?.controls?.any { it.key == WIRELESS_ADB_FORGET_KEY } == true
+        } else when (action.key) {
             // The injected "Manage ad consent" action: reopen the host's UMP privacy-options form.
             AD_PRIVACY_KEY -> ads?.showPrivacyOptions()
             AD_INSPECTOR_KEY -> ads?.openAdInspector()
@@ -259,6 +264,16 @@ fun SettingsScreen(
             }
             ToastBar(toastText, Modifier.align(Alignment.BottomCenter))
             if (state.adsOffPrompt) AdsOffPrompt(state)
+            WirelessAdbGuide(
+                visible = wirelessAdbGuide != null,
+                repair = wirelessAdbGuide == true,
+                backend = backend,
+                onClose = {
+                    wirelessAdbGuide = null
+                    // The page shows "Paired" or "Pair" from the backend's state: re-read it.
+                    state.onStructuralChange()
+                },
+            )
         }
     }
 }

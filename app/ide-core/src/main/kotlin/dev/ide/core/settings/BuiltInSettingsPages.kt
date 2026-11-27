@@ -164,6 +164,39 @@ object BuiltInSettingsPages {
     const val VIEW_LOGS = "viewLogs"
     const val BACKUP = "backup"
 
+    /** App-scoped page for installing Runs over this device's own Wireless debugging; listed only where the host
+     *  registered a [dev.ide.core.WirelessAdbPort] (Android 11+). */
+    const val WIRELESS_ADB = "wirelessAdb"
+    const val WIRELESS_ADB_PAIR = "pair"
+    const val WIRELESS_ADB_FORGET = "forget"
+
+    // Action keys the step-by-step pairing guide (the UI's WirelessAdbGuide) sends; never shown as buttons.
+    /** Answers [encodeWirelessAdbStatus] of the phone's readiness. */
+    const val WIRELESS_ADB_STATUS = "status"
+    const val WIRELESS_ADB_OPEN_ABOUT_PHONE = "openAboutPhone"
+    const val WIRELESS_ADB_OPEN_WIFI = "openWifi"
+    const val WIRELESS_ADB_OPEN_DEVELOPER_OPTIONS = "openDeveloperOptions"
+
+    /** `dev=1;wifi=1;wd=1;notif=1;pairing=IDLE;paired=0` (`wd=?` when unreadable): data for the guide, not text. */
+    fun encodeWirelessAdbStatus(r: dev.ide.core.WirelessAdbPort.Readiness): String {
+        fun b(v: Boolean) = if (v) "1" else "0"
+        return "dev=${b(r.developerOptions)};wifi=${b(r.wifi)};wd=${r.wirelessDebugging?.let(::b) ?: "?"};" +
+            "notif=${b(r.notifications)};pairing=${r.pairing.name};paired=${b(r.paired)}"
+    }
+
+    // The fixed status lines a [dev.ide.core.WirelessAdbPort] answers with, here so they are translated like
+    // the rest of the page.
+    const val WIRELESS_ADB_PAIRING_STARTED = "In Developer options, open Wireless debugging and tap Pair device with " +
+        "pairing code. Then type the six-digit code into the CodeAssist notification."
+    const val WIRELESS_ADB_NEEDS_NOTIFICATIONS = "Allow notifications for CodeAssist first: the pairing code is typed into one."
+    const val WIRELESS_ADB_UNSUPPORTED = "Wireless debugging needs Android 11 or later."
+    const val WIRELESS_ADB_FORGOTTEN = "Pairing forgotten. Runs use the system installer again."
+
+    /** All status lines above, for the translation coverage test. */
+    val WIRELESS_ADB_STATUS_LINES = listOf(
+        WIRELESS_ADB_PAIRING_STARTED, WIRELESS_ADB_NEEDS_NOTIFICATIONS, WIRELESS_ADB_UNSUPPORTED, WIRELESS_ADB_FORGOTTEN,
+    )
+
     /** The conflict-policy choice values (mirror `dev.ide.deps.ConflictPolicy`). */
     const val CONFLICT_NEWEST = "newest"
     const val CONFLICT_PINNED = "pinned"
@@ -174,9 +207,41 @@ object BuiltInSettingsPages {
     /** All built-in pages in display order. [analyticsAvailable] gates the analytics toggle on the Privacy page,
      *  and [returnReminders] the reminders switch there (only a host that can show them lists it).
      *  Code Style is not here: it has its own dedicated screen (the formatting profiles are per-language). */
-    fun all(analyticsAvailable: Boolean, returnReminders: Boolean = false): List<SettingsPage> = listOf(
-        appearance, editor, completion, analysis, preview, build, buildRuntime, privacy(analyticsAvailable, returnReminders),
+    fun all(
+        analyticsAvailable: Boolean,
+        returnReminders: Boolean = false,
+        wirelessAdb: dev.ide.core.WirelessAdbPort? = null,
+    ): List<SettingsPage> = listOfNotNull(
+        appearance, editor, completion, analysis, preview, build, buildRuntime,
+        wirelessAdb?.takeIf { it.state() != dev.ide.core.WirelessAdbPort.State.UNSUPPORTED }?.let(::wirelessAdbPage),
+        privacy(analyticsAvailable, returnReminders),
     )
+
+    /** The Wireless debugging page's controls for [paired], in both states (the coverage test lists both). */
+    fun wirelessAdbControls(paired: Boolean): List<SettingControl> = if (paired) listOf(
+        SettingControl.Action(
+            WIRELESS_ADB_PAIR, "Paired with Wireless debugging",
+            "Runs install over this phone's Wireless debugging while it is on. When it is off, or the pairing " +
+                "has expired, they use the system installer.",
+            buttonLabel = "Pair again",
+        ),
+        SettingControl.Action(
+            WIRELESS_ADB_FORGET, "Forget pairing", "Stop installing over Wireless debugging.",
+            buttonLabel = "Forget", destructive = true,
+        ),
+    ) else listOf(
+        SettingControl.Action(
+            WIRELESS_ADB_PAIR, "Install over Wireless debugging",
+            "Pair once with this phone's Wireless debugging and each Run installs your app over it, the way " +
+                "Android Studio does: no install prompt, and it keeps working where Android allows only verified " +
+                "developers' apps. Needs Wi-Fi.",
+            buttonLabel = "Pair",
+        ),
+    )
+
+    private fun wirelessAdbPage(port: dev.ide.core.WirelessAdbPort) = page(WIRELESS_ADB, "Wireless debugging", "android", 46) {
+        wirelessAdbControls(port.state() == dev.ide.core.WirelessAdbPort.State.PAIRED)
+    }
 
     private val appearance = page(APPEARANCE, "Appearance", "moon", 0) {
         listOfNotNull(

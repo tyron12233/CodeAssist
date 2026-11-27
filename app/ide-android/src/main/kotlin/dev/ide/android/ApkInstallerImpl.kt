@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import dev.ide.android.adb.WirelessAdb
 import dev.ide.android.daemon.PackageLaunchBridge
 import dev.ide.core.ApkInstaller
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +59,25 @@ class ApkInstallerImpl(context: Context) : ApkInstaller {
         if (!dev.ide.android.support.BuiltApks.isRecorded(apk)) {
             log("Not installing ${apk.fileName}: CodeAssist installs only APKs its own build made. Build the app again to install it.")
             return@withContext false
+        }
+        // Paired with this phone's Wireless debugging: install over adb, which needs no prompt and is the route
+        // Android's developer verification leaves open to developers. Anything short of the package manager's own
+        // refusal falls through to the system installer below.
+        if (WirelessAdb.isPaired(context)) {
+            when (val outcome = WirelessAdb.install(context, apk, log)) {
+                WirelessAdb.Outcome.Installed -> {
+                    log("Installed $packageName.")
+                    launchInstalled(packageName, log)
+                    return@withContext true
+                }
+                is WirelessAdb.Outcome.Rejected -> {
+                    pendingExtras.remove(packageName)
+                    log("Install failed: ${outcome.message}")
+                    return@withContext false
+                }
+                is WirelessAdb.Outcome.Unavailable ->
+                    log("${outcome.reason}. Installing with the system installer instead.")
+            }
         }
         val pm = context.packageManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !pm.canRequestPackageInstalls()) {
@@ -168,6 +188,19 @@ class ApkInstallerImpl(context: Context) : ApkInstaller {
         }
     }
 
+    /**
+     * Launch [packageName] once installed. The UI process is preferred (it has a foreground activity → no
+     * background-activity-launch block, and it owns the "Launching…" build-console line); this process launches
+     * only when there's no UI to forward to (isolation off / unbound), and ApkLauncher then retries while this
+     * process's PackageManager catches up.
+     */
+    private fun launchInstalled(packageName: String, log: (String) -> Unit) {
+        val extras = pendingExtras.remove(packageName)
+        if (!PackageLaunchBridge.forwardLaunch(packageName, extras)) {
+            FullScreenAdGate.runWhenClear { ApkLauncher.launch(context, packageName, extras, log) }
+        }
+    }
+
     /** The status receiver of each install still waiting on the OS, by session id. */
     private val receivers = java.util.concurrent.ConcurrentHashMap<Int, BroadcastReceiver>()
 
@@ -205,14 +238,7 @@ class ApkInstallerImpl(context: Context) : ApkInstaller {
                     PackageInstaller.STATUS_SUCCESS -> {
                         log("Installed $packageName.")
                         dropReceiver(sessionId)
-                        // Prefer the UI process for the launch (it has a foreground activity → no
-                        // background-activity-launch block, and it owns the "Launching…" build-console line).
-                        // Fall back to launching here only when there's no UI to forward to (isolation off /
-                        // unbound) — ApkLauncher then retries while this process's PackageManager catches up.
-                        val extras = pendingExtras.remove(packageName)
-                        if (!PackageLaunchBridge.forwardLaunch(packageName, extras)) {
-                            FullScreenAdGate.runWhenClear { ApkLauncher.launch(context, packageName, extras, log) }
-                        }
+                        launchInstalled(packageName, log)
                     }
                     else -> {
                         val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)

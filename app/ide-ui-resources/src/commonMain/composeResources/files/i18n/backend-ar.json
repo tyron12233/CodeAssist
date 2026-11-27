@@ -2021,5 +2021,19 @@
  "`rotate(degrees = ..., pivot = center)` turns everything drawn inside it around the middle. Eight lines, 45 degrees apart, make a shining star.": "يُدير `rotate(degrees = ..., pivot = center)` كل ما يُرسم بداخله حول المنتصف. ثمانية خطوط، بين كل منها 45 درجة، تصنع نجمة لامعة.",
  "Fill the sky": "املأ السماء",
  "**Change the numbers.** Try `0 until 60` for more stars, a bigger `radius`, or twelve rays with `0 until 12` and `ray * 30f`.": "**غيّر الأرقام.** جرّب `0 until 60` لمزيد من النجوم، أو `radius` أكبر، أو اثني عشر شعاعًا باستخدام `0 until 12` و`ray * 30f`.",
- "Happy New Year!": "سنة جديدة سعيدة!"
+ "Happy New Year!": "سنة جديدة سعيدة!",
+ "Wireless debugging": "تصحيح الأخطاء اللاسلكي",
+ "Paired with Wireless debugging": "تم الإقران بتصحيح الأخطاء اللاسلكي",
+ "Runs install over this phone's Wireless debugging while it is on. When it is off, or the pairing has expired, they use the system installer.": "يُثبَّت التطبيق عند كل تشغيل عبر تصحيح الأخطاء اللاسلكي في هذا الهاتف ما دام مفعّلًا. وعندما يكون متوقفًا، أو تنتهي صلاحية الإقران، يُستخدم مثبّت النظام.",
+ "Pair again": "إعادة الإقران",
+ "Forget pairing": "إلغاء الإقران",
+ "Stop installing over Wireless debugging.": "إيقاف التثبيت عبر تصحيح الأخطاء اللاسلكي.",
+ "Forget": "إلغاء",
+ "Install over Wireless debugging": "التثبيت عبر تصحيح الأخطاء اللاسلكي",
+ "Pair once with this phone's Wireless debugging and each Run installs your app over it, the way Android Studio does: no install prompt, and it keeps working where Android allows only verified developers' apps. Needs Wi-Fi.": "أقرِن CodeAssist مرة واحدة بتصحيح الأخطاء اللاسلكي في هذا الهاتف، وسيُثبَّت تطبيقك عبره عند كل تشغيل كما يفعل Android Studio: دون نافذة تأكيد التثبيت، ويستمر في العمل حيث لا يسمح Android إلا بتطبيقات المطوّرين الموثَّقين. يتطلب شبكة Wi-Fi.",
+ "Pair": "إقران",
+ "In Developer options, open Wireless debugging and tap Pair device with pairing code. Then type the six-digit code into the CodeAssist notification.": "في خيارات المطوّرين، افتح تصحيح الأخطاء اللاسلكي واضغط على «إقران الجهاز باستخدام رمز الإقران». ثم اكتب الرمز المكوّن من ستة أرقام في إشعار CodeAssist.",
+ "Allow notifications for CodeAssist first: the pairing code is typed into one.": "اسمح بإشعارات CodeAssist أولًا، فرمز الإقران يُكتب في أحدها.",
+ "Wireless debugging needs Android 11 or later.": "يتطلب تصحيح الأخطاء اللاسلكي Android 11 أو أحدث.",
+ "Pairing forgotten. Runs use the system installer again.": "تم إلغاء الإقران. سيُستخدم مثبّت النظام عند التشغيل مجددًا."
 }

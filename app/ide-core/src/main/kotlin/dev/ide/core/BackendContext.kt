@@ -46,6 +46,10 @@ internal interface BackendContext {
      *  Gates the switch for it on the Privacy page. */
     val returnRemindersSupported: Boolean get() = false
 
+    /** This device's Wireless debugging as an install route, when the host offers one (Android). Lists the
+     *  Wireless debugging settings page. */
+    val wirelessAdb: WirelessAdbPort? get() = null
+
     /** The single serialized worker the editor's language calls run on. */
     val engineDispatcher: CoroutineDispatcher
 

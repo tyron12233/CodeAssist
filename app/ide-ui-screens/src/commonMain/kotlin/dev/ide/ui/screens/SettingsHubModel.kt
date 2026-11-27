@@ -83,6 +83,8 @@ private val HubSlots: List<Pair<HubGroup, List<HubTarget>>> = listOf(
         HubTarget.Page("build"),
         HubTarget.Page("preview"),
         HubTarget.Page("buildRuntime"),
+        // Installing a Run over this phone's own Wireless debugging; offered by the Android host only.
+        HubTarget.Page("wirelessAdb"),
         HubTarget.Tool(HubTool.SdkManager),
         HubTarget.Tool(HubTool.Keystore),
     ),
