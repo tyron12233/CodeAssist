@@ -144,7 +144,13 @@ object AgentForeground {
         when {
             next == null -> if (running) {
                 running = false
-                runCatching { context.stopService(intent) }
+                // NOT stopService: a turn that ends right after it began stops the service before its first
+                // onStartCommand ran, and a service started with startForegroundService that never calls
+                // startForeground crashes the app ("did not then call Service.startForeground()"). Start it
+                // once more instead: with no content, onStartCommand enters the foreground and then stops itself.
+                // Only when the app is not in front does that throw; then a plain stop is all that is left.
+                runCatching { context.startForegroundService(intent) }
+                    .onFailure { runCatching { context.stopService(intent) } }
             }
             !running -> {
                 // Allowed only while the app is in front, which is when a turn starts or the link is switched on.
