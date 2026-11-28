@@ -23,6 +23,9 @@ import dev.ide.ui.platform.PlatformBackHandler
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.IntState
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.MutableState
+import dev.ide.ui.theme.CodeAssistColors
 import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.State
 import androidx.compose.ui.graphics.Color
@@ -301,38 +304,13 @@ private fun CodeEditorContent(
     // its real focus and `onFocusChanged` would not re-fire to restore it. `engaged` gates the floating popups.
     var isFocused by remember { mutableStateOf(false) }
     val engaged = isFocused && !obscured
-    var blinkOn by remember { mutableStateOf(true) }
+    val blink = remember { mutableStateOf(true) }
+    var blinkOn by blink
     // Where the code area starts below the sticky headers, as the editor's last draw left it for the caret's.
     val caretClip = remember { CaretClip() }
-    LaunchedEffect(editorSession.editCount, editorSession.selection.start, isFocused) {
-        blinkOn = true // caret solid through every edit or cursor move; blink only at rest
-        while (isFocused) {
-            delay(530.milliseconds)
-            blinkOn = !blinkOn
-        }
-    }
-    // The candle caret's clock. Ticked at ~16 fps rather than every frame: a flame only has to look alive, and
-    // this redraws just the caret layer. Stops whenever the editor is unfocused or another style is chosen.
     val flameTime = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(caretStyle, isFocused) {
-        if (caretStyle != CaretStyle.Candle || !isFocused) return@LaunchedEffect
-        while (true) {
-            delay(60.milliseconds)
-            flameTime.floatValue += 0.06f
-        }
-    }
-    // Embers the candle throws off on each edit, on the same clock (so they only move while the flame does).
     val embers = remember { EmberField() }
-    val lastEmberEdit = remember { intArrayOf(editorSession.editCount) }
-    LaunchedEffect(editorSession.editCount) {
-        val edits = editorSession.editCount
-        if (edits == lastEmberEdit[0]) return@LaunchedEffect
-        lastEmberEdit[0] = edits
-        if (caretStyle != CaretStyle.Candle || !isFocused) return@LaunchedEffect
-        // The flame's tip sits about a fifth of a line above the caret's line top (see drawCandle).
-        val caret = interaction.caretContent
-        embers.spawn(caret.x, caret.y - metrics.lineHeight * 0.15f, flameTime.floatValue)
-    }
+    CaretClockEffects(editorSession, interaction, metrics, caretStyle, isFocused, blink, flameTime, embers)
     // The seasonal overlays (Halloween's cobweb, ghost and slime drips; winter's snow, lights and icicles),
     // only during their season, with Seasonal touches on.
     val season = LocalSeason.current
@@ -861,32 +839,7 @@ private fun CodeEditorContent(
     val mountFocusEpoch = remember { focusEpoch }
     LaunchedEffect(focusEpoch) { if (focusEpoch > mountFocusEpoch) runCatching { focus.requestFocus() } }
 
-    // recompute find matches when the query/options change or the buffer edits (debounced).
-    LaunchedEffect(find.open, find.query, find.options, editorSession.textRevision) {
-        if (find.open && find.query.isNotEmpty()) delay(120.milliseconds)
-        find.recompute()
-    }
-
-    // Fetch the file's declarations (debounced) for sticky headers — kept off the keystroke path.
-    LaunchedEffect(path, editorSession.textRevision, largeFile) {
-        if (largeFile) { geometry.editorStructure.value = emptyList(); return@LaunchedEffect }
-        delay(300.milliseconds)
-        geometry.editorStructure.value =
-            runCatching { backend.editor.fileStructure(path, editorSession.doc.awaitText()) }.getOrDefault(emptyList())
-    }
-
-    // Gutter swatches for the colors/drawables the buffer's resource references resolve to (debounced, like the
-    // structure fetch). Only files that can name an Android resource ask.
-    LaunchedEffect(path, editorSession.textRevision, largeFile) {
-        val swatchable = path.endsWith(".xml") || path.endsWith(".kt") || path.endsWith(".java")
-        if (largeFile || !swatchable) { editorSession.applyResourceSwatches(emptyList()); return@LaunchedEffect }
-        delay(400.milliseconds)
-        editorSession.applyResourceSwatches(
-            runCatching { backend.editor.resourceSwatches(path, editorSession.doc.awaitText()) }.getOrDefault(emptyList()),
-        )
-    }
-
-    LaunchedEffect(path) { runCatching { focus.requestFocus() } }
+    EditorFetchEffects(path, editorSession, backend, geometry, find, focus, largeFile)
 
     // ---- per-line diagnostic segments (recomputed per edit — O(diagnostics), they are few) ----
     // Keyed on the document *instance* (an edit swaps it; a caret move doesn't), so the key compare is O(1).
@@ -1350,301 +1303,50 @@ private fun CodeEditorContent(
             },
         )
 
-        // The caret, in a layer of its own (see [drawCaret]). The blink is read in the layer block, so it changes
-        // the layer's alpha without drawing anything again; the animated position is read in the draw, so a
-        // glide redraws only the caret.
-        Spacer(
-            Modifier
-                .matchParentSize()
-                .graphicsLayer {
-                    // A candle does not blink; its flame flickering is the at-rest motion.
-                    val lit = blinkOn || caretStyle == CaretStyle.Candle
-                    alpha = when {
-                        // Under a floating cursor the caret marks where the text will take it: steady and faint.
-                        editorSession.floatingCaret != null -> 0.45f
-                        isFocused && lit && editorSession.selection.collapsed -> 1f
-                        else -> 0f
-                    }
-                }
-                .drawBehind {
-                    if (!editorSession.selection.collapsed) return@drawBehind
-                    drawCaret(
-                        caretContent = interaction.caretContent,
-                        vOff = geometry.vOffset.floatValue,
-                        hOff = geometry.hOffset.floatValue,
-                        gutterWidth = geometry.gutterEdge(),
-                        codeTop = caretClip.codeTop,
-                        lineHeight = metrics.lineHeight,
-                        color = drawColors.caret,
-                        style = caretStyle,
-                        charWidth = metrics.charWidth,
-                        flameTime = if (caretStyle == CaretStyle.Candle) flameTime.floatValue else 0f,
-                    )
-                    if (caretStyle == CaretStyle.Candle && !embers.isEmpty()) {
-                        clipRect(left = geometry.gutterEdge(), top = caretClip.codeTop) {
-                            with(embers) {
-                                draw(flameTime.floatValue, geometry.vOffset.floatValue, geometry.hOffset.floatValue, metrics.lineHeight)
-                            }
-                        }
-                    }
-                },
-        )
-
-        // The symbol bar trackpad's floating cursor: wherever the finger has it, between lines or past a line's
-        // end, with the faint caret above showing where in the text that lands.
-        Spacer(
-            Modifier
-                .matchParentSize()
-                .drawBehind {
-                    val floating = editorSession.floatingCaret ?: return@drawBehind
-                    val doc = editorSession.doc
-                    val line = kotlin.math.floor(floating.line).toInt().coerceIn(0, doc.lineCount - 1)
-                    val onText = floating.column.toInt().coerceAtMost(doc.lineLength(line))
-                    val (_, textX, top) = geometry.caretGeometry(doc.lineStart(line) + onText)
-                    val x = textX + (floating.column - onText) * metrics.charWidth
-                    val y = top + (floating.line - line) * metrics.lineHeight
-                    val w = 3.dp.toPx()
-                    val h = metrics.lineHeight * 1.15f
-                    clipRect(left = geometry.gutterEdge(), top = caretClip.codeTop) {
-                        drawRoundRect(
-                            drawColors.caret,
-                            topLeft = Offset(x - w / 2f, y - (h - metrics.lineHeight) / 2f),
-                            size = androidx.compose.ui.geometry.Size(w, h),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2f),
-                        )
-                    }
-                },
-        )
-
-        // Halloween: a cobweb in the corner of an idle editor, and once a session a ghost drifting across it. Both
-        // are overlays keyed on edits and caret moves, so typing brushes them away and the code layer never redraws.
-        val activity = editorSession.editCount to editorSession.selection.start
-        EditorCobweb(
-            activity = activity,
-            enabled = halloween,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-            modifier = Modifier.align(Alignment.TopEnd),
-        )
-        EditorGhost(
-            activity = activity,
-            enabled = halloween,
-            background = drawColors.background,
-            modifier = Modifier.matchParentSize(),
-        )
-        // Winter: light snow over an idle editor, settling along its top edge until the next keystroke.
-        EditorSnowfall(
-            activity = activity,
-            enabled = season == Season.Winter,
-            background = drawColors.background,
-            modifier = Modifier.matchParentSize(),
-        )
-
-        // The outline scrubber; on a file too large for an outline it is still a fast-scroll thumb, just without ticks.
-        FastScrollLayer(
-            session = editorSession,
-            geometry = geometry,
-            thumbColor = colors.textSecondary,
-            trackColor = colors.separator,
-            classTickColor = colors.accent,
-            memberTickColor = colors.textTertiary,
-        )
-
-        if (horizontalScrollbar) {
-            HorizontalScrollbarLayer(
-                geometry = geometry,
-                gutterWidthPx = gutterWidthPx,
-                thumbColor = colors.textTertiary,
-                trackColor = colors.separator,
-            )
-        }
-
-        DiagnosticChipsLayer(
-            session = editorSession,
-            render = renderState,
-            diagnostics = diagnostics,
-            metrics = metrics,
-            gutterWidthPx = gutterWidthPx,
-            wordWrap = wordWrap,
-            vlayout = geometry.vlayout,
-            vOffset = geometry.vOffset,
-            hOffset = geometry.hOffset,
-            onOpenSheet = { acts.openSheet(it) },
-            onChipExtent = { geometry.chipExtent.floatValue = it },
-            gutterEdge = geometry::gutterEdge,
-            visibleLinesOf = { geometry.visibleLineRange() },
-        )
-
-        PreviewGutterIconsLayer(
-            session = editorSession,
-            metrics = metrics,
-            vlayout = geometry.vlayout,
-            vOffset = geometry.vOffset,
-            docLength = docLength,
-            onPreview = onPreview,
-            gutterShift = geometry::gutterShift,
-        )
-
-        PluginEditorLayers(
-            session = editorSession,
-            metrics = metrics,
-            vlayout = geometry.vlayout,
-            vOffset = geometry.vOffset,
-            hOffset = geometry.hOffset,
-            gutterWidthPx = gutterWidthPx,
+        EditorOverlayLayers(
+            editorSession = editorSession,
             path = path,
             backend = backend,
-            visibleLinesOf = { geometry.visibleLineRange() },
-        )
-
-        PluginGutterMarksLayer(
-            session = editorSession,
-            metrics = metrics,
-            vlayout = geometry.vlayout,
-            vOffset = geometry.vOffset,
-            docLength = docLength,
-            colors = colors,
-            onInvoke = acts::invokeGutterAction,
-            backend = backend,
-            gutterShift = geometry::gutterShift,
-        )
-
-        if (inlineBlame) {
-            InlineBlameLayer(
-                path = path,
-                session = editorSession,
-                backend = backend,
-                markers = changeMarkers,
-                caretOffset = caretOffset,
-                caretGeometry = { geometry.caretGeometry(it) },
-                metrics = metrics,
-                largeFile = largeFile,
-            )
-        }
-
-        BookmarksGutterLayer(
-            session = editorSession,
-            metrics = metrics,
-            vlayout = geometry.vlayout,
-            vOffset = geometry.vOffset,
-            gutterWidthPx = gutterWidthPx,
-            color = colors.accent,
-            gutterShift = geometry::gutterShift,
-        )
-
-        ChangeMarkersLayer(
-            session = editorSession,
-            markers = changeMarkers,
-            metrics = metrics,
-            vlayout = geometry.vlayout,
-            vOffset = geometry.vOffset,
-            gutterWidthPx = gutterWidthPx,
-            foldStripPx = renderState.foldStripPx,
-            gutterShift = geometry::gutterShift,
-        )
-
-        MergeConflictLayer(
-            session = editorSession,
-            conflicts = conflicts,
-            metrics = metrics,
-            vlayout = geometry.vlayout,
-            vOffset = geometry.vOffset,
-            hOffset = geometry.hOffset,
-            gutterWidthPx = gutterWidthPx,
-            currentColor = colors.success,
-            incomingColor = colors.info,
-        )
-
-        ResourceSwatchGutterLayer(
-            session = editorSession,
-            metrics = metrics,
-            vlayout = geometry.vlayout,
-            vOffset = geometry.vOffset,
-            docLength = docLength,
-            onOpen = onNavigate,
-        )
-
-        CodeActionsMenuLayer(
-            acts = acts,
-            engaged = engaged,
-            caretOffset = caretOffset,
-            caretGeometry = { geometry.caretGeometry(it) },
-            metrics = metrics,
-            gutterWidthPx = gutterWidthPx,
-        )
-
-        // The overlays placed in the pane rather than as popups (see [aboveLineInPane]). After the gutter and plugin
-        // layers so they draw and take taps over them, before the cards below, which cover them; the bulb last.
-        SignatureHelpLayer(
-            sig = sig,
-            engaged = engaged,
-            caretOffset = caretOffset,
-            caretGeometry = { geometry.caretGeometry(it) },
-            lineHeightPx = metrics.lineHeight,
-            gutterWidthPx = gutterWidthPx,
-        )
-        // Literal tweak chip (number scrub / color pick / boolean flip) in a file with @Preview composables. Gives way
-        // to the completion popup and the quick-fix bulb/menu, and stacks above the touch selection toolbar.
-        LiteralTweakLayer(
-            session = editorSession,
-            visible = engaged && !showPopup && !acts.menuOpen &&
-                !(acts.available.isNotEmpty() && acts.caretDiagnostic != null),
-            caretGeometry = { geometry.caretGeometry(it) },
-            lineHeightPx = metrics.lineHeight,
-            gutterWidthPx = gutterWidthPx,
-            liftPx = if (interaction.handlesVisible && interaction.lastInputWasTouch) {
-                interaction.selectionToolbarHeightPx + with(LocalDensity.current) { 8.dp.roundToPx() }
-            } else 0,
-        )
-        UndoGestureLabel(undoFeedback)
-        SelectionToolbarLayer(
-            session = editorSession,
             geometry = geometry,
             interaction = interaction,
-            lineHeightPx = metrics.lineHeight,
-            onDocs = { showQuickDoc() },
-            onMenu = { interaction.handlesVisible = false; openNavMenu() },
-            onPasteHistory = { interaction.handlesVisible = false; pasteHistoryOpen = true },
-        )
-        PasteHistoryLayer(
-            open = pasteHistoryOpen,
-            caretOffset = caretOffset,
-            caretGeometry = { geometry.caretGeometry(it) },
+            renderState = renderState,
             metrics = metrics,
             gutterWidthPx = gutterWidthPx,
-            onPick = { text ->
-                pasteHistoryOpen = false
-                // The picked entry becomes the clipboard's too, so a plain paste after it repeats it.
-                clipboard.copyFromEditor(text)
-                editorSession.commitText(text)
-            },
-            onDismiss = { pasteHistoryOpen = false },
-        )
-        LightbulbLayer(
             acts = acts,
-            interaction = interaction,
-            showPopup = showPopup,
-            engaged = engaged,
-            caretOffset = caretOffset,
-            caretGeometry = { geometry.caretGeometry(it) },
-            lineHeightPx = metrics.lineHeight,
-            gutterWidthPx = gutterWidthPx,
-        )
-
-        // completion list, under the token start. Drawn in the pane, after the gutter, plugin and in-pane layers so it
-        // covers them (as the popup window it replaced did); the dialogs, menus and find bar below cover it.
-        CompletionPopupLayer(
             completion = completion,
+            sig = sig,
+            colors = colors,
+            drawColors = drawColors,
+            season = season,
+            caretStyle = caretStyle,
+            caretClip = caretClip,
+            flameTime = flameTime,
+            embers = embers,
+            undoFeedback = undoFeedback,
+            diagnostics = diagnostics,
+            conflicts = conflicts,
+            changeMarkers = changeMarkers,
+            wordWrap = wordWrap,
+            horizontalScrollbar = horizontalScrollbar,
+            inlineBlame = inlineBlame,
+            largeFile = largeFile,
+            docLength = docLength,
+            caretOffset = caretOffset,
+            engaged = engaged,
+            showPopup = showPopup,
             shownNow = shownNow,
             onToken = onToken,
-            engaged = engaged,
-            docLength = docLength,
-            caretGeometry = { geometry.caretGeometry(it) },
-            metrics = metrics,
-            gutterWidthPx = gutterWidthPx,
             safeSelected = safeSelected,
+            isFocused = { isFocused },
+            blinkOn = { blinkOn },
+            pasteHistoryOpen = { pasteHistoryOpen },
+            setPasteHistoryOpen = { pasteHistoryOpen = it },
+            onPreview = onPreview,
+            onNavigate = onNavigate,
+            onShowQuickDoc = { showQuickDoc() },
+            onOpenNavMenu = { openNavMenu() },
             onAccept = { accept(it) },
         )
-
         EditorDialogsLayer(
             popups = popups,
             editorSession = editorSession,
@@ -1675,6 +1377,448 @@ private fun CodeEditorContent(
     }
 }
 
+
+/**
+ * The debounced fetches and one-off focus that depend on the buffer alone: find matches, the file structure for the
+ * sticky headers, the resource swatches, and the focus request on open. Extracted from [CodeEditorContent] to keep
+ * that method under ART's huge-method limit; it emits nothing.
+ */
+@Composable
+private fun EditorFetchEffects(
+    path: String,
+    editorSession: EditorSession,
+    backend: IdeBackend,
+    geometry: EditorGeometry,
+    find: FindReplaceController,
+    focus: FocusRequester,
+    largeFile: Boolean,
+) {
+    // recompute find matches when the query/options change or the buffer edits (debounced).
+    LaunchedEffect(find.open, find.query, find.options, editorSession.textRevision) {
+        if (find.open && find.query.isNotEmpty()) delay(120.milliseconds)
+        find.recompute()
+    }
+
+    // Fetch the file's declarations (debounced) for sticky headers — kept off the keystroke path.
+    LaunchedEffect(path, editorSession.textRevision, largeFile) {
+        if (largeFile) { geometry.editorStructure.value = emptyList(); return@LaunchedEffect }
+        delay(300.milliseconds)
+        geometry.editorStructure.value =
+            runCatching { backend.editor.fileStructure(path, editorSession.doc.awaitText()) }.getOrDefault(emptyList())
+    }
+
+    // Gutter swatches for the colors/drawables the buffer's resource references resolve to (debounced, like the
+    // structure fetch). Only files that can name an Android resource ask.
+    LaunchedEffect(path, editorSession.textRevision, largeFile) {
+        val swatchable = path.endsWith(".xml") || path.endsWith(".kt") || path.endsWith(".java")
+        if (largeFile || !swatchable) { editorSession.applyResourceSwatches(emptyList()); return@LaunchedEffect }
+        delay(400.milliseconds)
+        editorSession.applyResourceSwatches(
+            runCatching { backend.editor.resourceSwatches(path, editorSession.doc.awaitText()) }.getOrDefault(emptyList()),
+        )
+    }
+
+    LaunchedEffect(path) { runCatching { focus.requestFocus() } }
+}
+
+/**
+ * The caret's clocks: the blink (solid through every edit or move, toggling only at rest), the candle flame's tick,
+ * and the embers an edit throws off. Extracted from [CodeEditorContent] to keep that method under ART's huge-method
+ * limit; it emits nothing. [blink], [flameTime] and [embers] are owned by the caller, which draws from them.
+ */
+@Composable
+private fun CaretClockEffects(
+    editorSession: EditorSession,
+    interaction: EditorInteraction,
+    metrics: EditorMetrics,
+    caretStyle: CaretStyle,
+    isFocused: Boolean,
+    blink: MutableState<Boolean>,
+    flameTime: MutableFloatState,
+    embers: EmberField,
+) {
+    var blinkOn by blink
+    LaunchedEffect(editorSession.editCount, editorSession.selection.start, isFocused) {
+        blinkOn = true // caret solid through every edit or cursor move; blink only at rest
+        while (isFocused) {
+            delay(530.milliseconds)
+            blinkOn = !blinkOn
+        }
+    }
+    // The candle caret's clock. Ticked at ~16 fps rather than every frame: a flame only has to look alive, and
+    // this redraws just the caret layer. Stops whenever the editor is unfocused or another style is chosen.
+    LaunchedEffect(caretStyle, isFocused) {
+        if (caretStyle != CaretStyle.Candle || !isFocused) return@LaunchedEffect
+        while (true) {
+            delay(60.milliseconds)
+            flameTime.floatValue += 0.06f
+        }
+    }
+    // Embers the candle throws off on each edit, on the same clock (so they only move while the flame does).
+    val lastEmberEdit = remember { intArrayOf(editorSession.editCount) }
+    LaunchedEffect(editorSession.editCount) {
+        val edits = editorSession.editCount
+        if (edits == lastEmberEdit[0]) return@LaunchedEffect
+        lastEmberEdit[0] = edits
+        if (caretStyle != CaretStyle.Candle || !isFocused) return@LaunchedEffect
+        // The flame's tip sits about a fifth of a line above the caret's line top (see drawCandle).
+        val caret = interaction.caretContent
+        embers.spawn(caret.x, caret.y - metrics.lineHeight * 0.15f, flameTime.floatValue)
+    }
+}
+
+/**
+ * Everything layered over the code canvas but under the dialogs: the caret and the floating cursor, the season
+ * effects, the scrub bar and scrollbar, the gutter layers, and the cards that sit at the caret. Extracted from
+ * [CodeEditorContent] so ART can compile that method (it was over the 10,000 code-unit huge-method limit).
+ * Non-skippable on purpose: like [EditorCanvasLayer] it reads holder fields that are plain vars refreshed on each
+ * recomposition of the parent. The caret blink, the focus and the paste-history flag come in as getters because
+ * they change without the parent recomposing and are read only in layer, draw or callback blocks.
+ */
+@NonSkippableComposable
+@Composable
+private fun BoxScope.EditorOverlayLayers(
+    editorSession: EditorSession,
+    path: String,
+    backend: IdeBackend,
+    geometry: EditorGeometry,
+    interaction: EditorInteraction,
+    renderState: EditorRenderState,
+    metrics: EditorMetrics,
+    gutterWidthPx: Float,
+    acts: EditorActionsController,
+    completion: CompletionController,
+    sig: SignatureHelpController,
+    colors: CodeAssistColors,
+    drawColors: EditorDrawColors,
+    season: Season?,
+    caretStyle: CaretStyle,
+    caretClip: CaretClip,
+    flameTime: MutableFloatState,
+    embers: EmberField,
+    undoFeedback: UndoGestureFeedback,
+    diagnostics: List<UiDiagnostic>,
+    conflicts: List<MergeConflict>,
+    changeMarkers: ChangeMarkers,
+    wordWrap: Boolean,
+    horizontalScrollbar: Boolean,
+    inlineBlame: Boolean,
+    largeFile: Boolean,
+    docLength: Int,
+    caretOffset: Int,
+    engaged: Boolean,
+    showPopup: Boolean,
+    shownNow: ShownCompletion?,
+    onToken: Boolean,
+    safeSelected: Int,
+    isFocused: () -> Boolean,
+    blinkOn: () -> Boolean,
+    pasteHistoryOpen: () -> Boolean,
+    setPasteHistoryOpen: (Boolean) -> Unit,
+    onPreview: (variantId: String) -> Unit,
+    onNavigate: (path: String, offset: Int) -> Unit,
+    onShowQuickDoc: () -> Unit,
+    onOpenNavMenu: () -> Unit,
+    onAccept: (UiCompletionItem?) -> Unit,
+) {
+    @Suppress("DEPRECATION") val clipboard = LocalClipboardManager.current
+
+    // The caret, in a layer of its own (see [drawCaret]). The blink is read in the layer block, so it changes
+    // the layer's alpha without drawing anything again; the animated position is read in the draw, so a
+    // glide redraws only the caret.
+    Spacer(
+        Modifier
+            .matchParentSize()
+            .graphicsLayer {
+                // A candle does not blink; its flame flickering is the at-rest motion.
+                val lit = blinkOn() || caretStyle == CaretStyle.Candle
+                alpha = when {
+                    // Under a floating cursor the caret marks where the text will take it: steady and faint.
+                    editorSession.floatingCaret != null -> 0.45f
+                    isFocused() && lit && editorSession.selection.collapsed -> 1f
+                    else -> 0f
+                }
+            }
+            .drawBehind {
+                if (!editorSession.selection.collapsed) return@drawBehind
+                drawCaret(
+                    caretContent = interaction.caretContent,
+                    vOff = geometry.vOffset.floatValue,
+                    hOff = geometry.hOffset.floatValue,
+                    gutterWidth = geometry.gutterEdge(),
+                    codeTop = caretClip.codeTop,
+                    lineHeight = metrics.lineHeight,
+                    color = drawColors.caret,
+                    style = caretStyle,
+                    charWidth = metrics.charWidth,
+                    flameTime = if (caretStyle == CaretStyle.Candle) flameTime.floatValue else 0f,
+                )
+                if (caretStyle == CaretStyle.Candle && !embers.isEmpty()) {
+                    clipRect(left = geometry.gutterEdge(), top = caretClip.codeTop) {
+                        with(embers) {
+                            draw(flameTime.floatValue, geometry.vOffset.floatValue, geometry.hOffset.floatValue, metrics.lineHeight)
+                        }
+                    }
+                }
+            },
+    )
+
+    // The symbol bar trackpad's floating cursor: wherever the finger has it, between lines or past a line's
+    // end, with the faint caret above showing where in the text that lands.
+    Spacer(
+        Modifier
+            .matchParentSize()
+            .drawBehind {
+                val floating = editorSession.floatingCaret ?: return@drawBehind
+                val doc = editorSession.doc
+                val line = kotlin.math.floor(floating.line).toInt().coerceIn(0, doc.lineCount - 1)
+                val onText = floating.column.toInt().coerceAtMost(doc.lineLength(line))
+                val (_, textX, top) = geometry.caretGeometry(doc.lineStart(line) + onText)
+                val x = textX + (floating.column - onText) * metrics.charWidth
+                val y = top + (floating.line - line) * metrics.lineHeight
+                val w = 3.dp.toPx()
+                val h = metrics.lineHeight * 1.15f
+                clipRect(left = geometry.gutterEdge(), top = caretClip.codeTop) {
+                    drawRoundRect(
+                        drawColors.caret,
+                        topLeft = Offset(x - w / 2f, y - (h - metrics.lineHeight) / 2f),
+                        size = androidx.compose.ui.geometry.Size(w, h),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2f),
+                    )
+                }
+            },
+    )
+
+    // Halloween: a cobweb in the corner of an idle editor, and once a session a ghost drifting across it. Both
+    // are overlays keyed on edits and caret moves, so typing brushes them away and the code layer never redraws.
+    val activity = editorSession.editCount to editorSession.selection.start
+    EditorCobweb(
+        activity = activity,
+        enabled = season == Season.Halloween,
+        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+        modifier = Modifier.align(Alignment.TopEnd),
+    )
+    EditorGhost(
+        activity = activity,
+        enabled = season == Season.Halloween,
+        background = drawColors.background,
+        modifier = Modifier.matchParentSize(),
+    )
+    // Winter: light snow over an idle editor, settling along its top edge until the next keystroke.
+    EditorSnowfall(
+        activity = activity,
+        enabled = season == Season.Winter,
+        background = drawColors.background,
+        modifier = Modifier.matchParentSize(),
+    )
+
+    // The outline scrubber; on a file too large for an outline it is still a fast-scroll thumb, just without ticks.
+    FastScrollLayer(
+        session = editorSession,
+        geometry = geometry,
+        thumbColor = colors.textSecondary,
+        trackColor = colors.separator,
+        classTickColor = colors.accent,
+        memberTickColor = colors.textTertiary,
+    )
+
+    if (horizontalScrollbar) {
+        HorizontalScrollbarLayer(
+            geometry = geometry,
+            gutterWidthPx = gutterWidthPx,
+            thumbColor = colors.textTertiary,
+            trackColor = colors.separator,
+        )
+    }
+
+    DiagnosticChipsLayer(
+        session = editorSession,
+        render = renderState,
+        diagnostics = diagnostics,
+        metrics = metrics,
+        gutterWidthPx = gutterWidthPx,
+        wordWrap = wordWrap,
+        vlayout = geometry.vlayout,
+        vOffset = geometry.vOffset,
+        hOffset = geometry.hOffset,
+        onOpenSheet = { acts.openSheet(it) },
+        onChipExtent = { geometry.chipExtent.floatValue = it },
+        gutterEdge = geometry::gutterEdge,
+        visibleLinesOf = { geometry.visibleLineRange() },
+    )
+
+    PreviewGutterIconsLayer(
+        session = editorSession,
+        metrics = metrics,
+        vlayout = geometry.vlayout,
+        vOffset = geometry.vOffset,
+        docLength = docLength,
+        onPreview = onPreview,
+        gutterShift = geometry::gutterShift,
+    )
+
+    PluginEditorLayers(
+        session = editorSession,
+        metrics = metrics,
+        vlayout = geometry.vlayout,
+        vOffset = geometry.vOffset,
+        hOffset = geometry.hOffset,
+        gutterWidthPx = gutterWidthPx,
+        path = path,
+        backend = backend,
+        visibleLinesOf = { geometry.visibleLineRange() },
+    )
+
+    PluginGutterMarksLayer(
+        session = editorSession,
+        metrics = metrics,
+        vlayout = geometry.vlayout,
+        vOffset = geometry.vOffset,
+        docLength = docLength,
+        colors = colors,
+        onInvoke = acts::invokeGutterAction,
+        backend = backend,
+        gutterShift = geometry::gutterShift,
+    )
+
+    if (inlineBlame) {
+        InlineBlameLayer(
+            path = path,
+            session = editorSession,
+            backend = backend,
+            markers = changeMarkers,
+            caretOffset = caretOffset,
+            caretGeometry = { geometry.caretGeometry(it) },
+            metrics = metrics,
+            largeFile = largeFile,
+        )
+    }
+
+    BookmarksGutterLayer(
+        session = editorSession,
+        metrics = metrics,
+        vlayout = geometry.vlayout,
+        vOffset = geometry.vOffset,
+        gutterWidthPx = gutterWidthPx,
+        color = colors.accent,
+        gutterShift = geometry::gutterShift,
+    )
+
+    ChangeMarkersLayer(
+        session = editorSession,
+        markers = changeMarkers,
+        metrics = metrics,
+        vlayout = geometry.vlayout,
+        vOffset = geometry.vOffset,
+        gutterWidthPx = gutterWidthPx,
+        foldStripPx = renderState.foldStripPx,
+        gutterShift = geometry::gutterShift,
+    )
+
+    MergeConflictLayer(
+        session = editorSession,
+        conflicts = conflicts,
+        metrics = metrics,
+        vlayout = geometry.vlayout,
+        vOffset = geometry.vOffset,
+        hOffset = geometry.hOffset,
+        gutterWidthPx = gutterWidthPx,
+        currentColor = colors.success,
+        incomingColor = colors.info,
+    )
+
+    ResourceSwatchGutterLayer(
+        session = editorSession,
+        metrics = metrics,
+        vlayout = geometry.vlayout,
+        vOffset = geometry.vOffset,
+        docLength = docLength,
+        onOpen = onNavigate,
+    )
+
+    CodeActionsMenuLayer(
+        acts = acts,
+        engaged = engaged,
+        caretOffset = caretOffset,
+        caretGeometry = { geometry.caretGeometry(it) },
+        metrics = metrics,
+        gutterWidthPx = gutterWidthPx,
+    )
+
+    // The overlays placed in the pane rather than as popups (see [aboveLineInPane]). After the gutter and plugin
+    // layers so they draw and take taps over them, before the cards below, which cover them; the bulb last.
+    SignatureHelpLayer(
+        sig = sig,
+        engaged = engaged,
+        caretOffset = caretOffset,
+        caretGeometry = { geometry.caretGeometry(it) },
+        lineHeightPx = metrics.lineHeight,
+        gutterWidthPx = gutterWidthPx,
+    )
+    // Literal tweak chip (number scrub / color pick / boolean flip) in a file with @Preview composables. Gives way
+    // to the completion popup and the quick-fix bulb/menu, and stacks above the touch selection toolbar.
+    LiteralTweakLayer(
+        session = editorSession,
+        visible = engaged && !showPopup && !acts.menuOpen &&
+            !(acts.available.isNotEmpty() && acts.caretDiagnostic != null),
+        caretGeometry = { geometry.caretGeometry(it) },
+        lineHeightPx = metrics.lineHeight,
+        gutterWidthPx = gutterWidthPx,
+        liftPx = if (interaction.handlesVisible && interaction.lastInputWasTouch) {
+            interaction.selectionToolbarHeightPx + with(LocalDensity.current) { 8.dp.roundToPx() }
+        } else 0,
+    )
+    UndoGestureLabel(undoFeedback)
+    SelectionToolbarLayer(
+        session = editorSession,
+        geometry = geometry,
+        interaction = interaction,
+        lineHeightPx = metrics.lineHeight,
+        onDocs = onShowQuickDoc,
+        onMenu = { interaction.handlesVisible = false; onOpenNavMenu() },
+        onPasteHistory = { interaction.handlesVisible = false; setPasteHistoryOpen(true) },
+    )
+    PasteHistoryLayer(
+        open = pasteHistoryOpen(),
+        caretOffset = caretOffset,
+        caretGeometry = { geometry.caretGeometry(it) },
+        metrics = metrics,
+        gutterWidthPx = gutterWidthPx,
+        onPick = { text ->
+            setPasteHistoryOpen(false)
+            // The picked entry becomes the clipboard's too, so a plain paste after it repeats it.
+            clipboard.copyFromEditor(text)
+            editorSession.commitText(text)
+        },
+        onDismiss = { setPasteHistoryOpen(false) },
+    )
+    LightbulbLayer(
+        acts = acts,
+        interaction = interaction,
+        showPopup = showPopup,
+        engaged = engaged,
+        caretOffset = caretOffset,
+        caretGeometry = { geometry.caretGeometry(it) },
+        lineHeightPx = metrics.lineHeight,
+        gutterWidthPx = gutterWidthPx,
+    )
+
+    // completion list, under the token start. Drawn in the pane, after the gutter, plugin and in-pane layers so it
+    // covers them (as the popup window it replaced did); the dialogs, menus and find bar below cover it.
+    CompletionPopupLayer(
+        completion = completion,
+        shownNow = shownNow,
+        onToken = onToken,
+        engaged = engaged,
+        docLength = docLength,
+        caretGeometry = { geometry.caretGeometry(it) },
+        metrics = metrics,
+        gutterWidthPx = gutterWidthPx,
+        safeSelected = safeSelected,
+        onAccept = onAccept,
+    )
+
+}
 
 /**
  * The code canvas: the input chain (IME, keys, gestures, hover, pinch) and the one `drawBehind` that paints the
