@@ -109,6 +109,9 @@ class PreviewRenderClient(context: Context) {
         smallestWidthDp: Int,
         rtl: Boolean,
         renderScale: Float,
+        rawLayoutText: String? = null,
+        attrResourceDirs: Array<String> = emptyArray(),
+        libraryAttrResourceDirs: Array<String> = emptyArray(),
     ): String? {
         val d = awaitDaemon(BIND_TIMEOUT_MS) ?: return null
         return runCatching {
@@ -130,6 +133,9 @@ class PreviewRenderClient(context: Context) {
                 smallestWidthDp,
                 rtl,
                 renderScale,
+                rawLayoutText,
+                attrResourceDirs,
+                libraryAttrResourceDirs,
             )
         }.getOrNull()
     }

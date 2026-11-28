@@ -74,6 +74,21 @@ class RealViewRequest(
      * hold those ids as constants, so a runtime that numbers resources itself must use the same numbers.
      */
     val builtResourceIds: Path? = null,
+    /**
+     * For a runtime that [inflates layout text][RealViewRuntime.inflatesRawLayouts]: the layout to inflate FROM ITS
+     * TEXT (already rewritten for the preview: `tools:` stand-ins, data binding unwrapped) instead of by id from
+     * [resourcesAp]. [resourcesAp] is then the last linked table, NOT relinked for this edit; everything but this
+     * layout resolves against it. Null = inflate [layoutName] by id as before.
+     */
+    val rawLayoutText: String? = null,
+    /**
+     * The `res/` folders whose `values*` files declare attributes (formats, enum and flag values): aapt2 reads
+     * those when it compiles a literal, and so does a runtime that [inflates layout text][RealViewRuntime.inflatesRawLayouts].
+     * Sent with every request, so that runtime can read them ahead of the first raw one. [libraryAttrResourceDirs]
+     * never change in place (exploded AARs: a runtime may key them by path); [attrResourceDirs] are the project's.
+     */
+    val attrResourceDirs: List<Path> = emptyList(),
+    val libraryAttrResourceDirs: List<Path> = emptyList(),
 ) {
     /** Transient in-process callback for fine render stages ("Dexing"/"Inflating"/"Drawing"), for the status
      *  chip. NOT serialized across the `:preview` IPC — each side sets its own (the daemon forwards over the
@@ -130,7 +145,17 @@ interface RealViewRuntime {
      */
     val readsSourceResources: Boolean get() = false
 
+    /**
+     * True for a runtime that can inflate a layout from its text against an older linked table
+     * ([RealViewRequest.rawLayoutText]): a layout-only edit then needs no aapt2 relink. Such a runtime answers a
+     * request it cannot serve that way with an error starting [RAW_FALLBACK], and the host relinks and asks again.
+     */
+    val inflatesRawLayouts: Boolean get() = false
+
     companion object {
+        /** Prefix of [RealViewResult.error] for "this raw-layout request needs the linked path instead". */
+        const val RAW_FALLBACK = "raw-fallback:"
+
         val NONE: RealViewRuntime = object : RealViewRuntime {
             override fun render(request: RealViewRequest): RealViewResult? = null
         }

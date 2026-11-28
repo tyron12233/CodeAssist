@@ -153,6 +153,11 @@ object BuiltInSettingsPages {
      *  back in-process (not covered yet), as does any remote failure. Read by `ComposePreviewService.previewIsolated()`. */
     const val PREVIEW_ISOLATE = "previewIsolate"
 
+    /** Toggle key on the [PREVIEW] page: inflate an edited XML layout from its text in the real-view preview
+     *  (ART hooks in `:preview`, `dev.ide.preview.realview.hook`), skipping aapt2 when nothing else changed.
+     *  Default ON; anything it cannot serve falls back to the relink. Read by `IdeServices.realViewPreview`. */
+    const val LAYOUT_RAW_INFLATION = "layoutRawInflation"
+
     // Keys the backend special-cases (routed to a non-generic-store effect).
     const val CONFLICT_POLICY = "conflictPolicy"
     const val ANALYTICS = "analytics"
@@ -417,6 +422,11 @@ object BuiltInSettingsPages {
                 PREVIEW_ISOLATE, "Render in a separate process",
                 "Render the @Preview in the :preview OS process instead of the IDE, so a runaway recomposition or crash can't take down the IDE. Falls back to the in-process renderer for @PreviewParameter / locale previews and on any remote failure. Turn off to always render in-process (more interactive, but a preview crash can affect the IDE).",
                 default = true, group = "Preview process",
+            ),
+            SettingControl.Toggle(
+                LAYOUT_RAW_INFLATION, "Skip aapt2 for layout-only edits",
+                "Render an edited XML layout straight from its text instead of recompiling the project's resources first, so the preview follows typing faster. Anything it can't render that way (a new id, a changed values file, a resource it can't find) is relinked as before.",
+                default = true, group = "Layout preview",
             ),
         )
     }

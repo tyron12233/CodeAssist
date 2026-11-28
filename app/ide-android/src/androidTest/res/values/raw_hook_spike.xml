@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Values the RawLayoutHookSpike layout references: a string, a color, a dimension and a style whose items are
+     ?attr references (resolved through the theme) and literals the XML partly overrides. -->
+<resources>
+    <string name="raw_hook_label">Styled from a project style</string>
+    <color name="raw_hook_tint">#5533AA77</color>
+    <dimen name="raw_hook_gap">12dp</dimen>
+
+    <style name="RawHookSpike.Label" parent="">
+        <item name="android:textColor">?android:attr/colorAccent</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:padding">4dp</item>
+        <item name="android:background">?android:attr/selectableItemBackground</item>
+    </style>
+
+    <!-- An item set to @null must hide the default style's value (Button's background), as ApplyStyle does. -->
+    <style name="RawHookSpike.NoBackground" parent="">
+        <item name="android:background">@null</item>
+    </style>
+</resources>

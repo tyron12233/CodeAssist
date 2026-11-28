@@ -225,6 +225,20 @@ val bundleVmSpikeMaterial3Asset = tasks.register<Copy>("bundleVmSpikeMaterial3As
     into(layout.buildDirectory.dir("vm-spike-asset/vmbench"))
 }
 
+// --- raw-XML inflation spike (androidTest: RawLayoutHookSpike) ---------------------------------------
+// The spike inflates the SAME layout twice: compiled by aapt2 (src/androidTest/res/layout) and from its text with
+// the obtainStyledAttributes hooks. Stage that text, and the platform attrs.xml the hooks need for attribute
+// formats and enum/flag values (the runtime resource table does not expose them), as test assets.
+val bundleRawHookSpikeAsset = tasks.register<Copy>("bundleRawHookSpikeAsset") {
+    description = "Stage the raw layout text and the platform attrs.xml for RawLayoutHookSpike."
+    from(layout.projectDirectory.file("src/androidTest/res/layout/raw_hook_spike.xml"))
+    from(androidComponents.sdkComponents.sdkDirectory.map { it.file("platforms/android-36/data/res/values/attrs.xml") }) {
+        rename { "attrs-android.xml" }
+    }
+    into(layout.buildDirectory.dir("vm-spike-asset/rawhook"))
+}
+tasks.matching { it.name.endsWith("AndroidTestAssets") }.configureEach { dependsOn(bundleRawHookSpikeAsset) }
+
 // --- unit-test runner + interpreted-reflection fixtures (androidTest: TestRunnerArtSpike) ----------
 // TestRunnerArtSpike runs the IDE's JUnit runner on ART exactly as a phone test run does: JUnit and hamcrest are
 // INTERPRETED from their jars, and every generated class (peers, reflection mirrors, the rule Statement) is dexed
@@ -801,6 +815,7 @@ android {
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("agent-ui-strings-asset").get().asFile)
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("vcs-ui-strings-asset").get().asFile)
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("layout-editor-asset").get().asFile)
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("preview-attrs-asset").get().asFile)
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("compose-drawables-asset").get().asFile)
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("r8-dex-asset").get().asFile)
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("applog-runtime-asset").get().asFile)
@@ -1044,6 +1059,18 @@ val fetchAndroidBuildTools = tasks.register("fetchAndroidBuildTools") {
 tasks.named("preBuild").configure {
     dependsOn(fetchAndroidBuildTools, stripAndroidJarAsset, generatePrebuiltIndexAsset, bundleKotlinStdlibAsset, bundleKotlincResourcesAsset, bundleComposeRuntimeAsset, bundleComposeFontsAsset, bundleComposeStringAsset, bundleAgentUiComposeStringAsset, bundleVcsUiComposeStringAsset, bundleLayoutEditorComposeAsset, bundleComposeDrawablesAsset, bundleR8DexAsset, bundleAppLogRuntimeAsset, predexKotlinStdlib, predexAppLogRuntime, bundleVmSpikeComposeRuntimeAsset, bundleVmSpikeMaterial3Asset, bundleVmStackAsset, bundleMoshiLibsAsset, bundleKspLibsAsset, bundleAwtFixtureAsset)
 }
+
+// The platform attrs.xml (compileSdk 36), for the real-view preview's raw-layout inflation
+// (dev.ide.preview.realview.hook): aapt2 reads each attribute's formats and enum/flag values from it to compile a
+// literal, and the device's resource table does not expose them. ~600 KB of XML, ~60 KB compressed in the APK.
+val bundlePreviewAttrsAsset = tasks.register<Copy>("bundlePreviewAttrsAsset") {
+    description = "Stage the platform attrs.xml for raw-layout preview inflation."
+    from(androidComponents.sdkComponents.sdkDirectory.map { it.file("platforms/android-36/data/res/values/attrs.xml") }) {
+        rename { "attrs-android.xml" }
+    }
+    into(layout.buildDirectory.dir("preview-attrs-asset/preview"))
+}
+tasks.named("preBuild").configure { dependsOn(bundlePreviewAttrsAsset) }
 
 // Same Android packaging gap as the fonts above, for the i18n string resources. :ide-ui-resources'
 // values/strings.xml is compiled by the Compose resources plugin into binary `.cvr` files (unlike fonts,
@@ -1338,6 +1365,9 @@ dependencies {
 
     // Play Integrity: the token the backend's `attest` function decodes (PlayIntegrityAttestor).
     implementation(libs.play.integrity)
+    // Raw-XML layout inflation in the preview (dev.ide.preview.realview.hook): libpreviewhook.so (LSPlant, prebuilt
+    // in jniLibs, source in native/previewhook) hooks obtainStyledAttributes; this reaches the hidden members it fills.
+    implementation(libs.hiddenapibypass)
     implementation(libs.play.services.ads)
     // Play services (ads, base, basement) still declare androidx.fragment 1.0/1.1, which Play Console flags as
     // an outdated SDK. Nothing here uses fragments; this only lifts the resolved version.

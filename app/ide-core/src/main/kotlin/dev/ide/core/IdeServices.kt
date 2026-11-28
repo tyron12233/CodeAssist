@@ -4881,6 +4881,15 @@ class IdeServices private constructor(
         return resolved.dexJars
     }
 
+    /** Whether the last real-view render inflated the layout from its text without a relink (diagnostics, tests). */
+    @Volatile var lastRealViewUsedRawLayout: Boolean = false
+        private set
+
+    /** The Preview page's "Skip aapt2 for layout-only edits" toggle (default on). */
+    private fun rawLayoutInflationEnabled(): Boolean =
+        projectPref("settings.${dev.ide.core.settings.BuiltInSettingsPages.PREVIEW}.${dev.ide.core.settings.BuiltInSettingsPages.LAYOUT_RAW_INFLATION}")
+            ?.toBooleanStrictOrNull() ?: true
+
     /** The logical dp of a pixel size at [density]: the preview frame is authored in dp and sent as pixels. */
     private fun dpOf(px: Int, density: Float): Int =
         if (density > 0f) (px / density).roundToInt() else px
@@ -4902,6 +4911,8 @@ class IdeServices private constructor(
         file: Path,
         text: String,
         request: dev.ide.preview.PreviewRequest,
+        /** False on the retry after a raw-layout render asked for the linked path ([RealViewRuntime.RAW_FALLBACK]). */
+        allowRaw: Boolean = true,
     ): LayoutPreviewResult? {
         // [repo] may be the last repository built rather than one matching this edit (see [layoutPreview]): the
         // real-view render reads resources from the linked table, not from it. Owned rendering draws from the
@@ -4966,7 +4977,15 @@ class IdeServices private constructor(
                     ).resDir
                 }.getOrNull()
             }).distinct()
-        val linked = if (sourceResources) null else previewResourceLinker?.link(
+        // A layout-only edit needs no relink when the runtime can inflate the layout's text itself: the last linked
+        // table still holds every other resource. reuseTable says null whenever aapt2 is needed after all.
+        val rawTable = if (sourceResources || !allowRaw || !runtime.inflatesRawLayouts || !rawLayoutInflationEnabled()) null
+        else previewResourceLinker?.reuseTable(
+            module, variant, resDirs, file, text, facet.namespace, facet.minSdk, facet.targetSdk,
+            progress = { _realViewProgress.value = PreviewProgress(it) },
+            libraryResDirs = libraryResDirs,
+        )
+        val linked = if (sourceResources) null else rawTable?.result ?: previewResourceLinker?.link(
             module,
             variant,
             resDirs,
@@ -5070,6 +5089,10 @@ class IdeServices private constructor(
             resourcePackages = if (sourceResources) listOf(facet.namespace) + libraryPackages(libraryResDirs) else emptyList(),
             layoutFile = if (sourceResources) liveLayoutFile(module, file, text) else null,
             builtResourceIds = if (sourceResources) AndroidBuildSystem.rJarPath(module, variant).resolveSibling("R.txt").takeIf { Files.isRegularFile(it) } else null,
+            rawLayoutText = rawTable?.text,
+            // Sent with every linked render, not only raw ones: the runtime reads them ahead of the first raw render.
+            attrResourceDirs = if (sourceResources) emptyList() else resDirs.filter { it !in libraryResDirs },
+            libraryAttrResourceDirs = if (sourceResources) emptyList() else libraryResDirs,
         ).apply {
             stageListener = { _realViewProgress.value = PreviewProgress(it) }
         }
@@ -5079,6 +5102,11 @@ class IdeServices private constructor(
             RealViewResult(null, error = t.message ?: t.javaClass.simpleName)
         }
         val tRendered = System.nanoTime()
+        lastRealViewUsedRawLayout = rawTable != null && result?.error == null
+        if (rawTable != null && result?.error?.startsWith(RealViewRuntime.RAW_FALLBACK) == true) {
+            Log.logger("ide.preview").info("real-view raw render declined (${result.error}); relinking")
+            return realViewPreview(module, repo, fingerprint, themeName, title, file, text, request, allowRaw = false)
+        }
         // The render is a live native Bitmap on device (no PNG round-trip) or PNG bytes as the portable form.
         val nativeImage = result?.nativeBitmap
         val png = result?.pngBytes
@@ -5110,7 +5138,7 @@ class IdeServices private constructor(
         fun ms(a: Long, b: Long) = (b - a) / 1_000_000
         Log.logger("ide.preview").info(
             "real-view host '${req.layoutName}': repo=${previewRepoNanos / 1_000_000}ms resolve=${ms(t0, tResolved)}ms (variant=${ms(t0, tVariant)} resDirs=${ms(tVariant, tResDirs)} libs=${ms(tResDirs, tResolved)}) " +
-                "link=${ms(tResolved, tLinked)}ms classpath=${ms(tLinked, tRender)}ms render=${ms(tRender, tRendered)}ms " +
+                "link=${ms(tResolved, tLinked)}ms${if (rawTable != null) " (raw: no relink)" else ""} classpath=${ms(tLinked, tRender)}ms render=${ms(tRender, tRendered)}ms " +
                 "stamp=${ms(tRendered, System.nanoTime())}ms" +
                 (previewAapt2Daemon?.let { " aapt2-daemon=${it.served} served/${it.declined} declined" } ?: "")
         )
