@@ -932,6 +932,10 @@ class IdeServicesBackend(
                         dev.ide.analytics.CrashScrub.scrub(t) + ("thread" to thread.name) + MemSample.now().props() +
                             ("locale" to runCatching { java.util.Locale.getDefault().toLanguageTag() }.getOrDefault("?")) +
                             (if (plugin != null) mapOf("in_plugin" to "1") else emptyMap()) +
+                            // `fatal`: whether this exception ended the process. A non-fatal row (swallowed behind
+                            // the error dialog, or reported by code that caught it) must not count against the
+                            // crash-free rate, so the dashboard can tell the two apart.
+                            ("fatal" to if (fatal) "1" else "0") +
                             // `trail`: the last screens and tools shown, for a crash with no frame of ours.
                             (trail.render()?.let { mapOf("trail" to it) } ?: emptyMap()),
                     )
