@@ -1,7 +1,12 @@
 package dev.ide.build.engine
 
 /** The kinds of sensitive operation the run-time guard mediates (the categories the permission UI prompts for). */
-enum class GuardCategory { NETWORK, FILE_READ, FILE_WRITE, REFLECTION, EXEC }
+enum class GuardCategory {
+    NETWORK, FILE_READ, FILE_WRITE, REFLECTION, EXEC,
+
+    /** Loading code at runtime through a dex class loader, which runs outside the interpreter and its sandbox. */
+    DYNAMIC_CODE,
+}
 
 /**
  * Decides whether a guarded operation may proceed. Implemented by the host (ide-core), which blocks the

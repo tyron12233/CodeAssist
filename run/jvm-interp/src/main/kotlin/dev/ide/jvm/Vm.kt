@@ -1175,9 +1175,31 @@ class Vm(
         val result = interpreter.execute(declaring, method, o, vmArgs)
         // An array of references is the interpreter's own too, and platform code needs a real one
         // (`ListResourceBundle` reading the `Object[][]` its subclass returns).
-        if (result is VmObject || result is VmArray) toReal(result) else Marshalling.vmToReal(
+        val real = if (result is VmObject || result is VmArray) toReal(result) else Marshalling.vmToReal(
             result,
             Descriptors.returnType(descriptor)
+        )
+        refuseStandIn(o, name, real)
+        real
+    }
+
+    /**
+     * A program's own `ClassLoader` is asked for a class by platform code, typically as the parent of a dex
+     * loader the program built, and its `loadClass`/`findClass` answered with an interpreted class's stand-in
+     * (`dev.ide.jvm.reflect.a_b_C_R7`). ART accepts that only if the stand-in is named what was asked for, and
+     * it never is, so the failure was `NoClassDefFoundError: ... returned class ..._R7 instead of a.b.C`, which
+     * names a class nothing in the program wrote. An interpreted class exists only inside this VM, so no loader
+     * ART calls can produce it: say so, and say what to do. `ClassNotFoundException` is also the answer that
+     * lets the dex loader fall through to a copy of the class bundled in its own dex.
+     */
+    private fun refuseStandIn(owner: VmObject, name: String, result: Any?) {
+        if ((name != "loadClass" && name != "findClass") || result !is Class<*> || owner.peer !is ClassLoader) return
+        val interpreted = peerFactory.interpretedNameOf(result)?.replace('/', '.') ?: return
+        throw ClassNotFoundException(
+            "$interpreted is a class of the program being run, which exists only inside the console " +
+                "interpreter, so a class loader that platform code calls cannot return it. Code loaded from a dex " +
+                "at runtime has to carry its own copy of $interpreted (bundle it into the dex), or the project " +
+                "can be an Android application, which runs on the device directly.",
         )
     }
 

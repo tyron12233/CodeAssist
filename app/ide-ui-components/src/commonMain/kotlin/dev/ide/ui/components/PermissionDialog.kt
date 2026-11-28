@@ -31,12 +31,14 @@ import dev.ide.ui.generated.resources.perm_allow_once
 import dev.ide.ui.generated.resources.perm_allow_run
 import dev.ide.ui.generated.resources.perm_deny
 import dev.ide.ui.generated.resources.perm_title_default
+import dev.ide.ui.generated.resources.perm_title_dynamic_code
 import dev.ide.ui.generated.resources.perm_title_exec
 import dev.ide.ui.generated.resources.perm_title_file_read
 import dev.ide.ui.generated.resources.perm_title_file_write
 import dev.ide.ui.generated.resources.perm_title_network
 import dev.ide.ui.generated.resources.perm_title_reflection
 import dev.ide.ui.generated.resources.perm_verb_default
+import dev.ide.ui.generated.resources.perm_verb_dynamic_code
 import dev.ide.ui.generated.resources.perm_verb_exec
 import dev.ide.ui.generated.resources.perm_verb_file_read
 import dev.ide.ui.generated.resources.perm_verb_file_write
@@ -133,5 +135,6 @@ private fun labelFor(category: String): Pair<StringResource, StringResource> = w
     "file_write" -> Res.string.perm_title_file_write to Res.string.perm_verb_file_write
     "reflection" -> Res.string.perm_title_reflection to Res.string.perm_verb_reflection
     "exec" -> Res.string.perm_title_exec to Res.string.perm_verb_exec
+    "dynamic_code" -> Res.string.perm_title_dynamic_code to Res.string.perm_verb_dynamic_code
     else -> Res.string.perm_title_default to Res.string.perm_verb_default
 }
