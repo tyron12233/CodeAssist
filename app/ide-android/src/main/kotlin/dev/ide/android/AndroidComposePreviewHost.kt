@@ -426,6 +426,7 @@ class AndroidComposePreviewHost(private val backend: IdeServicesBackend) : Compo
                 hooks = PreviewSandboxPolicy(SandboxCategory.entries.toSet(), stubOnDeny = false),
             )
         }
+        val timing = remember(code) { LessonPreviewTiming() }
         val state by produceState<PreviewState>(PreviewState.Loading, code) {
             // Same first-run resilience as [Preview]: the hidden Compose scratch's androidx.compose.* download +
             // attach may still be in flight, so `Text`/`Column`/`remember` don't resolve yet. Stay in Loading
@@ -434,11 +435,15 @@ class AndroidComposePreviewHost(private val backend: IdeServicesBackend) : Compo
             var attempts = 0
             while (true) {
                 val lowered = previewAttempt { backend.lowerLessonComposePreview(code) }
-                if (lowered != null) { ensurePreviewPassCurrent(); value = PreviewState.Ready(lowered); break }
+                if (lowered != null) {
+                    timing.lowered(attempts + 1)
+                    ensurePreviewPassCurrent(); value = PreviewState.Ready(lowered); break
+                }
                 val ready = previewAttempt { backend.lessonComposePreviewReady() } ?: true
                 if (ready || attempts++ >= PREVIEW_READY_MAX_ATTEMPTS) {
                     val why = (previewAttempt { backend.lessonComposePreviewDiagnostics(code) } ?: emptyList())
                         .ifEmpty { listOf("no reason reported (analysis returned nothing)") }
+                    timing.gaveUp(attempts)
                     ensurePreviewPassCurrent()
                     value = PreviewState.NotInterpretable(why)
                     break
@@ -491,6 +496,8 @@ class AndroidComposePreviewHost(private val backend: IdeServicesBackend) : Compo
                             }
                         }
                         PreviewVariants(renderer, s.lowered, onErr, onPartial)
+                        // Runs after the frame that composed the card, so the gap since lowering is its render.
+                        LaunchedEffect(s) { withFrameNanos { }; timing.onScreen() }
                     }
                     is PreviewState.NotInterpretable -> Text(
                         "Preview not interpretable", color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -506,6 +513,49 @@ class AndroidComposePreviewHost(private val backend: IdeServicesBackend) : Compo
         data class Ready(val lowered: LoweredComposePreview) : PreviewState
         data class NotInterpretable(val reasons: List<String>) : PreviewState
     }
+}
+
+private val lessonPerf = Log.logger("learn.perf")
+
+/**
+ * The one `learn.perf` line a lesson preview logs: how long from the preview starting to its card on screen,
+ * split into lowering (with how many polls it took while the libraries attached) and the first render. The
+ * process uptime says whether it ran right after the app started, when other startup work competes with it.
+ */
+private class LessonPreviewTiming {
+    private val startedMs = SystemClock.elapsedRealtime()
+    private var loweredMs = 0L
+    private var attempts = 0
+    private var logged = false
+
+    fun lowered(attempts: Int) {
+        loweredMs = SystemClock.elapsedRealtime()
+        this.attempts = attempts
+    }
+
+    fun onScreen() {
+        if (logged || loweredMs == 0L) return
+        logged = true
+        val now = SystemClock.elapsedRealtime()
+        lessonPerf.info(
+            "lesson card on screen ${seconds(now - startedMs)} after its preview started — lowering " +
+                "${seconds(loweredMs - startedMs)} ($attempts ${if (attempts == 1) "attempt" else "attempts"}), " +
+                "first render ${seconds(now - loweredMs)}; process up ${processUptime()}",
+        )
+    }
+
+    fun gaveUp(attempts: Int) {
+        if (logged) return
+        logged = true
+        lessonPerf.info(
+            "lesson preview not interpretable after ${seconds(SystemClock.elapsedRealtime() - startedMs)} " +
+                "($attempts polls); process up ${processUptime()}",
+        )
+    }
+
+    private fun seconds(ms: Long) = String.format(java.util.Locale.ROOT, "%.1fs", ms / 1000.0)
+
+    private fun processUptime() = seconds(SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis())
 }
 
 /**

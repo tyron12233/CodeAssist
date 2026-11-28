@@ -75,7 +75,11 @@ object StorageUsage {
         "build" to BUILD,
         "preview" to PREVIEW,
         "preview-libs" to PREVIEW,
+        // Both moved to the shared root; a project can still hold a copy from before (see StaleProjectCaches).
+        "preview-aar" to PREVIEW,
         "kotlin-ext" to LANGUAGE,
+        // The per-project library index of older builds; the index now lives in the shared `caches/index`.
+        "index" to INDEX,
         "custom-views" to LANGUAGE,
         "core-platform" to LANGUAGE,
     )
@@ -88,7 +92,8 @@ object StorageUsage {
         )
         INDEX -> listOf(sharedRoot.resolve("caches/index"))
         BUILD -> listOf(sharedRoot.resolve("caches/dex"))
-        PREVIEW -> listOf(sharedRoot.resolve("caches/preview-res"))
+        PREVIEW -> listOf(sharedRoot.resolve("caches/preview-res"), sharedRoot.resolve("caches/preview-aar"))
+        LANGUAGE -> listOf(sharedRoot.resolve("caches/kotlin-ext"))
         SDK -> listOf(
             sharedRoot.resolve(".platform/sdk-downloads"),
             sharedRoot.resolve(".platform/android-sdk"),
@@ -98,7 +103,7 @@ object StorageUsage {
     }
 
     /** Ids that have at least one shared target (used to loop shared sizing/clearing). */
-    private val SHARED_CATEGORIES = listOf(DEPENDENCIES, INDEX, BUILD, PREVIEW, SDK)
+    private val SHARED_CATEGORIES = listOf(DEPENDENCIES, INDEX, BUILD, PREVIEW, LANGUAGE, SDK)
 
     /**
      * Walk the managed storage once and return per-category sizes plus per-project totals. Each project

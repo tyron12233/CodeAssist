@@ -2785,7 +2785,10 @@ class IdeServices private constructor(
                     it.apiContext = { apiLevelContext(module.id) }
                     it.permissionContext = { permissionContext(module.id) }
                     it.explicitApiMode = { explicitApiMode(module.id) }
-                    it.extensionCacheDir = store.rootPath.resolve(".platform/caches/kotlin-ext")
+                    // Shared across projects, like the library index segments: an entry is one jar's scan, keyed
+                    // by the jar's name, size and mtime and independent of the project, so every project that
+                    // depends on a jar reuses the one scan instead of decoding it again into its own folder.
+                    it.extensionCacheDir = (sharedCachesRoot ?: store.rootPath).resolve("caches").resolve("kotlin-ext")
                     // Lowered Compose-preview declarations persist across launches, so the first preview after
                     // a reopen decodes instead of re-running overload resolution over the reachable closure.
                     // Per-module subdir: two modules can see the same dependency source file with different
@@ -3718,8 +3721,8 @@ class IdeServices private constructor(
      *  [dev.ide.core.services.ComposePreviewService.lowerComposePreview]). The on-device render host calls
      *  this, then composes [LoweredComposePreview] via the interpreter. */
     fun lowerComposePreview(
-        file: Path, text: String, functionName: String, arity: Int = 0,
-    ): LoweredComposePreview? = composePreview.lowerComposePreview(file, text, functionName, arity)
+        file: Path, text: String, functionName: String, arity: Int = 0, knownClean: Boolean = false,
+    ): LoweredComposePreview? = composePreview.lowerComposePreview(file, text, functionName, arity, knownClean)
 
     /** [text] patched into the last lowering of this preview when the edit only changed one literal, else null
      *  (see [dev.ide.core.services.ComposePreviewService.liveLiteralPreview]). Needs no engine lane. */
@@ -4970,9 +4973,12 @@ class IdeServices private constructor(
                 val archive = unpacked.resolveSibling(unpacked.fileName.toString().removeSuffix("-exploded") + ".aar")
                 if (!Files.isRegularFile(archive)) return@mapNotNull null
                 runCatching {
+                    // Shared across projects: the unpacked folder is named after the AAR's own path, which for a
+                    // downloaded library is the shared download cache, so every project gets the same folder for
+                    // the same AAR. The unpack is atomic, so the IDE and the preview process can race on it.
                     dev.ide.android.support.tools.AarExtractor.explode(
                         archive,
-                        store.rootPath.resolve(".platform").resolve("caches").resolve("preview-aar")
+                        (sharedCachesRoot ?: store.rootPath).resolve("caches").resolve("preview-aar")
                             .resolve(dev.ide.android.support.tools.AarExtractor.explodeDirName(archive)),
                     ).resDir
                 }.getOrNull()

@@ -52,6 +52,20 @@ internal class LearnBackend(
 
     private val log = dev.ide.platform.log.Log.logger("learn.compose")
 
+    /** Timings of the lesson workspace and its Compose preview, one line per phase, so a slow preview on a user's
+     *  device says where the time went (`adb logcat | grep learn.perf`). The preview host logs the render half. */
+    private val perf = dev.ide.platform.log.Log.logger("learn.perf")
+
+    private fun ms(nanos: Long): String = "${nanos / 1_000_000}ms"
+
+    /** Lesson snippets that passed the preview's full error check, so a revisit skips it (see [CleanSnippetStore]). */
+    private val cleanSnippets = CleanSnippetStore()
+
+    /** What a snippet's verdict depends on besides its text: the rules ([CLEAN_SNIPPET_FORMAT], and the app
+     *  version, since a release can change them) and the libraries it was checked against ([COMPOSE_COORDS]). */
+    private fun cleanSnippetKey(code: String): String =
+        CleanSnippetStore.key(CLEAN_SNIPPET_FORMAT, ctx.manager?.hostVersion ?: "dev", COMPOSE_COORDS.joinToString(","), code)
+
     /** Bundled vs downloaded catalog; serves the newer. The cache sits beside the other app-wide data. */
     private val catalogStore = LearnCatalogStore(
         bundled = { LearnContent.catalog },
@@ -80,12 +94,29 @@ internal class LearnBackend(
         catalog = { catalogStore.catalog() },
     )
 
-    /** Scratch keys whose extra dependencies (e.g. coroutines) have been resolved this session. */
+    /** Lesson-workspace keys whose extra dependencies (coroutines) have been attached this session. */
     private val depsEnsured = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+    /** Scratch engines that have their extra dependencies attached, per engine rather than per key: the attach
+     *  lives in that engine's model, so another engine over the same folder still needs its own. Weak, so a
+     *  closed engine doesn't stay reachable from here. */
+    private val composeEnsured: MutableSet<IdeServices> =
+        java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(java.util.WeakHashMap()))
+    private val coroutinesEnsured: MutableSet<IdeServices> =
+        java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(java.util.WeakHashMap()))
+
     /** Serializes [ensureCompose] so the live preview's per-render `scratchFor` calls can't launch several
-     *  concurrent resolutions of the same coordinates before the first sets [depsEnsured]. */
+     *  concurrent resolutions of the same coordinates before the first records the engine in [composeEnsured]. */
     private val composeDepsMutex = kotlinx.coroutines.sync.Mutex()
+
+    /** The last failed Compose attach per scratch engine: why, and when (ms), so [ensureCompose] waits
+     *  [COMPOSE_RETRY_MS] before trying again and [composeReady] can stop the preview waiting on it. */
+    private val composeFailures: MutableMap<IdeServices, Pair<String, Long>> =
+        java.util.Collections.synchronizedMap(java.util.WeakHashMap())
+
+    /** When (ms) each scratch engine was first seen settled but still without Compose, for [composeReady]. */
+    private val composeStuckSince: MutableMap<IdeServices, Long> =
+        java.util.Collections.synchronizedMap(java.util.WeakHashMap())
 
     /**
      * Serializes lesson Compose lowering. Every lesson preview goes through ONE scratch file: finding the
@@ -221,15 +252,23 @@ internal class LearnBackend(
             // Bound the WHOLE prep — creating the scratch, resolving the dependencies the first time, and waiting
             // for the index — so the "Preparing" gate can't hang. If it times out the gate opens anyway; the
             // editor re-analyzes when [indexing] settles and [scratchFor] retries the dependency next time.
-            withTimeoutOrNull(cap) {
+            val start = System.nanoTime()
+            var opened = start
+            val finished = withTimeoutOrNull(cap) {
                 runCatching {
                     val services = scratchFor(language)
+                    opened = System.nanoTime()
                     if (services != null) {
                         ensureMain(services, language)
                         services.indexStatus.first { !it.building }
                     }
                 }
-            }
+            } != null
+            val end = System.nanoTime()
+            perf.info(
+                "prepare($language): ${ms(end - start)} — open + libraries ${ms(opened - start)}, " +
+                    "index wait ${ms(end - opened)}" + if (finished) "" else " (stopped waiting at the ${cap / 1000}s cap)",
+            )
             true
         }
     }
@@ -548,10 +587,10 @@ internal class LearnBackend(
      *  disk-caches it, so it's offline after the first success). Best-effort: on failure the exercise's
      *  compile error surfaces and we retry next time. */
     private suspend fun ensureCoroutines(services: IdeServices) {
-        if ("kotlin-coroutines" in depsEnsured) return
-        val ok = runCatching { services.dependencies.addDependency("app", COROUTINES_COORD, "implementation").success }
-            .getOrDefault(false)
-        if (ok) depsEnsured.add("kotlin-coroutines")
+        if (services in coroutinesEnsured) return
+        val ok = runCatching { services.dependencies.addDependency("app", COROUTINES_COORD, "implementation") }
+            .map { it.success || "already a dependency" in it.message }.getOrDefault(false)
+        if (ok) coroutinesEnsured.add(services)
     }
 
     /** Resolve + attach the `androidx.compose.*` AARs to the Compose scratch (ONCE per session; the resolver
@@ -559,23 +598,32 @@ internal class LearnBackend(
      *  classpath so `Text`/`Column`/`Button` resolve as library composables; the render then dispatches them
      *  against the launcher's bundled Compose. Attaches only because the scratch is an ANDROID module
      *  (`android-library`, module `"lib"`) — a plain-JVM module rejects AARs. Serialized + idempotent (mutex +
-     *  [depsEnsured] guard) so the live preview's per-render `scratchFor` doesn't re-resolve on every keystroke.
-     *  Best-effort: on failure it retries next session. */
+     *  [composeEnsured] guard) so the live preview's per-render `scratchFor` doesn't re-resolve on every keystroke.
+     *  All the coordinates go in one batch: one resolve and one reindex instead of one of each per library.
+     *  Best-effort: a failure is recorded in [composeFailures] and retried after [COMPOSE_RETRY_MS]. */
     private suspend fun ensureCompose(services: IdeServices) {
-        if ("kotlin-compose" in depsEnsured) return
+        if (services in composeEnsured || retryPending(services)) return
         composeDepsMutex.withLock {
-            if ("kotlin-compose" in depsEnsured) return@withLock
-            val ok = COMPOSE_COORDS.all { coord ->
-                runCatching {
-                    // The Compose scratch's module is "lib" (the android-library template).
-                    val r = services.dependencies.addDependency("lib", coord, "implementation")
-                    // "already a dependency" is success too (a coordinate pulled transitively by an earlier one).
-                    r.success || "already a dependency" in r.message
-                }.getOrElse { log.warn("ensureCompose: $coord failed", it); false }
+            if (services in composeEnsured || retryPending(services)) return@withLock
+            // The Compose scratch's module is "lib" (the android-library template).
+            val start = System.nanoTime()
+            val r = runCatching { services.dependencies.addDependencies("lib", COMPOSE_COORDS, "implementation") }
+                .getOrElse { dev.ide.ui.backend.UiAddResult(false, reason(it)) }
+            perf.info("attach Compose libraries: ${ms(System.nanoTime() - start)}, " + if (r.success) "ok" else "failed")
+            if (r.success) {
+                composeEnsured.add(services)
+                composeFailures.remove(services)
+            } else {
+                log.warn("ensureCompose failed: ${r.message}")
+                composeFailures[services] = r.message to System.currentTimeMillis()
             }
-            if (ok) depsEnsured.add("kotlin-compose")
         }
     }
+
+    /** True while [services]' last Compose attach failed less than [COMPOSE_RETRY_MS] ago: every preview poll
+     *  goes through [scratchFor], and re-running a failing resolve each time would hold the attach lock. */
+    private fun retryPending(services: IdeServices): Boolean =
+        composeFailures[services]?.let { (_, at) -> System.currentTimeMillis() - at < COMPOSE_RETRY_MS } ?: false
 
     /** Lower the first `@Preview @Composable` in a self-contained lesson [code] to a renderable interpreter
      *  program, against the hidden Compose scratch (which carries `androidx.compose.*`). The platform Compose
@@ -583,6 +631,8 @@ internal class LearnBackend(
     suspend fun lowerCompose(code: String): LoweredComposePreview? {
         if (ctx.manager == null) return null
         return withContext(Dispatchers.Default) {
+            val start = System.nanoTime()
+            var skippedCheck = false
             runCatching {
                 val services = scratchFor("kotlin-compose") ?: return@runCatching null
                 val path = mainPathOf(services, "kotlin-compose")
@@ -593,16 +643,35 @@ internal class LearnBackend(
                 // `Counter`) didn't resolve compose yet would throw "has unsupported nodes" mid-render. The
                 // lowering gate refuses that for every caller, which keeps the host in its retry loop until the
                 // scratch's compose attaches.
-                services.lowerComposePreview(path, code, preview.functionName, preview.arity)
+                val key = cleanSnippetKey(code)
+                val scratchRoot = services.store.rootPath
+                skippedCheck = cleanSnippets.contains(scratchRoot, key)
+                services.lowerComposePreview(path, code, preview.functionName, preview.arity, knownClean = skippedCheck)
+                    // Lowered after the FULL check: remember it, so the next visit skips that check.
+                    ?.also { if (!skippedCheck) cleanSnippets.add(scratchRoot, key) }
                 }
-            }.getOrElse { log.warn("lowerCompose failed", it); null }
+            }.getOrElse { log.warn("lowerCompose failed", it); null }.also { lowered ->
+                // Each successful lowering (once per preview) and any slow refusal; the host polls this every
+                // 600 ms while the libraries attach, so a quick refusal stays quiet.
+                val took = System.nanoTime() - start
+                if (lowered != null) {
+                    perf.info("lowering took ${ms(took)}, lowered" + if (skippedCheck) " (error check skipped: this snippet passed it before)" else "")
+                } else if (took >= 1_000_000_000L) {
+                    perf.info("lowering took ${ms(took)}, refused (not ready or not interpretable)")
+                }
+            }
         }
     }
 
     /** Whether the Compose scratch can resolve library composables yet: the one-time `androidx.compose.*`
      *  download + attach may still be in flight on first run, during which `Text`/`Column`/`remember` resolve
      *  to 0 candidates. The preview host polls this to show a "Preparing" state and retry instead of latching
-     *  the first failed lower into a permanent error. False (still preparing) on any error. */
+     *  the first failed lower into a permanent error. False (still preparing) on any error.
+     *
+     *  Also true when waiting can no longer help: the attach has finished (or failed) and the index is idle, yet
+     *  Compose still isn't on the classpath. Held for [COMPOSE_SETTLE_MS] first, since the reindex an attach
+     *  triggers can start a moment after it. The host then shows [composeDiagnostics] within seconds instead of
+     *  spinning until its retry cap (minutes). */
     suspend fun composeReady(): Boolean {
         if (ctx.manager == null) return true
         return withContext(Dispatchers.Default) {
@@ -610,7 +679,18 @@ internal class LearnBackend(
                 val services = scratchFor("kotlin-compose") ?: return@runCatching false
                 val path = mainPathOf(services, "kotlin-compose")
                 ensureMain(services, "kotlin-compose")
-                services.composePreviewReady(path)
+                if (services.composePreviewReady(path)) {
+                    composeStuckSince.remove(services)
+                    return@runCatching true
+                }
+                val settled = !services.indexStatus.value.building &&
+                    (services in composeEnsured || services in composeFailures)
+                if (!settled) {
+                    composeStuckSince.remove(services)
+                    return@runCatching false
+                }
+                val now = System.currentTimeMillis()
+                now - composeStuckSince.getOrPut(services) { now } >= COMPOSE_SETTLE_MS
             }.getOrDefault(false)
         }
     }
@@ -623,6 +703,10 @@ internal class LearnBackend(
             runCatching {
                 val services = scratchFor("kotlin-compose")
                     ?: return@runCatching listOf("The Compose workspace isn't ready yet.")
+                // A failed library download explains every unresolved `Text`/`Column` below it, so it leads.
+                composeFailures[services]?.let { (why, _) ->
+                    return@runCatching listOf("Couldn't download the Compose libraries: $why")
+                }
                 val path = mainPathOf(services, "kotlin-compose")
                 ensureMain(services, "kotlin-compose")
                 composeLowerMutex.withLock {
@@ -885,6 +969,16 @@ internal class LearnBackend(
         /** Cap [prepare] for the Compose scratch: the first-time `androidx.compose.*` download is much larger
          *  than coroutines, so allow more time before the gate opens anyway. */
         const val COMPOSE_PREPARE_WAIT_MS = 180_000L
+
+        /** How long a failed Compose attach waits before [ensureCompose] tries the download again. */
+        const val COMPOSE_RETRY_MS = 30_000L
+
+        /** How long the Compose scratch must stay idle without Compose before [composeReady] stops the wait. */
+        const val COMPOSE_SETTLE_MS = 3_000L
+
+        /** Bump when the preview error check starts refusing something it used to pass, so stored verdicts
+         *  made under the old rules stop counting (an app update already does that for released versions). */
+        const val CLEAN_SNIPPET_FORMAT = "1"
 
         /** A phone-sized owned render for checking a layout exercise (the size does not change the verdict). */
         val LAYOUT_CHECK_REQUEST = dev.ide.preview.PreviewRequest(1080, 1920, 2.75f, showChrome = false)

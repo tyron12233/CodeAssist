@@ -224,6 +224,10 @@ internal class ComposePreviewService(private val ctx: EngineContext) {
      */
     fun lowerComposePreview(
         file: Path, text: String, functionName: String, arity: Int = 0,
+        /** The caller has seen this exact buffer pass [errorRefusals] before, against the same libraries and
+         *  rules, so the semantic pass is skipped (the Learn tab's fixed snippets, where that pass is nearly all
+         *  of a cold lowering). Every other check still runs. */
+        knownClean: Boolean = false,
     ): LoweredComposePreview? = dev.ide.lang.kotlin.KotlinPerf.trace("kt.lowerPreview") {
         val module = ctx.moduleForEditableFile(file) ?: return null
         val analyzer = ctx.analyzerFor(module, KotlinLanguageBackend.LANGUAGE_ID) as? KotlinSourceAnalyzer
@@ -233,7 +237,8 @@ internal class ComposePreviewService(private val ctx: EngineContext) {
         // Checked BEFORE lowering: refusing here is what keeps the gate cheap on the typing path, since the
         // semantic pass it runs is a fraction of the cross-file lowering it then skips.
         val blocked = dev.ide.lang.kotlin.KotlinPerf.span("gate") {
-            unlowerableReason(analyzer, vf) != null || errorRefusals(analyzer, vf, functionName).isNotEmpty()
+            unlowerableReason(analyzer, vf) != null ||
+                (!knownClean && errorRefusals(analyzer, vf, functionName).isNotEmpty())
         }
         if (blocked) return null
         val model = previewModelFor(module, vf, analyzer) ?: return null

@@ -170,7 +170,8 @@ class ProjectManager private constructor(
      *  desktop, so the environment loads exactly the IDE's own built-ins. */
     private val pluginSources: List<dev.ide.plugin.external.PluginSource> = emptyList(),
     /** The running IDE's version, checked against an installed plugin's `minHostVersion`. */
-    private val hostVersion: String? = null,
+    /** The app's version name, when the host supplies it (the Android app does). */
+    val hostVersion: String? = null,
     /** Where plugins' `privateDataDir`s go: the app's PRIVATE storage on a device. Null puts them beside
      *  `plugin-data` under the home, which is right on a desktop. */
     pluginPrivateDataRoot: Path? = null,
@@ -440,7 +441,10 @@ class ProjectManager private constructor(
     // --- learning scratch projects (hidden; used to compile + run Learn exercises) ---
 
     /** Cached hidden scratch engines, keyed by their console template id (`java-console` / `kotlin-console`). */
-    private val scratchEngines = HashMap<String, IdeServices>()
+    private val scratchEngines = java.util.concurrent.ConcurrentHashMap<String, IdeServices>()
+
+    /** One lock per scratch key, so [scratch] creates each engine once without making other keys wait on it. */
+    private val scratchLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
     /**
      * A hidden, cached single-module project used to compile + run interactive learning exercises. It lives
@@ -472,20 +476,44 @@ class ProjectManager private constructor(
         return services
     }
 
+    /**
+     * Delete the per-project cache folders older builds wrote and this one no longer reads (see
+     * [StaleProjectCaches]), across the projects, the hidden scratch projects and the lesson workspaces. Every
+     * project this manager opens uses [homeDir] as its shared cache root, which is what makes those folders
+     * stale. Walks the disk, so the host calls it off the main thread; returns the bytes freed.
+     */
+    fun pruneStaleProjectCaches(): Long {
+        val roots = listOf(projectsRoot, homeDir.resolve(".scratch"), homeDir.resolve("learn-workspaces"))
+            .flatMap { parent ->
+                runCatching { Files.newDirectoryStream(parent).use { it.toList() } }.getOrDefault(emptyList())
+            }
+            .filter { runCatching { Files.isDirectory(it) && ModelPersistence.exists(it.toString()) }.getOrDefault(false) }
+            .distinct()
+        val freed = StaleProjectCaches.prune(roots)
+        if (freed > 0) log.info("stale caches: freed ${freed / (1024 * 1024)} MB from ${roots.size} project(s)")
+        return freed
+    }
+
     /** Where [learnWorkspace] keeps the workspace for [key]. */
     fun learnWorkspaceDir(key: String): Path = homeDir.resolve("learn-workspaces").resolve(key)
 
     fun scratch(key: String, templateId: String = key, args: Map<String, String> = emptyMap()): IdeServices {
         scratchEngines[key]?.let { return it }
-        val dir = homeDir.resolve(".scratch").resolve(key)
-        val services =
-            if (ModelPersistence.exists(dir.toString())) open(dir.toString())
-            else IdeServices.createProjectAt(
-                dir, templateId, mapOf(TemplateArgs.NAME to key) + args, sdk(), languageLevel,
-                sharedCachesRoot = homeDir, env = env,
-            )
-        scratchEngines[key] = services
-        return services
+        // Callers race for the same scratch (a Compose lesson's prepare and its preview's first lowering ask at
+        // once). Without the lock each opened its own engine on the one folder, a dependency attach landed on
+        // only one of them, and the cache could keep the other, whose preview then waited for Compose forever.
+        synchronized(scratchLocks.computeIfAbsent(key) { Any() }) {
+            scratchEngines[key]?.let { return it }
+            val dir = homeDir.resolve(".scratch").resolve(key)
+            val services =
+                if (ModelPersistence.exists(dir.toString())) open(dir.toString())
+                else IdeServices.createProjectAt(
+                    dir, templateId, mapOf(TemplateArgs.NAME to key) + args, sdk(), languageLevel,
+                    sharedCachesRoot = homeDir, env = env,
+                )
+            scratchEngines[key] = services
+            return services
+        }
     }
 
     /**

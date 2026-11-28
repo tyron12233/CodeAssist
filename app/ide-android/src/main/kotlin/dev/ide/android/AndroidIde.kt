@@ -98,6 +98,15 @@ object AndroidIde {
         // most once; non-destructive.
         runCatching { manager.importLegacyProjects() }
 
+        // Delete per-project cache folders that moved to the shared root in a later build. Off the main thread
+        // (it can delete hundreds of MB the first time), and the real IDE's job alone: the plugin sandbox shares
+        // these files.
+        if (!sandbox) {
+            Thread({ runCatching { manager.pruneStaleProjectCaches() } }, "stale-project-caches")
+                .apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
+                .start()
+        }
+
         val analytics = buildAnalytics(context, manager, home)
 
         // Crash breadcrumb: the 32-bit-ART SIGSEGV is a native fault, uncatchable in-process — so read what the

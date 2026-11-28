@@ -447,15 +447,27 @@ class KotlinSourceAnalyzer(ctx: CompilationContext) : SourceAnalyzer, Disposable
      * its callers are unchanged, and supplies the four things the features cannot know: the parse cache
      * and the two freshness hooks, plus the diagnostics the fixes are offered for.
      */
-    private val features by lazy {
+    private val featuresLazy = lazy {
         KotlinEditorFeatures(
             service = service,
             analysis = incrementalAnalysis,
             parsedFor = { path -> lastByFile[path] },
             refreshOverlay = ::refreshOverlay,
             syncFocal = ::syncFocal,
-        )
+        ).also { f ->
+            sourceLocator?.let { f.javaSourceLocator = it }
+            memberLocator?.let { f.javaMemberLocator = it }
+        }
     }
+    private val features: KotlinEditorFeatures get() = featuresLazy.value
+
+    // The locators the host sets, held here until [features] exists. Creating [features] creates the symbol
+    // service, which reads [extensionCacheDir] once; the host sets these locators BEFORE that dir, so a setter
+    // that reached for [features] built the service with no cache dir, and the jar scan was never persisted.
+    @Volatile
+    private var sourceLocator: ((fqn: String, member: String?) -> NavTarget?)? = null
+    @Volatile
+    private var memberLocator: ((fqn: String, member: String, paramTypes: List<String>?) -> NavTarget?)? = null
 
     fun inheritorMarkers(file: VirtualFile): List<InheritorMarker> = features.inheritorMarkers(file)
 
@@ -465,12 +477,18 @@ class KotlinSourceAnalyzer(ctx: CompilationContext) : SourceAnalyzer, Disposable
      *  [KotlinEditorFeatures.javaSourceLocator]). */
     var javaSourceLocator: (fqn: String, member: String?) -> NavTarget?
         get() = features.javaSourceLocator
-        set(value) { features.javaSourceLocator = value }
+        set(value) {
+            sourceLocator = value
+            if (featuresLazy.isInitialized()) features.javaSourceLocator = value
+        }
 
     /** See [KotlinEditorFeatures.javaMemberLocator]. */
     var javaMemberLocator: (fqn: String, member: String, paramTypes: List<String>?) -> NavTarget?
         get() = features.javaMemberLocator
-        set(value) { features.javaMemberLocator = value }
+        set(value) {
+            memberLocator = value
+            if (featuresLazy.isInitialized()) features.javaMemberLocator = value
+        }
 
     fun navigationTargets(file: VirtualFile, text: CharSequence, offset: Int, kind: NavKind): List<NavTarget> =
         features.navigationTargets(file, text, offset, kind)

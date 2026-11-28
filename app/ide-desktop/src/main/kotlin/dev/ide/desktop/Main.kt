@@ -50,6 +50,10 @@ fun main(args: Array<String>) {
     )
     // Android Run installs and opens the app on a connected device over adb (found, not bundled).
     val manager = ProjectManager.desktop(projectsRoot, apkInstaller = DesktopApkInstaller())
+    // Delete per-project cache folders that moved to the shared root in a later build, off the UI thread.
+    Thread({ runCatching { manager.pruneStaleProjectCaches() } }, "stale-project-caches")
+        .apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
+        .start()
     // The online store (catalog, sign-in, publishing). Registered before the backend, which resolves it once.
     val storeSignIn = registerDesktopStore(manager, projectsRoot.resolveSibling("store-session"))
 

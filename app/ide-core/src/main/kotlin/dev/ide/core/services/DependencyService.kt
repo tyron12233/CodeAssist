@@ -1149,6 +1149,90 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
         }
     }
 
+    /**
+     * Add several [coordinates] (each a full `group:name:version`) to [moduleName] as ONE change: one resolve of
+     * them all, one commit of the declarations, one whole-graph assembly, one save and reindex. [addDependency] in
+     * a loop resolves every coordinate twice (alone, then with the whole graph), starts each one's downloads only
+     * after the previous finished, and reindexes after each. A coordinate already declared counts as success; one
+     * that doesn't resolve, or is an `.aar` this module can't take, is named in the message and the rest are
+     * still added. Success means every coordinate is now declared.
+     */
+    suspend fun addDependencies(moduleName: String, coordinates: List<String>, scope: String): UiAddResult {
+        val module = ctx.modules().firstOrNull { it.name == moduleName }
+            ?: return UiAddResult(false, "No module '$moduleName'.")
+        val declared = module.dependencies.filterIsInstance<LibraryDependency>()
+            .filter { it.variant == null }.map { it.library.name }.toSet()
+        val notes = ArrayList<String>()
+        var failed = false
+        val wanted = LinkedHashMap<String, Coordinate>()
+        for (raw in coordinates) {
+            val c = sanitizeCoordinate(raw)
+            val parsed = parseInputCoordinate(c)
+            when {
+                parsed == null || parsed.group.isBlank() || parsed.version.isBlank() -> {
+                    failed = true; notes += "$c: expected group:name:version"
+                }
+                c in declared -> notes += "$c already present"
+                else -> wanted[c] = parsed
+            }
+        }
+        if (wanted.isEmpty()) return UiAddResult(!failed, notes.joinToString("; "))
+
+        val start = "Resolving ${wanted.keys.joinToString()}…"
+        _depsState.value = DepsResolveState(resolving = true, message = start, log = listOf(start))
+        return try {
+            val progress = depsProgress()
+            val result = try {
+                resolverFor(module).resolve(
+                    wanted.values.toList(), currentRepositories(), conflictPolicy, progress,
+                    platforms = declaredPlatforms(module),
+                )
+            } catch (e: Exception) {
+                return UiAddResult(false, "Resolution failed: ${e.message}")
+            }
+            val toDeclare = ArrayList<String>()
+            for ((c, coord) in wanted) {
+                val ofModule = result.resolved.filter { it.coordinate.group == coord.group && it.coordinate.name == coord.name }
+                val primary = ofModule.firstOrNull { it.coordinate.classifier == coord.classifier } ?: ofModule.firstOrNull()
+                when {
+                    primary == null -> {
+                        failed = true
+                        notes += "failed $c: " + (
+                            result.artifactless.firstOrNull { it.coordinate.group == coord.group && it.coordinate.name == coord.name }?.reason
+                                ?: "couldn't find it in the configured repositories"
+                            )
+                    }
+                    primary.kind == ArtifactKind.AAR && !acceptsAar(module) -> {
+                        failed = true; notes += "failed $c: an Android library (.aar) — ${aarReason(module)}"
+                    }
+                    // Declared as asked, not as resolved: every coordinate here carries its version, and the shared
+                    // resolve may have moved one up to meet another's requirement, which the next assembly redoes.
+                    else -> toDeclare += c
+                }
+            }
+            if (toDeclare.isEmpty()) return UiAddResult(false, notes.joinToString("; "))
+
+            val project = ctx.projectOf(module) ?: return UiAddResult(false, "No project owns '$moduleName'.")
+            project.beginModification().apply {
+                toDeclare.forEach { c -> module(module.id).addDependency(LibraryDependency(LibraryRef(c), parseScope(scope))) }
+                commit()
+            }
+            persistDeclaredDependencies()
+            val updated = ctx.modules().firstOrNull { it.name == moduleName }
+                ?: return UiAddResult(false, "Module '$moduleName' disappeared during resolution.")
+            val asm = assembleModuleClasspath(updated, progress, finalize = true)
+            runCatching { java.nio.file.Files.deleteIfExists(reconcileMarker) }
+            toDeclare.forEach { c -> notes += declareInBuildFiles(moduleName, c, scope, UiAddResult(true, "added $c")).message }
+            if (asm.unresolved.isNotEmpty()) {
+                notes += "${asm.unresolved.size} artifact(s) failed to download and are missing from the classpath — " +
+                    "re-resolve to complete it: " + asm.unresolved.joinToString(", ") { "${it.group}:${it.name}:${it.version}" }
+            }
+            UiAddResult(!failed, notes.joinToString("; "), result.resolved.size)
+        } finally {
+            _depsState.update { it.copy(resolving = false, unresolved = computeUnresolved(), warnings = computeWarnings()) }
+        }
+    }
+
     /** Resolve [coordinate] (with its transitive closure) and attach it to [moduleName]. Does NOT touch
      *  [depsState] — the caller owns the progress reporting (so a batch can show one continuous bar). When
      *  [finalize] is false, the save/analyzer-invalidate/reindex is skipped so a batch can do it once at the
