@@ -102,7 +102,7 @@ internal fun BreadcrumbBar(
         ViewModeToggle(
             mode = active.viewMode,
             canPreview = canPreview,
-            blocksEnabled = blocksHere,
+            blocksEnabled = blocksHere && (state.blocksFit(active.session.doc.chars.length) || active.viewMode == EditorViewMode.Blocks),
             contributed = ViewModeRegistry.forFile(active.path),
         ) {
             if (it != active.viewMode) state.countViewMode(active.path, it)
