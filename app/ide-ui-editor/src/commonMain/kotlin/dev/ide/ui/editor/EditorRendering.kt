@@ -70,7 +70,17 @@ internal class EditorDrawColors(
  *  full strength would bury the code it is marking. */
 private const val DECORATION_FILL_ALPHA = 0.18f
 
-internal class DiagSeg(val startCol: Int, val endCol: Int, val severity: UiSeverity, val unused: Boolean)
+internal class DiagSeg(val startCol: Int, val endCol: Int, val severity: UiSeverity, val unused: Boolean) {
+    // The segment's x extent on an unwrapped line, in layout coordinates, remembered with the layout it was measured
+    // on. `getHorizontalPosition` re-measures the line from its start, so asking again for the same column of the
+    // same layout on every frame is what made a line with many diagnostics cost (segments x line length) per frame.
+    // A segment lives only as long as its diagnostics list, and a layout is a new instance whenever its line (or
+    // its fold) changes, so the identity check is the whole invalidation.
+    var startLayout: TextLayoutResult? = null
+    var startX = 0f
+    var endLayout: TextLayoutResult? = null
+    var endX = 0f
+}
 
 internal fun mapDiagnosticsToLines(diagnostics: List<UiDiagnostic>, doc: EditorDocument): Map<Int, List<DiagSeg>> {
     if (diagnostics.isEmpty()) return emptyMap()
@@ -468,19 +478,27 @@ internal fun DrawScope.drawEditor(
                 val c0 = seg.startCol.coerceIn(0, maxCol)
                 val c1 = seg.endCol.coerceIn(c0, maxCol)
                 if (c1 <= c0) continue
-                val v0 = rawToVisual(line, c0)
-                val v1 = rawToVisual(line, c1)
                 val drips = season == Season.Halloween && seg.severity == UiSeverity.Error
                 val ice = season == Season.Winter && seg.severity == UiSeverity.Error
                 if (!wrap) {
-                    val x0 = textLeft + layout.getHorizontalPosition(v0, usePrimaryDirection = true)
+                    if (seg.startLayout !== layout) {
+                        seg.startX = layout.getHorizontalPosition(rawToVisual(line, c0), usePrimaryDirection = true)
+                        seg.startLayout = layout
+                    }
+                    val x0 = textLeft + seg.startX
                     if (longLine && x0 > clipRight) break
-                    val x1 = textLeft + layout.getHorizontalPosition(v1, usePrimaryDirection = true)
+                    if (seg.endLayout !== layout) {
+                        seg.endX = layout.getHorizontalPosition(rawToVisual(line, c1), usePrimaryDirection = true)
+                        seg.endLayout = layout
+                    }
+                    val x1 = textLeft + seg.endX
                     if (x1 < clipLeft || x0 > clipRight) continue
                     wavyUnderline(color, x0, x1, lineTop(line) + lineH - 2f, clipLeft, clipRight)
                     if (drips) slimeDrips(slimeColor(color), max(x0, clipLeft), min(x1, clipRight), lineTop(line) + lineH - 1f, lineH, line * 31 + c0)
                     if (ice) icicles(iceColor(color), max(x0, clipLeft), min(x1, clipRight), lineTop(line) + lineH - 1f, lineH, line * 31 + c0)
                 } else {
+                    val v0 = rawToVisual(line, c0)
+                    val v1 = rawToVisual(line, c1)
                     val firstSub = layout.getLineForOffset(v0)
                     val lastSub = layout.getLineForOffset(v1)
                     for (s in firstSub..lastSub) {
