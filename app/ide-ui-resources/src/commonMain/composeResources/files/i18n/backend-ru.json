@@ -2119,5 +2119,22 @@
  "Let an AI app work on this project": "Разрешить ИИ-приложению работать с этим проектом",
  "AI providers": "ИИ-провайдеры",
  "Choose which provider the agent uses and manage API keys, backup keys and custom endpoints.": "Выберите провайдера для агента и управляйте ключами API, резервными ключами и собственными эндпоинтами.",
- "Manage": "Управление"
+ "Manage": "Управление",
+ "Skip aapt2 for layout-only edits": "Пропускать aapt2 при правках только разметки",
+ "Render an edited XML layout straight from its text instead of recompiling the project's resources first, so the preview follows typing faster. Anything it can't render that way (a new id, a changed values file, a resource it can't find) is relinked as before.": "Отображать изменённую XML-разметку прямо из её текста, не пересобирая сначала ресурсы проекта, чтобы предпросмотр быстрее следовал за набором. Всё, что так отобразить нельзя (новый id, изменённый файл значений, ненайденный ресурс), перелинковывается как раньше.",
+ "Layout preview": "Предпросмотр разметки",
+ "Paired with Wireless debugging": "Подключено к отладке по Wi-Fi",
+ "Runs install over this phone's Wireless debugging while it is on. When it is off, or the pairing has expired, they use the system installer.": "Запуски устанавливают приложение через отладку по Wi-Fi этого телефона, пока она включена. Если она выключена или подключение истекло, используется системный установщик.",
+ "Pair again": "Подключить снова",
+ "Forget pairing": "Забыть подключение",
+ "Stop installing over Wireless debugging.": "Больше не устанавливать через отладку по Wi-Fi.",
+ "Forget": "Забыть",
+ "Install over Wireless debugging": "Установка через отладку по Wi-Fi",
+ "Pair once with this phone's Wireless debugging and each Run installs your app over it, the way Android Studio does: no install prompt, and it keeps working where Android allows only verified developers' apps. Needs Wi-Fi.": "Один раз подключитесь к отладке по Wi-Fi этого телефона, и каждый запуск будет устанавливать приложение через неё, как в Android Studio: без запроса на установку, и это работает там, где Android разрешает только приложения проверенных разработчиков. Нужен Wi-Fi.",
+ "Pair": "Подключить",
+ "Wireless debugging": "Отладка по Wi-Fi",
+ "In Developer options, open Wireless debugging and tap Pair device with pairing code. Then type the six-digit code into the CodeAssist notification.": "В разделе «Для разработчиков» откройте «Отладка по Wi-Fi» и нажмите «Подключить устройство по коду подключения». Затем введите шестизначный код в уведомлении CodeAssist.",
+ "Allow notifications for CodeAssist first: the pairing code is typed into one.": "Сначала разрешите уведомления CodeAssist: код подключения вводится в одном из них.",
+ "Wireless debugging needs Android 11 or later.": "Для отладки по Wi-Fi нужен Android 11 или новее.",
+ "Pairing forgotten. Runs use the system installer again.": "Подключение забыто. Запуски снова используют системный установщик."
 }
