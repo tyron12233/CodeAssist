@@ -227,6 +227,10 @@ internal class VmViewFactory(
      * error path surfaces it instead of a bare ClassNotFoundException from the default path.
      */
     fun createView(name: String, context: Context, attrs: AttributeSet?): View? {
+        // A WebView must be constructed on the process's UI thread (Chromium checks it and throws "Calling methods
+        // on another thread than the UI thread"), but the preview inflates on its own Looper thread, so any layout
+        // holding one failed the whole render. Draw a stand-in instead; its web content is not previewable anyway.
+        if (name == "WebView" || name == "android.webkit.WebView") return placeholder(name, context, attrs, WEBVIEW_UNSUPPORTED)
         if ('.' !in name) return null
         if (isBootLoadable(name)) return null
         if (!vm.hasInterpretedClass(name)) {
@@ -301,5 +305,6 @@ internal class VmViewFactory(
         const val PEER_STEP_BUDGET = 30_000_000L
 
         const val MISSING_CLASS = "Not compiled yet, or its library is not resolved"
+        const val WEBVIEW_UNSUPPORTED = "A WebView cannot be created off the UI thread, so the preview shows a stand-in"
     }
 }
