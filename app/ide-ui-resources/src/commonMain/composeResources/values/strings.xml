@@ -1598,6 +1598,8 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="perm_verb_reflection">use reflection on</string>
     <string name="perm_title_exec">Allow running a process?</string>
     <string name="perm_verb_exec">run the process</string>
+    <string name="perm_title_dynamic_code">Allow loading code at runtime?</string>
+    <string name="perm_verb_dynamic_code">load code with</string>
     <string name="perm_title_default">Allow this action?</string>
     <string name="perm_verb_default">perform</string>
     <string name="perm_allow_once">Allow once</string>

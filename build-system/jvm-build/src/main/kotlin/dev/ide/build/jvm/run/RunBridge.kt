@@ -188,6 +188,10 @@ internal class RunBridge(
                 Guards.enforce(if (write) GuardCategory.FILE_WRITE else GuardCategory.FILE_READ, detail)
             }
             "java/net/Socket" -> Guards.enforce(GuardCategory.NETWORK, detail)
+            // A dex loader runs what it loads on ART directly, past the interpreter and so past every check here.
+            "dalvik/system/DexClassLoader", "dalvik/system/InMemoryDexClassLoader",
+            "dalvik/system/PathClassLoader", "dalvik/system/BaseDexClassLoader" ->
+                Guards.enforce(GuardCategory.DYNAMIC_CODE, owner.substringAfterLast('/'))
         }
     }
 
