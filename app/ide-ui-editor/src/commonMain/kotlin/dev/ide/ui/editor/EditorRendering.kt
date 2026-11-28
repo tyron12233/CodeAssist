@@ -117,6 +117,89 @@ internal interface VLayout {
     fun correctRange(first: Int, last: Int)
 }
 
+/** The per-frame geometry the layers of [drawEditor] share: which lines are on screen, where a line or an offset sits, and the range fill. */
+private class FrameGeo(
+    val session: EditorSession,
+    val metrics: EditorMetrics,
+    val colors: EditorDrawColors,
+    val wrap: Boolean,
+    val vlayout: VLayout,
+    val foldModel: FoldModel,
+    val layoutFor: (Int) -> TextLayoutResult,
+    val rawToVisual: (Int, Int) -> Int,
+    val gutterWidth: Float,
+    val gutterEdge: Float,
+    val vOff: Float,
+    val textLeft: Float,
+    val firstVisible: Int,
+    val lastVisible: Int,
+    val visibleLines: List<Int>,
+) {
+    val doc = session.doc
+    val sel = session.selection
+    val lineH = metrics.lineHeight
+    val caretLine = doc.lineForOffset(sel.end)
+    val caretSubRow = if (wrap) {
+        val l = layoutFor(caretLine)
+        l.getLineForOffset(l.clampColumn(rawToVisual(caretLine, sel.end - doc.lineStart(caretLine))))
+    } else 0
+
+    fun lineTop(line: Int) = metrics.padTop + vlayout.topRow(line) * lineH - vOff
+    fun xOf(line: Int, offset: Int): Float {
+        val l = layoutFor(line)
+        // Clamp into the laid-out text. Callers (the bracket-pair box, touch handles) pass offsets remembered
+        // against the document, which can momentarily lag a fresh edit and land a column past the line's end;
+        // getHorizontalPosition throws on an out-of-range offset, so a one-frame-stale highlight must not crash.
+        val col = rawToVisual(line, offset - doc.lineStart(line)).coerceIn(0, l.layoutInput.text.length)
+        return textLeft + l.getHorizontalPosition(col, usePrimaryDirection = true)
+    }
+    // Viewport-Y of the TOP of the wrapped sub-row holding [offset] on [line] (== lineTop when not wrapping).
+    fun yTopOf(line: Int, offset: Int): Float {
+        if (!wrap) return lineTop(line)
+        val l = layoutFor(line)
+        return lineTop(line) + l.getLineTop(l.getLineForOffset(l.clampColumn(rawToVisual(line, offset - doc.lineStart(line)))))
+    }
+    // Fill the visual columns [vStart, vEnd] on [line] with [color], one rect per wrapped sub-row. vEnd == -1
+    // means "to the end of the line" (interior lines of a multi-line selection/match); [trailingMarker] adds a
+    // sliver past the last row's end to mark a selected line break. Reduces to one rect when not wrapping.
+    fun DrawScope.fillRange(line: Int, vStart: Int, vEnd: Int, color: Color, trailingMarker: Boolean) {
+        val l = layoutFor(line)
+        val top = lineTop(line)
+        val marker = if (trailingMarker) metrics.charWidth * 0.6f else 0f
+        // Callers pass columns derived from offsets remembered against the document (selection, find/occurrence
+        // matches, template fields). A one-frame-stale offset can land a column past the freshly laid-out line's
+        // end, and getHorizontalPosition/getLineForOffset throw on an out-of-range column (seen in the wild as an
+        // IllegalArgumentException from this draw path). Clamp into the layout like xOf does; vEnd == -1 is the
+        // "to end of line" sentinel and must survive the clamp.
+        val maxCol = l.layoutInput.text.length
+        val startCol = vStart.coerceIn(0, maxCol)
+        val endCol = if (vEnd < 0) -1 else vEnd.coerceIn(0, maxCol)
+        // The clamp covers the common stale-offset case, but a one-frame layout/offset mismatch can still make
+        // Compose's getHorizontalPosition/getLineForOffset throw an internal IllegalArgumentException on some
+        // budget-device layouts. This is pure decoration (selection / occurrence / template-field highlight) that
+        // re-renders next frame, so degrade to skipping this line rather than crashing the whole editor.
+        runCatching {
+            if (!wrap) {
+                val x0 = textLeft + l.getHorizontalPosition(startCol, usePrimaryDirection = true)
+                val x1 = if (endCol >= 0) textLeft + l.getHorizontalPosition(endCol, usePrimaryDirection = true)
+                else textLeft + l.size.width + marker
+                if (x1 > x0) drawRect(color, Offset(x0, top), Size(x1 - x0, lineH))
+            } else {
+                val firstSub = l.getLineForOffset(startCol)
+                val lastSub = if (endCol >= 0) l.getLineForOffset(endCol) else (l.lineCount - 1).coerceAtLeast(0)
+                for (s in firstSub..lastSub) {
+                    val x0 = textLeft + (if (s == firstSub) l.getHorizontalPosition(startCol, usePrimaryDirection = true) else l.getLineLeft(s))
+                    val x1 = textLeft + when {
+                        s == lastSub && endCol >= 0 -> l.getHorizontalPosition(endCol, usePrimaryDirection = true)
+                        else -> l.getLineRight(s) + if (s == lastSub) marker else 0f
+                    }
+                    if (x1 > x0) drawRect(color, Offset(x0, top + s * lineH), Size(x1 - x0, lineH))
+                }
+            }
+        }
+    }
+}
+
 internal fun DrawScope.drawEditor(
     session: EditorSession,
     metrics: EditorMetrics,
@@ -202,66 +285,10 @@ internal fun DrawScope.drawEditor(
         }
     }
     val textLeft = gutterWidth + metrics.padLeft - hOff
-    fun lineTop(line: Int) = metrics.padTop + vlayout.topRow(line) * lineH - vOff
-    fun xOf(line: Int, offset: Int): Float {
-        val l = layoutFor(line)
-        // Clamp into the laid-out text. Callers (the bracket-pair box, touch handles) pass offsets remembered
-        // against the document, which can momentarily lag a fresh edit and land a column past the line's end;
-        // getHorizontalPosition throws on an out-of-range offset, so a one-frame-stale highlight must not crash.
-        val col = rawToVisual(line, offset - doc.lineStart(line)).coerceIn(0, l.layoutInput.text.length)
-        return textLeft + l.getHorizontalPosition(col, usePrimaryDirection = true)
-    }
-    // Viewport-Y of the TOP of the wrapped sub-row holding [offset] on [line] (== lineTop when not wrapping).
-    fun yTopOf(line: Int, offset: Int): Float {
-        if (!wrap) return lineTop(line)
-        val l = layoutFor(line)
-        return lineTop(line) + l.getLineTop(l.getLineForOffset(l.clampColumn(rawToVisual(line, offset - doc.lineStart(line)))))
-    }
-    // Fill the visual columns [vStart, vEnd] on [line] with [color], one rect per wrapped sub-row. vEnd == -1
-    // means "to the end of the line" (interior lines of a multi-line selection/match); [trailingMarker] adds a
-    // sliver past the last row's end to mark a selected line break. Reduces to one rect when not wrapping.
-    fun fillRange(line: Int, vStart: Int, vEnd: Int, color: Color, trailingMarker: Boolean) {
-        val l = layoutFor(line)
-        val top = lineTop(line)
-        val marker = if (trailingMarker) metrics.charWidth * 0.6f else 0f
-        // Callers pass columns derived from offsets remembered against the document (selection, find/occurrence
-        // matches, template fields). A one-frame-stale offset can land a column past the freshly laid-out line's
-        // end, and getHorizontalPosition/getLineForOffset throw on an out-of-range column (seen in the wild as an
-        // IllegalArgumentException from this draw path). Clamp into the layout like xOf does; vEnd == -1 is the
-        // "to end of line" sentinel and must survive the clamp.
-        val maxCol = l.layoutInput.text.length
-        val startCol = vStart.coerceIn(0, maxCol)
-        val endCol = if (vEnd < 0) -1 else vEnd.coerceIn(0, maxCol)
-        // The clamp covers the common stale-offset case, but a one-frame layout/offset mismatch can still make
-        // Compose's getHorizontalPosition/getLineForOffset throw an internal IllegalArgumentException on some
-        // budget-device layouts. This is pure decoration (selection / occurrence / template-field highlight) that
-        // re-renders next frame, so degrade to skipping this line rather than crashing the whole editor.
-        runCatching {
-            if (!wrap) {
-                val x0 = textLeft + l.getHorizontalPosition(startCol, usePrimaryDirection = true)
-                val x1 = if (endCol >= 0) textLeft + l.getHorizontalPosition(endCol, usePrimaryDirection = true)
-                else textLeft + l.size.width + marker
-                if (x1 > x0) drawRect(color, Offset(x0, top), Size(x1 - x0, lineH))
-            } else {
-                val firstSub = l.getLineForOffset(startCol)
-                val lastSub = if (endCol >= 0) l.getLineForOffset(endCol) else (l.lineCount - 1).coerceAtLeast(0)
-                for (s in firstSub..lastSub) {
-                    val x0 = textLeft + (if (s == firstSub) l.getHorizontalPosition(startCol, usePrimaryDirection = true) else l.getLineLeft(s))
-                    val x1 = textLeft + when {
-                        s == lastSub && endCol >= 0 -> l.getHorizontalPosition(endCol, usePrimaryDirection = true)
-                        else -> l.getLineRight(s) + if (s == lastSub) marker else 0f
-                    }
-                    if (x1 > x0) drawRect(color, Offset(x0, top + s * lineH), Size(x1 - x0, lineH))
-                }
-            }
-        }
-    }
-
-    val caretLine = doc.lineForOffset(sel.end)
-    val caretSubRow = if (wrap) {
-        val l = layoutFor(caretLine)
-        l.getLineForOffset(l.clampColumn(rawToVisual(caretLine, sel.end - doc.lineStart(caretLine))))
-    } else 0
+    val f = FrameGeo(session, metrics, colors, wrap, vlayout, foldModel, layoutFor, rawToVisual, gutterWidth, gutterEdge, vOff, textLeft, firstVisible, lastVisible, visibleLines)
+    val caretLine = f.caretLine
+    val caretSubRow = f.caretSubRow
+    fun lineTop(line: Int) = f.lineTop(line)
 
     // current-line band across the full width (incl. gutter; gutter bg repaints its slice below) — on the
     // caret's wrapped sub-row when wrapping.
@@ -270,6 +297,42 @@ internal fun DrawScope.drawEditor(
     }
 
     clipRect(left = gutterEdge, top = 0f, right = size.width, bottom = size.height) {
+        drawBackdrop(f, conflicts, decoByLine)
+
+        // Plugin painters. The context closes over this frame's layout closures, so it is built only when a
+        // painter is actually registered: on every other frame this is one null check.
+        val paintCtx = if (painters.isEmpty) null else CanvasPaintContext(
+            path = filePath,
+            visible = firstVisible..lastVisible,
+            doc = doc,
+            metrics = metrics,
+            gutterWidthPx = gutterWidth,
+            textLeftPx = textLeft,
+            foldModel = foldModel,
+            lineTopOf = f::lineTop,
+            xAt = { off -> f.xOf(doc.lineForOffset(off), off) },
+        )
+        if (paintCtx != null) runPainters(painters.belowText, paintCtx)
+
+        drawHighlights(f, templateFields, occurrences, occurrenceWrites, findMatches, currentMatch, animatedSelection)
+        drawIndentGuides(f, indentColsFor)
+        drawTextLines(f, compositeLayoutFor)
+        drawSquiggles(f, diagByLine, season)
+        drawMarkDecorations(f, decoByLine)
+        drawBracketBoxes(f, bracketPair)
+
+        // Plugin painters, over the text and over every decoration the editor drew. The caret is drawn over
+        // them by [drawCaret]: it is where the user is, and no plugin gets to hide it.
+        if (paintCtx != null) runPainters(painters.aboveText, paintCtx)
+    }
+
+    drawGutter(f, diagByLine, foldableStartLines, hoveredLine, numberLayout, foldStripWidth, season)
+    drawHandles(f, handlesVisible, handleColor)
+    return drawStickyHeaders(f, stickyHeadersFor, numberLayout, foldStripWidth)
+}
+
+private fun DrawScope.drawBackdrop(f: FrameGeo, conflicts: List<MergeConflict>, decoByLine: Map<Int, List<DecoSeg>>) {
+    with(f) {
         // Merge-conflict bands, lowest of all: each side of a block tinted by its own color across the text area,
         // the marker lines stronger so the block's edges read at a glance, a diff3 base section left plain.
         for (c in conflicts) {
@@ -309,22 +372,11 @@ internal fun DrawScope.drawEditor(
                 }
             }
         }
+    }
+}
 
-        // Plugin painters. The context closes over this frame's layout closures, so it is built only when a
-        // painter is actually registered: on every other frame this is one null check.
-        val paintCtx = if (painters.isEmpty) null else CanvasPaintContext(
-            path = filePath,
-            visible = firstVisible..lastVisible,
-            doc = doc,
-            metrics = metrics,
-            gutterWidthPx = gutterWidth,
-            textLeftPx = textLeft,
-            foldModel = foldModel,
-            lineTopOf = ::lineTop,
-            xAt = { off -> xOf(doc.lineForOffset(off), off) },
-        )
-        if (paintCtx != null) runPainters(painters.belowText, paintCtx)
-
+private fun DrawScope.drawHighlights(f: FrameGeo, templateFields: List<IntRange>, occurrences: List<Match>, occurrenceWrites: List<Match>, findMatches: List<Match>, currentMatch: Int, animatedSelection: Pair<Int, Int>?) {
+    with(f) {
         // live template fields (lowest layer): each snippet tab stop tinted so the user sees the fields to
         // fill; the active field also carries the selection, painted on top. Single-line ranges only (a
         // template placeholder never spans a line break).
@@ -391,7 +443,11 @@ internal fun DrawScope.drawEditor(
                 fillRange(line, vStart, vEnd, colors.selection, trailingMarker = true) // marker = selected line break
             }
         }
+    }
+}
 
+private fun DrawScope.drawIndentGuides(f: FrameGeo, indentColsFor: (Int) -> Int) {
+    with(f) {
         // indent guides ("bracket lines") — a faint vertical at each 4-column indent level, bridged across
         // blank lines so a guide spans a block's empty rows. Drawn under the text.
         run {
@@ -418,7 +474,11 @@ internal fun DrawScope.drawEditor(
                 }
             }
         }
+    }
+}
 
+private fun DrawScope.drawTextLines(f: FrameGeo, compositeLayoutFor: (Int) -> TextLayoutResult) {
+    with(f) {
         // text — cached per-line layouts; only a cache miss (edited or newly-visible line) shapes text. A line
         // hidden inside a collapsed fold is skipped; the line that STARTS a collapsed fold draws its composite
         // (`prefix + placeholder + suffix`) instead of its raw text.
@@ -455,7 +515,11 @@ internal fun DrawScope.drawEditor(
                 }
             }
         }
+    }
+}
 
+private fun DrawScope.drawSquiggles(f: FrameGeo, diagByLine: Map<Int, List<DiagSeg>>, season: Season?) {
+    with(f) {
         // diagnostic squiggles. Every getHorizontalPosition re-measures the line from its start, so on a long line
         // full of errors this loop cost (segments x line length) per frame: a Play ANR on 3.37-3.38 (drawEditor).
         // Long unwrapped lines visit their segments left to right and stop at the first one starting past the
@@ -511,7 +575,11 @@ internal fun DrawScope.drawEditor(
                 }
             }
         }
+    }
+}
 
+private fun DrawScope.drawMarkDecorations(f: FrameGeo, decoByLine: Map<Int, List<DecoSeg>>) {
+    with(f) {
         // Plugin decorations that mark rather than fill, drawn AFTER the diagnostic squiggles so a plugin's
         // line over the same text reads as the more specific claim. Same per-sub-row geometry as the squiggles.
         if (decoByLine.isNotEmpty()) {
@@ -560,7 +628,11 @@ internal fun DrawScope.drawEditor(
                 }
             }
         }
+    }
+}
 
+private fun DrawScope.drawBracketBoxes(f: FrameGeo, bracketPair: Pair<Int, Int>?) {
+    with(f) {
         // matching-bracket boxes
         bracketPair?.let { (open, close) ->
             for (off in intArrayOf(open, close)) {
@@ -577,107 +649,117 @@ internal fun DrawScope.drawEditor(
                 )
             }
         }
-
-        // Plugin painters, over the text and over every decoration the editor drew. The caret is drawn over
-        // them by [drawCaret]: it is where the user is, and no plugin gets to hide it.
-        if (paintCtx != null) runPainters(painters.aboveText, paintCtx)
     }
+}
 
-    // gutter: opaque background over anything scrolled beneath it, then the band slice + numbers
-    // A scrolling gutter is the same picture slid left by the horizontal scroll, until it is off screen.
-    val dotR = 2.5.dp.toPx()
-    // The fold strip occupies the inner [gutterWidth - foldStripWidth, gutterWidth) band; numbers right-align
-    // just left of it so a chevron never overlaps a number.
-    val numberRight = gutterWidth - foldStripWidth - 4.dp.toPx()
-    val chevronCx = gutterWidth - foldStripWidth / 2f
-    if (gutterEdge > 0f) translate(left = gutterEdge - gutterWidth) {
-        drawRect(colors.background, Offset(0f, 0f), Size(gutterWidth, size.height))
-        if (sel.collapsed && caretLine in firstVisible..lastVisible) {
-            drawRect(colors.currentLine, Offset(0f, lineTop(caretLine) + caretSubRow * lineH), Size(gutterWidth, lineH))
-        }
-        for (line in visibleLines) {
-            val segs = diagByLine[line]
-            val hasError = segs?.any { it.severity == UiSeverity.Error } == true
-            val hasWarning = !hasError && segs?.any { it.severity == UiSeverity.Warning } == true
-            val numColor = when {
-                hasError -> colors.error
-                hasWarning -> colors.warning
-                line == caretLine -> colors.gutterCurrent
-                else -> colors.gutterText
+private fun DrawScope.drawGutter(f: FrameGeo, diagByLine: Map<Int, List<DiagSeg>>, foldableStartLines: Set<Int>, hoveredLine: Int, numberLayout: (Int) -> TextLayoutResult, foldStripWidth: Float, season: Season?) {
+    with(f) {
+        // gutter: opaque background over anything scrolled beneath it, then the band slice + numbers
+        // A scrolling gutter is the same picture slid left by the horizontal scroll, until it is off screen.
+        val dotR = 2.5.dp.toPx()
+        // The fold strip occupies the inner [gutterWidth - foldStripWidth, gutterWidth) band; numbers right-align
+        // just left of it so a chevron never overlaps a number.
+        val numberRight = gutterWidth - foldStripWidth - 4.dp.toPx()
+        val chevronCx = gutterWidth - foldStripWidth / 2f
+        if (gutterEdge > 0f) translate(left = gutterEdge - gutterWidth) {
+            drawRect(colors.background, Offset(0f, 0f), Size(gutterWidth, size.height))
+            if (sel.collapsed && caretLine in firstVisible..lastVisible) {
+                drawRect(colors.currentLine, Offset(0f, lineTop(caretLine) + caretSubRow * lineH), Size(gutterWidth, lineH))
             }
-            if (hasError || hasWarning) {
-                drawCircle(
-                    color = if (hasError) colors.error else colors.warning,
-                    radius = dotR,
-                    center = Offset(5.dp.toPx() + dotR, lineTop(line) + lineH / 2f),
+            for (line in visibleLines) {
+                val segs = diagByLine[line]
+                val hasError = segs?.any { it.severity == UiSeverity.Error } == true
+                val hasWarning = !hasError && segs?.any { it.severity == UiSeverity.Warning } == true
+                val numColor = when {
+                    hasError -> colors.error
+                    hasWarning -> colors.warning
+                    line == caretLine -> colors.gutterCurrent
+                    else -> colors.gutterText
+                }
+                if (hasError || hasWarning) {
+                    drawCircle(
+                        color = if (hasError) colors.error else colors.warning,
+                        radius = dotR,
+                        center = Offset(5.dp.toPx() + dotR, lineTop(line) + lineH / 2f),
+                    )
+                }
+                // Fold chevron: a collapsed fold always shows ▸ (so it can be re-expanded); an open foldable line
+                // shows ▾ on the caret line and on mouse hover (IntelliJ-style — hover is a no-op on touch).
+                val collapsed = foldModel.foldStartingAt(line) != null
+                val expandable = !collapsed && line in foldableStartLines
+                if (collapsed || (expandable && (line == caretLine || line == hoveredLine))) {
+                    drawFoldChevron(chevronCx, lineTop(line) + lineH / 2f, expanded = !collapsed, color = colors.gutterCurrent)
+                }
+                val num = numberLayout(line + 1)
+                drawText(
+                    num,
+                    color = numColor,
+                    topLeft = Offset(
+                        numberRight - num.size.width,
+                        lineTop(line) + (lineH - num.size.height) / 2f,
+                    ),
                 )
             }
-            // Fold chevron: a collapsed fold always shows ▸ (so it can be re-expanded); an open foldable line
-            // shows ▾ on the caret line and on mouse hover (IntelliJ-style — hover is a no-op on touch).
-            val collapsed = foldModel.foldStartingAt(line) != null
-            val expandable = !collapsed && line in foldableStartLines
-            if (collapsed || (expandable && (line == caretLine || line == hoveredLine))) {
-                drawFoldChevron(chevronCx, lineTop(line) + lineH / 2f, expanded = !collapsed, color = colors.gutterCurrent)
+            // A hairline at the gutter's right edge separates it from the code area; in winter, a string of fairy lights.
+            if (season == Season.Winter) {
+                gutterLights(gutterWidth, visibleLines.filter { it % LIGHT_EVERY_LINES == 0 }.map { it to lineTop(it) + lineH / 2f }, lineH, colors.gutterBorder)
+            } else {
+                drawLine(colors.gutterBorder, Offset(gutterWidth, 0f), Offset(gutterWidth, size.height), strokeWidth = 1f)
             }
-            val num = numberLayout(line + 1)
-            drawText(
-                num,
-                color = numColor,
-                topLeft = Offset(
-                    numberRight - num.size.width,
-                    lineTop(line) + (lineH - num.size.height) / 2f,
-                ),
-            )
-        }
-        // A hairline at the gutter's right edge separates it from the code area; in winter, a string of fairy lights.
-        if (season == Season.Winter) {
-            gutterLights(gutterWidth, visibleLines.filter { it % LIGHT_EVERY_LINES == 0 }.map { it to lineTop(it) + lineH / 2f }, lineH, colors.gutterBorder)
-        } else {
-            drawLine(colors.gutterBorder, Offset(gutterWidth, 0f), Offset(gutterWidth, size.height), strokeWidth = 1f)
         }
     }
-
-    // touch selection handles (under the selection edges / the caret)
-    if (handlesVisible) {
-        val r = 6.dp.toPx()
-        val points = if (sel.collapsed) listOf(sel.start) else listOf(sel.min, sel.max)
-        for (off in points) {
-            val line = doc.lineForOffset(off)
-            if (line !in firstVisible..lastVisible) continue
-            val x = xOf(line, off)
-            if (x < gutterEdge) continue
-            drawCircle(handleColor, r, Offset(x, yTopOf(line, off) + lineH + r * 0.8f))
-        }
-    }
-
-    // sticky scroll headers — the declarations enclosing the top visible line, pinned at the top. Drawn LAST
-    // (over the scrolling code) and reads the live scroll offset in the draw phase, so it tracks a fling with
-    // no recomposition. Pinned horizontally (ignores hOff) so a header stays anchored when scrolled sideways.
-    var codeTop = 0f
-    if (firstVisible > 0) {
-        val sticky = stickyHeadersFor(firstVisible)
-        if (sticky.isNotEmpty()) {
-            val pinnedLeft = gutterEdge + metrics.padLeft
-            for ((i, item) in sticky.withIndex()) {
-                val line = doc.lineForOffset(item.nameOffset.coerceIn(0, doc.length))
-                val y = i * lineH
-                drawRect(colors.background, Offset(0f, y), Size(size.width, lineH)) // mask scrolling code beneath
-                val num = numberLayout(line + 1)
-                if (gutterEdge > 0f) {
-                    val numLeft = numberRight - num.size.width - (gutterWidth - gutterEdge)
-                    drawText(num, color = colors.gutterText, topLeft = Offset(numLeft, y + (lineH - num.size.height) / 2f))
-                }
-                clipRect(left = gutterEdge, top = y, right = size.width, bottom = y + lineH) {
-                    drawText(layoutFor(line), topLeft = Offset(pinnedLeft, y))
-                }
-            }
-            val bottom = sticky.size * lineH
-            drawLine(colors.gutterBorder, Offset(0f, bottom), Offset(size.width, bottom), strokeWidth = 1f)
-            codeTop = bottom
-        }
-    }
-    return codeTop
 }
+
+private fun DrawScope.drawHandles(f: FrameGeo, handlesVisible: Boolean, handleColor: Color) {
+    with(f) {
+        // touch selection handles (under the selection edges / the caret)
+        if (handlesVisible) {
+            val r = 6.dp.toPx()
+            val points = if (sel.collapsed) listOf(sel.start) else listOf(sel.min, sel.max)
+            for (off in points) {
+                val line = doc.lineForOffset(off)
+                if (line !in firstVisible..lastVisible) continue
+                val x = xOf(line, off)
+                if (x < gutterEdge) continue
+                drawCircle(handleColor, r, Offset(x, yTopOf(line, off) + lineH + r * 0.8f))
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawStickyHeaders(f: FrameGeo, stickyHeadersFor: (Int) -> List<UiFileSymbol>, numberLayout: (Int) -> TextLayoutResult, foldStripWidth: Float): Float {
+    return with(f) {
+        val numberRight = gutterWidth - foldStripWidth - 4.dp.toPx()
+        // sticky scroll headers — the declarations enclosing the top visible line, pinned at the top. Drawn LAST
+        // (over the scrolling code) and reads the live scroll offset in the draw phase, so it tracks a fling with
+        // no recomposition. Pinned horizontally (ignores hOff) so a header stays anchored when scrolled sideways.
+        var codeTop = 0f
+        if (firstVisible > 0) {
+            val sticky = stickyHeadersFor(firstVisible)
+            if (sticky.isNotEmpty()) {
+                val pinnedLeft = gutterEdge + metrics.padLeft
+                for ((i, item) in sticky.withIndex()) {
+                    val line = doc.lineForOffset(item.nameOffset.coerceIn(0, doc.length))
+                    val y = i * lineH
+                    drawRect(colors.background, Offset(0f, y), Size(size.width, lineH)) // mask scrolling code beneath
+                    val num = numberLayout(line + 1)
+                    if (gutterEdge > 0f) {
+                        val numLeft = numberRight - num.size.width - (gutterWidth - gutterEdge)
+                        drawText(num, color = colors.gutterText, topLeft = Offset(numLeft, y + (lineH - num.size.height) / 2f))
+                    }
+                    clipRect(left = gutterEdge, top = y, right = size.width, bottom = y + lineH) {
+                        drawText(layoutFor(line), topLeft = Offset(pinnedLeft, y))
+                    }
+                }
+                val bottom = sticky.size * lineH
+                drawLine(colors.gutterBorder, Offset(0f, bottom), Offset(size.width, bottom), strokeWidth = 1f)
+                codeTop = bottom
+            }
+        }
+        codeTop
+    }
+}
+
 
 /**
  * The caret, at its animated content position minus the scroll, so it glides to a new spot. It is drawn in a
