@@ -579,7 +579,7 @@ internal fun EditorCenter(
                         when (active.viewMode) {
                             // Guard: only render blocks while the `blocks` plugin is enabled; otherwise fall through to
                             // the code surface (the toggle omits Blocks when disabled, so this is defence-in-depth).
-                            EditorViewMode.Blocks -> if (state.blocksEnabled) BlockEditor(
+                            EditorViewMode.Blocks -> if (state.blocksEnabled && state.blocksFit(active.session.doc.chars.length)) BlockEditor(
                                 path = active.path,
                                 session = active.session,
                                 backend = state.backend,

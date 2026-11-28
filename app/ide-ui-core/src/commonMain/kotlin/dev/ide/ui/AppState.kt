@@ -134,6 +134,9 @@ internal fun editorViewModeOf(id: String?): EditorViewMode? =
  *  A path with this prefix has no disk file — it never participates in save / disk-sync / persistence. */
 internal const val LIBRARY_SCHEME = "library://"
 
+/** Largest file (in chars) the block editor will open; bigger ones stay in the code editor. */
+const val BLOCKS_MAX_CHARS = 60_000
+
 class OpenFile(
     val path: String,
     val name: String,
@@ -1038,6 +1041,13 @@ class IdeUiState(
      */
     val blocksEnabled: Boolean = backend.blocks.blocksEnabled()
 
+    /**
+     * Whether a file of [length] chars is small enough for the block editor. Projecting and laying out a huge
+     * file's AST can run the process out of memory, and since the Blocks mode is persisted with the tab the
+     * crash repeats on every launch — so a larger file stays in the code editor.
+     */
+    fun blocksFit(length: Int): Boolean = length <= BLOCKS_MAX_CHARS
+
     /** Whether the Logs viewer (editor & analysis logs) is showing: a bottom tool window in the wide layout,
      *  sharing the bottom pane with the build console, and a sheet on the phone. */
     var logsOpen: Boolean
@@ -1432,12 +1442,11 @@ class IdeUiState(
                 // Reapply the saved per-tab view state to the tab we just opened. setCaret + the scroll anchor
                 // coerce into the (possibly changed) buffer, so a shrunken file can't strand the caret/scroll.
                 openFiles.firstOrNull { it.path == tab.path }?.let { f ->
-                    // Drop a persisted Blocks mode if the block editor is disabled (plugin off) or has no
-                    // blocks for this file's language: restore as text.
+                    // Never restore into Blocks: projecting and laying out a big AST can run the process out of
+                    // memory, and since the mode is persisted with the tab that crash would repeat on every
+                    // launch. The tab reopens as text and the user switches to Blocks again if they want it.
                     editorViewModeOf(tab.viewMode)
-                        ?.takeUnless {
-                            it == EditorViewMode.Blocks && !(blocksEnabled && backend.blocks.blocksSupport(tab.path))
-                        }
+                        ?.takeUnless { it == EditorViewMode.Blocks }
                         ?.let { f.viewMode = it }
                     f.session.setCaret(tab.caret)
                     f.session.viewportTopLine = tab.scrollLine.coerceAtLeast(0)
