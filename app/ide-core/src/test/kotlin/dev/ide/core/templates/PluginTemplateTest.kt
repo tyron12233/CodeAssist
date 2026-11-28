@@ -5,7 +5,6 @@ import dev.ide.core.plugins.PluginManifestToml
 import dev.ide.model.LanguageLevel
 import dev.ide.model.template.TemplateArgs
 import dev.ide.plugin.PLUGIN_API_VERSION
-import dev.ide.plugin.PLUGIN_SPI_VERSION
 import dev.ide.testkit.withTempDir
 import java.nio.file.Files
 import kotlin.io.path.readText
@@ -145,10 +144,10 @@ class PluginTemplateTest {
 
     @Test
     fun `a panel plugin compiles against the UI SPI and the IDE's own Compose`() {
-        val deps = CodeAssistPluginTemplate.dependencies(TemplateArgs(args("contributes" to "panel")))
+        val deps = CodeAssistPluginTemplate { "3.50.0" }.dependencies(TemplateArgs(args("contributes" to "panel")))
         val coordinates = deps.map { it.coordinate }
         assertTrue(
-            "io.github.tyron12233:plugin-ui-api:$PLUGIN_SPI_VERSION" in coordinates,
+            "com.github.tyron12233.CodeAssist:plugin-ui-api:3.50.0" in coordinates,
             "the UI SPI is missing: $coordinates",
         )
         // Compose has to be declared explicitly and pinned: it is not in the published POM (that would put a
@@ -167,18 +166,28 @@ class PluginTemplateTest {
     }
 
     @Test
-    fun `the SPI is declared compileOnly at the published coordinates`() {
-        val deps = CodeAssistPluginTemplate.dependencies(TemplateArgs(args()))
+    fun `the SPI is declared compileOnly at the JitPack coordinates of the running IDE's tag`() {
+        val deps = CodeAssistPluginTemplate { "3.50.0" }.dependencies(TemplateArgs(args()))
         assertEquals(
             listOf(
-                "io.github.tyron12233:plugin-api:$PLUGIN_SPI_VERSION",
-                "io.github.tyron12233:platform-core:$PLUGIN_SPI_VERSION",
+                "com.github.tyron12233.CodeAssist:plugin-api:3.50.0",
+                "com.github.tyron12233.CodeAssist:platform-core:3.50.0",
             ),
             deps.map { it.coordinate },
         )
         // compileOnly, because the IDE provides these at runtime through the parent classloader.
         assertTrue(deps.all { it.scope == "compileOnly" }, "the SPI must not be bundled into the plugin APK")
         assertTrue(deps.all { it.module == "plugin" }, "declared against the generated module")
+    }
+
+    @Test
+    fun `the new project resolves from JitPack, and a build without a version asks for the branch head`() {
+        val template = CodeAssistPluginTemplate { null }
+        assertEquals(listOf("https://jitpack.io"), template.repositories(TemplateArgs(args())).map { it.url })
+        assertTrue(
+            template.dependencies(TemplateArgs(args())).all { it.coordinate.endsWith(":main-SNAPSHOT") },
+            "an unversioned host must not invent a tag",
+        )
     }
 
     private companion object {

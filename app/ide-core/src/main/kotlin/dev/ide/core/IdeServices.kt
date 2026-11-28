@@ -6710,6 +6710,9 @@ class IdeServices private constructor(
             // while deps stream in (progress on `depsState`). Decoupling the two means a slow/offline resolve
             // can't drop a declaration: it stays in `module.toml` and the next open retries it.
             val pending = template.dependencies(templateArgs)
+            // Before the declarations are queued: the first resolve must already see a repository that
+            // only the template's own coordinates are served from.
+            template.repositories(templateArgs).forEach { services.dependencies.addRepository(it.name, it.url) }
             services.dependencies.setPendingDependencies(pending)
             return services
         }

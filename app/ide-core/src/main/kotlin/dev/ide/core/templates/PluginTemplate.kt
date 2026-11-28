@@ -10,6 +10,7 @@ import dev.ide.model.template.TemplateCategory
 import dev.ide.model.template.TemplateDependency
 import dev.ide.model.template.TemplateId
 import dev.ide.model.template.TemplateParameter
+import dev.ide.model.template.TemplateRepository
 import dev.ide.model.template.TextValidation
 import dev.ide.plugin.PLUGIN_API_VERSION
 import dev.ide.plugin.PLUGIN_SPI_VERSION
@@ -23,7 +24,7 @@ import dev.ide.plugin.PLUGIN_SPI_VERSION
  * The plugin SPI comes in as `compileOnly` Maven coordinates rather than being bundled, because the IDE's
  * classloader is the parent of the plugin's: the SPI, the Kotlin stdlib and the Compose runtime all resolve
  * to the IDE's own copies at runtime, and a second copy inside the plugin APK is dead weight at best.
- * [PLUGIN_SPI_VERSION] is the published version, so the coordinate written here is the one the IDE this
+ * The SPI comes from JitPack at the running IDE's own tag (see [spiRef]), which is the one the IDE this
  * template ships in was built against.
  *
  * The generated app deliberately targets the IDE's own `minSdk`: the plugin's code runs inside the IDE's
@@ -35,7 +36,10 @@ import dev.ide.plugin.PLUGIN_SPI_VERSION
  * rest, since the plugin binds to the IDE's own Compose at runtime. The Compose compiler plugin itself needs
  * no declaration: CodeAssist applies it to any module whose classpath carries the Compose runtime.
  */
-object CodeAssistPluginTemplate : ProjectTemplate {
+class CodeAssistPluginTemplate(
+    /** The running IDE's version name, which is the git tag JitPack builds the SPI from; null on a dev build. */
+    private val hostVersion: () -> String? = { null },
+) : ProjectTemplate {
 
     override val id = TemplateId("codeassist-plugin")
     override val displayName = "CodeAssist Plugin"
@@ -68,14 +72,23 @@ object CodeAssistPluginTemplate : ProjectTemplate {
         ),
     )
 
+    /**
+     * The SPI is served by JitPack, as `com.github.tyron12233.CodeAssist:<module>:<tag>`, not by Maven Central,
+     * which stops at 3.4.0: the version [PLUGIN_SPI_VERSION] names is never published there. The tag is the IDE's
+     * own version, since a release is tagged with the SPI it carries. A build without one asks for the branch head.
+     */
+    private fun spiRef(): String = hostVersion()?.takeIf { it.isNotBlank() } ?: "main-SNAPSHOT"
+
+    override fun repositories(args: TemplateArgs) = listOf(TemplateRepository("JitPack", JITPACK))
+
     override fun dependencies(args: TemplateArgs): List<TemplateDependency> = buildList {
-        add(TemplateDependency(MODULE, "io.github.tyron12233:plugin-api:$PLUGIN_SPI_VERSION", scope = "compileOnly"))
-        add(TemplateDependency(MODULE, "io.github.tyron12233:platform-core:$PLUGIN_SPI_VERSION", scope = "compileOnly"))
+        add(TemplateDependency(MODULE, "$SPI_GROUP:plugin-api:${spiRef()}", scope = "compileOnly"))
+        add(TemplateDependency(MODULE, "$SPI_GROUP:platform-core:${spiRef()}", scope = "compileOnly"))
         if (args.string(CONTRIBUTES, BOTH) == PANEL) {
             add(
                 TemplateDependency(
                     MODULE,
-                    "io.github.tyron12233:plugin-ui-api:$PLUGIN_SPI_VERSION",
+                    "$SPI_GROUP:plugin-ui-api:${spiRef()}",
                     scope = "compileOnly",
                 ),
             )
@@ -555,36 +568,40 @@ private fun PanelPreview() {
         }
     }
 
-    /** The generated module's name; the SPI dependencies are declared against it. */
-    private const val MODULE = "plugin"
+    companion object {
+        /** The generated module's name; the SPI dependencies are declared against it. */
+        private const val MODULE = "plugin"
+        private const val SPI_GROUP = "com.github.tyron12233.CodeAssist"
+        private const val JITPACK = "https://jitpack.io"
 
-    /**
-     * The IDE's own `minSdk`. A plugin's code is loaded into the IDE's process, so a lower floor would only
-     * let the app install on devices the IDE itself cannot run on.
-     */
-    private const val IDE_MIN_SDK = 26
+        /**
+         * The IDE's own `minSdk`. A plugin's code is loaded into the IDE's process, so a lower floor would only
+         * let the app install on devices the IDE itself cannot run on.
+         */
+        private const val IDE_MIN_SDK = 26
 
-    /** Column the registration statements sit at inside `register`. */
-    private const val BODY_INDENT = "        "
+        /** Column the registration statements sit at inside `register`. */
+        private const val BODY_INDENT = "        "
 
-    private const val PLUGIN_ID = "pluginId"
-    private const val CONTRIBUTES = "contributes"
-    private const val BOTH = "both"
-    private const val COMMAND = "command"
-    private const val SETTINGS = "settings"
-    private const val PANEL = "panel"
+        private const val PLUGIN_ID = "pluginId"
+        private const val CONTRIBUTES = "contributes"
+        private const val BOTH = "both"
+        private const val COMMAND = "command"
+        private const val SETTINGS = "settings"
+        private const val PANEL = "panel"
 
-    /**
-     * The Compose the IDE bundles, which a UI plugin must compile against: its classes resolve to the IDE's
-     * copies at runtime (see [dependencies]). `androidx.compose.*` rather than the Compose Multiplatform
-     * coordinates, because a plugin is an Android app and that is what those map to there.
-     */
-    private const val COMPOSE = "1.11.2"
-    private const val MATERIAL3 = "1.4.0"
+        /**
+         * The Compose the IDE bundles, which a UI plugin must compile against: its classes resolve to the IDE's
+         * copies at runtime (see [dependencies]). `androidx.compose.*` rather than the Compose Multiplatform
+         * coordinates, because a plugin is an Android app and that is what those map to there.
+         */
+        private const val COMPOSE = "1.11.2"
+        private const val MATERIAL3 = "1.4.0"
 
-    private val PROGUARD_RULES = """
-        # Keep minification off for a plugin. The IDE instantiates the entry point by the class name in
-        # res/raw/codeassist_plugin.toml, and R8 would rename it.
-        -keep class ** { *; }
-    """.trimIndent() + "\n"
+        private val PROGUARD_RULES = """
+            # Keep minification off for a plugin. The IDE instantiates the entry point by the class name in
+            # res/raw/codeassist_plugin.toml, and R8 would rename it.
+            -keep class ** { *; }
+        """.trimIndent() + "\n"
+    }
 }

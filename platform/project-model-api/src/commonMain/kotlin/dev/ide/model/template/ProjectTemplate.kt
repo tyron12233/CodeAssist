@@ -45,7 +45,17 @@ interface ProjectTemplate {
      * resolver + offline cache as the Dependencies screen. Empty for the dependency-free templates.
      */
     fun dependencies(args: TemplateArgs): List<TemplateDependency> = emptyList()
+
+    /**
+     * Maven repositories the generated project needs beyond the built-in ones, for a [dependencies] coordinate
+     * that only a custom repository serves (a JitPack build, say). The host adds each to the project before
+     * its dependencies resolve; one already present is skipped.
+     */
+    fun repositories(args: TemplateArgs): List<TemplateRepository> = emptyList()
 }
+
+/** A custom Maven repository a [ProjectTemplate] asks the new project to resolve from. */
+data class TemplateRepository(val name: String, val url: String)
 
 /**
  * A Maven dependency a [ProjectTemplate] declares for the project it scaffolds. The host resolves

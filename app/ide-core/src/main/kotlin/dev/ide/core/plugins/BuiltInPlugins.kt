@@ -609,7 +609,7 @@ private class PluginDevPlugin(private val env: ApplicationEnvironment) : Plugin 
     )
     override fun register(reg: PluginRegistration) {
         reg.contributeVia { ext, pid ->
-            ProjectTemplateRegistry(ext).register(CodeAssistPluginTemplate, pid)
+            ProjectTemplateRegistry(ext).register(CodeAssistPluginTemplate { env.hostVersion }, pid)
             // Runs the checks the loader makes, while the manifest is being edited rather than on whoever
             // installs the built plugin.
             ext.register(ANALYZER_EP, PluginManifestAnalyzer { env.hostVersion }, pid)
