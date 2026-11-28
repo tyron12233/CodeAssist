@@ -72,6 +72,12 @@ class RemoteRealViewRuntime(
 
     override fun render(request: RealViewRequest): RealViewResult = synchronized(renderLock) { renderRemote(request) }
 
+    /** Raw-layout renders need `:preview` (the hooks are never installed in the IDE process); see [renderRemote]. */
+    @Volatile private var rawDisabled = false
+    @Volatile private var rawLosses = 0
+
+    override val inflatesRawLayouts: Boolean get() = !rawDisabled && separateProcessEnabled() && local.inflatesRawLayouts
+
     private fun renderRemote(request: RealViewRequest): RealViewResult {
         if (!separateProcessEnabled()) return local.render(request)
         val outFile = frameFile.apply { parentFile?.mkdirs() }
@@ -95,19 +101,34 @@ class RemoteRealViewRuntime(
                 request.smallestWidthDp,
                 request.rtl,
                 request.renderScale,
+                request.rawLayoutText,
+                request.attrResourceDirs.map { it.toString() }.toTypedArray(),
+                request.libraryAttrResourceDirs.map { it.toString() }.toTypedArray(),
             )
         } finally {
             currentStageListener = null
         } ?: run {
-            // :preview unreachable (not bound / died) → render in-process
+            // :preview unreachable (not bound / died). A raw-layout render runs ART hooks there, which the IDE's
+            // own process never installs: if that render is what took :preview down, stop asking for raw ones
+            // this session, and let the host relink and render the ordinary way.
+            // (One miss can be :preview still starting; two raw renders in a row is a pattern.)
+            if (request.rawLayoutText != null) {
+                if (++rawLosses >= 2) rawDisabled = true
+                return RealViewResult(null, error = "${RealViewRuntime.RAW_FALLBACK} :preview unreachable during a raw render")
+            }
             localHoldsCaches = true
             return local.render(request)
         }
+        if (request.rawLayoutText != null) rawLosses = 0
         if (localHoldsCaches) {
             localHoldsCaches = false
             local.release()
         }
-        return parseResult(res, outFile)
+        return parseResult(res, outFile).also {
+            // The hooks cannot load in :preview on this device (no library for its ABI, ART refused): every raw
+            // request would be declined the same way, so stop sending them.
+            if (it.error?.startsWith("${RealViewRuntime.RAW_FALLBACK} ${AndroidRealViewRuntime.RAW_UNAVAILABLE}") == true) rawDisabled = true
+        }
     }
 
     private fun parseResult(res: String, outFile: File): RealViewResult {

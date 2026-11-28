@@ -92,6 +92,9 @@ class PreviewResourceLinker(
         /** What the last full link was linked from, and its size, for [quickRelink]. */
         private const val FULL_KEY = "full-key.txt"
 
+        /** What the table in `resources.ap_` was linked from, apart from the edited layout, for [reuseTable]. */
+        private const val TABLE_KEY = "table-key.txt"
+
         /** Ids the base declares unused, for [withSpareIds]: more new views than this between full links relinks fully. */
         internal const val SPARE_IDS = 64
         internal const val SPARE_PREFIX = "ca_preview_spare_"
@@ -177,7 +180,7 @@ class PreviewResourceLinker(
         targetSdk: Int,
         progress: (String) -> Unit,
     ): Result {
-        val outDir = (if (projectId.isEmpty()) cacheRoot else cacheRoot.resolve("projects").resolve(projectId)).resolve(module.name).resolve(variant)
+        val outDir = outDir(module, variant)
         Files.createDirectories(outDir)
         val manifest = previewManifest(outDir, packageName)
         val t0 = System.nanoTime()
@@ -204,6 +207,7 @@ class PreviewResourceLinker(
         var quick = false
         val aliasFile = outDir.resolve("id-aliases.txt")
         if (!Files.exists(previewAp) || readTextOrNull(keyFile) != key) {
+            val previousStamp = stampOf(previewAp)
             Files.deleteIfExists(aliasFile)
             progress("Compiling resources")
             val rewritten = PreviewLayoutRewriter.rewrite(liveText, frameworkAttrs)
@@ -227,7 +231,8 @@ class PreviewResourceLinker(
                 val overlay = aapt2.compile(listOf(overlaySrc), overlayCompiled, crunch = false)
                 if (!overlay.result.success) {
                     locate(overlay.result.log, outDir, ownDirs, overlaySrc to editedLayout).takeIf { it.isNotEmpty() }?.let { return errors(it) }
-                    return Result(null, "aapt2 compile failed: ${overlay.result.log.takeLast(2).joinToString(" / ").ifBlank { "(no diagnostics)" }}")
+                    log.warn("aapt2 compile failed:\n" + overlay.result.log.joinToString("\n"))
+                    return Result(null, "aapt2 compile failed: ${summary(overlay.result.log)}")
                 }
 
                 progress("Linking resources")
@@ -250,13 +255,19 @@ class PreviewResourceLinker(
                     overlays = base.drop(1) + overlay.archives,
                 )
                 if (!linkRes.success) {
+                    log.warn("aapt2 link failed:\n" + linkRes.log.joinToString("\n"))
                     locate(linkRes.log, outDir, ownDirs, overlaySrc to editedLayout).takeIf { it.isNotEmpty() }?.let { return errors(it) }
-                    return Result(null, "aapt2 link failed: ${linkRes.log.takeLast(3).joinToString(" / ").ifBlank { "(no diagnostics)" }}")
+                    return Result(null, "aapt2 link failed: ${summary(linkRes.log)}")
                 }
                 // The next edit of this layout can patch this output instead of relinking ([quickRelink]).
                 Files.write(outDir.resolve(FULL_KEY), "$fullKey\n${Files.size(previewAp)}".toByteArray())
+                // The next edit asks which ids this table declares (quick relink, table reuse); reading the new
+                // `R.java` (megabytes for a Material project) is most of that, so read it now, off the edit's path.
+                Thread({ runCatching { declaredIds(outDir, packageName) } }, "preview-ids-warm").apply { isDaemon = true }.start()
             }
+            stampNewer(previewAp, previousStamp)
             Files.write(keyFile, key.toByteArray())
+            Files.write(outDir.resolve(TABLE_KEY), tableKey(base, manifest, packageName, minSdk, targetSdk).toByteArray())
         }
         val tLink = System.nanoTime()
 
@@ -272,6 +283,83 @@ class PreviewResourceLinker(
             l.split('\t').takeIf { it.size == 2 }?.let { it[0] to it[1] }
         }?.toMap().orEmpty()
         return Result(previewAp, rJar = previewRJar, toolsJar = toolsJar, idAliases = idAliases)
+    }
+
+    private fun stampOf(file: Path): Long = runCatching { Files.getLastModifiedTime(file).toMillis() }.getOrDefault(0L)
+
+    /**
+     * Gives the rewritten [file] a modification time at least a whole second after [previous]. Below Android 9 the
+     * framework's asset manager reuses an opened APK while its (path, mtime in SECONDS) is unchanged, so two
+     * relinks within one second (a quick relink takes tens of milliseconds) rendered the first one's resources.
+     */
+    private fun stampNewer(file: Path, previous: Long) {
+        if (previous <= 0L || !Files.exists(file)) return
+        val now = stampOf(file)
+        if (now / 1000 > previous / 1000) return
+        runCatching { Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis((previous / 1000 + 1) * 1000)) }
+    }
+
+    private fun outDir(module: Module, variant: String): Path =
+        (if (projectId.isEmpty()) cacheRoot else cacheRoot.resolve("projects").resolve(projectId)).resolve(module.name).resolve(variant)
+
+    /** The last linked table for a renderer that inflates the edited layout from its [text]: no aapt2 ran. */
+    class RawTable(val result: Result, val text: String)
+
+    /**
+     * The last linked `resources.ap_` and its `R` jar, unchanged, when the edited layout's TEXT is all that differs
+     * from what that table was linked from: the renderer then inflates [liveText] itself (rewritten for the preview,
+     * [RawTable.text]) and resolves everything else against this table. Null whenever aapt2 is needed after all:
+     * no table yet, any other resource changed (the base, the libraries, the manifest), or the layout declares an
+     * `@+id` the table has no id for (a full or quick link numbers it).
+     */
+    fun reuseTable(
+        module: Module,
+        variant: String,
+        resDirs: List<Path>,
+        editedLayout: Path,
+        liveText: String,
+        packageName: String,
+        minSdk: Int,
+        targetSdk: Int,
+        progress: (String) -> Unit = {},
+        libraryResDirs: Collection<Path> = emptyList(),
+    ): RawTable? = runCatching {
+        libraryResDirs.mapTo(immutableDirs) { normalized(it) }
+        val t0 = System.nanoTime()
+        val outDir = outDir(module, variant)
+        val previewAp = outDir.resolve("resources.ap_")
+        val recorded = readTextOrNull(outDir.resolve(TABLE_KEY))
+        fun decline(why: String): RawTable? { log.info("preview table reuse declined: $why"); return null }
+        if (!Files.isRegularFile(previewAp) || recorded == null) return decline("no linked table yet")
+        val manifest = previewManifest(outDir, packageName)
+        val libraries = libraryDirs(resDirs)
+        val libraryArchives = if (libraries.isEmpty()) null else libraryTier(libraries, progress)
+        val ownDirs = if (libraryArchives == null) resDirs else resDirs - libraries.toSet()
+        val tLibs = System.nanoTime()
+        val built = selfBuildBase(outDir, ownDirs, editedLayout, progress) as? Base.Built ?: return decline("resources not compiled")
+        val base = libraryArchives.orEmpty() + built.archives
+        val tBase = System.nanoTime()
+        if (recorded != tableKey(base, manifest, packageName, minSdk, targetSdk)) return decline("resources changed since the last link")
+        val tKey = System.nanoTime()
+        val rewritten = PreviewLayoutRewriter.rewrite(liveText, frameworkAttrs)
+        val tRewrite = System.nanoTime()
+        val ids = declaredIds(outDir, packageName) ?: return decline("no R.java")
+        NEW_ID.findAll(rewritten).map { it.groupValues[1].replace('.', '_') }.firstOrNull { it !in ids }
+            ?.let { return decline("new id @+id/$it") }
+        val tIds = System.nanoTime()
+        val rJar = ensurePreviewRJar(outDir, packageName, progress) ?: return decline("no R jar")
+        val toolsJar = runCatching { PreviewToolsClasses.jar(cacheRoot) }.getOrNull()
+        fun ms(a: Long, b: Long) = (b - a) / 1_000_000
+        log.info("preview table reuse: libs=${ms(t0, tLibs)}ms base=${ms(tLibs, tBase)}ms key=${ms(tBase, tKey)}ms " +
+            "rewrite=${ms(tKey, tRewrite)}ms ids=${ms(tRewrite, tIds)}ms rJar=${ms(tIds, System.nanoTime())}ms")
+        RawTable(Result(previewAp, rJar = rJar, toolsJar = toolsJar), rewritten)
+    }.onFailure { log.warn("preview table reuse failed: ${it.message}") }.getOrNull()
+
+    /** [fullLinkKey] without the edited layout: what any layout's raw render depends on. */
+    private fun tableKey(base: List<Path>, manifest: Path, packageName: String, minSdk: Int, targetSdk: Int): String = digest {
+        put("table v1 rewriter ${PreviewLayoutRewriter.VERSION}")
+        for (a in base.plusElement(manifest).sortedBy { it.toString() }) putFileSig(a)
+        put(packageName); put("$minSdk/$targetSdk")
     }
 
     /**
@@ -447,7 +535,7 @@ class PreviewResourceLinker(
             val compiled = if (hasResources) aapt2.compile(listOf(merged), work.resolve("compiled"), crunch = false) else null
             log.info("preview libraries: ${libraries.size} merged=${(tc - tm) / 1_000_000}ms compiled=${(System.nanoTime() - tc) / 1_000_000}ms")
             if (compiled != null && !compiled.result.success) {
-                log.warn("library resources did not compile apart: ${compiled.result.log.takeLast(2).joinToString(" / ")}")
+                log.warn("library resources did not compile apart:\n" + compiled.result.log.joinToString("\n"))
                 work.toFile().deleteRecursively()
                 return@runCatching null
             }
@@ -457,6 +545,13 @@ class PreviewResourceLinker(
             pruneLibraryTiers(keep = dir)
             if (Files.isRegularFile(done)) listZips(dir.resolve("compiled")) else null
         }.onFailure { log.warn("library resources not compiled apart: ${it.message}") }.getOrNull()
+    }
+
+    /** What a failed aapt2 run said, for the message: its `error:` lines first (the tail is often only the
+     *  `[diagnostic]` self-test line, which says the binary runs and nothing about the inputs). */
+    private fun summary(log: List<String>): String {
+        val errors = log.filter { "error" in it.lowercase() && !it.startsWith("[diagnostic]") }
+        return (errors.take(3).ifEmpty { log.takeLast(3) }).joinToString(" / ").ifBlank { "(no diagnostics)" }
     }
 
     /** The library tiers this linker has already marked as used. */

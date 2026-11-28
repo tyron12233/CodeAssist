@@ -225,6 +225,8 @@ firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "fir
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 # Play Integrity, Android launcher only (:ide-android). See PlayIntegrityAttestor.
 play-integrity = { module = "com.google.android.play:integrity", version.ref = "playIntegrity" }
+# Hidden-API exemption for the preview process (raw-XML inflation hooks reach TypedArray/XmlBlock internals).
+hiddenapibypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version = "6.1" }  # 6.2 demands compileSdk 37
 # UMP consent SDK + AdMob mediation adapters (Android launcher only). The adapters let Meta/Pangle/Mintegral
 # BID to fill the SAME native ad slots AdMob already serves — higher eCPM through network competition, no new
 # ad placements. These three are the NATIVE-capable ones; Unity and AppLovin below have no native format and

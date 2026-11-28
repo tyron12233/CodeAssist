@@ -97,6 +97,9 @@ class PreviewRenderService : Service() {
             smallestWidthDp: Int,
             rtl: Boolean,
             renderScale: Float,
+            rawLayoutText: String?,
+            attrResourceDirs: Array<out String>?,
+            libraryAttrResourceDirs: Array<out String>?,
         ): String {
             return runCatching {
                 val req = RealViewRequest(
@@ -114,6 +117,9 @@ class PreviewRenderService : Service() {
                     smallestWidthDp = smallestWidthDp,
                     rtl = rtl,
                     renderScale = renderScale,
+                    rawLayoutText = rawLayoutText,
+                    attrResourceDirs = attrResourceDirs?.map { Paths.get(it) } ?: emptyList(),
+                    libraryAttrResourceDirs = libraryAttrResourceDirs?.map { Paths.get(it) } ?: emptyList(),
                 ).apply {
                     stageListener = { stage -> runCatching { stageCallback?.onStage(stage) } }
                 }

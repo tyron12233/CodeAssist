@@ -24,9 +24,13 @@ interface IPreviewRenderer {
     // [renderScale] (0 < s <= 1) draws the frame smaller than [widthPx]x[heightPx] (layout stays full size); the
     // pixels written are RealViewRequest.scaledPx of each side. [outFile] is reused across renders and mapped by
     // both processes: the daemon writes into the mapping, the caller reads it before its next render.
+    // [rawLayoutText], when not null, is the layout to inflate FROM ITS TEXT (RealViewRequest.rawLayoutText) against
+    // [resourcesAp] as last linked, with attribute formats read from the values of [attrResourceDirs]; a request
+    // that cannot be served that way answers "err\traw-fallback:<why>" and the caller relinks.
     String render(
         String layoutName, int widthPx, int heightPx, float density, boolean night,
         String resourcesAp, in String[] classpath, String packageName, String themeName, int minApi,
         boolean interpretClasses, String outFile,
-        int screenWidthDp, int screenHeightDp, int smallestWidthDp, boolean rtl, float renderScale);
+        int screenWidthDp, int screenHeightDp, int smallestWidthDp, boolean rtl, float renderScale,
+        String rawLayoutText, in String[] attrResourceDirs, in String[] libraryAttrResourceDirs);
 }
