@@ -428,6 +428,7 @@ class ApplicationEnvironment(
             log.warn("installed plugin '$id' failed to load", t)
             t.message ?: t.toString()
         }
+        syncLanguageServers()
         var uiFailure: String? = null
         val ui = if (failure != null) null else ExternalUiFacets.load(manifest, loaded.instances, uiServices) { reason ->
             uiFailure = listOfNotNull(uiFailure, reason).joinToString("; ")
@@ -549,6 +550,7 @@ class ApplicationEnvironment(
             log.warn("installed plugin '$id' failed to load", t)
             t.message ?: t.toString()
         }
+        syncLanguageServers()
         var uiFailure: String? = null
         val ui = if (failure != null) null else ExternalUiFacets.load(d.manifest, loaded.instances, uiServices) { reason ->
             uiFailure = listOfNotNull(uiFailure, reason).joinToString("; ")
@@ -570,10 +572,21 @@ class ApplicationEnvironment(
         val dependents = installedPlugins.filter { it.manifest.id != id && id in it.manifest.dependsOn && isPluginRunning(it.manifest.id) }
         if (dependents.isNotEmpty()) return "${dependents.joinToString { it.manifest.name }} depends on it"
         pluginManager.unload(PluginId(id))
+        syncLanguageServers()
         // The loader stays in [externalPluginLoaders]: code the plugin left running is still its to be blamed for.
         enabledUiPlugins = enabledUiPlugins.filter { it.id != id }
         markRow(id, null)
         return null
+    }
+
+    /**
+     * Bring the language servers in line with what the loaded plugins contribute. The bridge adapts each
+     * [dev.ide.lsp.LANGUAGE_SERVER_EP] contribution once, so a plugin loaded, replaced or unloaded while the app
+     * runs has to ask for it: otherwise its server is never connected (no diagnostics, no completion) until the
+     * next launch, or a withdrawn one keeps answering.
+     */
+    private fun syncLanguageServers() {
+        runCatching { languageServers.registerAll() }.onFailure { log.warn("could not apply the language servers", it) }
     }
 
     private fun markRow(id: String, error: String?) {
