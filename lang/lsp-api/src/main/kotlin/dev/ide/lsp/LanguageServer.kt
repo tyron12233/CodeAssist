@@ -116,6 +116,13 @@ class LanguageServerConnection @JvmOverloads constructor(
 ) {
     @Volatile private var closed = false
 
+    /**
+     * The operating-system id of the server's process, when the connection runs one this side can see (set by
+     * [process]); `-1` otherwise. The host reads the process's memory through it for its performance report,
+     * and never anything else. A plugin that starts its own process may set it. Since SPI 3.11.0.
+     */
+    @Volatile var pid: Long = -1
+
     /** Release the connection. Idempotent. */
     fun close() {
         if (closed) return
@@ -152,7 +159,7 @@ class LanguageServerConnection @JvmOverloads constructor(
                     process.destroy()
                     if (!process.waitFor(1, TimeUnit.SECONDS)) process.destroyForcibly()
                 }
-            }
+            }.also { c -> c.pid = runCatching { process.pid() }.getOrDefault(-1L) }
         }
     }
 }

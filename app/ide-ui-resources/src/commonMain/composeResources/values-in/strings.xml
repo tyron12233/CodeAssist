@@ -11,7 +11,7 @@ Cadangkan proyek Anda ke file .zip sekarang, file sumber Anda tetap aman, dan An
     <string name="help_improve_codeassist">Bantu tingkatkan CodeAssist</string>
     <string name="help_improve_codeassist_content"><![CDATA[Bagikan data penggunaan dan performa anonim agar kami dapat melihat apa yang lambat, apa yang gagal, dan fitur mana yang paling diandalkan, serta memperbaiki hal yang benar.
 
-Kami mengumpulkan: versi aplikasi dan model perangkat Anda, berapa lama waktu build, pengindeksan, penyelesaian kode, dan pratinjau, keberhasilan/kegagalan build, laporan kerusakan yang dibersihkan, seberapa sering setiap fitur digunakan (misalnya berapa kali pratinjau tata letak atau Cari Penggunaan dibuka), serta kapan iklan ditampilkan atau ditutup dan perubahan pengaturan iklan Anda.
+Kami mengumpulkan: versi aplikasi dan model perangkat Anda, berapa lama waktu build, pengindeksan, penyelesaian kode, dan pratinjau, keberhasilan/kegagalan build, laporan kerusakan yang dibersihkan, seberapa sering setiap fitur digunakan (misalnya berapa kali pratinjau tata letak atau Cari Penggunaan dibuka), plugin CodeAssist yang Anda pasang dan kinerjanya (plugin pengembang lain hanya dihitung, tanpa nama), serta kapan iklan ditampilkan atau ditutup dan perubahan pengaturan iklan Anda.
 
 Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik, atau apa pun yang mengidentifikasi Anda. Anda dapat mengubah ini kapan saja di bagian Lainnya saat proyek terbuka.]]></string>
     <string name="learn_more">Pelajari lebih lanjut</string>

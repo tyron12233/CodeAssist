@@ -46,7 +46,16 @@ class PluginManager(
     /** Where each plugin's [PluginRegistration.privateDataDir] is created, as [dataRoot] is for `dataDir`: the
      *  host's private storage. Null in a standalone test, which gets a per-process temporary root. */
     private val privateDataRoot: Path? = null,
+    /** Each plugin's [PluginRegistration.metrics], by id. The host stamps the id itself, so a plugin can only
+     *  report as itself. Defaults to recording nothing (a standalone test). */
+    private val metricsFor: (PluginId) -> dev.ide.plugin.PluginMetrics = { dev.ide.plugin.PluginMetrics.None },
 ) {
+
+    /** How long each plugin's `register` took, in ms, by id: for the host's performance report. */
+    private val loadTimes = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** [loadTimes] as it stands: the plugins loaded so far and the ms each one's `register` took. */
+    val loadTimesMs: Map<String, Long> get() = HashMap(loadTimes)
 
     private class Loaded(val plugin: Plugin, val teardown: CompositeDisposable)
 
@@ -113,6 +122,7 @@ class PluginManager(
         // Recorded before register(), not after: a throw part-way through leaves contributions on the
         // registry that only unload() can sweep, and unload() needs the entry to find them.
         loaded[id] = Loaded(plugin, teardown)
+        val startedNs = System.nanoTime()
         try {
             plugin.register(
                 PluginRegistrationImpl(
@@ -120,8 +130,10 @@ class PluginManager(
                     dataRoot ?: defaultDataRoot(),
                     nativeLibraryDir,
                     privateDataRoot ?: defaultPrivateDataRoot(),
+                    metricsFor(id),
                 )
             )
+            loadTimes[id.value] = (System.nanoTime() - startedNs) / 1_000_000
         } catch (t: Throwable) {
             unload(id)
             throw t

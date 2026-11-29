@@ -318,6 +318,8 @@ object AndroidIde {
                 mapOf("duration_ms" to ((System.nanoTime() - startNs) / 1_000_000).toString())
             )
         }
+        // Plugins: their load times, the daily inventory, and from now on their own numbers and language servers.
+        if (!sandbox) runCatching { backend.reportPluginTelemetry() }
 
         // The agent outlives the screen (a long turn, the Claude link): keep the process alive and say so.
         if (!sandbox) {

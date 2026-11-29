@@ -11,7 +11,7 @@ Haga una copia de seguridad de sus proyectos en un archivo .zip ahora, sus archi
     <string name="help_improve_codeassist">Ayuda a mejorar CodeAssist</string>
     <string name="help_improve_codeassist_content"><![CDATA[Comparta datos anónimos de uso y rendimiento para que podamos ver qué es lento, qué está fallando y qué funciones usa la gente, y solucionar las cosas correctas.
 
-Recopilamos: la versión de su aplicación y el modelo de su dispositivo, cuánto tiempo toman las compilaciones, la indexación, la finalización del código y las vistas previas, el éxito o fracaso de la compilación, los informes de fallos limpios, con qué frecuencia se usa cada función (por ejemplo, cuántas veces se abrió la vista previa del diseño o Buscar usos), y cuándo se muestran o cierran los anuncios y los cambios en su configuración de anuncios.
+Recopilamos: la versión de su aplicación y el modelo de su dispositivo, cuánto tiempo toman las compilaciones, la indexación, la finalización del código y las vistas previas, el éxito o fracaso de la compilación, los informes de fallos limpios, con qué frecuencia se usa cada función (por ejemplo, cuántas veces se abrió la vista previa del diseño o Buscar usos), qué complementos de CodeAssist tiene instalados y cómo funcionan (los de otros desarrolladores se cuentan, sin su nombre), y cuándo se muestran o cierran los anuncios y los cambios en su configuración de anuncios.
 
 Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o cualquier cosa que lo identifique. Puede cambiar esto en cualquier momento en Más mientras un proyecto está abierto.]]></string>
     <string name="learn_more">Más información</string>

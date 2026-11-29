@@ -455,7 +455,7 @@ const val PLUGIN_API_VERSION: Int = 4
  * search paths grew), and `LanguageServerContext.restart()` shuts the server down so the next request starts it
  * afresh. Defaulted no-ops; an older host never calls them, and a plugin that does there throws a `LinkageError`.
  */
-const val PLUGIN_SPI_VERSION: String = "3.10.0"
+const val PLUGIN_SPI_VERSION: String = "3.11.0"
 
 /**
  * A plugin's identity and load-order metadata. Built-ins construct this as a Kotlin literal on their entry

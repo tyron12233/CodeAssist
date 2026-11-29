@@ -858,6 +858,75 @@ class IdeServicesBackend(
         analytics.track(dev.ide.analytics.AnalyticsEvent(event, dev.ide.analytics.Events.categoryOf(event), props))
     }
 
+    // --- plugin telemetry ---
+
+    /**
+     * How [pluginId] is named in analytics: its own id when it is one of ours, a built-in or an installed plugin
+     * whose app is signed with the IDE's own key; `other` for anything else, so a third-party plugin's name never
+     * leaves the device.
+     */
+    private fun pluginName(pluginId: String): String {
+        val env = manager?.env ?: return OTHER_PLUGIN
+        val installed = env.installedPlugins.firstOrNull { it.manifest.id == pluginId }
+            ?: return if (env.pluginCatalog.all.any { it.id == pluginId }) pluginId else OTHER_PLUGIN
+        val packages = manager.applicationContainer.getServiceOrNull(PLUGIN_PACKAGES) ?: return OTHER_PLUGIN
+        return if (packages.facts(installed.origin.label)?.signedLikeIde == true) pluginId else OTHER_PLUGIN
+    }
+
+    /**
+     * Once per launch, after the plugins loaded: each plugin's load time (performance), the daily inventory of
+     * which plugins this device has (usage, only for a consent that covers usage), and from now on the plugins'
+     * own numbers and their language servers' sessions as they end. Nothing for a user who did not opt in.
+     */
+    fun reportPluginTelemetry() {
+        val m = manager ?: return
+        val env = m.env
+        env.pluginMetrics.sink = { plugin, props ->
+            track(dev.ide.analytics.Events.PLUGIN_PERF, props + ("plugin" to pluginName(plugin)))
+        }
+        env.languageServers.onServerStats = { st ->
+            val name = pluginName(st.plugin)
+            val props = LinkedHashMap<String, String>()
+            props["plugin"] = name
+            props["server"] = if (name == OTHER_PLUGIN) OTHER_PLUGIN else st.server
+            props["ok"] = st.ok.toString()
+            st.startMs?.let { props["start_ms"] = it.toString() }
+            st.peakRssMb?.let { props["peak_rss_mb"] = it.toString() }
+            track(dev.ide.analytics.Events.LSP_PERF, props)
+        }
+        if (analyticsConsent() != true) return
+        val installed = env.installedPlugins
+        val loadTimes = env.pluginLoadTimesMs
+        for (p in installed) {
+            val ms = loadTimes[p.manifest.id] ?: continue
+            track(
+                dev.ide.analytics.Events.PLUGIN_LOAD_PERF,
+                mapOf("plugin" to pluginName(p.manifest.id), "duration_ms" to ms.toString()),
+            )
+        }
+        if (!consentCoversUsage()) return
+        val today = java.time.LocalDate.now().toString()
+        if (m.preference(PLUGIN_INVENTORY_DAY_PREF) == today) return
+        m.setPreference(PLUGIN_INVENTORY_DAY_PREF, today)
+        if (installed.isEmpty()) {
+            track(dev.ide.analytics.Events.PLUGIN_INVENTORY, mapOf("plugin" to "none"))
+            return
+        }
+        val disabled = m.disabledPlugins()
+        val suspended = m.pluginCrashGuard.crashSuspended().keys
+        for (p in installed) {
+            val id = p.manifest.id
+            val name = pluginName(id)
+            val props = LinkedHashMap<String, String>()
+            props["plugin"] = name
+            if (name != OTHER_PLUGIN) p.manifest.version.takeIf { VERSION.matches(it) }?.let { props["version"] = it }
+            props["enabled"] = (id !in disabled).toString()
+            props["loaded"] = env.isPluginRunning(id).toString()
+            props["suspended"] = (id in suspended).toString()
+            track(dev.ide.analytics.Events.PLUGIN_INVENTORY, props)
+        }
+    }
+
     // --- critical-error dialog ---
 
     override val errorEvents: StateFlow<UiError?> get() = _errorEvents
@@ -1101,6 +1170,7 @@ class IdeServicesBackend(
             runCatching { frames.flushAll() }
             runCatching { frameCpu.flushAll() }
             runCatching { usage.flushAll() }
+            runCatching { manager?.env?.pluginMetrics?.flushAll() }
             runCatching { analytics.flush() }
         }
     }
@@ -1113,6 +1183,7 @@ class IdeServicesBackend(
         runCatching { frames.flushAll() }
         runCatching { frameCpu.flushAll() }
         runCatching { usage.flushAll() }
+        runCatching { manager?.env?.pluginMetrics?.flushAll() }
         runCatching { analytics.flush() }
         runCatching { analytics.close() }
         // The version-control backend holds an open repository handle and its own refresh coroutine.
@@ -1130,6 +1201,11 @@ class IdeServicesBackend(
         const val ANALYTICS_CONSENT_PREF = "analytics.consent"
         const val ANALYTICS_SCOPE_PREF = "analytics.consent.scope"
         const val ANALYTICS_SCOPE_USAGE = "usage"
+        /** The day [reportPluginTelemetry] last sent the plugin inventory, so it goes at most once a day. */
+        const val PLUGIN_INVENTORY_DAY_PREF = "analytics.plugins.day"
+        /** What a plugin that is not ours is called in analytics. */
+        const val OTHER_PLUGIN = "other"
+        private val VERSION = Regex("[0-9A-Za-z.+-]{1,24}")
         /** How long a build killed under it waits for the OS's reason before its result is sent (the runner polls ~3s for it). */
         const val DEATH_CAUSE_WAIT_MS = 4_000L
         /** The notification route that opens Settings > Plugins on its Installed tab. */

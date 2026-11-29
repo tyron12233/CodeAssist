@@ -56,6 +56,9 @@ interface PluginRegistration {
      */
     val appServices: ServiceLookup get() = ServiceLookup.Empty
 
+    /** This plugin's performance numbers for the opt-in report; see [PluginMetrics]. Since SPI 3.11.0. */
+    val metrics: PluginMetrics get() = PluginMetrics.None
+
     /** Escape hatch for the existing `(ExtensionRegistry, PluginId) -> Unit` facades (e.g. `AndroidSupport
      *  .register`, `JdtAnalysisSupport.register`, the EP-backed wrapper registries). They discard their
      *  per-registration [Disposable]s, so their unload relies on the bulk `unregisterAll(pluginId)` sweep —

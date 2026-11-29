@@ -118,6 +118,32 @@ class PluginManagerTest {
         }
     }
 
+    private class MetricsPlugin(id: String) : Plugin {
+        override val manifest = PluginManifest(id = id, name = id)
+        override fun register(reg: PluginRegistration) {
+            reg.metrics.record("startup_ms", 5)
+        }
+    }
+
+    @Test
+    fun `each plugin's metrics are stamped with its own id and its load time is recorded`() {
+        val recorded = ArrayList<String>()
+        val manager = PluginManager(
+            ExtensionRegistryImpl(),
+            metricsFor = { id ->
+                object : dev.ide.plugin.PluginMetrics {
+                    override fun record(metric: String, value: Long, tags: Map<String, String>) {
+                        recorded += "${id.value}:$metric=$value"
+                    }
+                }
+            },
+        )
+        manager.loadAll(listOf(MetricsPlugin("alpha"), MetricsPlugin("beta")))
+        assertEquals(listOf("alpha:startup_ms=5", "beta:startup_ms=5"), recorded)
+        assertEquals(setOf("alpha", "beta"), manager.loadTimesMs.keys)
+        assertTrue(manager.loadTimesMs.values.all { it >= 0 })
+    }
+
     private class PrivateDirPlugin(id: String) : Plugin {
         override val manifest = PluginManifest(id = id, name = id)
         lateinit var dir: Path

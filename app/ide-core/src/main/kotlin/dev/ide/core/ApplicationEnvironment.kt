@@ -154,6 +154,13 @@ class ApplicationEnvironment(
      */
     private lateinit var pluginManager: PluginManager
 
+    /** Plugins' own performance numbers ([dev.ide.plugin.PluginMetrics]); the backend points its sink at analytics. */
+    val pluginMetrics: dev.ide.core.plugins.PluginMetricsHub = dev.ide.core.plugins.PluginMetricsHub()
+
+    /** How long each loaded plugin's `register` took, in ms, by id; empty before plugins load. */
+    val pluginLoadTimesMs: Map<String, Long>
+        get() = if (::pluginManager.isInitialized) pluginManager.loadTimesMs else emptyMap()
+
     /**
      * The plugin catalog: every built-in and installed plugin plus which are active, given the host's persisted
      * disabled and consented sets. Only the enabled subset is loaded. A built-in's change applies on the next
@@ -335,6 +342,7 @@ class ApplicationEnvironment(
         pluginManager = PluginManager(
             platform.extensions, platform.messageBus, hostVersion, container, pluginDataRoot, nativeLibraryDirs,
             pluginPrivateDataRoot,
+            metricsFor = { id -> pluginMetrics.forPlugin(id.value) },
         )
 
         // One ordered load over both tiers, so an installed plugin's dependency on a built-in is a real edge.
