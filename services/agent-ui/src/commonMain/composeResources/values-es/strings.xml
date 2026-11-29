@@ -304,6 +304,7 @@
     <string name="conn_relay_status_signed_out">Tu sesión caducó. Inicia sesión de nuevo.</string>
     <string name="conn_relay_status_in_use">Este enlace pertenece a otra cuenta. Crea un enlace nuevo.</string>
     <string name="conn_relay_status_replaced">Este enlace se abrió en otro CodeAssist. Actívalo aquí de nuevo para recuperarlo.</string>
+    <string name="conn_relay_status_unavailable">El servidor del relé no está disponible ahora. CodeAssist volverá a intentarlo en unos minutos; también puedes desactivar y activar el enlace.</string>
     <string name="conn_relay_step">En Claude: Ajustes, Conectores, Añadir conector personalizado. Pega esta dirección y elige sin inicio de sesión.</string>
     <string name="conn_relay_new_link">Crear un enlace nuevo</string>
     <string name="chat_ca_cert">Certificado de CA (opcional)</string>

@@ -300,6 +300,7 @@
     <string name="conn_relay_status_signed_out">Your sign-in expired. Sign in again.</string>
     <string name="conn_relay_status_in_use">This link belongs to another account. Make a new link.</string>
     <string name="conn_relay_status_replaced">This link was opened in another CodeAssist. Turn it on here again to take it back.</string>
+    <string name="conn_relay_status_unavailable">The relay server is unavailable right now. CodeAssist will try again in a few minutes; you can also turn the link off and on.</string>
     <string name="conn_relay_step">In Claude: Settings, Connectors, Add custom connector. Paste this address and choose no sign-in.</string>
     <string name="conn_relay_new_link">Make a new link</string>
     <string name="claude_screen_title">Use with Claude</string>

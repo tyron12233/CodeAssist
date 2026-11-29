@@ -92,6 +92,14 @@ interface AiCreditsService {
     /** A second proxy to try when [proxyBaseUrl] cannot be reached or fails before answering; null for none. */
     fun proxyFallbackUrl(): String? = null
 
+    /**
+     * The Claude relay's root as the backend publishes it (the `app_endpoints` table, key `mcp_relay`), so the
+     * relay can move to another server without a release. Cached for hours; may go to the network when the cache
+     * is stale, so call it off the main thread. Null when unpublished or unreachable, and the caller falls back.
+     * [soon]: the relay in hand is refusing or unreachable, so a much older read is not trusted, in case it moved.
+     */
+    fun mcpRelayUrl(soon: Boolean = false): String? = null
+
     /** Whether a session is live or can be restored, without a network call. */
     fun signedIn(): Boolean = false
 

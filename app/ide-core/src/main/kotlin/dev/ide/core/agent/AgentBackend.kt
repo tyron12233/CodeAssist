@@ -420,10 +420,36 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
 
     // --- the hosted relay: the same tools at a public address, for Claude on the web and on a phone ---
 
-    /** The relay's address, when this build has one: next to the Free AI proxy, on the same account. */
+    /**
+     * The relay's address, when this build has one, without going to the network: an override, else the address the backend last published
+     * (remembered from [resolveRelayBaseUrl]), else the one derived from the AI proxy's.
+     */
     private fun relayBaseUrl(): String? =
         System.getProperty("codeassist.mcpRelayUrl")?.takeIf { it.isNotBlank() }
-            ?: freeAiCredits.proxyBaseUrl()?.takeIf { AI_PROXY_HOST in it }?.replace(AI_PROXY_HOST, MCP_RELAY_HOST)
+            ?: pref(RELAY_URL_PREF)?.takeIf { it.startsWith("https://") }
+            ?: builtInRelayBaseUrl()
+
+    private fun builtInRelayBaseUrl(): String? =
+        freeAiCredits.proxyBaseUrl()?.takeIf { AI_PROXY_HOST in it }?.replace(AI_PROXY_HOST, MCP_RELAY_HOST)
+
+    /**
+     * The relay's root for a connection attempt, on the relay's own thread: the address the backend publishes
+     * (`app_endpoints`), so the relay can move to another server without a release. Read again sooner while the
+     * relay in hand is refusing or unreachable. Remembered, so the next launch starts from it.
+     */
+    private fun resolveRelayBaseUrl(): String? {
+        if (System.getProperty("codeassist.mcpRelayUrl")?.isNotBlank() == true) return null
+        val state = relayClient?.state
+        val soon = state == dev.ide.agent.mcp.McpRelayClient.State.UNAVAILABLE ||
+            state == dev.ide.agent.mcp.McpRelayClient.State.OFFLINE
+        val published = runCatching { freeAiCredits.mcpRelayUrl(soon) }.getOrNull()
+        if (published.isNullOrBlank()) return null
+        if (published != pref(RELAY_URL_PREF)) {
+            ctx.manager?.setPreference("settings.$AI_PAGE.$RELAY_URL_PREF", published)
+            log.info("Claude relay address from the backend: $published")
+        }
+        return published
+    }
 
     override val mcpRelay: StateFlow<dev.ide.ui.backend.UiMcpRelay> get() = _mcpRelay.asStateFlow()
 
@@ -472,6 +498,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
             refreshToken = { stale -> freeAiCredits.refreshAccessToken(stale) },
             onState = { publishRelay() },
             onActivity = { count -> relayInFlight = count; publishRelay() },
+            resolveBaseUrl = ::resolveRelayBaseUrl,
         ).start()
     }
 
@@ -494,6 +521,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
             dev.ide.agent.mcp.McpRelayClient.State.SIGNED_OUT -> dev.ide.ui.backend.UiMcpRelayStatus.SIGNED_OUT
             dev.ide.agent.mcp.McpRelayClient.State.IN_USE -> dev.ide.ui.backend.UiMcpRelayStatus.IN_USE
             dev.ide.agent.mcp.McpRelayClient.State.REPLACED -> dev.ide.ui.backend.UiMcpRelayStatus.REPLACED
+            dev.ide.agent.mcp.McpRelayClient.State.UNAVAILABLE -> dev.ide.ui.backend.UiMcpRelayStatus.UNAVAILABLE
         }
         _mcpRelay.value = dev.ide.ui.backend.UiMcpRelay(
             supported = base != null,
@@ -1683,6 +1711,8 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         /** Prefs of the hosted relay: whether it is on, and this install's link secret. */
         const val RELAY_PREF = "claudeRelay"
         const val RELAY_SECRET_PREF = "claudeRelaySecret"
+        /** The relay address the backend last published; see [resolveRelayBaseUrl]. */
+        const val RELAY_URL_PREF = "claudeRelayUrl"
         private const val AI_PROXY_HOST = "codeassist-ai-proxy"
         private const val MCP_RELAY_HOST = "codeassist-mcp-relay"
 

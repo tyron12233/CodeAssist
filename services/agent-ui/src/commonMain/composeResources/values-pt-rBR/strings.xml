@@ -304,6 +304,7 @@
     <string name="conn_relay_status_signed_out">Sua sessão expirou. Entre novamente.</string>
     <string name="conn_relay_status_in_use">Este link pertence a outra conta. Crie um novo link.</string>
     <string name="conn_relay_status_replaced">Este link foi aberto em outro CodeAssist. Ative-o aqui de novo para recuperá-lo.</string>
+    <string name="conn_relay_status_unavailable">O servidor do relé está indisponível agora. O CodeAssist tentará de novo em alguns minutos; você também pode desligar e ligar o link.</string>
     <string name="conn_relay_step">No Claude: Configurações, Conectores, Adicionar conector personalizado. Cole este endereço e escolha sem login.</string>
     <string name="conn_relay_new_link">Criar um novo link</string>
     <string name="chat_ca_cert">Certificado de CA (opcional)</string>

@@ -310,6 +310,7 @@
     <string name="conn_relay_status_signed_out">Срок входа истёк. Войдите снова.</string>
     <string name="conn_relay_status_in_use">Эта ссылка принадлежит другому аккаунту. Создайте новую ссылку.</string>
     <string name="conn_relay_status_replaced">Эта ссылка открыта в другом CodeAssist. Включите её здесь снова, чтобы вернуть.</string>
+    <string name="conn_relay_status_unavailable">Сервер ретранслятора сейчас недоступен. CodeAssist повторит попытку через несколько минут; можно также выключить и снова включить ссылку.</string>
     <string name="conn_relay_step">В Claude: Настройки, Коннекторы, Добавить свой коннектор. Вставьте этот адрес и выберите «без входа».</string>
     <string name="conn_relay_new_link">Создать новую ссылку</string>
     <string name="chat_ca_cert">Сертификат ЦС (необязательно)</string>

@@ -58,6 +58,7 @@ import dev.ide.agent.ui.generated.resources.conn_relay_status_connecting
 import dev.ide.agent.ui.generated.resources.conn_relay_status_in_use
 import dev.ide.agent.ui.generated.resources.conn_relay_status_offline
 import dev.ide.agent.ui.generated.resources.conn_relay_status_replaced
+import dev.ide.agent.ui.generated.resources.conn_relay_status_unavailable
 import dev.ide.agent.ui.generated.resources.conn_relay_status_signed_out
 import dev.ide.agent.ui.generated.resources.conn_relay_step
 import dev.ide.agent.ui.generated.resources.conn_relay_toggle
@@ -137,6 +138,7 @@ private fun ClaudeRelaySection(backend: IdeBackend) {
                 UiMcpRelayStatus.SIGNED_OUT -> Res.string.conn_relay_status_signed_out to false
                 UiMcpRelayStatus.IN_USE -> Res.string.conn_relay_status_in_use to false
                 UiMcpRelayStatus.REPLACED -> Res.string.conn_relay_status_replaced to false
+                UiMcpRelayStatus.UNAVAILABLE -> Res.string.conn_relay_status_unavailable to false
                 UiMcpRelayStatus.CONNECTING, UiMcpRelayStatus.OFF -> Res.string.conn_relay_status_connecting to false
             }
             Text(

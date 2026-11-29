@@ -35,10 +35,16 @@ import java.util.concurrent.TimeUnit
  * Both directions split a body into frames of [CHUNK_CHARS], because a WebSocket message is limited in size and a
  * tool's answer (a screenshot) is not.
  *
- * Reconnects on its own with a growing delay until [close]. Two answers stop it instead, since retrying cannot
- * help: the link belongs to another account ([State.IN_USE]), and this account opened the same link somewhere
- * else, which takes it over ([State.REPLACED]). A rejected session is refreshed once per attempt
- * ([refreshToken]) before the client reports [State.SIGNED_OUT] and keeps trying at the slow rate.
+ * Reconnects on its own with a growing, randomized delay until [close], so a fleet of devices dropped at the same
+ * moment does not come back in lockstep. Two answers stop it instead, since retrying cannot help: the link belongs
+ * to another account ([State.IN_USE]), and this account opened the same link somewhere else, which takes it over
+ * ([State.REPLACED]). A rejected session is refreshed once per attempt ([refreshToken]) before the client reports
+ * [State.SIGNED_OUT] and keeps trying at the slow rate. When the relay itself refuses (out of capacity, or any
+ * server error), it reports [State.UNAVAILABLE] and waits what the relay asked (Retry-After), minutes rather than
+ * seconds, so a relay over its limits is not kept there by its own clients.
+ *
+ * Each request is acknowledged (`ack`) the moment it is whole, before it is answered, and the socket says so when
+ * it opens (`hello`). The relay then knows within seconds when an open socket has no live app behind it.
  */
 class McpRelayClient(
     relayBaseUrl: String,
@@ -50,11 +56,16 @@ class McpRelayClient(
     /** Called as relayed requests start and finish, with how many are being answered now. */
     private val onActivity: (inFlight: Int) -> Unit = {},
     private val http: OkHttpClient = defaultClient(),
+    /**
+     * Asked on the client's own thread before every connection attempt, and may go to the network: the relay's
+     * root as published now (remote config), so a moved relay is followed. Null or blank keeps the one in hand.
+     */
+    private val resolveBaseUrl: (() -> String?)? = null,
 ) : AutoCloseable {
 
-    enum class State { CONNECTING, CONNECTED, OFFLINE, SIGNED_OUT, IN_USE, REPLACED, CLOSED }
+    enum class State { CONNECTING, CONNECTED, OFFLINE, SIGNED_OUT, IN_USE, REPLACED, CLOSED, UNAVAILABLE }
 
-    private val base = relayBaseUrl.trimEnd('/')
+    @Volatile private var base = relayBaseUrl.trimEnd('/')
     private val scheduler = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "mcp-relay").apply { isDaemon = true } }
     private val workers = Executors.newCachedThreadPool { r -> Thread(r, "mcp-relay-call").apply { isDaemon = true } }
     private val incoming = ConcurrentHashMap<String, Incoming>()
@@ -64,6 +75,7 @@ class McpRelayClient(
     @Volatile private var closed = false
     @Volatile private var retry: ScheduledFuture<*>? = null
     private var delayMs = FIRST_RETRY_MS
+    private var refusedDelayMs = FIRST_REFUSED_RETRY_MS
     private var refreshed = false
 
     @Volatile var state: State = State.CONNECTING
@@ -101,7 +113,12 @@ class McpRelayClient(
             scheduleRetry(SLOW_RETRY_MS)
             return
         }
-        if (state != State.SIGNED_OUT) publish(State.CONNECTING)
+        if (state != State.SIGNED_OUT && state != State.UNAVAILABLE) publish(State.CONNECTING)
+        val moved = resolveBaseUrl?.let { runCatching(it).getOrNull() }?.trimEnd('/')?.takeIf { it.isNotBlank() && it != base }
+        if (moved != null) {
+            base = moved
+            runCatching { onState(state) } // the public URL changed with it
+        }
         val request = Request.Builder()
             .url(base.replaceFirst("http", "ws") + "/device?link=" + secret)
             .header("Authorization", "Bearer $session")
@@ -109,15 +126,19 @@ class McpRelayClient(
         socket = http.newWebSocket(request, Listener(session))
     }
 
+    /** Waits about [afterMs]: between half of it and all of it, at random, so clients spread out. */
     private fun scheduleRetry(afterMs: Long) {
         if (closed) return
-        retry = runCatching { scheduler.schedule(::connect, afterMs, TimeUnit.MILLISECONDS) }.getOrNull()
+        val wait = if (afterMs <= 0) 0L else afterMs / 2 + (Math.random() * (afterMs / 2)).toLong()
+        retry = runCatching { scheduler.schedule(::connect, wait, TimeUnit.MILLISECONDS) }.getOrNull()
     }
 
     private inner class Listener(private val session: String) : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             delayMs = FIRST_RETRY_MS
+            refusedDelayMs = FIRST_REFUSED_RETRY_MS
             refreshed = false
+            webSocket.send(HELLO)
             publish(State.CONNECTED)
         }
 
@@ -135,6 +156,7 @@ class McpRelayClient(
             }
             if (!entry.add(index, frame.string("data").orEmpty())) return
             incoming.remove(id)
+            webSocket.send(ackFrame(id))
             val body = entry.body()
             runCatching { workers.execute { answer(webSocket, id, entry.method, entry.headers, body) } }
         }
@@ -150,9 +172,12 @@ class McpRelayClient(
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
             val code = response?.code
+            val retryAfterS = response?.header("retry-after")?.trim()?.toLongOrNull()
             response?.close()
             when (code) {
                 403 -> stop(State.IN_USE)
+                // The relay answered and refused: out of capacity, overloaded, or failing. Say so and wait.
+                429, in 500..599 -> refused(webSocket, retryAfterS)
                 401 -> {
                     // A session expires hourly; a stale one is the usual 401. Ask for a fresh one once, then say so.
                     if (!refreshed && !closed) {
@@ -177,6 +202,24 @@ class McpRelayClient(
         if (state != State.REPLACED && state != State.IN_USE) publish(State.OFFLINE)
         scheduleRetry(delayMs)
         delayMs = (delayMs * 2).coerceAtMost(MAX_RETRY_MS)
+    }
+
+    /**
+     * The relay refused the connection. Waits what it asked, if it said, within [MIN_REFUSED_RETRY_MS] and
+     * [MAX_REFUSED_RETRY_MS]; otherwise a delay that doubles from [FIRST_REFUSED_RETRY_MS].
+     */
+    private fun refused(webSocket: WebSocket, retryAfterS: Long?) {
+        if (socket !== webSocket || closed) return
+        socket = null
+        incoming.clear()
+        val asked = retryAfterS?.times(1000)
+        val wait = (asked ?: refusedDelayMs).coerceIn(MIN_REFUSED_RETRY_MS, MAX_REFUSED_RETRY_MS)
+        refusedDelayMs = (refusedDelayMs * 2).coerceAtMost(MAX_REFUSED_RETRY_MS)
+        publish(State.UNAVAILABLE)
+        // Not randomized below what the relay asked: a relay out of capacity said when to come back.
+        if (closed) return
+        val spread = (Math.random() * wait / 4).toLong()
+        retry = runCatching { scheduler.schedule(::connect, wait + spread, TimeUnit.MILLISECONDS) }.getOrNull()
     }
 
     private fun stop(final: State) {
@@ -246,7 +289,13 @@ class McpRelayClient(
         private const val MAX_FRAMES = 4096
         private const val REPLACED_CODE = 4000
         private const val FIRST_RETRY_MS = 1_000L
-        private const val MAX_RETRY_MS = 30_000L
+        private const val MAX_RETRY_MS = 60_000L
+        /** After the relay refused: the first wait when it did not say, and the bounds on what it may ask. */
+        private const val FIRST_REFUSED_RETRY_MS = 60_000L
+        private const val MIN_REFUSED_RETRY_MS = 30_000L
+        private const val MAX_REFUSED_RETRY_MS = 30 * 60_000L
+        /** Sent when the socket opens: this app acknowledges each request as it arrives. */
+        internal const val HELLO = """{"t":"hello","acks":true}"""
         private const val SLOW_RETRY_MS = 60_000L
         /** Under the relay's own wait, so a slow tool is answered as an error here before the relay gives up. */
         private const val LOCAL_TIMEOUT_S = 110L
@@ -258,6 +307,8 @@ class McpRelayClient(
             val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
             return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
         }
+
+        internal fun ackFrame(id: String): String = buildJsonObject { put("t", "ack"); put("id", id) }.toString()
 
         fun publicUrl(relayBaseUrl: String, secret: String): String = relayBaseUrl.trimEnd('/') + "/c/" + secret + "/mcp"
 

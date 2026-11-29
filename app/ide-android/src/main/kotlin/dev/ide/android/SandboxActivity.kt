@@ -132,6 +132,7 @@ internal fun mcpBandContent(relay: dev.ide.ui.backend.UiMcpRelay, localRunning: 
             if (relay.inFlight > 0) "Claude is working" to MCP_BAND_ACTIVE else "Claude link on" to MCP_BAND_ON
         dev.ide.ui.backend.UiMcpRelayStatus.SIGNED_OUT -> "Claude link · sign in" to MCP_BAND_WAITING
         dev.ide.ui.backend.UiMcpRelayStatus.IN_USE, dev.ide.ui.backend.UiMcpRelayStatus.REPLACED -> "Claude link · stopped" to MCP_BAND_WAITING
+        dev.ide.ui.backend.UiMcpRelayStatus.UNAVAILABLE -> "Claude link · relay unavailable" to MCP_BAND_WAITING
         else -> "Claude link · connecting" to MCP_BAND_WAITING
     }
     localRunning -> "MCP server on" to MCP_BAND_ON

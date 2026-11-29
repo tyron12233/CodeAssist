@@ -292,6 +292,7 @@
     <string name="conn_relay_status_signed_out">Sesi masuk Anda berakhir. Masuk lagi.</string>
     <string name="conn_relay_status_in_use">Tautan ini milik akun lain. Buat tautan baru.</string>
     <string name="conn_relay_status_replaced">Tautan ini dibuka di CodeAssist lain. Aktifkan lagi di sini untuk mengambilnya kembali.</string>
+    <string name="conn_relay_status_unavailable">Server relay sedang tidak tersedia. CodeAssist akan mencoba lagi dalam beberapa menit; Anda juga bisa mematikan lalu menyalakan tautan.</string>
     <string name="conn_relay_step">Di Claude: Setelan, Konektor, Tambahkan konektor kustom. Tempel alamat ini dan pilih tanpa masuk.</string>
     <string name="conn_relay_new_link">Buat tautan baru</string>
     <string name="chat_ca_cert">Sertifikat CA (opsional)</string>

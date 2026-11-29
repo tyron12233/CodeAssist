@@ -183,6 +183,7 @@ object AgentForeground {
                 UiMcpRelayStatus.SIGNED_OUT -> "Sign in to CodeAssist again to reconnect."
                 UiMcpRelayStatus.IN_USE -> "This link belongs to another account."
                 UiMcpRelayStatus.REPLACED -> "The link was opened in another CodeAssist."
+                UiMcpRelayStatus.UNAVAILABLE -> "The relay server is unavailable right now. Trying again in a few minutes."
                 UiMcpRelayStatus.CONNECTING, UiMcpRelayStatus.OFF -> "Connecting…"
             }
             return AgentForegroundService.Content(

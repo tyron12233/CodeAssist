@@ -81,4 +81,52 @@ class McpRelayClientTest {
             server.close()
         }
     }
+
+    /**
+     * Against a relay refusing for capacity: `RELAY_REFUSE_TEST_URL=http://127.0.0.1:8798`, started with
+     * `--var RELAY_TEST_AUTH:1 --var "RELAY_TEST_REFUSE:Exceeded allowed duration in Durable Objects free tier."`.
+     * The client says the relay is unavailable instead of cycling through "connecting".
+     */
+    @Test
+    fun `a relay out of capacity is reported as unavailable`() {
+        val relay = System.getenv("RELAY_REFUSE_TEST_URL")
+        assumeTrue(!relay.isNullOrBlank(), "no refusing relay running; set RELAY_REFUSE_TEST_URL")
+        val unavailable = CountDownLatch(1)
+        val states = java.util.Collections.synchronizedList(mutableListOf<McpRelayClient.State>())
+        val link = McpRelayClient(
+            relayBaseUrl = relay!!, secret = McpRelayClient.newSecret(), localUrl = "http://127.0.0.1:1/mcp",
+            token = { "test:relay-refused" },
+            onState = { states += it; if (it == McpRelayClient.State.UNAVAILABLE) unavailable.countDown() },
+        ).start()
+        try {
+            assertTrue(unavailable.await(15, TimeUnit.SECONDS), "states=$states")
+            Thread.sleep(1500)
+            assertEquals(McpRelayClient.State.UNAVAILABLE, link.state, "it waits minutes before trying again; states=$states")
+        } finally {
+            link.close()
+        }
+    }
+
+    @Test
+    fun `a relay published by the backend is followed on the next attempt`() {
+        val relay = System.getenv("RELAY_TEST_URL")
+        assumeTrue(!relay.isNullOrBlank(), "no relay running; set RELAY_TEST_URL")
+        val fake = CodeAssistMcpServerTest.FakeWorkspace("src/Main.kt" to "fun main() {}")
+        val server = CodeAssistMcpServer.startHttpServer(workspace = fake, port = 0, tools = SimpleToolRegistry(builtinTools(fake)), gate = AllowAllGate)
+        val connected = CountDownLatch(1)
+        val link = McpRelayClient(
+            // Nothing listens here; the resolver points at the real relay.
+            relayBaseUrl = "http://127.0.0.1:1", secret = McpRelayClient.newSecret(), localUrl = "http://127.0.0.1:${server.port}/mcp",
+            token = { "test:relay-moved" },
+            onState = { if (it == McpRelayClient.State.CONNECTED) connected.countDown() },
+            resolveBaseUrl = { relay },
+        ).start()
+        try {
+            assertTrue(connected.await(15, TimeUnit.SECONDS), "state=${link.state}")
+            assertTrue(link.publicUrl.startsWith(relay!!.trimEnd('/') + "/c/"), link.publicUrl)
+        } finally {
+            link.close()
+            server.close()
+        }
+    }
 }
