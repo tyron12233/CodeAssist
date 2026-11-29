@@ -846,6 +846,8 @@ private fun RemoteComposePreview(
                 busy >= REMOTE_STUCK_MS -> "stuck"
                 else -> "timeout"
             }
+            // The first frame may have landed during that Binder call.
+            if (frameSize != null) break
             if (cause != null) {
                 remoteLog.warn("no first frame from :preview after ${waited}ms ($cause, main thread busy ${busy ?: "?"}ms): falling back in-process")
                 fallback(cause)

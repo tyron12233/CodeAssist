@@ -62,9 +62,22 @@ internal class LearnBackend(
     private val cleanSnippets = CleanSnippetStore()
 
     /** What a snippet's verdict depends on besides its text: the rules ([CLEAN_SNIPPET_FORMAT], and the app
-     *  version, since a release can change them) and the libraries it was checked against ([COMPOSE_COORDS]). */
+     *  build, since any release can change them) and the libraries it was checked against ([COMPOSE_COORDS]). */
     private fun cleanSnippetKey(code: String): String =
-        CleanSnippetStore.key(CLEAN_SNIPPET_FORMAT, ctx.manager?.hostVersion ?: "dev", COMPOSE_COORDS.joinToString(","), code)
+        CleanSnippetStore.key(CLEAN_SNIPPET_FORMAT, appBuildStamp, COMPOSE_COORDS.joinToString(","), code)
+
+    /**
+     * Which app build made a verdict: the version the host reports (the Android app's version name), plus the
+     * code this class was loaded from when the platform says (the desktop app's jar, by name, size and time).
+     * The desktop reports no version, so without the jar every desktop build shared one key.
+     */
+    private val appBuildStamp: String by lazy {
+        val code = runCatching {
+            LearnBackend::class.java.protectionDomain?.codeSource?.location?.toURI()
+                ?.let { java.io.File(it) }?.let { "${it.name}:${it.length()}:${it.lastModified()}" }
+        }.getOrNull()
+        listOfNotNull(ctx.manager?.hostVersion, code).joinToString("|").ifEmpty { "dev" }
+    }
 
     /** Bundled vs downloaded catalog; serves the newer. The cache sits beside the other app-wide data. */
     private val catalogStore = LearnCatalogStore(
@@ -608,7 +621,9 @@ internal class LearnBackend(
             // The Compose scratch's module is "lib" (the android-library template).
             val start = System.nanoTime()
             val r = runCatching { services.dependencies.addDependencies("lib", COMPOSE_COORDS, "implementation") }
-                .getOrElse { dev.ide.ui.backend.UiAddResult(false, reason(it)) }
+                // Cancellation (the lesson left mid-download, or prepare's cap) is not a failed download: recording
+                // it would show "couldn't download" and hold off the retry the next visit needs.
+                .getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; dev.ide.ui.backend.UiAddResult(false, reason(it)) }
             perf.info("attach Compose libraries: ${ms(System.nanoTime() - start)}, " + if (r.success) "ok" else "failed")
             if (r.success) {
                 composeEnsured.add(services)

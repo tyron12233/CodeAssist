@@ -33,11 +33,15 @@ object StaleProjectCaches {
 
     /** The stale cache folders under [projectRoot] that exist. */
     fun staleDirs(projectRoot: Path): List<Path> {
-        val out = UNUSED.map { projectRoot.resolve(it) }.filterTo(ArrayList()) { Files.isDirectory(it) }
+        // A linked `.platform` or `.platform/caches` points somewhere else (perhaps the shared store), and a walk
+        // through it would delete what lives there: leave the whole project alone.
+        if (linkOnPath(projectRoot, ".platform/caches")) return emptyList()
+        val out = UNUSED.map { projectRoot.resolve(it) }
+            .filterTo(ArrayList()) { Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS) }
         val downloads = projectRoot.resolve(DOWNLOADS)
-        if (Files.isDirectory(downloads) && !librariesReferToDir(projectRoot, downloads)) {
+        if (Files.isDirectory(downloads, LinkOption.NOFOLLOW_LINKS) && !librariesReferToDir(projectRoot, downloads)) {
             out.add(downloads)
-            projectRoot.resolve(DOWNLOAD_MISSES).takeIf { Files.isDirectory(it) }?.let { out.add(it) }
+            projectRoot.resolve(DOWNLOAD_MISSES).takeIf { Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS) }?.let { out.add(it) }
         }
         return out
     }
@@ -64,14 +68,30 @@ object StaleProjectCaches {
         if (!Files.isRegularFile(file)) return false
         // Not Files.readString: Android has it only from API 33.
         val text = runCatching { String(Files.readAllBytes(file), Charsets.UTF_8) }.getOrElse { return true }
-        val target = dir.toAbsolutePath().normalize()
+        // Compared as REAL paths: the same folder can be named two ways (`/sdcard/...` and
+        // `/storage/emulated/0/...` on Android), and a textual mismatch would delete jars still in use.
+        val targets = listOfNotNull(dir.toAbsolutePath().normalize(), realPath(dir))
         return JSON_STRING.findAll(text).any { m ->
             val value = m.groupValues[1].replace("\\\\", "\\").replace("\\/", "/")
             if ("resolved-deps" !in value) return@any false
             val path = runCatching { Paths.get(value) }.getOrNull() ?: return@any false
-            val absolute = if (path.isAbsolute) path else projectRoot.resolve(path)
-            absolute.toAbsolutePath().normalize().startsWith(target)
+            val absolute = (if (path.isAbsolute) path else projectRoot.resolve(path)).toAbsolutePath().normalize()
+            val candidates = listOfNotNull(absolute, realPath(absolute))
+            candidates.any { c -> targets.any { c.startsWith(it) } }
         }
+    }
+
+    /** [p] with every link resolved, or null when it doesn't exist (then only its normalized form can match). */
+    private fun realPath(p: Path): Path? = runCatching { p.toRealPath() }.getOrNull()
+
+    /** Whether any folder from [root] down [rel] (inclusive) is a symbolic link. */
+    private fun linkOnPath(root: Path, rel: String): Boolean {
+        var p = root
+        for (part in rel.split('/')) {
+            p = p.resolve(part)
+            if (Files.isSymbolicLink(p)) return true
+        }
+        return false
     }
 
     private val JSON_STRING = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"")

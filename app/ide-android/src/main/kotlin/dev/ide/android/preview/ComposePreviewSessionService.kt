@@ -69,7 +69,11 @@ class ComposePreviewSessionService : Service() {
     private val heartbeat = object : Runnable {
         override fun run() {
             lastMainTick = SystemClock.uptimeMillis()
-            if (sessions.isEmpty()) heartbeatRunning.set(false) else mainHandler.postDelayed(this, HEARTBEAT_MS)
+            if (sessions.isNotEmpty()) { mainHandler.postDelayed(this, HEARTBEAT_MS); return }
+            heartbeatRunning.set(false)
+            // A session opened between the check and the clear found the flag still set and didn't start a tick:
+            // look again now that it's clear, so that session isn't left with a frozen heartbeat.
+            if (sessions.isNotEmpty() && heartbeatRunning.compareAndSet(false, true)) mainHandler.postDelayed(this, HEARTBEAT_MS)
         }
     }
 

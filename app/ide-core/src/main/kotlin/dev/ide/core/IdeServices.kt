@@ -2788,7 +2788,10 @@ class IdeServices private constructor(
                     // Shared across projects, like the library index segments: an entry is one jar's scan, keyed
                     // by the jar's name, size and mtime and independent of the project, so every project that
                     // depends on a jar reuses the one scan instead of decoding it again into its own folder.
-                    it.extensionCacheDir = (sharedCachesRoot ?: store.rootPath).resolve("caches").resolve("kotlin-ext")
+                    // With no shared root (the iOS embedded engine, a headless build) it stays in the project's own
+                    // `.platform/caches`, out of the user's source tree.
+                    it.extensionCacheDir = sharedCachesRoot?.resolve("caches")?.resolve("kotlin-ext")
+                        ?: store.rootPath.resolve(".platform/caches/kotlin-ext")
                     // Lowered Compose-preview declarations persist across launches, so the first preview after
                     // a reopen decodes instead of re-running overload resolution over the reachable closure.
                     // Per-module subdir: two modules can see the same dependency source file with different
@@ -4978,7 +4981,7 @@ class IdeServices private constructor(
                     // the same AAR. The unpack is atomic, so the IDE and the preview process can race on it.
                     dev.ide.android.support.tools.AarExtractor.explode(
                         archive,
-                        (sharedCachesRoot ?: store.rootPath).resolve("caches").resolve("preview-aar")
+                        (sharedCachesRoot?.resolve("caches") ?: store.rootPath.resolve(".platform").resolve("caches")).resolve("preview-aar")
                             .resolve(dev.ide.android.support.tools.AarExtractor.explodeDirName(archive)),
                     ).resDir
                 }.getOrNull()

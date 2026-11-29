@@ -56,6 +56,41 @@ class StaleProjectCachesTest {
         }
     }
 
+    @Test
+    fun aReferenceThroughAnotherNameForTheProjectKeepsItsDownloads() {
+        withTempDir("stale-caches-alias") { home ->
+            val project = home.resolve("projects/aliased")
+            val jar = project.resolve(".platform/caches/resolved-deps/g/a/1.0/a-1.0.jar")
+            write(jar, 64)
+            // libraries.json names the project through a link, the way `/sdcard` and `/storage/emulated/0` both
+            // name one folder on Android: textually it is not under the project, really it is.
+            val alias = Files.createSymbolicLink(home.resolve("alias"), project)
+            libraries(project, alias.resolve(".platform/caches/resolved-deps/g/a/1.0/a-1.0.jar").toString())
+
+            StaleProjectCaches.prune(listOf(project))
+
+            assertTrue(Files.exists(jar), "a jar the library table still points at, by another name, is kept")
+        }
+    }
+
+    @Test
+    fun aLinkedCachesFolderIsNeverWalked() {
+        withTempDir("stale-caches-link") { home ->
+            // `.platform/caches` linked to the shared store: deleting through it would wipe the shared caches.
+            val shared = home.resolve("shared-caches")
+            write(shared.resolve("kotlin-ext/x.kxt"), 64)
+            write(shared.resolve("index/seg.bin"), 64)
+            val project = home.resolve("projects/linked")
+            Files.createDirectories(project.resolve(".platform"))
+            Files.createSymbolicLink(project.resolve(".platform/caches"), shared)
+
+            StaleProjectCaches.prune(listOf(project))
+
+            assertTrue(Files.exists(shared.resolve("kotlin-ext/x.kxt")), "the linked store is untouched")
+            assertTrue(Files.exists(shared.resolve("index/seg.bin")))
+        }
+    }
+
     private fun libraries(project: Path, classesRoot: String) {
         val json = """{"version": 1, "libraries": [{"name": "g:a:1.0", "kind": "JAR", "classes": ["${classesRoot.replace("\\", "\\\\")}"], "sources": []}]}"""
         Files.createDirectories(project.resolve(".platform"))

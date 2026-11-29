@@ -1188,6 +1188,8 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
                     platforms = declaredPlatforms(module),
                 )
             } catch (e: Exception) {
+                // A cancelled caller (the Learn card left mid-download) is not a failed resolution.
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 return UiAddResult(false, "Resolution failed: ${e.message}")
             }
             val toDeclare = ArrayList<String>()
