@@ -1,4 +1,4 @@
-# The compiled surface of io.github.tyron12233:agent-api, pinned at SPI 3.9.0.
+# The compiled surface of io.github.tyron12233:agent-api, pinned at SPI 3.10.0.
 # A plugin links against these by name and descriptor; see :spi-compat.
 # Regenerate with: ./gradlew :spi-compat:test -Dspi.updateBaselines=true
 dev/ide/agent/AgentEvent
@@ -529,12 +529,14 @@ dev/ide/agent/LlmProvider
 	method abstract getDisplayName()Ljava/lang/String;
 	method abstract getId()Ljava/lang/String;
 	method abstract getModels()Ljava/util/List;
+	method getCredentials()Ldev/ide/agent/ProviderCredentials;
 	method getManagesContext()Z
 	method listModels(Ldev/ide/agent/ProviderConfig;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	method preferredModel(Ljava/util/List;)Ljava/lang/String;
 dev/ide/agent/LlmProvider$DefaultImpls
 	kind class
 	super java/lang/Object
+	method static getCredentials(Ldev/ide/agent/LlmProvider;)Ldev/ide/agent/ProviderCredentials;
 	method static getManagesContext(Ldev/ide/agent/LlmProvider;)Z
 	method static listModels(Ldev/ide/agent/LlmProvider;Ldev/ide/agent/ProviderConfig;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	method static preferredModel(Ldev/ide/agent/LlmProvider;Ljava/util/List;)Ljava/lang/String;
@@ -789,6 +791,21 @@ dev/ide/agent/ProviderConfig
 	method getCaCertificatePem()Ljava/lang/String;
 	method hashCode()I
 	method static copy$default(Ldev/ide/agent/ProviderConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/ide/agent/ProviderConfig;
+	method toString()Ljava/lang/String;
+dev/ide/agent/ProviderCredentials
+	kind class
+	super java/lang/Object
+	ctor ()V
+	ctor (Ljava/lang/String;Ljava/lang/String;)V
+	ctor (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	method component1()Ljava/lang/String;
+	method component2()Ljava/lang/String;
+	method copy(Ljava/lang/String;Ljava/lang/String;)Ldev/ide/agent/ProviderCredentials;
+	method equals(Ljava/lang/Object;)Z
+	method getKeyPlaceholder()Ljava/lang/String;
+	method getKeyUrl()Ljava/lang/String;
+	method hashCode()I
+	method static copy$default(Ldev/ide/agent/ProviderCredentials;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/ide/agent/ProviderCredentials;
 	method toString()Ljava/lang/String;
 dev/ide/agent/QuickFixInfo
 	kind class
