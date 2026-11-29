@@ -24,6 +24,10 @@ internal class PreviewOpenTimeline(
     private val record: (event: String, ms: Long, dims: Map<String, String>) -> Unit,
 ) {
     private val t0 = SystemClock.elapsedRealtime()
+
+    /** Why the remote renderer was given up on (see `RemoteComposePreview`'s `onUnavailable`), when it was. */
+    @Volatile
+    var fallbackCause: String? = null
     private val marks = LinkedHashMap<String, Long>()
     private var finished = false
 
@@ -31,8 +35,11 @@ internal class PreviewOpenTimeline(
         synchronized(marks) { if (!finished && name !in marks) marks[name] = SystemClock.elapsedRealtime() - t0 }
     }
 
-    /** End the timeline: [outcome] is `remote`, `inprocess`, `fallback` or `notInterpretable`. */
-    fun finish(outcome: String) {
+    /**
+     * End the timeline: [outcome] is `remote`, `inprocess` or `notInterpretable`. [reasonCode] is the
+     * [dev.ide.core.services.PreviewRefusalCategory] of a `notInterpretable` (never the reason text: it quotes source).
+     */
+    fun finish(outcome: String, reasonCode: String? = null) {
         val snapshot: Map<String, Long>
         synchronized(marks) {
             if (finished) return
@@ -40,22 +47,42 @@ internal class PreviewOpenTimeline(
             marks["done"] = SystemClock.elapsedRealtime() - t0
             snapshot = LinkedHashMap(marks)
         }
-        val first = synchronized(rendered) { rendered.add(path) }
+        // Only a picture counts as "rendered": a refused open leaves the file's first real render still `first`.
+        val first = synchronized(rendered) { if (outcome == "notInterpretable") path !in rendered else rendered.add(path) }
         val sincePane = PreviewOpenClock.sincePaneOpened(path)
         val done = snapshot.getValue("done")
+        // Why it ended where it did: the refusal category, or for an in-process render the fallback cause (`direct`:
+        // in-process was the plan, as with isolation off or a parameterized preview).
+        val cause = when (outcome) {
+            "notInterpretable" -> reasonCode ?: "unknown"
+            "inprocess" -> fallbackCause ?: "direct"
+            else -> null
+        }
         Log.i(
             PREVIEW_TIMING_TAG,
-            "open file=${path.substringAfterLast('/')} variant=$variant outcome=$outcome " +
+            "open file=${path.substringAfterLast('/')} variant=$variant outcome=$outcome${cause?.let { " cause=$it" } ?: ""} " +
                 "kind=${if (first) "first" else "again"} proc=${if (procWarm) "warm" else "cold"} " +
                 "host=[${snapshot.entries.joinToString(" ") { "${it.key}=+${it.value}" }}] " +
                 "pane=[${PreviewOpenClock.describe(path)}] sincePane=${sincePane ?: -1}",
         )
+        val kind = if (first) "first" else "again"
+        val proc = if (procWarm) "warm" else "cold"
+        if (outcome == "notInterpretable") {
+            // Counted, not just timed: without this the field data held only the opens that worked.
+            record(EVENT, sincePane ?: done, mapOf(
+                "phase" to "total", "kind" to kind, "proc" to proc, "renderer" to "none",
+                "outcome" to "not_interpretable", "cause" to (cause ?: "unknown"),
+            ))
+            return
+        }
         if (outcome != "remote" && outcome != "inprocess") return
-        val dims = mapOf(
-            "kind" to if (first) "first" else "again",
-            "proc" to if (procWarm) "warm" else "cold",
-            "renderer" to outcome,
-        )
+        val dims = buildMap {
+            put("kind", kind)
+            put("proc", proc)
+            put("renderer", outcome)
+            put("outcome", "rendered")
+            cause?.let { put("cause", it) }
+        }
         val total = if (first) sincePane ?: done else done
         record(EVENT, total, dims + ("phase" to "total"))
         val lowered = snapshot["lowered"]

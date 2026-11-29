@@ -333,6 +333,10 @@ class ComposePreviewRemoteClient(context: Context) {
             runCatching { daemon.close(id) }
             runCatching { frameDir.deleteRecursively() }
         }
+
+        /** How long `:preview`'s main thread has been on its current task (ms), -1 when this session is gone there,
+         *  or null when `:preview` didn't answer (died). A blocking Binder call: never from the main thread. */
+        fun busyForMs(): Long? = runCatching { daemon.busyFor(id) }.getOrNull()
     }
 
     companion object {

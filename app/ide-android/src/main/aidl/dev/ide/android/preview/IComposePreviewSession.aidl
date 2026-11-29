@@ -76,4 +76,9 @@ interface IComposePreviewSession {
     // display. null detaches: frames stream over the callback again. The IDE detaches before releasing the
     // surface. oneway.
     oneway void setOutput(int sessionId, in Surface surface);
+
+    // How long this process's main thread has been on its current task, in ms (the composition runs there), or -1
+    // when the session doesn't exist. A first frame that is slow but coming answers small numbers; a hung one keeps
+    // growing. The IDE's first-frame watchdog asks before giving up on the session.
+    long busyFor(int sessionId);
 }

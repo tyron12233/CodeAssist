@@ -60,6 +60,26 @@ class ComposePreviewSessionService : Service() {
     private val sessions = ConcurrentHashMap<Int, Session>()
     private val nextId = AtomicInteger(1)
 
+    // The main-thread heartbeat behind [IComposePreviewSession.busyFor]: a tick posted to the main thread every
+    // [HEARTBEAT_MS] while a session is open. The age of the last tick is how long the main thread has been on
+    // one task, which tells a slow first frame (ticks keep landing between compose passes) from a hung one.
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile private var lastMainTick = SystemClock.uptimeMillis()
+    private val heartbeatRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val heartbeat = object : Runnable {
+        override fun run() {
+            lastMainTick = SystemClock.uptimeMillis()
+            if (sessions.isEmpty()) heartbeatRunning.set(false) else mainHandler.postDelayed(this, HEARTBEAT_MS)
+        }
+    }
+
+    private fun startHeartbeat() {
+        if (heartbeatRunning.compareAndSet(false, true)) {
+            lastMainTick = SystemClock.uptimeMillis()
+            mainHandler.postDelayed(heartbeat, HEARTBEAT_MS)
+        }
+    }
+
     // Process-level caches shared across every session so reopening a preview in the same module reuses the
     // executor (which opens every dependency jar + stands up the peer-dex factory) and the parsed resources
     // (which re-parse all res XML) instead of rebuilding them on each open — the two heaviest per-open costs.
@@ -122,6 +142,7 @@ class ComposePreviewSessionService : Service() {
             session.start(lowered)
             val tStarted = SystemClock.elapsedRealtime()
             sessions[id] = session
+            startHeartbeat()
             android.util.Log.i(
                 PREVIEW_TIMING_TAG,
                 ":preview open session=$id blob=${bytes.size}B decode=${tDecoded - t0} " +
@@ -175,6 +196,9 @@ class ComposePreviewSessionService : Service() {
             if (session == null) { surface?.release(); return }
             session.setOutput(surface)
         }
+
+        override fun busyFor(sessionId: Int): Long =
+            if (sessions.containsKey(sessionId)) (SystemClock.uptimeMillis() - lastMainTick).coerceAtLeast(0L) else -1L
     }
 
     /** Rebuild the previewed module's resource resolver from its res dirs (the IDE can't hand us the in-memory
@@ -277,6 +301,9 @@ class ComposePreviewSessionService : Service() {
     private companion object {
         /** Kept small — an executor pins every dep jar's file handles; a couple of open modules is the realistic max. */
         const val EXECUTOR_CACHE_MAX = 3
+
+        /** How often the main-thread heartbeat ticks while a session is open (see [busyFor]). */
+        const val HEARTBEAT_MS = 250L
         const val RESOURCE_CACHE_MAX = 6
     }
 
