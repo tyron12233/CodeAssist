@@ -45,6 +45,9 @@ class LspPluginReachTest {
     fun notifyConfigurationChangedResendsTheConfiguration() {
         val session = assertNotNull(manager.sessionFor(definition, root.resolve("a.toy")))
         assertTrue(session.awaitReady(10_000))
+        // Fence: the configuration sent at startup is written before the session is ready but read by the server
+        // on its own thread, so counting straight away could miss it and see it arrive with the new one.
+        session.requestOrThrow("textDocument/hover", null, 10_000)
         val before = count("workspace/didChangeConfiguration")
 
         settings = """{"extraPaths":["/site-packages"]}"""
