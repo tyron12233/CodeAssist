@@ -15,6 +15,8 @@ import java.util.Properties
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
+import java.security.KeyStore
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.android.application)
@@ -680,6 +682,18 @@ toolchainSplit {
     )
 }
 
+// The certificates a CodeAssist Wireless Install companion may be signed with (see ADB_COMPANION_SIGNERS).
+val adbCompanionUploadSigner = "a81bf1e053d77f4db3187e459d5000783844aa320795a1c84eeaf9c9dd4b0667" // upload key, CN=tyron scott
+val adbCompanionDevSigners: String = listOfNotNull(
+    adbCompanionUploadSigner,
+    runCatching {
+        val ks = KeyStore.getInstance(KeyStore.getDefaultType())
+        File(System.getProperty("user.home"), ".android/debug.keystore").inputStream().use { ks.load(it, "android".toCharArray()) }
+        MessageDigest.getInstance("SHA-256").digest(ks.getCertificate("androiddebugkey").encoded)
+            .joinToString("") { "%02x".format(it) }
+    }.getOrNull(),
+).joinToString(",")
+
 android {
     namespace = "dev.ide.android"
     compileSdk = 36
@@ -734,6 +748,12 @@ android {
                 ).joinToString(",")
             } else ""
         buildConfigField("String", "ANALYTICS_SIGNERS", "\"$analyticsSigners\"")
+
+        // Which CodeAssist Wireless Install (app/adb-companion, com.tyron.code.adb) this build trusts with the APKs
+        // it builds: SHA-256 prefixes of its signing certificate. A package name is not reserved for a sideloaded
+        // app, so the name alone is not enough. The companion ships on GitHub Releases only, signed with the
+        // upload key; debug and profile builds also take a companion signed with this machine's debug key.
+        buildConfigField("String", "ADB_COMPANION_SIGNERS", "\"$adbCompanionUploadSigner\"")
 
         // The Google Cloud project NUMBER linked to the app in Play Console, for Play Integrity (see
         // PlayIntegrityAttestor and supabase/functions/attest). The app asks Play to state which package and
@@ -801,6 +821,10 @@ android {
     // Stage the generated assets (kotlin-stdlib.jar, kotlinc-resources.zip) into the merged assets so the
     // on-device compiler can load them. AGP 9 disallows a Provider here, so register the static dirs the
     // tasks write to; ordering is carried by the `preBuild.dependsOn(...)` below (same pattern as aapt2).
+    // The AIDL contract with CodeAssist Wireless Install (app/adb-companion), compiled from the companion's one
+    // copy. Only the contract: the adb client itself is never a dependency of this app (Play refused 3.51.0 for it).
+    sourceSets.getByName("main").aidl.srcDir(rootProject.file("app/adb-companion/contract/aidl"))
+    sourceSets.getByName("main").kotlin.srcDir(rootProject.file("app/adb-companion/contract/kotlin"))
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("android-jar-asset").get().asFile)
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("prebuilt-index-asset").get().asFile)
     // DEBUG ONLY. The shipping app reads the stdlib as the `/kotlin-stdlib.jar` classpath resource that
@@ -883,8 +907,12 @@ android {
         // runs with ART optimizations off and the Compose runtime is disproportionately slow in that mode,
         // so debug timings are not representative. Mirrors `release`, R8 included, so it is also the build
         // :ide-android-e2e tests; only the signing and the ad ids differ.
+        getByName("debug") {
+            buildConfigField("String", "ADB_COMPANION_SIGNERS", "\"${adbCompanionDevSigners}\"")
+        }
         create("profile") {
             initWith(getByName("release"))
+            buildConfigField("String", "ADB_COMPANION_SIGNERS", "\"${adbCompanionDevSigners}\"")
             // Sign with the release/upload key when a keystore is configured (so testers get a build with
             // the published signature identity); fall back to the debug key so the variant still installs
             // locally when no release keystore is present.
@@ -1263,7 +1291,6 @@ dependencies {
     implementation(project(":layout-preview-api"))
     implementation(project(":layout-preview-impl"))
     implementation(project(":android-support"))
-    implementation(project(":adb-client")) // installs a Run through this device's own Wireless debugging (adb)
     // Opt-in usage analytics engine: DefaultAnalyticsService + the Supabase sink + the crash reporter. The
     // analytics-api types reach here transitively via :ide-core (which exposes them as `api`).
     implementation(project(":analytics-impl"))

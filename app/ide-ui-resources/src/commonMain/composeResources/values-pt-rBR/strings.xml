@@ -3115,7 +3115,7 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="wadb_step_pair_title">Pareie com um código</string>
     <string name="wadb_step_pair_body">Toque em Começar o pareamento. Nas Opções do desenvolvedor, toque nas palavras Depuração por Wi-Fi (não no botão) e depois em Parear o dispositivo com um código de pareamento. Deixe essa janela aberta, puxe as notificações e digite o código de seis dígitos na notificação do CodeAssist.</string>
     <string name="wadb_step_pair_action">Começar o pareamento</string>
-    <string name="wadb_step_pair_notifications">O código é digitado numa notificação do CodeAssist, então é preciso permitir notificações antes.</string>
+    <string name="wadb_step_pair_notifications">O código é digitado numa notificação do CodeAssist Wireless Install, então é preciso permitir notificações antes.</string>
     <string name="wadb_step_pair_allow">Permitir notificações</string>
     <string name="wadb_pair_waiting">Aguardando o código…</string>
     <string name="wadb_pair_working">Pareando…</string>

@@ -3146,7 +3146,7 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="wadb_step_pair_title">Vincula con un código</string>
     <string name="wadb_step_pair_body">Toca Empezar la vinculación. En Opciones para desarrolladores, toca las palabras Depuración inalámbrica (no el interruptor) y luego Vincular dispositivo con código de sincronización. Deja esa ventana abierta, despliega las notificaciones y escribe el código de seis dígitos en la notificación de CodeAssist.</string>
     <string name="wadb_step_pair_action">Empezar la vinculación</string>
-    <string name="wadb_step_pair_notifications">El código se escribe en una notificación de CodeAssist, así que primero hay que permitir las notificaciones.</string>
+    <string name="wadb_step_pair_notifications">El código se escribe en una notificación de CodeAssist Wireless Install, así que primero hay que permitir las notificaciones.</string>
     <string name="wadb_step_pair_allow">Permitir notificaciones</string>
     <string name="wadb_pair_waiting">Esperando el código…</string>
     <string name="wadb_pair_working">Vinculando…</string>

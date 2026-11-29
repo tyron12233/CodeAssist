@@ -1,4 +1,4 @@
-package dev.ide.android.adb
+package dev.ide.adbcompanion
 
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -13,9 +13,9 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * The adb client running as the IDE itself, on the device it installs onto: pairs with this device's Wireless
- * debugging, connects to its own adbd over loopback, and stream-installs an APK. Desktop tests prove the protocol;
- * this proves ART (its crypto providers, the dexed Bouncy Castle TLS) and that an app uid may reach adbd at all.
+ * The adb client running as CodeAssist Wireless Install, on the device it installs onto: pairs with this device's
+ * Wireless debugging, connects to its own adbd over loopback, and stream-installs an APK. Desktop tests prove the
+ * protocol; this proves ART (its crypto providers, the dexed Bouncy Castle TLS) and that an app uid may reach adbd.
  *
  * Opt-in through instrumentation arguments: `connectPort` (Wireless debugging's TLS port), optionally
  * `pairPort` + `pairCode` (an open "Pair device with pairing code" dialog), and `installPackage`, an installed

@@ -3333,7 +3333,7 @@
     <string name="wadb_step_pair_title">الإقران باستخدام رمز</string>
     <string name="wadb_step_pair_body">اضغط على «بدء الإقران». في خيارات المطوّرين، اضغط على عبارة «تصحيح الأخطاء اللاسلكي» (وليس المفتاح)، ثم «إقران الجهاز باستخدام رمز الإقران». أبقِ تلك النافذة مفتوحة، واسحب الإشعارات للأسفل، واكتب الرمز المكوّن من ستة أرقام في إشعار CodeAssist.</string>
     <string name="wadb_step_pair_action">بدء الإقران</string>
-    <string name="wadb_step_pair_notifications">يُكتب الرمز في إشعار من CodeAssist، لذا يجب السماح بالإشعارات أولًا.</string>
+    <string name="wadb_step_pair_notifications">يُكتب الرمز في إشعار من CodeAssist Wireless Install، لذا يجب السماح بالإشعارات أولًا.</string>
     <string name="wadb_step_pair_allow">السماح بالإشعارات</string>
     <string name="wadb_pair_waiting">في انتظار الرمز…</string>
     <string name="wadb_pair_working">جارٍ الإقران…</string>

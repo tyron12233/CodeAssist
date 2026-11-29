@@ -2134,7 +2134,7 @@
  "Pair": "Vincular",
  "Wireless debugging": "Depuración inalámbrica",
  "In Developer options, open Wireless debugging and tap Pair device with pairing code. Then type the six-digit code into the CodeAssist notification.": "En Opciones para desarrolladores, abre Depuración inalámbrica y toca Vincular dispositivo con código de vinculación. Después escribe el código de seis dígitos en la notificación de CodeAssist.",
- "Allow notifications for CodeAssist first: the pairing code is typed into one.": "Primero permite las notificaciones de CodeAssist: el código de vinculación se escribe en una de ellas.",
+ "Allow notifications for CodeAssist Wireless Install first: the pairing code is typed into one.": "Primero permite las notificaciones de CodeAssist Wireless Install: el código de vinculación se escribe en una de ellas.",
  "Wireless debugging needs Android 11 or later.": "La depuración inalámbrica requiere Android 11 o posterior.",
  "Pairing forgotten. Runs use the system installer again.": "Vinculación olvidada. Las ejecuciones vuelven a usar el instalador del sistema."
 }

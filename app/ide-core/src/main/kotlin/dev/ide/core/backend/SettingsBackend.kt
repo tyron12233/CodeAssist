@@ -347,6 +347,8 @@ internal class SettingsBackend(private val ctx: BackendContext) : SettingsServic
                         null.also { port.openSystemScreen(WirelessAdbPort.SystemScreen.WIFI) }
                     BuiltInSettingsPages.WIRELESS_ADB_OPEN_DEVELOPER_OPTIONS ->
                         null.also { port.openSystemScreen(WirelessAdbPort.SystemScreen.DEVELOPER_OPTIONS) }
+                    BuiltInSettingsPages.WIRELESS_ADB_OPEN_NOTIFICATIONS ->
+                        null.also { port.openSystemScreen(WirelessAdbPort.SystemScreen.NOTIFICATIONS) }
                     else -> null
                 }
             }

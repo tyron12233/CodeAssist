@@ -231,6 +231,9 @@ if (System.getenv("CI_CORE_ONLY") != "true") {
         // script for why that is worth a module.
         ":art-compat",
         ":ide-android",
+        // CodeAssist Wireless Install: the companion app that installs Runs over Wireless debugging (adb), kept
+        // out of :ide-android so the Play build holds no adb code. See app/adb-companion/build.gradle.kts.
+        ":adb-companion",
         // Black-box feature tests against the shipping (R8) build of :ide-android, driven from their own
         // process through UI Automator: they link nothing of the app's, so they need no keep rules.
         ":ide-android-e2e",
@@ -291,7 +294,7 @@ val layers = mapOf(
     "app" to listOf(
         "ide-ui-api", "ide-ui-resources", "ide-ui-core", "ide-ui-components", "ide-ui-editor",
         "ide-ui-screens", "ide-ui-testing", "ide-ui", "model-bridge", "ide-core", "ide-embedded", "ide-desktop",
-        "ide-android", "ide-android-e2e", "ide-ios",
+        "ide-android", "ide-android-e2e", "ide-ios", "adb-companion",
         "build-cli",
     ),
     // Test-only harnesses, consumed via testImplementation.

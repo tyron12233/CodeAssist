@@ -1,6 +1,7 @@
 package dev.ide.android.adb
 
 import android.content.Context
+import android.provider.Settings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ide.android.ApkInstallerImpl
@@ -15,21 +16,25 @@ import java.io.File
 import java.util.Collections
 
 /**
- * A Run's install going through Wireless debugging: the real [ApkInstallerImpl], with the pairing the IDE made
- * through its settings page (`files/adb`). Opt-in: needs that pairing, Wireless debugging on, and an installed
- * app to reinstall (`installPackage` argument), whose APK stands in for one this IDE built.
+ * A Run's install going through CodeAssist Wireless Install: the real [ApkInstallerImpl] handing the APK to the
+ * companion app, which installs it over Wireless debugging. Opt-in: needs the companion installed and paired,
+ * Wireless debugging on, and an installed app to reinstall (`installPackage` argument), whose APK stands in for
+ * one this IDE built.
  */
 @RunWith(AndroidJUnit4::class)
 class WirelessAdbRunInstallTest {
     private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
+    private fun wirelessDebuggingOn(): Boolean? = runCatching {
+        Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") == 1
+    }.getOrNull()
+
     @Test
-    fun runInstallsOverWirelessDebuggingWhenPaired() {
+    fun runInstallsThroughTheCompanionWhenPaired() {
         val pkg = InstrumentationRegistry.getArguments().getString("installPackage")
         assumeTrue("no installPackage argument", pkg != null)
-        assumeTrue("not paired with Wireless debugging", WirelessAdb.isPaired(context))
-        // The fast "is it off?" check depends on this app being allowed to read the setting.
-        assertEquals(true, WirelessAdb.wirelessDebuggingOn(context))
+        assumeTrue("CodeAssist Wireless Install is not paired", AdbCompanion.isInstalled(context) && AdbCompanion.isPaired(context))
+        assertEquals(true, wirelessDebuggingOn())
 
         val apk = File(context.cacheDir, "run-install-test.apk")
         File(context.packageManager.getApplicationInfo(pkg!!, 0).sourceDir).copyTo(apk, overwrite = true)
@@ -44,16 +49,18 @@ class WirelessAdbRunInstallTest {
         assertTrue(lines.toString(), lines.any { it == "Installed $pkg." })
     }
 
-    /** With Wireless debugging switched off (argument `expectOff`), a Run gives up on it at once. */
+    /** With Wireless debugging switched off (argument `expectOff`), the companion gives up on it at once. */
     @Test
     fun wirelessDebuggingOffFallsBackAtOnce() {
         assumeTrue("no expectOff argument", InstrumentationRegistry.getArguments().getString("expectOff") == "true")
-        assumeTrue("not paired with Wireless debugging", WirelessAdb.isPaired(context))
-        assertEquals(false, WirelessAdb.wirelessDebuggingOn(context))
+        assumeTrue("CodeAssist Wireless Install is not paired", AdbCompanion.isInstalled(context) && AdbCompanion.isPaired(context))
+        assertEquals(false, wirelessDebuggingOn())
+        val apk = File(context.cacheDir, "unused.apk").apply { writeBytes(ByteArray(16)) }
         val started = System.currentTimeMillis()
-        val outcome = WirelessAdb.install(context, File(context.cacheDir, "unused.apk").toPath()) {}
+        val outcome = AdbCompanion.install(context, apk.toPath()) {}
         val took = System.currentTimeMillis() - started
-        assertTrue("$outcome", outcome is WirelessAdb.Outcome.Unavailable && "off" in outcome.reason)
-        assertTrue("took $took ms", took < 500)
+        assertTrue("$outcome", outcome is AdbCompanion.Outcome.Unavailable && "off" in outcome.reason)
+        // One IPC round trip and a 16-byte copy on top of the companion's own check.
+        assertTrue("took $took ms", took < 1_500)
     }
 }

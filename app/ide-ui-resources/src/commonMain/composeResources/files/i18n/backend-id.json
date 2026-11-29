@@ -2134,7 +2134,7 @@
  "Pair": "Sambungkan",
  "Wireless debugging": "Proses debug nirkabel",
  "In Developer options, open Wireless debugging and tap Pair device with pairing code. Then type the six-digit code into the CodeAssist notification.": "Di Opsi developer, buka Proses debug nirkabel dan ketuk Sambungkan perangkat dengan kode penyambungan. Lalu ketik kode enam digit itu di notifikasi CodeAssist.",
- "Allow notifications for CodeAssist first: the pairing code is typed into one.": "Izinkan notifikasi CodeAssist lebih dulu: kode penyambungan diketik di salah satunya.",
+ "Allow notifications for CodeAssist Wireless Install first: the pairing code is typed into one.": "Izinkan notifikasi CodeAssist Wireless Install lebih dulu: kode penyambungan diketik di salah satunya.",
  "Wireless debugging needs Android 11 or later.": "Proses debug nirkabel memerlukan Android 11 atau lebih baru.",
  "Pairing forgotten. Runs use the system installer again.": "Penyambungan dilupakan. Run kembali memakai penginstal sistem."
 }

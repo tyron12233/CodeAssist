@@ -2134,7 +2134,7 @@
  "Pair": "配对",
  "Wireless debugging": "无线调试",
  "In Developer options, open Wireless debugging and tap Pair device with pairing code. Then type the six-digit code into the CodeAssist notification.": "在开发者选项中打开无线调试，点按“使用配对码配对设备”，然后在 CodeAssist 通知中输入六位数字代码。",
- "Allow notifications for CodeAssist first: the pairing code is typed into one.": "请先允许 CodeAssist 发送通知：配对码要在通知中输入。",
+ "Allow notifications for CodeAssist Wireless Install first: the pairing code is typed into one.": "请先允许 CodeAssist Wireless Install 发送通知：配对码要在通知中输入。",
  "Wireless debugging needs Android 11 or later.": "无线调试需要 Android 11 或更高版本。",
  "Pairing forgotten. Runs use the system installer again.": "已忘记配对。运行将再次使用系统安装程序。"
 }

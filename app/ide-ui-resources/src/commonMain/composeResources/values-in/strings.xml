@@ -2975,7 +2975,7 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="wadb_step_pair_title">Sambungkan dengan kode</string>
     <string name="wadb_step_pair_body">Ketuk Mulai menyambungkan. Di Opsi developer, ketuk tulisan Proses debug nirkabel (bukan tombolnya), lalu Sambungkan perangkat dengan kode penyambungan. Biarkan jendela itu terbuka, tarik ke bawah notifikasi, lalu ketik kode enam digit di notifikasi CodeAssist.</string>
     <string name="wadb_step_pair_action">Mulai menyambungkan</string>
-    <string name="wadb_step_pair_notifications">Kode diketik di notifikasi CodeAssist, jadi notifikasi harus diizinkan dulu.</string>
+    <string name="wadb_step_pair_notifications">Kode diketik di notifikasi CodeAssist Wireless Install, jadi notifikasi harus diizinkan dulu.</string>
     <string name="wadb_step_pair_allow">Izinkan notifikasi</string>
     <string name="wadb_pair_waiting">Menunggu kode…</string>
     <string name="wadb_pair_working">Menyambungkan…</string>

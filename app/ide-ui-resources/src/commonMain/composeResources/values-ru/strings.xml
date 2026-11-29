@@ -3142,7 +3142,7 @@
     <string name="wadb_step_pair_title">Подключите по коду</string>
     <string name="wadb_step_pair_body">Нажмите «Начать подключение». В разделе «Для разработчиков» нажмите на слова «Отладка по Wi-Fi» (не на переключатель), затем «Подключить устройство с помощью кода подключения». Не закрывайте это окно, опустите шторку уведомлений и введите шестизначный код в уведомлении CodeAssist.</string>
     <string name="wadb_step_pair_action">Начать подключение</string>
-    <string name="wadb_step_pair_notifications">Код вводится в уведомлении CodeAssist, поэтому сначала нужно разрешить уведомления.</string>
+    <string name="wadb_step_pair_notifications">Код вводится в уведомлении CodeAssist Wireless Install, поэтому сначала нужно разрешить уведомления.</string>
     <string name="wadb_step_pair_allow">Разрешить уведомления</string>
     <string name="wadb_pair_waiting">Ожидание кода…</string>
     <string name="wadb_pair_working">Подключение…</string>

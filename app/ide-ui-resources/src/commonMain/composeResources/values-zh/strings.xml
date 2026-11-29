@@ -3108,7 +3108,7 @@
     <string name="wadb_step_pair_title">使用配对码配对</string>
     <string name="wadb_step_pair_body">点按“开始配对”。在开发者选项中，点按“无线调试”这几个字（不是开关），然后点按“使用配对码配对设备”。保持该窗口打开，下拉通知栏，在 CodeAssist 的通知中输入六位配对码。</string>
     <string name="wadb_step_pair_action">开始配对</string>
-    <string name="wadb_step_pair_notifications">配对码需要输入到 CodeAssist 的通知中，所以请先允许通知。</string>
+    <string name="wadb_step_pair_notifications">配对码需要输入到 CodeAssist Wireless Install 的通知中，所以请先允许通知。</string>
     <string name="wadb_step_pair_allow">允许通知</string>
     <string name="wadb_pair_waiting">正在等待配对码…</string>
     <string name="wadb_pair_working">正在配对…</string>

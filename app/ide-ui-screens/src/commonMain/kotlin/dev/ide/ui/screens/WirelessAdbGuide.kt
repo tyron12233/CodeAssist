@@ -71,7 +71,6 @@ import dev.ide.ui.generated.resources.wadb_step_wifi_action
 import dev.ide.ui.generated.resources.wadb_step_wifi_body
 import dev.ide.ui.generated.resources.wadb_step_wifi_title
 import dev.ide.ui.icons.CaSymbols
-import dev.ide.ui.platform.rememberNotificationPermissionController
 import dev.ide.ui.theme.Ca
 import dev.ide.ui.theme.Symbol
 import kotlinx.coroutines.delay
@@ -87,6 +86,8 @@ private const val STATUS_KEY = "status"
 private const val OPEN_ABOUT_PHONE_KEY = "openAboutPhone"
 private const val OPEN_WIFI_KEY = "openWifi"
 private const val OPEN_DEVELOPER_OPTIONS_KEY = "openDeveloperOptions"
+/** CodeAssist Wireless Install's notification settings: it posts the pairing notification, not CodeAssist. */
+private const val OPEN_NOTIFICATIONS_KEY = "openNotifications"
 
 /** The phone's readiness as the backend reports it (`BuiltInSettingsPages.encodeWirelessAdbStatus`). */
 internal data class WirelessAdbStatus(
@@ -132,7 +133,6 @@ internal fun WirelessAdbGuide(visible: Boolean, repair: Boolean, backend: IdeBac
     var status by remember { mutableStateOf<WirelessAdbStatus?>(null) }
     var startedHere by remember(visible) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val notifications = rememberNotificationPermissionController()
 
     LaunchedEffect(visible) {
         if (!visible) return@LaunchedEffect
@@ -207,7 +207,7 @@ internal fun WirelessAdbGuide(visible: Boolean, repair: Boolean, backend: IdeBac
                         !s.notifications -> {
                             StepBody(stringResource(Res.string.wadb_step_pair_notifications))
                             StepButton(stringResource(Res.string.wadb_step_pair_allow)) {
-                                notifications.request { granted -> if (!granted) notifications.openSettings() }
+                                send(OPEN_NOTIFICATIONS_KEY)
                             }
                         }
                         startedHere && s.pairing == "PAIRING" -> Progress(stringResource(Res.string.wadb_pair_working))
@@ -307,7 +307,7 @@ private fun Progress(label: String) {
     }
 }
 
-/** What to look for: the system's "Pair with device" dialog (left) and CodeAssist's notification (right). */
+/** What to look for: the system's "Pair with device" dialog (left) and CodeAssist Wireless Install's notification (right). */
 @Composable
 private fun PairingIllustration() {
     val c = MaterialTheme.colorScheme

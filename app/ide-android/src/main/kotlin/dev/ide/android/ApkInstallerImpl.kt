@@ -11,7 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
-import dev.ide.android.adb.WirelessAdb
+import dev.ide.android.adb.AdbCompanion
 import dev.ide.android.daemon.PackageLaunchBridge
 import dev.ide.core.ApkInstaller
 import kotlinx.coroutines.Dispatchers
@@ -60,22 +60,23 @@ class ApkInstallerImpl(context: Context) : ApkInstaller {
             log("Not installing ${apk.fileName}: CodeAssist installs only APKs its own build made. Build the app again to install it.")
             return@withContext false
         }
-        // Paired with this phone's Wireless debugging: install over adb, which needs no prompt and is the route
-        // Android's developer verification leaves open to developers. Anything short of the package manager's own
-        // refusal falls through to the system installer below.
-        if (WirelessAdb.isPaired(context)) {
-            when (val outcome = WirelessAdb.install(context, apk, log)) {
-                WirelessAdb.Outcome.Installed -> {
+        // CodeAssist Wireless Install, when the user has it and paired it: it installs over this phone's Wireless
+        // debugging, which needs no prompt and is the route Android's developer verification leaves open to
+        // developers. The adb code lives in that separate app, never in this one (see AdbCompanion). Anything
+        // short of the package manager's own refusal falls through to the system installer below.
+        if (AdbCompanion.isInstalled(context) && AdbCompanion.isPaired(context)) {
+            when (val outcome = AdbCompanion.install(context, apk, log)) {
+                AdbCompanion.Outcome.Installed -> {
                     log("Installed $packageName.")
                     launchInstalled(packageName, log)
                     return@withContext true
                 }
-                is WirelessAdb.Outcome.Rejected -> {
+                is AdbCompanion.Outcome.Rejected -> {
                     pendingExtras.remove(packageName)
                     log("Install failed: ${outcome.message}")
                     return@withContext false
                 }
-                is WirelessAdb.Outcome.Unavailable ->
+                is AdbCompanion.Outcome.Unavailable ->
                     log("${outcome.reason}. Installing with the system installer instead.")
             }
         }

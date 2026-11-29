@@ -2134,7 +2134,7 @@
  "Pair": "Подключить",
  "Wireless debugging": "Отладка по Wi-Fi",
  "In Developer options, open Wireless debugging and tap Pair device with pairing code. Then type the six-digit code into the CodeAssist notification.": "В разделе «Для разработчиков» откройте «Отладка по Wi-Fi» и нажмите «Подключить устройство по коду подключения». Затем введите шестизначный код в уведомлении CodeAssist.",
- "Allow notifications for CodeAssist first: the pairing code is typed into one.": "Сначала разрешите уведомления CodeAssist: код подключения вводится в одном из них.",
+ "Allow notifications for CodeAssist Wireless Install first: the pairing code is typed into one.": "Сначала разрешите уведомления CodeAssist Wireless Install: код подключения вводится в одном из них.",
  "Wireless debugging needs Android 11 or later.": "Для отладки по Wi-Fi нужен Android 11 или новее.",
  "Pairing forgotten. Runs use the system installer again.": "Подключение забыто. Запуски снова используют системный установщик."
 }

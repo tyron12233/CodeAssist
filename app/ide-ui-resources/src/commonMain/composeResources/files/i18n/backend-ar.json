@@ -2036,7 +2036,7 @@
  "Pair once with this phone's Wireless debugging and each Run installs your app over it, the way Android Studio does: no install prompt, and it keeps working where Android allows only verified developers' apps. Needs Wi-Fi.": "أقرِن CodeAssist مرة واحدة بتصحيح الأخطاء اللاسلكي في هذا الهاتف، وسيُثبَّت تطبيقك عبره عند كل تشغيل كما يفعل Android Studio: دون نافذة تأكيد التثبيت، ويستمر في العمل حيث لا يسمح Android إلا بتطبيقات المطوّرين الموثَّقين. يتطلب شبكة Wi-Fi.",
  "Pair": "إقران",
  "In Developer options, open Wireless debugging and tap Pair device with pairing code. Then type the six-digit code into the CodeAssist notification.": "في خيارات المطوّرين، افتح تصحيح الأخطاء اللاسلكي واضغط على «إقران الجهاز باستخدام رمز الإقران». ثم اكتب الرمز المكوّن من ستة أرقام في إشعار CodeAssist.",
- "Allow notifications for CodeAssist first: the pairing code is typed into one.": "اسمح بإشعارات CodeAssist أولًا، فرمز الإقران يُكتب في أحدها.",
+ "Allow notifications for CodeAssist Wireless Install first: the pairing code is typed into one.": "اسمح بإشعارات CodeAssist Wireless Install أولًا، فرمز الإقران يُكتب في أحدها.",
  "Wireless debugging needs Android 11 or later.": "يتطلب تصحيح الأخطاء اللاسلكي Android 11 أو أحدث.",
  "Pairing forgotten. Runs use the system installer again.": "تم إلغاء الإقران. سيُستخدم مثبّت النظام عند التشغيل مجددًا.",
  "Platform": "المنصة",

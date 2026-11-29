@@ -78,8 +78,8 @@ class AndroidBuildTest : E2eTest() {
 
     /**
      * Waits for the Run to install [pkg], whichever way the IDE does it: through Android's install confirmation
-     * (accepted here), or silently over the phone's Wireless debugging once the IDE is paired with it, where no
-     * dialog ever shows. A test that cleared the app's data has lost the pairing, so both happen in one suite run.
+     * (accepted here), or silently over the phone's Wireless debugging when CodeAssist Wireless Install (the
+     * companion app, which holds the pairing) is installed and paired, where no dialog ever shows.
      */
     private fun installThroughSystemInstaller(pkg: String) {
         val installer = By.pkg(Pattern.compile(".*packageinstaller.*")).text(Pattern.compile("(?i)install"))

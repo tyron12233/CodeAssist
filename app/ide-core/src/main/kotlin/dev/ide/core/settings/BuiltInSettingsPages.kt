@@ -174,7 +174,8 @@ object BuiltInSettingsPages {
     const val BACKUP = "backup"
 
     /** App-scoped page for installing Runs over this device's own Wireless debugging; listed only where the host
-     *  registered a [dev.ide.core.WirelessAdbPort] (Android 11+). */
+     *  registered a [dev.ide.core.WirelessAdbPort] that is not UNSUPPORTED (Android 11+, with the CodeAssist
+     *  Wireless Install app on the phone). */
     const val WIRELESS_ADB = "wirelessAdb"
     const val WIRELESS_ADB_PAIR = "pair"
     const val WIRELESS_ADB_FORGET = "forget"
@@ -185,6 +186,8 @@ object BuiltInSettingsPages {
     const val WIRELESS_ADB_OPEN_ABOUT_PHONE = "openAboutPhone"
     const val WIRELESS_ADB_OPEN_WIFI = "openWifi"
     const val WIRELESS_ADB_OPEN_DEVELOPER_OPTIONS = "openDeveloperOptions"
+    /** The notification settings of CodeAssist Wireless Install, which posts the pairing notification. */
+    const val WIRELESS_ADB_OPEN_NOTIFICATIONS = "openNotifications"
 
     /** `dev=1;wifi=1;wd=1;notif=1;pairing=IDLE;paired=0` (`wd=?` when unreadable): data for the guide, not text. */
     fun encodeWirelessAdbStatus(r: dev.ide.core.WirelessAdbPort.Readiness): String {
@@ -197,7 +200,7 @@ object BuiltInSettingsPages {
     // the rest of the page.
     const val WIRELESS_ADB_PAIRING_STARTED = "In Developer options, open Wireless debugging and tap Pair device with " +
         "pairing code. Then type the six-digit code into the CodeAssist notification."
-    const val WIRELESS_ADB_NEEDS_NOTIFICATIONS = "Allow notifications for CodeAssist first: the pairing code is typed into one."
+    const val WIRELESS_ADB_NEEDS_NOTIFICATIONS = "Allow notifications for CodeAssist Wireless Install first: the pairing code is typed into one."
     const val WIRELESS_ADB_UNSUPPORTED = "Wireless debugging needs Android 11 or later."
     const val WIRELESS_ADB_FORGOTTEN = "Pairing forgotten. Runs use the system installer again."
 

@@ -1,4 +1,4 @@
-package dev.ide.android.adb
+package dev.ide.adbcompanion
 
 import android.content.Context
 import android.net.nsd.NsdManager
@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * developers, and it needs no confirmation prompt.
  *
  * State lives in the app's files: the client key (`adb/adbkey`, created only by [pair], so two processes never
- * mint different keys) and `adb/state.properties` (paired, last TLS port). The `:build` process installs too, so
+ * mint different keys) and `adb/state.properties` (paired, last TLS port). CodeAssist calls in from several processes, so
  * everything here reads that state fresh rather than caching it.
  *
  * Wireless debugging advertises itself over mDNS; every phone on the Wi-Fi does, so a service only counts when
@@ -74,15 +74,18 @@ internal object WirelessAdb {
         data class Unavailable(val reason: String) : Outcome
     }
 
-    /** Installs [apk] over this device's Wireless debugging. Call only for an APK this IDE built. */
-    fun install(context: Context, apk: Path, log: (String) -> Unit): Outcome {
+    /**
+     * Installs [apk] over this device's Wireless debugging; [name] is the file name CodeAssist built it under,
+     * for the log. CodeAssist calls this only for an APK its own build made.
+     */
+    fun install(context: Context, apk: Path, name: String, log: (String) -> Unit): Outcome {
         if (!isPaired(context)) return Outcome.Unavailable("not paired")
         val key = runCatching { AdbKey.fromPkcs8(keyFile(context).toFile().readBytes()) }
             .getOrElse { return Outcome.Unavailable("the pairing key could not be read") }
         val connection = when (val c = connect(context, key)) {
             is Connect.Up -> c.connection
             Connect.Refused -> return Outcome.Unavailable(
-                "Wireless debugging no longer accepts this pairing (it expires after a week unused). Pair again in Settings → Wireless debugging",
+                "Wireless debugging no longer accepts this pairing (it expires after a week unused). Pair again in CodeAssist: Settings → Wireless debugging",
             )
             Connect.Off -> return Outcome.Unavailable(
                 "Wireless debugging is off. Turn it on in Developer options to install without the system prompt",
@@ -92,7 +95,7 @@ internal object WirelessAdb {
             )
         }
         return connection.use { conn ->
-            log("Installing ${apk.fileName} over Wireless debugging…")
+            log("Installing $name over Wireless debugging…")
             val reply = try {
                 conn.install(apk, listOf("-r", "-t", "-d", "--user", "current"))
             } catch (e: IOException) {
