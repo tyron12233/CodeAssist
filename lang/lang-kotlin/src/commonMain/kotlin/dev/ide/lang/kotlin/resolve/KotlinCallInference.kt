@@ -98,7 +98,7 @@ internal fun KotlinResolver.inferCallBindings(
             val shape = service.functionalShape(pt)!!
             val functionalReturn = (shape.returnType as? KotlinType)?.let { service.substitute(it, cs.solve()) }
             if (!coercesResultToUnit(functionalReturn)) {
-                callableReferenceResultType(expr)?.let { cs.addSubtypeConstraint(it, shape.returnType) }
+                callableReferenceResultType(expr, shape)?.let { cs.addSubtypeConstraint(it, shape.returnType) }
             }
         } else {
             // A SPREAD argument (`listOf(*arr)`) passes the array's ELEMENTS to the vararg, whose parameter type

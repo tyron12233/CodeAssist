@@ -227,7 +227,7 @@ fun KotlinResolver.instanceMemberNamed(receiverType: KotlinType, name: String): 
  * neither colors nor flags it). Used by semantic highlighting and to suppress the bare-name unresolved check
  * on a callable-reference selector.
  */
-fun KotlinResolver.callableReferenceTarget(e: KtCallableReferenceExpression): KotlinSymbol? {
+fun KotlinResolver.callableReferenceTarget(e: KtCallableReferenceExpression, expectedArity: Int? = null): KotlinSymbol? {
     val name = e.callableReference?.getReferencedName().orEmpty()
     if (name.isEmpty()) return null
     val receiver = e.receiverExpression
@@ -235,7 +235,7 @@ fun KotlinResolver.callableReferenceTarget(e: KtCallableReferenceExpression): Ko
         // `Type::member` — a class-name receiver denotes a type: an instance member (an unbound reference
         // `Person::age`), else a static/companion member, else a same-file (unsaved) member.
         typeDenotationFqn(receiver)?.let { fqn ->
-            referenceMemberNamed(service.typeByFqn(fqn), name)?.let { return it }
+            referenceMemberNamed(service.typeByFqn(fqn), name, expectedArity, bound = false)?.let { return it }
             staticMemberNamed(fqn, name)?.let { return it }
             return sameFileTypeMember(fqn, name)
         }
@@ -243,7 +243,7 @@ fun KotlinResolver.callableReferenceTarget(e: KtCallableReferenceExpression): Ko
         val recvType = inferType(receiver) ?: return null
         val rt = receiverForMembers(recvType, receiver.textRange.startOffset) ?: return null
         if (rt.isTypeParameter) return null
-        return referenceMemberNamed(rt, name) ?: sameFileTypeMember(rt.qualifiedName, name)
+        return referenceMemberNamed(rt, name, expectedArity, bound = true) ?: sameFileTypeMember(rt.qualifiedName, name)
     }
     // `::top` — a receiver-less reference to a top-level / local / enclosing-class callable.
     scopeSymbolsAt(e.textRange.startOffset, name, exactName = true).firstOrNull { it.name == name }
@@ -252,21 +252,37 @@ fun KotlinResolver.callableReferenceTarget(e: KtCallableReferenceExpression): Ko
 }
 
 /**
- * The callable a `Type::name` / `value::name` reference picks among everything named [name] on [type], the way
- * Kotlin ranks them when no expected type narrows the choice: a member beats an extension, and an extension
- * declared on the type itself beats one declared on a supertype. So `String::trim` is `String.trim(): String`,
- * not `CharSequence.trim(): CharSequence`, and `map(String::trim)` is a `List<String>`. Among equals, the one
- * taking fewer parameters (`trim()` over `trim(predicate)`), then the index's own order.
+ * The callable a `Type::name` / `value::name` reference picks among everything named [name] on [type].
+ *
+ * When the reference fills a function-typed parameter, [expectedArity] is that function type's parameter count
+ * (an extension function type's receiver included), and only candidates taking that many arguments compete, as
+ * in Kotlin: `ids.map(repo::load)` is `load(String)`, not `load()`. An unbound reference (`Type::m`, [bound]
+ * false) takes the receiver as its first argument; a bound one (`value::m`) does not.
+ *
+ * Among the rest, a member beats an extension, and an extension declared on the type itself beats one declared
+ * on a supertype: `String::trim` in `map(String::trim)` is `String.trim(): String`, not
+ * `CharSequence.trim(): CharSequence`. Then the one taking fewer parameters, then the index's own order. This
+ * ranks by receiver only; Kotlin's resolution also weighs which extensions are imported, which this does not see.
  */
-internal fun KotlinResolver.referenceMemberNamed(type: KotlinType, name: String): KotlinSymbol? {
+internal fun KotlinResolver.referenceMemberNamed(
+    type: KotlinType,
+    name: String,
+    expectedArity: Int? = null,
+    bound: Boolean = false,
+): KotlinSymbol? {
     val all = service.membersNamed(type.qualifiedName, type.typeArguments, name)
     if (all.size <= 1) return all.firstOrNull()
+    fun arity(s: KotlinSymbol): Int =
+        s.paramTypes.size + if (bound || dev.ide.lang.resolve.Modifier.STATIC in s.modifiers) 0 else 1
+    val fitting = expectedArity?.let { n -> all.filter { arity(it) == n } }?.takeIf { it.isNotEmpty() } ?: all
+    // `java.lang.String` and `kotlin.String` are one type to an extension's receiver.
+    val own = setOfNotNull(type.qualifiedName, dev.ide.lang.kotlin.symbols.Builtins.kotlinTypeFor(type.qualifiedName))
     fun rank(s: KotlinSymbol): Int = when {
         !s.isExtension -> 0
-        s.receiverTypeFqn == type.qualifiedName -> 1
+        s.receiverTypeFqn in own -> 1
         else -> 2
     }
-    return all.minWithOrNull(compareBy<KotlinSymbol>({ rank(it) }, { it.paramTypes.size }))
+    return fitting.minWithOrNull(compareBy<KotlinSymbol>({ rank(it) }, { it.paramTypes.size }))
 }
 
 /** A member named [name] of the class [typeFqn] read straight from the LIVE buffer's PSI — for a same-file
