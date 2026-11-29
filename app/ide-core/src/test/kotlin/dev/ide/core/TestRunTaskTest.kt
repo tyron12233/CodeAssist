@@ -113,7 +113,7 @@ class TestRunTaskTest {
                 assertEquals(UiTestStatus.Passed, byName.getValue("seesInternals").status)
                 val failed = byName.getValue("failsOnPurpose")
                 assertEquals(UiTestStatus.Failed, failed.status)
-                assertTrue(failed.message.contains("expected <1>, actual <2>", ignoreCase = true), failed.message)
+                assertTrue(EXPECTED_1_ACTUAL_2.containsMatchIn(failed.message), failed.message)
                 assertTrue(tests.finished)
                 assertEquals(1, rc.exitCode)
 
@@ -175,7 +175,7 @@ class TestRunTaskTest {
                 assertTrue(all.isError, "a failing test makes the call an error: ${all.content}")
                 assertTrue("2 passed, 1 failed, 0 skipped" in all.content, all.content)
                 assertTrue("FAILED com.example.GreeterTest > failsOnPurpose" in all.content, all.content)
-                assertTrue("expected <1>, actual <2>" in all.content.lowercase(), all.content)
+                assertTrue(EXPECTED_1_ACTUAL_2.containsMatchIn(all.content), all.content)
                 assertTrue("printed by a test" in all.content, "the tests' own output is included: ${all.content}")
                 assertFalse(TestOutput.MARK in all.content, "the result records are not")
 
@@ -285,6 +285,10 @@ class TestRunTaskTest {
     }
 
     private companion object {
+        /** `assertEquals(1, 2)`'s message: kotlin.test's own wording, or JUnit 5's when its asserter is on the
+         *  sample's classpath. Which one appears depends on the resolved test libraries, not on the test runner. */
+        val EXPECTED_1_ACTUAL_2 = Regex("""expected:? <1>(,? actual| but was:?) <2>""", RegexOption.IGNORE_CASE)
+
         const val RESOURCE_TEST = """
             package com.example
 

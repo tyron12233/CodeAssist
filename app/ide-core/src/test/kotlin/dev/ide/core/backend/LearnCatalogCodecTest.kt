@@ -105,8 +105,10 @@ class LearnCatalogCodecTest {
         val tree = LearnCatalogCodec.encodeTree(LearnContent.catalog)
         val seasonal = tree.array("tracks").map { it.jsonObject }.first { it.str("id") == "new-year-card" }
         val window = seasonal["visibleIn"] as JsonObject
-        assertEquals("11-28", window.str("from"))
-        assertEquals("01-06", window.str("to"))
+        // From the season itself, so moving its dates (winter starts on November 23) doesn't break the codec test.
+        fun md(month: Int, day: Int) = "%02d-%02d".format(month, day)
+        assertEquals(md(WINTER_SEASON.startMonth, WINTER_SEASON.startDay), window.str("from"))
+        assertEquals(md(WINTER_SEASON.endMonth, WINTER_SEASON.endDay), window.str("to"))
         // A build that reads format 2 would ignore the window and list the track all year; format 3 makes it
         // drop the track's lessons, and with them the track.
         for (l in seasonal.array("lessons")) assertEquals("3", l.jsonObject.str("format"))
