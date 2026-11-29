@@ -159,7 +159,10 @@ class LanguageServerConnection @JvmOverloads constructor(
                     process.destroy()
                     if (!process.waitFor(1, TimeUnit.SECONDS)) process.destroyForcibly()
                 }
-            }.also { c -> c.pid = runCatching { process.pid() }.getOrDefault(-1L) }
+            }.also { c ->
+                // `pid()` is Java 9 and absent from Android's Process; there the child is found through /proc.
+                c.pid = runCatching { process.pid() }.getOrNull() ?: runCatching { ChildProcesses.find(command) }.getOrDefault(-1L)
+            }
         }
     }
 }
