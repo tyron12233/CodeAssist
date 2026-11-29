@@ -152,8 +152,9 @@ internal fun EditorCenter(
     }
     val pluginNavigator = LocalPluginNavigator.current
     val pluginFileOpener = LocalPluginFileOpener.current
-    // Gradle compatibility mode: non-null only for a project imported from Gradle. Drives the top-bar compat
-    // chip + the details banner below the toolbar; the chip toggles the banner. `compatEpoch` re-keys
+    // Compatibility mode: non-null only for a project whose model a foreign build system's files own (Gradle,
+    // Amper, a plugin's importer). Drives the top-bar compat chip + the details banner below the toolbar; the
+    // chip toggles the banner. `compatEpoch` re-keys
     // the disk read so a convert/revert (which drops/re-adds the marker without changing rootPath) refreshes it
     // — otherwise the cached non-null value would leave a ghost banner/chip after converting.
     var compatEpoch by remember(project.rootPath) { mutableStateOf(0) }
@@ -354,12 +355,13 @@ internal fun EditorCenter(
                     // The three that are a single sentence live in the strip; the three that need a card of their own
                     // contribute a summary line whose action reveals that card, so at most one card is ever open.
                     val notices = buildList {
-                        if (compatInfo != null && !showCompatBanner && !compatHidden) {
+                        val compat = compatInfo
+                        if (compat != null && !showCompatBanner && !compatHidden) {
                             add(
                                 EditorNotice(
                                     id = "gradle-compat",
                                     level = NoticeLevel.Warning,
-                                    summary = stringResource(Res.string.gradle_mode_title),
+                                    summary = stringResource(Res.string.gradle_mode_title, compat.buildSystem),
                                     actionLabel = stringResource(Res.string.show_details),
                                     onAction = { showCompatBanner = true },
                                 ),

@@ -111,6 +111,9 @@ class ProjectImporterExtensionTest {
                     assertEquals(bazel, it.store.workspace.projects.single().buildSystemId)
                     assertTrue(it.isCompatibilityMode(), "an externally-owned project reports compatibility mode")
                     assertFalse(it.isSyncStale(), "the import stamped what it read")
+                    // The notice names the importer's build system, and offers no Gradle-only convert.
+                    assertEquals("Bazel (test)", it.compatibilityBuildSystemName())
+                    assertFalse(it.canConvertToNative(), "only a Gradle import can be converted")
 
                     val app = it.modules().single { m -> m.name == "app" }
                     assertTrue(

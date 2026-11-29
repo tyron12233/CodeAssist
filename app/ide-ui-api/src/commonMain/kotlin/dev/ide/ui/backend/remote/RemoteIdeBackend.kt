@@ -5201,12 +5201,16 @@ internal fun w290(o: RemoteOut, v: dev.ide.ui.backend.UiCompatibilityInfo) {
     o.list(v.notes) { e712 -> o.string(e712) }
     o.bool(v.syncNeeded)
     o.opt(v.kmpTarget) { n713 -> o.string(n713) }
+    o.string(v.buildSystem)
+    o.bool(v.canConvert)
 }
 internal fun r290(i: RemoteIn): dev.ide.ui.backend.UiCompatibilityInfo = dev.ide.ui.backend.UiCompatibilityInfo(
     summary = i.str(),
     notes = i.list { i.str() },
     syncNeeded = i.bool(),
     kmpTarget = i.opt { i.str() },
+    buildSystem = i.str(),
+    canConvert = i.bool(),
 )
 
 internal fun w291(o: RemoteOut, v: dev.ide.ui.backend.UiConvertResult) {

@@ -111,7 +111,21 @@ interface ProjectImporter {
     /** Does [root] look like one of my projects? Null == not mine. Must not throw and must not write. */
     fun detect(root: Path): Detection?
 
-    /** Who owns the model once imported. [ModelOwnership.EXTERNAL] for a real foreign build system. */
+    /**
+     * Who owns the model once imported. Defaults to [ModelOwnership.EXTERNAL]; choose deliberately.
+     *
+     * [ModelOwnership.EXTERNAL] makes the build files the source of truth for as long as [detect] claims the
+     * folder: every sync rebuilds the model from them and removes modules they don't declare, edits made in the
+     * IDE (dependencies added through the Dependencies screen, `module.toml` changes) are lost on the next sync
+     * unless a [BuildFileWriter] writes them back, and the editor shows a "<[displayName]> compatibility mode"
+     * notice with a Re-sync action whenever a [syncFiles] match changes.
+     *
+     * [ModelOwnership.IDE] makes the import a seed: the first sync creates `module.toml` from the build files,
+     * and from then on `module.toml` is the source of truth, edited like any native project, with no notice
+     * (the build files are only read again if [syncBeforeBuild] asks for it).
+     * Pick it when the plugin keeps its own settings in `module.toml` (a facet), or when the build files are
+     * only where a project came from.
+     */
     val ownership: ModelOwnership get() = ModelOwnership.EXTERNAL
 
     /**

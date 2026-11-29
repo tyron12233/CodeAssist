@@ -54,8 +54,9 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The editor-level notice for a **Gradle compatibility-mode** project: an amber strip under the toolbar
- * explaining that the build scripts were read statically (not run), so builds and dependency resolution may
+ * The editor-level notice for a **compatibility-mode** project (Gradle, Amper, or a plugin importer's build
+ * system, named by [UiCompatibilityInfo.buildSystem]): an amber strip under the toolbar
+ * explaining that the build files were read statically (not run), so builds and dependency resolution may
  * fail, and dependencies/versions were extracted best-effort. Expands to the reader's per-item notes, offers
  * **Re-sync** (re-read the scripts into the model + re-resolve + re-index), and is dismissible — the top-bar
  * compat chip re-opens it, so the limitation is never truly hidden. For a Kotlin Multiplatform project whose
@@ -76,7 +77,7 @@ internal fun GradleCompatBanner(
     var expanded by remember { mutableStateOf(false) }
     var syncing by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
-    val syncingLabel = stringResource(Res.string.gradle_syncing)
+    val syncingLabel = stringResource(Res.string.gradle_syncing, info.buildSystem)
     // A changed build file makes the model out of date; say so in place of the standing explanation.
     val leadLine = if (info.syncNeeded) stringResource(Res.string.gradle_sync_needed) else info.summary
     val hasDetails = info.notes.isNotEmpty() || info.kmpTarget != null
@@ -108,7 +109,7 @@ internal fun GradleCompatBanner(
                     Icon(CaIcons.warning, null, Modifier.size(16.dp), tint = Ide.colors.warning)
                     Column(Modifier.weight(1f)) {
                         Text(
-                            stringResource(Res.string.gradle_mode_title),
+                            stringResource(Res.string.gradle_mode_title, info.buildSystem),
                             color = Ide.colors.warning, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
@@ -131,7 +132,8 @@ internal fun GradleCompatBanner(
                         if (!compact) Text(stringResource(Res.string.gradle_resync), color = Ide.colors.warning, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     }
                     // Convert: make module.toml the source of truth (moves the Gradle files to a backup folder).
-                    Row(
+                    // Only a Gradle import can: another build system's importer would claim the folder again.
+                    if (info.canConvert) Row(
                         Modifier.background(Ide.colors.warning.copy(alpha = 0.18f), RoundedCornerShape(Ca.radius.pill))
                             .clickable(enabled = !syncing, onClick = onConvert)
                             .padding(horizontal = 10.dp, vertical = 5.dp),

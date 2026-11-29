@@ -323,15 +323,18 @@ internal class ProjectBackend(
         else -> "textTertiary"
     }
 
-    // ---- Gradle compatibility mode ----
+    // ---- Compatibility mode (a model read from a foreign build system: Gradle, Amper, a plugin's) ----
 
     override fun compatibilityInfo(): UiCompatibilityInfo? {
         val svc = ctx.servicesOrNull ?: return null
         if (!svc.isCompatibilityMode()) return null
+        val buildSystem = runCatching { svc.compatibilityBuildSystemName() }.getOrDefault("Gradle")
         return UiCompatibilityInfo(
-            summary = "Opened in Gradle compatibility mode. The build scripts were read statically, not run, " +
+            summary = "Opened in $buildSystem compatibility mode. The build files were read statically, not run, " +
                 "so dependencies and versions come from what could be read; builds and dependency resolution " +
                 "may still fail.",
+            buildSystem = buildSystem,
+            canConvert = runCatching { svc.canConvertToNative() }.getOrDefault(false),
             notes = runCatching { svc.compatibilityNotes() }.getOrDefault(emptyList()),
             syncNeeded = runCatching { svc.isSyncStale() }.getOrDefault(false),
             kmpTarget = runCatching { svc.kmpTargetChoice() }
@@ -382,6 +385,11 @@ internal class ProjectBackend(
     override suspend fun convertToNative(): UiConvertResult {
         val svc = ctx.servicesOrNull ?: return UiConvertResult(false, "No project is open.")
         return withContext(Dispatchers.IO) {
+            if (!svc.canConvertToNative()) {
+                return@withContext UiConvertResult(
+                    false, "Only a Gradle project can be converted; ${svc.compatibilityBuildSystemName()} owns this one.",
+                )
+            }
             runCatching {
                 // Pure disk move + marker drop — the native model is already the source of truth, so nothing
                 // needs re-resolving or re-indexing.

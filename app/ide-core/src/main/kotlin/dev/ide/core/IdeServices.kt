@@ -2300,8 +2300,25 @@ class IdeServices private constructor(
     internal val projectSync: ProjectSyncService
         get() = store.workspaceContainer.getService(PROJECT_SYNC_SERVICE)
 
-    /** True when this project's model comes from a foreign build system's files (Gradle compatibility mode). */
+    /** True when this project's model comes from a foreign build system's files (compatibility mode). */
     fun isCompatibilityMode(): Boolean = projectSync.isExternal()
+
+    /**
+     * The build system a compatibility-mode project is read from, as its importer names it ("Gradle", "Amper",
+     * or a plugin's). A project only the marker still claims (its importer is gone) was a Gradle import.
+     */
+    fun compatibilityBuildSystemName(): String = projectSync.importer()?.displayName ?: "Gradle"
+
+    /**
+     * True when [convertToNative] can make this project native. Only a Gradle import: converting moves the
+     * Gradle build files aside, and for another build system there is nothing to move, so its importer would
+     * keep claiming the folder and put the project straight back in compatibility mode.
+     */
+    fun canConvertToNative(): Boolean {
+        val importer = projectSync.importer()
+        return if (importer != null) importer.id == BuildSystemId.GRADLE_COMPAT
+        else projectSync.marker()?.importerId == BuildSystemId.GRADLE_COMPAT.value
+    }
 
     /** The notes recorded at import/sync time (what the importer couldn't fully extract). */
     fun compatibilityNotes(): List<String> = projectSync.marker()?.notes ?: emptyList()

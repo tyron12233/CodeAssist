@@ -409,12 +409,12 @@
     <string name="find_replace_placeholder">Заменить</string>
     <string name="find_replace">Заменить</string>
     <string name="find_all">Все</string>
-    <string name="gradle_mode_title">Режим совместимости с Gradle</string>
+    <string name="gradle_mode_title">Режим совместимости с %1$s</string>
     <string name="gradle_resync">Синхронизировать заново</string>
     <string name="gradle_kmp_target">Целевая платформа</string>
     <string name="gradle_kmp_android">Android</string>
     <string name="gradle_kmp_jvm">Десктоп (JVM)</string>
-    <string name="gradle_syncing">Синхронизация из Gradle…</string>
+    <string name="gradle_syncing">Синхронизация из %1$s…</string>
     <string name="sources_not_installed">Исходники платформы Android (%1$s) не установлены. Они нужны для имён параметров android.* и документации.</string>
     <string name="kotlin_not_configured">Kotlin не настроен для модуля %1$s.</string>
     <string name="kotlin_configure">Настроить Kotlin</string>

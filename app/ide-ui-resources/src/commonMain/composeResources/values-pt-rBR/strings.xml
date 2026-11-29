@@ -442,12 +442,12 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="find_all">Todas</string>
 
     <!-- app/banners/editor-screen -->
-    <string name="gradle_mode_title">Modo de compatibilidade com Gradle</string>
+    <string name="gradle_mode_title">Modo de compatibilidade com %1$s</string>
     <string name="gradle_resync">Sincronizar novamente</string>
     <string name="gradle_kmp_target">Destino multiplataforma</string>
     <string name="gradle_kmp_android">Android</string>
     <string name="gradle_kmp_jvm">Desktop (JVM)</string>
-    <string name="gradle_syncing">Sincronizando a partir do Gradle…</string>
+    <string name="gradle_syncing">Sincronizando a partir do %1$s…</string>
     <string name="sources_not_installed">As fontes da plataforma Android (%1$s) não estão instaladas. Elas são necessárias para os nomes de parâmetros e a documentação de android.*.</string>
     <string name="kotlin_not_configured">O Kotlin não está configurado para o módulo %1$s.</string>
     <string name="kotlin_configure">Configurar Kotlin</string>

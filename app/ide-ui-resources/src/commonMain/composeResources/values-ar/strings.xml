@@ -684,13 +684,13 @@
     <string name="find_all">الكل</string>
 
     <!-- app/banners/editor-screen -->
-    <string name="gradle_mode_title">وضع توافق Gradle</string>
+    <string name="gradle_mode_title">وضع توافق %1$s</string>
     <string name="gradle_resync">إعادة المزامنة</string>
     <string name="gradle_kmp_target">هدف المنصات المتعددة</string>
     <string name="gradle_kmp_android">Android</string>
     <string name="gradle_kmp_jvm">سطح المكتب (JVM)</string>
     <string name="gradle_sync_needed">تغيّرت ملفات البناء منذ آخر مزامنة. أعد المزامنة لتحديث المشروع.</string>
-    <string name="gradle_syncing">جاري المزامنة من Gradle…</string>
+    <string name="gradle_syncing">جاري المزامنة من %1$s…</string>
     <string name="gradle_convert">تحويل</string>
     <string name="gradle_convert_title">التحويل إلى مشروع CodeAssist؟</string>
     <string name="gradle_convert_body">تُنقل ملفات بناء Gradle إلى مجلد نسخ احتياطي ويتولّى نظام الوحدات الخاص بـ CodeAssist. لن تتوفر بعدها إعادة المزامنة من Gradle. يمكنك التراجع عن هذا.</string>

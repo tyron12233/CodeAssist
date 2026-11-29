@@ -424,12 +424,12 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="find_replace_placeholder">Ganti</string>
     <string name="find_replace">Ganti</string>
     <string name="find_all">Semua</string>
-    <string name="gradle_mode_title">Mode kompatibilitas Gradle</string>
+    <string name="gradle_mode_title">Mode kompatibilitas %1$s</string>
     <string name="gradle_resync">Sinkron ulang</string>
     <string name="gradle_kmp_target">Target multiplatform</string>
     <string name="gradle_kmp_android">Android</string>
     <string name="gradle_kmp_jvm">Desktop (JVM)</string>
-    <string name="gradle_syncing">Menyinkronkan dari Gradle…</string>
+    <string name="gradle_syncing">Menyinkronkan dari %1$s…</string>
     <string name="sources_not_installed">Sumber platform Android (%1$s) belum terpasang. Diperlukan untuk nama parameter &amp; dokumen android.*.</string>
     <string name="kotlin_not_configured">Kotlin belum dikonfigurasi untuk modul %1$s.</string>
     <string name="kotlin_configure">Konfigurasi Kotlin</string>

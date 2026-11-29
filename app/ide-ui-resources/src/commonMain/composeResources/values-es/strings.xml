@@ -466,12 +466,12 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="find_all">Todas</string>
 
     <!-- Gradle compatibility -->
-    <string name="gradle_mode_title">Modo de compatibilidad con Gradle</string>
+    <string name="gradle_mode_title">Modo de compatibilidad con %1$s</string>
     <string name="gradle_resync">Volver a sincronizar</string>
     <string name="gradle_kmp_target">Destino multiplataforma</string>
     <string name="gradle_kmp_android">Android</string>
     <string name="gradle_kmp_jvm">Escritorio (JVM)</string>
-    <string name="gradle_syncing">Sincronizando desde Gradle…</string>
+    <string name="gradle_syncing">Sincronizando desde %1$s…</string>
 
     <!-- SDK sources -->
     <string name="sources_not_installed">Las fuentes de la plataforma Android (%1$s) no están instaladas. Se necesitan para los nombres de parámetros y la documentación de android.*.</string>
