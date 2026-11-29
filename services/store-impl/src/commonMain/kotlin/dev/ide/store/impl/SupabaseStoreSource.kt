@@ -140,7 +140,7 @@ class SupabaseStoreSource(
      * Public means a plain unauthenticated GET, which is why the bucket exists: no signing round trip and
      * the CDN can cache it. The publishable key is still sent so the request is attributable.
      *
-     * Hashed **while streaming**, so a 5 MB archive is never held in memory twice and the verification
+     * Hashed **while streaming**, so a 10 MB archive is never held in memory twice and the verification
      * costs no second pass. A hash mismatch deletes the file and fails: an unverified zip must not reach
      * the extractor.
      */

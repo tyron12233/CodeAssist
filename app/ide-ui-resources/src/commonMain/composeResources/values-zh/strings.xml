@@ -1152,7 +1152,7 @@
     <string name="guide_step_notified_title">无论结果如何都会通知你</string>
     <string name="guide_step_notified_body">批准与否，决定都会以通知的形式送达，即使应用已关闭。</string>
     <string name="guide_limits_title">限制说明</string>
-    <string name="guide_limits_body">每个压缩包 5 MB，最多 2000 个文件。每个账号可发布十个项目，同时最多三份提交等待审核。</string>
+    <string name="guide_limits_body">每个压缩包 10 MB，最多 2000 个文件。每个账号可发布十个项目，同时最多三份提交等待审核。</string>
     <string name="guide_own_title">你的权益</string>
     <string name="guide_own_body">项目始终属于你。提交等待审核期间可以撤回，已发布的也可以申请下架。</string>
     <string name="notify_launch_saved">项目上架时会通知你。</string>

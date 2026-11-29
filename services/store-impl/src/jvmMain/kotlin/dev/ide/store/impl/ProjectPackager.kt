@@ -31,7 +31,7 @@ import java.util.zip.ZipOutputStream
  * The excluded paths are *reported*, not silently skipped ([PackagedProject.excluded]), so the submit
  * screen can show that a keystore was found and left out rather than merely promising it would be.
  *
- * Everything is streamed and hashed in one pass, so a 5 MB archive never needs to be held in memory
+ * Everything is streamed and hashed in one pass, so a 10 MB archive never needs to be held in memory
  * twice — which matters on a phone.
  */
 class ProjectPackager(
@@ -127,7 +127,7 @@ class ProjectPackager(
 
     companion object {
         /** Matches the `size_bytes` CHECK and the bucket limit in the Supabase migrations. */
-        const val MAX_ARCHIVE_BYTES: Long = 5L * 1024 * 1024
+        const val MAX_ARCHIVE_BYTES: Long = 10L * 1024 * 1024
 
         /** Matches the `file_count` CHECK on `store_item_versions`. */
         const val MAX_FILES: Int = 2000
@@ -140,7 +140,7 @@ class ProjectPackager(
          *
          * `.platform` itself must travel — it holds the project model, and without it the installed copy
          * is a folder rather than a project — but its caches are the index and build state of the
-         * *submitter's* device: megabytes against a 5 MB budget, carrying absolute paths from a machine
+         * *submitter's* device: megabytes against a 10 MB budget, carrying absolute paths from a machine
          * nobody else has. Matched on the relative path so a source directory that happens to be called
          * `caches` is unaffected.
          */

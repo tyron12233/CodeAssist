@@ -1165,7 +1165,7 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="guide_step_notified_title">You get told either way</string>
     <string name="guide_step_notified_body">Approved or not, the decision arrives as a notification, even if the app is closed.</string>
     <string name="guide_limits_title">The limits</string>
-    <string name="guide_limits_body">5 MB per archive, up to 2000 files. Ten published projects per account, and three submissions waiting for review at a time.</string>
+    <string name="guide_limits_body">10 MB per archive, up to 2000 files. Ten published projects per account, and three submissions waiting for review at a time.</string>
     <string name="guide_own_title">What you keep</string>
     <string name="guide_own_body">Your project stays yours. You can withdraw a submission while it is pending, and ask for a published one to be taken down.</string>
     <string name="notify_launch_saved">You will be told when projects arrive.</string>

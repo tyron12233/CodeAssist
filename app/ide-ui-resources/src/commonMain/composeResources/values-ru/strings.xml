@@ -2156,7 +2156,7 @@
     <string name="guide_step_notified_title">Вам сообщат в любом случае</string>
     <string name="guide_step_notified_body">Одобрен проект или нет, решение придёт уведомлением, даже если приложение закрыто.</string>
     <string name="guide_limits_title">Ограничения</string>
-    <string name="guide_limits_body">5 МБ на архив, до 2000 файлов. Десять опубликованных проектов на аккаунт и не более трёх заявок на проверке одновременно.</string>
+    <string name="guide_limits_body">10 МБ на архив, до 2000 файлов. Десять опубликованных проектов на аккаунт и не более трёх заявок на проверке одновременно.</string>
     <string name="guide_own_title">Что остаётся за вами</string>
     <string name="guide_own_body">Проект остаётся вашим. Вы можете отозвать заявку, пока она на проверке, и попросить снять опубликованный проект.</string>
     <string name="notify_launch_saved">Вам сообщат, когда появятся проекты.</string>

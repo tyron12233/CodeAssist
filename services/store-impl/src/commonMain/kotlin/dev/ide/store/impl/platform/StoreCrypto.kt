@@ -7,7 +7,7 @@ package dev.ide.store.impl.platform
  * it is unpacked. The second is the one that matters — it is a zip from a public bucket about to be
  * written into the user's workspace — so the digest is not optional anywhere it is offered.
  *
- * Streaming digests live in [StoreHttp.download], which hashes while it writes so a 5 MB archive is never
+ * Streaming digests live in [StoreHttp.download], which hashes while it writes so a 10 MB archive is never
  * held twice.
  */
 expect fun sha256Hex(bytes: ByteArray): String

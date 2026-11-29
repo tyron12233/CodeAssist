@@ -1238,7 +1238,7 @@
     <string name="guide_step_notified_title">تُعلَم بالنتيجة في الحالتين</string>
     <string name="guide_step_notified_body">قُبل أو لم يُقبل، يصلك القرار في صورة إشعار، حتى لو كان التطبيق مغلقًا.</string>
     <string name="guide_limits_title">الحدود</string>
-    <string name="guide_limits_body">‏5 ميغابايت لكل أرشيف، وحتى 2000 ملف. عشرة مشاريع منشورة لكل حساب، وثلاثة إرسالات تنتظر المراجعة في الوقت نفسه.</string>
+    <string name="guide_limits_body">‏10 ميغابايت لكل أرشيف، وحتى 2000 ملف. عشرة مشاريع منشورة لكل حساب، وثلاثة إرسالات تنتظر المراجعة في الوقت نفسه.</string>
     <string name="guide_own_title">ما يبقى لك</string>
     <string name="guide_own_body">يظل مشروعك ملكك. يمكنك سحب إرسال ما دام قيد الانتظار، وطلب إزالة مشروع منشور.</string>
     <string name="notify_launch_saved">سنُعلمك عند وصول المشاريع.</string>

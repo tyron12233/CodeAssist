@@ -72,7 +72,7 @@ class ProjectPackagerTest {
      *
      * Without `.platform/workspace.json` the installed copy is a folder the picker cannot list; with
      * `.platform/caches` it carries the submitter's index — megabytes of it, holding absolute paths from
-     * their device — against a 5 MB budget.
+     * their device — against a 10 MB budget.
      */
     /**
      * The submitter's RESOLVED-DEPENDENCY state must never travel. `libraries.json` and `sdks.json` name

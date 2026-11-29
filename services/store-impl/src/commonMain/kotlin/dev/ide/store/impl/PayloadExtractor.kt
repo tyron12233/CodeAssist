@@ -107,7 +107,7 @@ class PayloadExtractor(
     }
 
     companion object {
-        /** Uncompressed ceiling. Generous against a 5 MB download, tight enough to stop a zip bomb. */
+        /** Uncompressed ceiling. Generous against a 10 MB download, tight enough to stop a zip bomb. */
         const val MAX_UNCOMPRESSED_BYTES: Long = 200L * 1024 * 1024
 
         const val MAX_ENTRIES: Int = 4000

@@ -2034,7 +2034,7 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="guide_step_notified_title">Anda tetap diberi tahu</string>
     <string name="guide_step_notified_body">Disetujui atau tidak, keputusannya tiba sebagai notifikasi, bahkan saat aplikasi ditutup.</string>
     <string name="guide_limits_title">Batasan</string>
-    <string name="guide_limits_body">5 MB per arsip, hingga 2000 file. Sepuluh proyek diterbitkan per akun, dan tiga kiriman menunggu tinjauan sekaligus.</string>
+    <string name="guide_limits_body">10 MB per arsip, hingga 2000 file. Sepuluh proyek diterbitkan per akun, dan tiga kiriman menunggu tinjauan sekaligus.</string>
     <string name="guide_own_title">Yang tetap milik Anda</string>
     <string name="guide_own_body">Proyek Anda tetap milik Anda. Anda dapat menarik kiriman selagi masih menunggu, dan meminta proyek yang sudah terbit untuk diturunkan.</string>
     <string name="notify_launch_saved">Anda akan diberi tahu saat proyek tiba.</string>

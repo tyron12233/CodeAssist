@@ -2144,7 +2144,7 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="guide_step_notified_title">Você é avisado de qualquer forma</string>
     <string name="guide_step_notified_body">Aprovado ou não, a decisão chega como notificação, mesmo com o app fechado.</string>
     <string name="guide_limits_title">Os limites</string>
-    <string name="guide_limits_body">5 MB por arquivo compactado, até 2000 arquivos. Dez projetos publicados por conta e três envios aguardando revisão por vez.</string>
+    <string name="guide_limits_body">10 MB por arquivo compactado, até 2000 arquivos. Dez projetos publicados por conta e três envios aguardando revisão por vez.</string>
     <string name="guide_own_title">O que continua seu</string>
     <string name="guide_own_body">Seu projeto continua sendo seu. Você pode retirar um envio enquanto ele está pendente e pedir a remoção de um já publicado.</string>
     <string name="notify_launch_saved">Você será avisado quando os projetos chegarem.</string>

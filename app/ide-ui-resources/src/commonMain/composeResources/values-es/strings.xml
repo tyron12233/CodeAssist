@@ -2252,7 +2252,7 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="guide_step_notified_title">Se te avisa en cualquier caso</string>
     <string name="guide_step_notified_body">Aprobado o no, la decisión llega como notificación, aunque la app esté cerrada.</string>
     <string name="guide_limits_title">Los límites</string>
-    <string name="guide_limits_body">5 MB por archivo, hasta 2000 archivos. Diez proyectos publicados por cuenta y tres envíos pendientes de revisión a la vez.</string>
+    <string name="guide_limits_body">10 MB por archivo, hasta 2000 archivos. Diez proyectos publicados por cuenta y tres envíos pendientes de revisión a la vez.</string>
     <string name="guide_own_title">Lo que conservas</string>
     <string name="guide_own_body">Tu proyecto sigue siendo tuyo. Puedes retirar un envío mientras está pendiente y pedir que se retire uno publicado.</string>
     <string name="notify_launch_saved">Se te avisará cuando lleguen proyectos.</string>
