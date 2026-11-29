@@ -40,8 +40,12 @@ class KspRoomTest : E2eTest() {
         // Declaring the dependency re-resolves on open. Build only once Room is RESOLVED: a build that starts
         // first has no room-runtime on its classpath, so KSP never runs and the build "succeeds" with nothing
         // generated. (The "Resolving dependencies…" chip can't be relied on: it may not have appeared yet.)
+        // Seen in the library table when the shell can read it, or else as Room's folder in the shared download
+        // cache: the table is written atomically through a temp file, which leaves it owner-only (0600), and on
+        // newer Android the shell then gets "Permission denied" on a file the app reads fine.
         poll(PROJECT_TIMEOUT, 2_000) {
-            shell("cat $dir/.platform/libraries.json $dir/.platform/workspace.json").takeIf { "room-runtime" in it }
+            (shell("cat $dir/.platform/libraries.json $dir/.platform/workspace.json") +
+                shell("ls $dir/../../.platform/caches/resolved-deps/androidx/room")).takeIf { "room-runtime" in it }
         } ?: failWithScreen("room-runtime never resolved after declaring it in module.toml")
         poll(PROJECT_TIMEOUT) { findNow("Resolving dependencies…").let { if (it == null) true else null } }
         run("bundleDebug (.aab) · app")

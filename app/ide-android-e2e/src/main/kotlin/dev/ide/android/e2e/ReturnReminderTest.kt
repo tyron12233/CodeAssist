@@ -3,6 +3,7 @@ package dev.ide.android.e2e
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -28,6 +29,9 @@ class ReturnReminderTest : E2eTest() {
 
     @Test
     fun aProjectLeftUnbuiltIsRemindedOfAfterTheUserWasAskedAboutNotifications() {
+        // The ask is the POST_NOTIFICATIONS runtime permission, which exists from Android 13; before that an app
+        // may post without asking, so there is nothing to answer.
+        assumeTrue("needs Android 13+ (notifications are asked for at runtime)", android.os.Build.VERSION.SDK_INT >= 33)
         val name = uniqueName("Left")
         createProject("Kotlin Console App", name)
 

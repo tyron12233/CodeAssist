@@ -270,10 +270,14 @@ abstract class E2eTest {
 
     /** Waits for [label] as text or content description; fails the test with what IS on screen if it never shows. */
     fun await(label: String, timeoutMs: Long = DEFAULT_TIMEOUT): UiObject2 =
-        poll(timeoutMs) { findNow(label) } ?: failWithScreen("\"$label\" did not appear within ${timeoutMs}ms")
+        poll(timeoutMs) { findNow(label) ?: run { Interruptions.dismissOne(this); null } }
+            ?: failWithScreen("\"$label\" did not appear within ${timeoutMs}ms")
 
+    // Both waits clear a known interruption while they wait: some appear after the launch's dismissAll has gone
+    // quiet (a plugin's review comes up when the window regains focus), and would otherwise hide what's awaited.
     fun await(label: Regex, timeoutMs: Long = DEFAULT_TIMEOUT): UiObject2 =
-        poll(timeoutMs) { findNow(label) } ?: failWithScreen("/$label/ did not appear within ${timeoutMs}ms")
+        poll(timeoutMs) { findNow(label) ?: run { Interruptions.dismissOne(this); null } }
+            ?: failWithScreen("/$label/ did not appear within ${timeoutMs}ms")
 
     fun await(selector: BySelector, timeoutMs: Long = DEFAULT_TIMEOUT): UiObject2 =
         device.wait(Until.findObject(selector), timeoutMs) ?: failWithScreen("$selector did not appear within ${timeoutMs}ms")
@@ -423,7 +427,11 @@ abstract class E2eTest {
 
     /** Projects home → account button → Settings. (On a phone the button's description is "Projects".) */
     fun openSettings() {
-        clickObject(await(By.desc("Projects")))
+        // A phone's account button is described "Projects"; a tablet or wide window has an "Account" row in the
+        // home sidebar instead, which opens the same sheet.
+        val account = poll(DEFAULT_TIMEOUT) { device.findObject(By.desc("Projects")) ?: findNow("Account") }
+            ?: failWithScreen("neither the account button nor the sidebar's Account row appeared")
+        clickObject(account)
         click("Settings and tools")
         await("Settings")
     }
@@ -493,8 +501,10 @@ abstract class E2eTest {
         }
     }
 
+    /** A node whose text contains [fragment], on any of its lines. [By.textContains] builds `^.*x.*$` without
+     *  DOTALL, so it misses a fragment past the first line of a multi-line node, as the run console's output is. */
     fun awaitTextContains(fragment: String, timeoutMs: Long = DEFAULT_TIMEOUT): UiObject2 =
-        await(By.textContains(fragment), timeoutMs)
+        await(By.text(java.util.regex.Pattern.compile(".*" + java.util.regex.Pattern.quote(fragment) + ".*", java.util.regex.Pattern.DOTALL)), timeoutMs)
 
     fun uniqueName(prefix: String) = prefix + (System.currentTimeMillis() / 1000 % 100_000)
 

@@ -30,6 +30,10 @@ object Interruptions {
         for ((proof, dismiss) in sheets) {
             if (test.findNow(proof) != null && test.clickIfPresent(dismiss)) return true
         }
+        // A plugin installed on the device asks to run when the app comes back (a test that cleared the app's data
+        // also cleared its answer). The plugins a test is about are consented through its seed, so this one is not
+        // part of the test: leave it off.
+        if (test.findNow(Regex("Allow .+ to run\\?")) != null && test.clickIfPresent("Don't allow")) return true
         // Google test interstitial: close control is an ImageButton described "Interstitial close button".
         test.device.findObject(By.desc("Interstitial close button"))?.let { it.click(); return true }
         return false

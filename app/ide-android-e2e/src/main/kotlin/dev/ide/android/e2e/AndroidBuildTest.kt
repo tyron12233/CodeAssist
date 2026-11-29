@@ -2,6 +2,7 @@ package dev.ide.android.e2e
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiObject2
 import java.util.regex.Pattern
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -75,19 +76,27 @@ class AndroidBuildTest : E2eTest() {
     /** Whether the :preview process has drawn a frame since the test cleared logcat. */
     private fun previewFramesRendered(): Boolean = "first frame" in shell("logcat -d -s CAPreviewTiming:I")
 
-    /** Waits for Android's install confirmation, accepts it, and checks the package really landed. */
+    /**
+     * Waits for the Run to install [pkg], whichever way the IDE does it: through Android's install confirmation
+     * (accepted here), or silently over the phone's Wireless debugging once the IDE is paired with it, where no
+     * dialog ever shows. A test that cleared the app's data has lost the pairing, so both happen in one suite run.
+     */
     private fun installThroughSystemInstaller(pkg: String) {
         val installer = By.pkg(Pattern.compile(".*packageinstaller.*")).text(Pattern.compile("(?i)install"))
-        // Either the build hands the APK to the installer, or it fails: then report why (awaitBuildSucceeded reads
-        // the Problems, Log and Steps tabs) instead of waiting out the timeout for an installer that never comes.
-        val install = poll(BUILD_TIMEOUT, 1_000) {
+        fun installed() = "package:$pkg" in shell("pm list packages $pkg")
+        // Either the build hands the APK to the installer (or installs it itself), or it fails: then report why
+        // (awaitBuildSucceeded reads the Problems, Log and Steps tabs) instead of waiting out the timeout.
+        val outcome = poll(BUILD_TIMEOUT, 1_000) {
+            if (installed()) return@poll "wireless"
             device.findObject(installer) ?: run {
                 if (findNow(Regex("^(Build failed|Failed)$")) != null) awaitBuildSucceeded()
                 null
             }
-        } ?: failWithScreen("the system installer never appeared")
-        install.click()
-        val installed = poll(120_000) { shell("pm list packages $pkg").takeIf { "package:$pkg" in it } }
-        assertTrue("$pkg was not installed after the system installer accepted it", installed != null)
+        } ?: failWithScreen("the app was never installed: no system installer appeared, and no Wireless debugging install")
+        if (outcome is UiObject2) {
+            outcome.click()
+            val landed = poll(120_000) { installed().takeIf { it } }
+            assertTrue("$pkg was not installed after the system installer accepted it", landed != null)
+        }
     }
 }

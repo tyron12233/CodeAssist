@@ -14,8 +14,9 @@ class GitTest : E2eTest() {
         createProject("Kotlin Console App", name)
         // The bottom-bar tap can land while the editor is busy indexing the new project and be dropped:
         // re-tap until the Git panel shows.
+        // A phone opens it from the bottom bar ("Source"); a tablet or wide window from the side rail ("Git").
         poll(90_000, 10_000) {
-            findNow("Create repository") ?: run { click("Source"); null }
+            findNow("Create repository") ?: run { (findNow("Source") ?: findNow("Git"))?.let { clickObject(it) }; null }
         } ?: failWithScreen("the Git panel never opened")
         click("Create repository")
         await("Stage all", 60_000)

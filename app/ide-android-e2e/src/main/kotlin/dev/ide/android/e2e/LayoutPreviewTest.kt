@@ -26,8 +26,15 @@ class LayoutPreviewTest : E2eTest() {
             if ("Prepare libraries" in screen && "Preparing libraries" !in screen) clickIfPresent("Prepare libraries")
             if (Regex("(?i)preview failed|failed to render").containsMatchIn(screen)) failWithScreen("the layout preview failed")
             if (!treeOpened) {
-                device.findObject(androidx.test.uiautomator.By.desc("Component tree"))?.let { it.click(); treeOpened = true }
-                return@poll null
+                // A wide window docks the tree as a panel of its own, titled "Component tree", with no toggle to tap.
+                if (device.findObject(androidx.test.uiautomator.By.text("Component tree")) != null) {
+                    treeOpened = true
+                } else {
+                    // A phone puts the panels behind bottom tabs (Palette / Tree / Attributes).
+                    (device.findObject(androidx.test.uiautomator.By.desc("Component tree")) ?: findNow("Tree"))
+                        ?.let { it.click(); treeOpened = true }
+                    return@poll null
+                }
             }
             screen.takeIf { "LinearLayout" in it && "TextView" in it }
         }
