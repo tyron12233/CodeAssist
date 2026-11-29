@@ -135,12 +135,8 @@ object AndroidIde {
         // reason as analytics: it is built from transport config the manager knows nothing about. An empty
         // URL or key leaves it unconfigured and the store falls back to the bundled catalog.
         manager.applicationContainer.registerServiceIfAbsent(STORE_CATALOG_SOURCE) { buildStoreSource() }
-        // Installing a Run over this phone's own Wireless debugging (Android 11+), through the separate CodeAssist
-        // Wireless Install app when it is installed; the settings page drives pairing and is hidden without it.
-        manager.applicationContainer.registerServiceIfAbsent(dev.ide.core.WIRELESS_ADB) {
-            dev.ide.android.adb.AdbCompanion.deleteLegacyPairing(appContext)
-            dev.ide.android.adb.AndroidWirelessAdbPort(appContext)
-        }
+        // 3.51.0 kept a Wireless debugging (adb) pairing key in the app's files; that install route is gone.
+        java.io.File(appContext.filesDir, "adb").takeIf { it.exists() }?.let { runCatching { it.deleteRecursively() } }
         // Sign-in and submissions. Built here too, and held so MainActivity can hand the OAuth deep link
         // straight to the instance the engine is using rather than a second one with no session in it.
         // OS notifications for the in-app center. Registered before the backend builds the center, which

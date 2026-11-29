@@ -15,8 +15,6 @@ import java.util.Properties
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
-import java.security.KeyStore
-import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.android.application)
@@ -227,19 +225,6 @@ val bundleVmSpikeMaterial3Asset = tasks.register<Copy>("bundleVmSpikeMaterial3As
     into(layout.buildDirectory.dir("vm-spike-asset/vmbench"))
 }
 
-// --- raw-XML inflation spike (androidTest: RawLayoutHookSpike) ---------------------------------------
-// The spike inflates the SAME layout twice: compiled by aapt2 (src/androidTest/res/layout) and from its text with
-// the obtainStyledAttributes hooks. Stage that text, and the platform attrs.xml the hooks need for attribute
-// formats and enum/flag values (the runtime resource table does not expose them), as test assets.
-val bundleRawHookSpikeAsset = tasks.register<Copy>("bundleRawHookSpikeAsset") {
-    description = "Stage the raw layout text and the platform attrs.xml for RawLayoutHookSpike."
-    from(layout.projectDirectory.file("src/androidTest/res/layout/raw_hook_spike.xml"))
-    from(androidComponents.sdkComponents.sdkDirectory.map { it.file("platforms/android-36/data/res/values/attrs.xml") }) {
-        rename { "attrs-android.xml" }
-    }
-    into(layout.buildDirectory.dir("vm-spike-asset/rawhook"))
-}
-tasks.matching { it.name.endsWith("AndroidTestAssets") }.configureEach { dependsOn(bundleRawHookSpikeAsset) }
 
 // --- unit-test runner + interpreted-reflection fixtures (androidTest: TestRunnerArtSpike) ----------
 // TestRunnerArtSpike runs the IDE's JUnit runner on ART exactly as a phone test run does: JUnit and hamcrest are
@@ -682,18 +667,6 @@ toolchainSplit {
     )
 }
 
-// The certificates a CodeAssist Wireless Install companion may be signed with (see ADB_COMPANION_SIGNERS).
-val adbCompanionUploadSigner = "a81bf1e053d77f4db3187e459d5000783844aa320795a1c84eeaf9c9dd4b0667" // upload key, CN=tyron scott
-val adbCompanionDevSigners: String = listOfNotNull(
-    adbCompanionUploadSigner,
-    runCatching {
-        val ks = KeyStore.getInstance(KeyStore.getDefaultType())
-        File(System.getProperty("user.home"), ".android/debug.keystore").inputStream().use { ks.load(it, "android".toCharArray()) }
-        MessageDigest.getInstance("SHA-256").digest(ks.getCertificate("androiddebugkey").encoded)
-            .joinToString("") { "%02x".format(it) }
-    }.getOrNull(),
-).joinToString(",")
-
 android {
     namespace = "dev.ide.android"
     compileSdk = 36
@@ -748,12 +721,6 @@ android {
                 ).joinToString(",")
             } else ""
         buildConfigField("String", "ANALYTICS_SIGNERS", "\"$analyticsSigners\"")
-
-        // Which CodeAssist Wireless Install (app/adb-companion, com.tyron.code.adb) this build trusts with the APKs
-        // it builds: SHA-256 prefixes of its signing certificate. A package name is not reserved for a sideloaded
-        // app, so the name alone is not enough. The companion ships on GitHub Releases only, signed with the
-        // upload key; debug and profile builds also take a companion signed with this machine's debug key.
-        buildConfigField("String", "ADB_COMPANION_SIGNERS", "\"$adbCompanionUploadSigner\"")
 
         // The Google Cloud project NUMBER linked to the app in Play Console, for Play Integrity (see
         // PlayIntegrityAttestor and supabase/functions/attest). The app asks Play to state which package and
@@ -821,10 +788,6 @@ android {
     // Stage the generated assets (kotlin-stdlib.jar, kotlinc-resources.zip) into the merged assets so the
     // on-device compiler can load them. AGP 9 disallows a Provider here, so register the static dirs the
     // tasks write to; ordering is carried by the `preBuild.dependsOn(...)` below (same pattern as aapt2).
-    // The AIDL contract with CodeAssist Wireless Install (app/adb-companion), compiled from the companion's one
-    // copy. Only the contract: the adb client itself is never a dependency of this app (Play refused 3.51.0 for it).
-    sourceSets.getByName("main").aidl.srcDir(rootProject.file("app/adb-companion/contract/aidl"))
-    sourceSets.getByName("main").kotlin.srcDir(rootProject.file("app/adb-companion/contract/kotlin"))
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("android-jar-asset").get().asFile)
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("prebuilt-index-asset").get().asFile)
     // DEBUG ONLY. The shipping app reads the stdlib as the `/kotlin-stdlib.jar` classpath resource that
@@ -839,7 +802,6 @@ android {
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("agent-ui-strings-asset").get().asFile)
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("vcs-ui-strings-asset").get().asFile)
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("layout-editor-asset").get().asFile)
-    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("preview-attrs-asset").get().asFile)
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("compose-drawables-asset").get().asFile)
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("r8-dex-asset").get().asFile)
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("applog-runtime-asset").get().asFile)
@@ -907,12 +869,8 @@ android {
         // runs with ART optimizations off and the Compose runtime is disproportionately slow in that mode,
         // so debug timings are not representative. Mirrors `release`, R8 included, so it is also the build
         // :ide-android-e2e tests; only the signing and the ad ids differ.
-        getByName("debug") {
-            buildConfigField("String", "ADB_COMPANION_SIGNERS", "\"${adbCompanionDevSigners}\"")
-        }
         create("profile") {
             initWith(getByName("release"))
-            buildConfigField("String", "ADB_COMPANION_SIGNERS", "\"${adbCompanionDevSigners}\"")
             // Sign with the release/upload key when a keystore is configured (so testers get a build with
             // the published signature identity); fall back to the debug key so the variant still installs
             // locally when no release keystore is present.
@@ -1088,17 +1046,6 @@ tasks.named("preBuild").configure {
     dependsOn(fetchAndroidBuildTools, stripAndroidJarAsset, generatePrebuiltIndexAsset, bundleKotlinStdlibAsset, bundleKotlincResourcesAsset, bundleComposeRuntimeAsset, bundleComposeFontsAsset, bundleComposeStringAsset, bundleAgentUiComposeStringAsset, bundleVcsUiComposeStringAsset, bundleLayoutEditorComposeAsset, bundleComposeDrawablesAsset, bundleR8DexAsset, bundleAppLogRuntimeAsset, predexKotlinStdlib, predexAppLogRuntime, bundleVmSpikeComposeRuntimeAsset, bundleVmSpikeMaterial3Asset, bundleVmStackAsset, bundleMoshiLibsAsset, bundleKspLibsAsset, bundleAwtFixtureAsset)
 }
 
-// The platform attrs.xml (compileSdk 36), for the real-view preview's raw-layout inflation
-// (dev.ide.preview.realview.hook): aapt2 reads each attribute's formats and enum/flag values from it to compile a
-// literal, and the device's resource table does not expose them. ~600 KB of XML, ~60 KB compressed in the APK.
-val bundlePreviewAttrsAsset = tasks.register<Copy>("bundlePreviewAttrsAsset") {
-    description = "Stage the platform attrs.xml for raw-layout preview inflation."
-    from(androidComponents.sdkComponents.sdkDirectory.map { it.file("platforms/android-36/data/res/values/attrs.xml") }) {
-        rename { "attrs-android.xml" }
-    }
-    into(layout.buildDirectory.dir("preview-attrs-asset/preview"))
-}
-tasks.named("preBuild").configure { dependsOn(bundlePreviewAttrsAsset) }
 
 // Same Android packaging gap as the fonts above, for the i18n string resources. :ide-ui-resources'
 // values/strings.xml is compiled by the Compose resources plugin into binary `.cvr` files (unlike fonts,
@@ -1392,9 +1339,6 @@ dependencies {
 
     // Play Integrity: the token the backend's `attest` function decodes (PlayIntegrityAttestor).
     implementation(libs.play.integrity)
-    // Raw-XML layout inflation in the preview (dev.ide.preview.realview.hook): libpreviewhook.so (LSPlant, prebuilt
-    // in jniLibs, source in native/previewhook) hooks obtainStyledAttributes; this reaches the hidden members it fills.
-    implementation(libs.hiddenapibypass)
     implementation(libs.play.services.ads)
     // Play services (ads, base, basement) still declare androidx.fragment 1.0/1.1, which Play Console flags as
     // an outdated SDK. Nothing here uses fragments; this only lifts the resolved version.

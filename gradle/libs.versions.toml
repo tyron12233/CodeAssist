@@ -215,9 +215,6 @@ cfr = { module = "org.benf:cfr", version.ref = "cfr" }
 # bundled into the launchers (:ide-android, :ide-desktop). bcpkix pulls bcprov transitively.
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
 bouncycastle-prov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
-# Bouncy Castle TLS (low-level API, no JSSE provider): the on-device adb client speaks TLS 1.3 to adbd and needs
-# the RFC 5705 keying-material exporter for pairing, which the platform SSLSocket only exposes from API 31.
-bouncycastle-tls = { module = "org.bouncycastle:bctls-jdk18on", version.ref = "bouncycastle" }
 # AdMob native ads, Android launcher only (:ide-android). Ads are rendered through the AdHost seam; no other
 # module links this. Test ad unit IDs are used until real ones are provided.
 play-services-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "playServicesAds" }
@@ -228,8 +225,6 @@ firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "fir
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 # Play Integrity, Android launcher only (:ide-android). See PlayIntegrityAttestor.
 play-integrity = { module = "com.google.android.play:integrity", version.ref = "playIntegrity" }
-# Hidden-API exemption for the preview process (raw-XML inflation hooks reach TypedArray/XmlBlock internals).
-hiddenapibypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version = "6.1" }  # 6.2 demands compileSdk 37
 # UMP consent SDK + AdMob mediation adapters (Android launcher only). The adapters let Meta/Pangle/Mintegral
 # BID to fill the SAME native ad slots AdMob already serves — higher eCPM through network competition, no new
 # ad placements. These three are the NATIVE-capable ones; Unity and AppLovin below have no native format and

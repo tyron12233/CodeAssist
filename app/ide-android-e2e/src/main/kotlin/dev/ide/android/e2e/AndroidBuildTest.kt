@@ -78,8 +78,7 @@ class AndroidBuildTest : E2eTest() {
 
     /**
      * Waits for the Run to install [pkg], whichever way the IDE does it: through Android's install confirmation
-     * (accepted here), or silently over the phone's Wireless debugging when CodeAssist Wireless Install (the
-     * companion app, which holds the pairing) is installed and paired, where no dialog ever shows.
+     * (accepted here), or, when no dialog shows up because the package is already in place, by its arrival.
      */
     private fun installThroughSystemInstaller(pkg: String) {
         val installer = By.pkg(Pattern.compile(".*packageinstaller.*")).text(Pattern.compile("(?i)install"))
@@ -87,12 +86,12 @@ class AndroidBuildTest : E2eTest() {
         // Either the build hands the APK to the installer (or installs it itself), or it fails: then report why
         // (awaitBuildSucceeded reads the Problems, Log and Steps tabs) instead of waiting out the timeout.
         val outcome = poll(BUILD_TIMEOUT, 1_000) {
-            if (installed()) return@poll "wireless"
+            if (installed()) return@poll "installed"
             device.findObject(installer) ?: run {
                 if (findNow(Regex("^(Build failed|Failed)$")) != null) awaitBuildSucceeded()
                 null
             }
-        } ?: failWithScreen("the app was never installed: no system installer appeared, and no Wireless debugging install")
+        } ?: failWithScreen("the app was never installed: no system installer appeared")
         if (outcome is UiObject2) {
             outcome.click()
             val landed = poll(120_000) { installed().takeIf { it } }

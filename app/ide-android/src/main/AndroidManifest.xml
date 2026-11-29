@@ -22,9 +22,6 @@
         <intent>
             <action android:name="dev.ide.codeassist.action.PLUGIN" />
         </intent>
-        <!-- CodeAssist Wireless Install (app/adb-companion), which installs Runs over Wireless debugging when the
-             user has it. Named so this app can see and bind it; nothing here links to or installs it. -->
-        <package android:name="com.tyron.code.adb" />
     </queries>
 
     <!-- The android "Run" builds a debug APK and installs it via PackageInstaller; the OS shows its own

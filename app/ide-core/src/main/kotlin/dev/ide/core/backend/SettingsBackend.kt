@@ -2,7 +2,6 @@ package dev.ide.core.backend
 
 import dev.ide.analysis.AnalyzerId
 import dev.ide.core.BackendContext
-import dev.ide.core.WirelessAdbPort
 import dev.ide.core.completion.CompletionOptions
 import dev.ide.core.plugins.PluginChangeKind
 import dev.ide.core.settings.AppIcons
@@ -303,7 +302,7 @@ internal class SettingsBackend(private val ctx: BackendContext) : SettingsServic
 
     override fun settingsPages(): List<UiSettingsPage> {
         val svc = ctx.servicesOrNull
-        val builtIn = BuiltInSettingsPages.all(ctx.analyticsAvailable(), ctx.returnRemindersSupported, ctx.wirelessAdb)
+        val builtIn = BuiltInSettingsPages.all(ctx.analyticsAvailable(), ctx.returnRemindersSupported)
         // With no project open (the picker's Settings & Tools hub) only the app-scoped built-in pages are
         // available — the project-scoped built-ins (e.g. Build) and any plugin-contributed pages need an
         // engine, so they're added only once a project is open. (The hub shows the app pages; the in-project
@@ -333,25 +332,6 @@ internal class SettingsBackend(private val ctx: BackendContext) : SettingsServic
     override suspend fun invokeSettingAction(pageId: String, key: String): String? {
         if (pageId == BuiltInSettingsPages.PRIVACY && key == BuiltInSettingsPages.CLEAR_CACHES) {
             return withContext(Dispatchers.IO) { ctx.servicesOrNull?.clearProjectCaches() }
-        }
-        if (pageId == BuiltInSettingsPages.WIRELESS_ADB) {
-            val port = ctx.wirelessAdb ?: return null
-            return withContext(Dispatchers.IO) {
-                when (key) {
-                    BuiltInSettingsPages.WIRELESS_ADB_PAIR -> port.startPairing()
-                    BuiltInSettingsPages.WIRELESS_ADB_FORGET -> port.forget()
-                    BuiltInSettingsPages.WIRELESS_ADB_STATUS -> BuiltInSettingsPages.encodeWirelessAdbStatus(port.readiness())
-                    BuiltInSettingsPages.WIRELESS_ADB_OPEN_ABOUT_PHONE ->
-                        null.also { port.openSystemScreen(WirelessAdbPort.SystemScreen.ABOUT_PHONE) }
-                    BuiltInSettingsPages.WIRELESS_ADB_OPEN_WIFI ->
-                        null.also { port.openSystemScreen(WirelessAdbPort.SystemScreen.WIFI) }
-                    BuiltInSettingsPages.WIRELESS_ADB_OPEN_DEVELOPER_OPTIONS ->
-                        null.also { port.openSystemScreen(WirelessAdbPort.SystemScreen.DEVELOPER_OPTIONS) }
-                    BuiltInSettingsPages.WIRELESS_ADB_OPEN_NOTIFICATIONS ->
-                        null.also { port.openSystemScreen(WirelessAdbPort.SystemScreen.NOTIFICATIONS) }
-                    else -> null
-                }
-            }
         }
         // viewLogs / backup are wired to UI flows by the screen, not here.
         val page = findPage(pageId) ?: return null
@@ -436,11 +416,11 @@ internal class SettingsBackend(private val ctx: BackendContext) : SettingsServic
     private fun settingKey(pageId: String, key: String) = settingsKey(pageId, key)
 
     private fun findPage(pageId: String): SettingsPage? =
-        BuiltInSettingsPages.all(ctx.analyticsAvailable(), ctx.returnRemindersSupported, ctx.wirelessAdb).firstOrNull { it.id == pageId }
+        BuiltInSettingsPages.all(ctx.analyticsAvailable(), ctx.returnRemindersSupported).firstOrNull { it.id == pageId }
             ?: ctx.servicesOrNull?.settingsPages()?.firstOrNull { it.id == pageId }
 
     private fun isBuiltIn(pageId: String): Boolean =
-        BuiltInSettingsPages.all(ctx.analyticsAvailable(), ctx.returnRemindersSupported, ctx.wirelessAdb).any { it.id == pageId }
+        BuiltInSettingsPages.all(ctx.analyticsAvailable(), ctx.returnRemindersSupported).any { it.id == pageId }
 
     /** Read a control's raw stored value (scoped store), or null to fall back to the control default. */
     private fun readSetting(pageId: String, key: String, project: Boolean): String? {

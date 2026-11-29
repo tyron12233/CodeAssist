@@ -126,8 +126,6 @@ class IdeServicesBackend(
     override val separateProcessBuildsSupported: Boolean get() = buildRunnerFactory != null
     override val returnRemindersSupported: Boolean
         get() = manager?.applicationContainer?.getServiceOrNull(RETURN_NUDGE_HOST) != null
-    override val wirelessAdb: WirelessAdbPort?
-        get() = manager?.applicationContainer?.getServiceOrNull(WIRELESS_ADB)
 
     /** Per-engine build-runner cache: the chosen runner (remote daemon OR in-process) is decided once per
      *  engine and memoized, so [engineFlow]'s selector and the imperative methods always agree on the same

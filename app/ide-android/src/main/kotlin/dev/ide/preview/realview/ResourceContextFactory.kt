@@ -19,7 +19,7 @@ import kotlin.math.roundToInt
  *
  * Two strategies (per the plan): on API ≥ 30 the public `ResourcesLoader` augments a configuration context's
  * resources with the linked apk (no hidden APIs); below 30 it falls back to a fresh `AssetManager` +
- * reflective `addAssetPath` (greylisted — guarded by [HiddenApi]). The returned [PreviewContext] must be
+ * reflective `addAssetPath` (greylisted on Android 9 and 10, so allowed without any exemption). The returned [PreviewContext] must be
  * [close]d after rendering to release the loader / file descriptor.
  */
 internal object ResourceContextFactory {
@@ -125,7 +125,6 @@ internal object ResourceContextFactory {
         packageName: String, themeName: String?, config: Configuration,
         inflaterFactory: LayoutInflater.Factory2?,
     ): PreviewContext {
-        HiddenApi.ensureExemptions()
         val assets = AssetManager::class.java.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
         AssetManager::class.java.getMethod("addAssetPath", String::class.java).invoke(assets, resourcesAp.absolutePath)
         @Suppress("DEPRECATION")
@@ -205,29 +204,5 @@ internal object PreviewThemes {
         return resources.getIdentifier("Theme.DeviceDefault.DayNight", "style", "android")
             .takeIf { it != 0 }
             ?: resources.getIdentifier("Theme.DeviceDefault", "style", "android")
-    }
-}
-
-/**
- * Best-effort hidden-API unsealing for the pre-30 `addAssetPath` fallback. On the API 30+ device the preview
- * uses `ResourcesLoader` (public) and this never runs. Kept minimal and best-effort; a robust meta-reflection
- * bypass can replace it if the legacy path proves necessary on real pre-30 devices.
- */
-internal object HiddenApi {
-    @Volatile private var attempted = false
-
-    @Synchronized
-    fun ensureExemptions() {
-        if (attempted) return
-        attempted = true
-        if (Build.VERSION.SDK_INT < 28) return
-        runCatching {
-            val vmRuntime = Class.forName("dalvik.system.VMRuntime")
-            val getRuntime = vmRuntime.getDeclaredMethod("getRuntime").apply { isAccessible = true }
-            val setExemptions = vmRuntime
-                .getDeclaredMethod("setHiddenApiExemptions", Array<String>::class.java)
-                .apply { isAccessible = true }
-            setExemptions.invoke(getRuntime.invoke(null), arrayOf("L"))
-        }
     }
 }

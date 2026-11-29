@@ -107,7 +107,6 @@ include(
     ":build-api",
     ":build-engine",
     ":android-support",
-    ":adb-client", // a pure-JVM adb client: wireless-debugging pairing (SPAKE2), TLS connect, streamed installs
     ":android-sdk-metadata", // build-time generator: SDK attrs.xml + android.jar → bundled metadata asset
     ":applog-runtime", // tiny Java runtime injected into DEBUG apps: a ContentProvider that forwards the app's logs to the IDE
 
@@ -231,9 +230,6 @@ if (System.getenv("CI_CORE_ONLY") != "true") {
         // script for why that is worth a module.
         ":art-compat",
         ":ide-android",
-        // CodeAssist Wireless Install: the companion app that installs Runs over Wireless debugging (adb), kept
-        // out of :ide-android so the Play build holds no adb code. See app/adb-companion/build.gradle.kts.
-        ":adb-companion",
         // Black-box feature tests against the shipping (R8) build of :ide-android, driven from their own
         // process through UI Automator: they link nothing of the app's, so they need no keep rules.
         ":ide-android-e2e",
@@ -278,7 +274,7 @@ val layers = mapOf(
     // Android as a target platform: the facet/variant model, the SDK metadata, the XML layout
     // preview, and the ART compatibility shims.
     "android" to listOf(
-        "android-support", "android-sdk-metadata", "art-compat", "adb-client",
+        "android-support", "android-sdk-metadata", "art-compat",
         "layout-preview-api", "layout-preview-impl", "realview-layoutlib", "applog-runtime", "android-layout-api", "layout-editor",
     ),
     // Cross-cutting services, each an api/impl pair (plus its own Compose UI where it has one):
@@ -294,7 +290,7 @@ val layers = mapOf(
     "app" to listOf(
         "ide-ui-api", "ide-ui-resources", "ide-ui-core", "ide-ui-components", "ide-ui-editor",
         "ide-ui-screens", "ide-ui-testing", "ide-ui", "model-bridge", "ide-core", "ide-embedded", "ide-desktop",
-        "ide-android", "ide-android-e2e", "ide-ios", "adb-companion",
+        "ide-android", "ide-android-e2e", "ide-ios",
         "build-cli",
     ),
     // Test-only harnesses, consumed via testImplementation.

@@ -138,16 +138,6 @@ class BackendTextCoverageTest {
         // Build Runtime descriptions that only an Android device reaches (SettingsBackend.buildRuntimeControls),
         // with sample numbers: the table matches them with the device's own numbers put back in.
         ANDROID_ONLY.forEach(::add)
-        // The Wireless debugging page is listed only where the Android launcher registered its port; both of its
-        // states, and the status lines its actions answer with.
-        listOf(true, false).forEach { paired ->
-            dev.ide.core.settings.BuiltInSettingsPages.wirelessAdbControls(paired).forEach { c ->
-                add(c.title); add(c.description)
-                if (c is dev.ide.platform.settings.SettingControl.Action) add(c.buttonLabel)
-            }
-        }
-        add("Wireless debugging")
-        dev.ide.core.settings.BuiltInSettingsPages.WIRELESS_ADB_STATUS_LINES.forEach(::add)
         // Controls that exist only on some hosts or builds, so the desktop test above never lists them.
         CONDITIONAL_SETTINGS.forEach(::add)
         // The Store's shelf titles, subtitles and eyebrows: the server writes them (supabase `store_shelves`).

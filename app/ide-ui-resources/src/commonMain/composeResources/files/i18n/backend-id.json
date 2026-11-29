@@ -2119,22 +2119,5 @@
  "Let an AI app work on this project": "Izinkan aplikasi AI mengerjakan proyek ini",
  "AI providers": "Penyedia AI",
  "Choose which provider the agent uses and manage API keys, backup keys and custom endpoints.": "Pilih penyedia yang dipakai agen dan kelola kunci API, kunci cadangan, dan endpoint kustom.",
- "Manage": "Kelola",
- "Skip aapt2 for layout-only edits": "Lewati aapt2 untuk edit tata letak saja",
- "Render an edited XML layout straight from its text instead of recompiling the project's resources first, so the preview follows typing faster. Anything it can't render that way (a new id, a changed values file, a resource it can't find) is relinked as before.": "Render tata letak XML yang diedit langsung dari teksnya, tanpa mengompilasi ulang sumber daya proyek lebih dulu, agar pratinjau mengikuti ketikan lebih cepat. Apa pun yang tidak bisa dirender dengan cara itu (id baru, file nilai yang berubah, sumber daya yang tidak ditemukan) ditautkan ulang seperti sebelumnya.",
- "Layout preview": "Pratinjau tata letak",
- "Paired with Wireless debugging": "Tersambung dengan proses debug nirkabel",
- "Runs install over this phone's Wireless debugging while it is on. When it is off, or the pairing has expired, they use the system installer.": "Proses Run dipasang lewat proses debug nirkabel ponsel ini selama proses itu aktif. Jika nonaktif, atau penyambungan sudah kedaluwarsa, pemasangan memakai penginstal sistem.",
- "Pair again": "Sambungkan lagi",
- "Forget pairing": "Lupakan sambungan",
- "Stop installing over Wireless debugging.": "Berhenti memasang lewat proses debug nirkabel.",
- "Forget": "Lupakan",
- "Install over Wireless debugging": "Instal lewat proses debug nirkabel",
- "Pair once with this phone's Wireless debugging and each Run installs your app over it, the way Android Studio does: no install prompt, and it keeps working where Android allows only verified developers' apps. Needs Wi-Fi.": "Sambungkan sekali dengan proses debug nirkabel ponsel ini, lalu setiap Run memasang aplikasimu lewat jalur itu, seperti Android Studio: tanpa permintaan instal, dan tetap berfungsi di tempat Android hanya mengizinkan aplikasi dari developer terverifikasi. Perlu Wi-Fi.",
- "Pair": "Sambungkan",
- "Wireless debugging": "Proses debug nirkabel",
- "In Developer options, open Wireless debugging and tap Pair device with pairing code. Then type the six-digit code into the CodeAssist notification.": "Di Opsi developer, buka Proses debug nirkabel dan ketuk Sambungkan perangkat dengan kode penyambungan. Lalu ketik kode enam digit itu di notifikasi CodeAssist.",
- "Allow notifications for CodeAssist Wireless Install first: the pairing code is typed into one.": "Izinkan notifikasi CodeAssist Wireless Install lebih dulu: kode penyambungan diketik di salah satunya.",
- "Wireless debugging needs Android 11 or later.": "Proses debug nirkabel memerlukan Android 11 atau lebih baru.",
- "Pairing forgotten. Runs use the system installer again.": "Penyambungan dilupakan. Run kembali memakai penginstal sistem."
+ "Manage": "Kelola"
 }

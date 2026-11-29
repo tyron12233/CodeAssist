@@ -2119,22 +2119,5 @@
  "Let an AI app work on this project": "Permitir que um app de IA trabalhe neste projeto",
  "AI providers": "Provedores de IA",
  "Choose which provider the agent uses and manage API keys, backup keys and custom endpoints.": "Escolha qual provedor o agente usa e gerencie chaves de API, chaves de reserva e endpoints personalizados.",
- "Manage": "Gerenciar",
- "Skip aapt2 for layout-only edits": "Pular o aapt2 em edições só de layout",
- "Render an edited XML layout straight from its text instead of recompiling the project's resources first, so the preview follows typing faster. Anything it can't render that way (a new id, a changed values file, a resource it can't find) is relinked as before.": "Renderiza um layout XML editado direto do texto, em vez de recompilar antes os recursos do projeto, para que a prévia acompanhe a digitação mais rápido. O que não puder ser renderizado assim (um id novo, um arquivo de valores alterado, um recurso que não encontra) é revinculado como antes.",
- "Layout preview": "Prévia do layout",
- "Paired with Wireless debugging": "Pareado com a Depuração por Wi-Fi",
- "Runs install over this phone's Wireless debugging while it is on. When it is off, or the pairing has expired, they use the system installer.": "As execuções são instaladas pela Depuração por Wi-Fi deste telefone enquanto ela estiver ativa. Se estiver desativada ou o pareamento tiver expirado, usam o instalador do sistema.",
- "Pair again": "Parear novamente",
- "Forget pairing": "Esquecer o pareamento",
- "Stop installing over Wireless debugging.": "Parar de instalar pela Depuração por Wi-Fi.",
- "Forget": "Esquecer",
- "Install over Wireless debugging": "Instalar pela Depuração por Wi-Fi",
- "Pair once with this phone's Wireless debugging and each Run installs your app over it, the way Android Studio does: no install prompt, and it keeps working where Android allows only verified developers' apps. Needs Wi-Fi.": "Pareie uma vez com a Depuração por Wi-Fi deste telefone e cada execução instala seu app por ela, como o Android Studio faz: sem aviso de instalação, e continua funcionando onde o Android só permite apps de desenvolvedores verificados. Requer Wi-Fi.",
- "Pair": "Parear",
- "Wireless debugging": "Depuração por Wi-Fi",
- "In Developer options, open Wireless debugging and tap Pair device with pairing code. Then type the six-digit code into the CodeAssist notification.": "Em Opções do desenvolvedor, abra Depuração por Wi-Fi e toque em Parear dispositivo com código de pareamento. Depois digite o código de seis dígitos na notificação do CodeAssist.",
- "Allow notifications for CodeAssist Wireless Install first: the pairing code is typed into one.": "Permita primeiro as notificações do CodeAssist Wireless Install: o código de pareamento é digitado em uma delas.",
- "Wireless debugging needs Android 11 or later.": "A Depuração por Wi-Fi requer o Android 11 ou superior.",
- "Pairing forgotten. Runs use the system installer again.": "Pareamento esquecido. As execuções voltam a usar o instalador do sistema."
+ "Manage": "Gerenciar"
 }

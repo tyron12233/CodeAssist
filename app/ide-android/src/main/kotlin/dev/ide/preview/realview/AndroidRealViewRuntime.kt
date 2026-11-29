@@ -12,10 +12,6 @@ import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowInsets
-import dev.ide.preview.realview.hook.AttrTable
-import dev.ide.preview.realview.hook.AttrTableCache
-import dev.ide.preview.realview.hook.RawLayoutParser
-import dev.ide.preview.realview.hook.RawResourceHooks
 import dev.ide.android.DexPeerFactory
 import dev.ide.jvm.PeerFactory
 import dev.ide.platform.log.Log
@@ -194,15 +190,8 @@ class AndroidRealViewRuntime(
         val pc = cachedContext(request, resourcesAp, classLoader, sig, vmFactory)
         val tCtx = System.nanoTime()
         val ctx = pc.context
-        // A raw request inflates the layout's TEXT against this (not relinked) table: no layout id needed.
-        val raw = request.rawLayoutText?.let { text ->
-            rawUnavailable()?.let { return RealViewResult(null, error = "${RealViewRuntime.RAW_FALLBACK} $RAW_UNAVAILABLE $it") }
-            RawLayoutParser(text, ctx.resources, request.packageName, attrTable(request))
-        }
-        if (raw == null) prewarmAttrTable(request)
-        val layoutId = if (raw != null) 0 else
-            ctx.resources.getIdentifier(request.layoutName, "layout", request.packageName)
-        if (raw == null && layoutId == 0) return RealViewResult(
+        val layoutId = ctx.resources.getIdentifier(request.layoutName, "layout", request.packageName)
+        if (layoutId == 0) return RealViewResult(
             null, error = "layout '${request.layoutName}' not found in linked resources"
         )
 
@@ -219,18 +208,13 @@ class AndroidRealViewRuntime(
         val stepsBefore = vmFactory?.steps ?: 0L
         var usedDecor = true
         var decorError: String? = null
-        val root = runCatching { decorView(ctx, request, layoutId, raw) }.getOrElse {
+        val root = runCatching { decorView(ctx, request, layoutId) }.getOrElse {
             usedDecor = false; decorError = "${it.javaClass.simpleName}: ${it.message ?: ""}"
             // Fallback: inflate through the PREVIEW context's inflater (which carries the VM view factory via
             // getSystemService), NOT the app context's — the app inflater has no factory, so interpreted
             // library/user views wouldn't be created and would fail to load from the boot class loader.
             val inflater = LayoutInflater.from(ctx).cloneInContext(ctx)
-            if (raw != null) inflater.inflate(rawParser(raw), null, false) else inflater.inflate(layoutId, null, false)
-        }
-        // A reference the table cannot resolve (a resource added since the last link, or a typo aapt2 should
-        // report): the host relinks and asks again the ordinary way.
-        if (raw != null && raw.missing.isNotEmpty()) {
-            return RealViewResult(null, error = "${RealViewRuntime.RAW_FALLBACK} unresolved ${raw.missing.take(3)}")
+            inflater.inflate(layoutId, null, false)
         }
 
         ToolsListItems.apply(root, request.packageName, vmFactory)
@@ -380,61 +364,13 @@ class AndroidRealViewRuntime(
      * title bar per the activity theme — and inflate the layout into it; we never `show()` it (no window token
      * is attached), just draw the decor tree. The dialog uses the project's activity theme so the decor matches.
      */
-    private fun decorView(ctx: Context, request: RealViewRequest, layoutId: Int, raw: RawLayoutParser?): View {
+    private fun decorView(ctx: Context, request: RealViewRequest, layoutId: Int): View {
         // Resolved with the Material/AppCompat fallback ladder — a bare Dialog theme makes any
         // Material/AppCompat widget throw its theme-enforcement error and fail the whole render.
         val themeResId = PreviewThemes.resolve(ctx.resources, request.packageName, request.themeName)
         val dialog = if (themeResId != 0) Dialog(ctx, themeResId) else Dialog(ctx)
-        if (raw == null) {
-            dialog.setContentView(layoutId)
-            return dialog.window?.decorView ?: error("Dialog produced no decor view")
-        }
-        // What setContentView(id) does, with the text: the decor first, then the layout inflated INTO the
-        // content frame by the window's inflater, so its root keeps its own layout params.
-        val decor = dialog.window?.decorView ?: error("Dialog produced no decor view")
-        val content = decor.findViewById<android.view.ViewGroup>(android.R.id.content) ?: error("decor has no content frame")
-        dialog.layoutInflater.inflate(rawParser(raw), content, true)
-        return decor
-    }
-
-    // ------------------------------------------------------------------ raw-layout inflation
-
-    /** Whether hooking works here is only known by trying (in `:preview`); a failure answers [RAW_UNAVAILABLE]. */
-    override val inflatesRawLayouts: Boolean get() = true
-
-    /** [raw], once: a parser is a stream and inflation consumes it, so a second attempt (the no-decor fallback)
-     *  needs a fresh one over the same text. */
-    private fun rawParser(raw: RawLayoutParser): RawLayoutParser = if (!raw.consumed) raw.also { it.consumed = true } else raw.fresh()
-
-    /**
-     * Why this process cannot inflate layout text, or null. The ART hooks are installed only in `:preview`: a
-     * crash there costs a frame; in the IDE's own process (the in-process fallback) it would cost the editor.
-     */
-    private fun rawUnavailable(): String? {
-        if (!processName().endsWith(":preview")) return "not the :preview process"
-        return RawResourceHooks.install()
-    }
-
-    private fun processName(): String =
-        if (Build.VERSION.SDK_INT >= 28) android.app.Application.getProcessName()
-        else runCatching { File("/proc/self/cmdline").readText().substringBefore('\u0000') }.getOrDefault("")
-
-    /** Attribute formats and enum/flag values: the platform's (bundled), the libraries', the project's. */
-    private val attrTables by lazy {
-        AttrTableCache(File(cacheDir, "raw-attrs")) {
-            runCatching { context.assets.open(FRAMEWORK_ATTRS_ASSET).use { AttrTable.parse(it, "android") } }
-                .getOrElse { log.warn("framework attrs unavailable: ${it.message}"); AttrTable.EMPTY }
-        }
-    }
-
-    private fun attrTable(request: RealViewRequest): AttrTable =
-        attrTables.get(request.libraryAttrResourceDirs.map { it.toFile() }, request.attrResourceDirs.map { it.toFile() }, request.packageName)
-
-    /** After an ordinary render: build the attribute table off the render thread, so the first raw one is warm. */
-    private fun prewarmAttrTable(request: RealViewRequest) {
-        if (request.libraryAttrResourceDirs.isEmpty() && request.attrResourceDirs.isEmpty()) return
-        if (!inflatesRawLayouts || !processName().endsWith(":preview")) return
-        Thread({ runCatching { attrTable(request) } }, "raw-attrs-prewarm").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
+        dialog.setContentView(layoutId)
+        return dialog.window?.decorView ?: error("Dialog produced no decor view")
     }
 
     /** Dispatch synthesized status + navigation bar insets to [root] before measuring (API 30+). */
@@ -553,12 +489,6 @@ class AndroidRealViewRuntime(
 
     internal companion object {
         const val GESTURE_NAV_BAR_DP = 24
-
-        /** The platform `attrs.xml` (compileSdk's), bundled for attribute formats and enum/flag values. */
-        const val FRAMEWORK_ATTRS_ASSET = "preview/attrs-android.xml"
-
-        /** After [RealViewRuntime.RAW_FALLBACK]: raw inflation cannot work in this process at all (not a one-off). */
-        const val RAW_UNAVAILABLE = "unavailable:"
 
         /** The jars holding a module's `R` classes: the preview's own (its link's ids) or, without one, the
          *  build's. */

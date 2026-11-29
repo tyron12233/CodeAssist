@@ -155,69 +155,6 @@ interface ChallengeReminderHost {
 }
 
 /**
- * This device's own Wireless debugging as a way to install a Run (Android 11+), through the separate
- * CodeAssist Wireless Install app: it pairs with Wireless debugging once, then installs over adb, which needs no
- * install prompt and is the route Android's developer verification leaves open for developers. The IDE itself
- * holds no adb code (Google Play refused a build that did), so the Android launcher's port only talks to that
- * app, and answers [State.UNSUPPORTED] while it is not installed: the settings page is then not listed.
- * Absent on other hosts.
- *
- * Narrow on purpose. Anything in the application container is reachable from plugin code, so this only reports
- * state and starts or forgets pairing. The install itself stays inside the launcher's installer, behind its
- * check that the APK is one this IDE built.
- */
-val WIRELESS_ADB = ServiceKey<WirelessAdbPort>("platform.wirelessAdb")
-
-/** Implemented by the Android launcher; see [WIRELESS_ADB]. */
-interface WirelessAdbPort {
-    enum class State {
-        /** Below Android 11: there is no Wireless debugging to pair with. */
-        UNSUPPORTED,
-        NOT_PAIRED,
-        PAIRED,
-    }
-
-    fun state(): State
-
-    /** Where the phone is on the way to pairing, which the step-by-step guide checks off live. */
-    data class Readiness(
-        val developerOptions: Boolean,
-        val wifi: Boolean,
-        /** Null when this app may not read the setting. */
-        val wirelessDebugging: Boolean?,
-        /** The app that posts the pairing notification may post it. */
-        val notifications: Boolean,
-        val pairing: Pairing,
-        val paired: Boolean,
-    )
-
-    enum class Pairing {
-        IDLE,
-        /** The code notification is up; the user is fetching the code. */
-        WAITING_FOR_CODE,
-        PAIRING,
-        /** The last code did not pair (wrong code, or the dialog was closed); the notification asks again. */
-        FAILED,
-    }
-
-    /**
-     * The system screens the guide sends the user to. [NOTIFICATIONS] is the notification settings of the app
-     * that posts the pairing notification.
-     */
-    enum class SystemScreen { ABOUT_PHONE, WIFI, DEVELOPER_OPTIONS, NOTIFICATIONS }
-
-    fun readiness(): Readiness
-
-    fun openSystemScreen(screen: SystemScreen)
-
-    /** Starts pairing (the host walks the user through it); returns one of the fixed lines for the settings page. */
-    fun startPairing(): String
-
-    /** Drops the pairing, so Runs go back to the system installer. Returns a fixed status line. */
-    fun forget(): String
-}
-
-/**
  * A host that can restart the whole application.
  *
  * Plugins are loaded once per process, so a plugin the user installs, updates, uninstalls or toggles takes

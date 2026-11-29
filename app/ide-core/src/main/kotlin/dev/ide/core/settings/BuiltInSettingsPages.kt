@@ -153,9 +153,10 @@ object BuiltInSettingsPages {
      *  back in-process (not covered yet), as does any remote failure. Read by `ComposePreviewService.previewIsolated()`. */
     const val PREVIEW_ISOLATE = "previewIsolate"
 
-    /** Toggle key on the [PREVIEW] page: inflate an edited XML layout from its text in the real-view preview
-     *  (ART hooks in `:preview`, `dev.ide.preview.realview.hook`), skipping aapt2 when nothing else changed.
-     *  Default ON; anything it cannot serve falls back to the relink. Read by `IdeServices.realViewPreview`. */
+    /** Preference key: inflate an edited XML layout from its text in the real-view preview, skipping aapt2. Only
+     *  a runtime that [inflates layout text][dev.ide.preview.impl.RealViewRuntime.inflatesRawLayouts] uses it, and
+     *  none does now: Android's needed ART hooks and hidden-API access, which Google Play refused (3.51.1). No
+     *  longer a toggle on the page; read by `IdeServices.realViewPreview`. */
     const val LAYOUT_RAW_INFLATION = "layoutRawInflation"
 
     // Keys the backend special-cases (routed to a non-generic-store effect).
@@ -173,42 +174,6 @@ object BuiltInSettingsPages {
     const val VIEW_LOGS = "viewLogs"
     const val BACKUP = "backup"
 
-    /** App-scoped page for installing Runs over this device's own Wireless debugging; listed only where the host
-     *  registered a [dev.ide.core.WirelessAdbPort] that is not UNSUPPORTED (Android 11+, with the CodeAssist
-     *  Wireless Install app on the phone). */
-    const val WIRELESS_ADB = "wirelessAdb"
-    const val WIRELESS_ADB_PAIR = "pair"
-    const val WIRELESS_ADB_FORGET = "forget"
-
-    // Action keys the step-by-step pairing guide (the UI's WirelessAdbGuide) sends; never shown as buttons.
-    /** Answers [encodeWirelessAdbStatus] of the phone's readiness. */
-    const val WIRELESS_ADB_STATUS = "status"
-    const val WIRELESS_ADB_OPEN_ABOUT_PHONE = "openAboutPhone"
-    const val WIRELESS_ADB_OPEN_WIFI = "openWifi"
-    const val WIRELESS_ADB_OPEN_DEVELOPER_OPTIONS = "openDeveloperOptions"
-    /** The notification settings of CodeAssist Wireless Install, which posts the pairing notification. */
-    const val WIRELESS_ADB_OPEN_NOTIFICATIONS = "openNotifications"
-
-    /** `dev=1;wifi=1;wd=1;notif=1;pairing=IDLE;paired=0` (`wd=?` when unreadable): data for the guide, not text. */
-    fun encodeWirelessAdbStatus(r: dev.ide.core.WirelessAdbPort.Readiness): String {
-        fun b(v: Boolean) = if (v) "1" else "0"
-        return "dev=${b(r.developerOptions)};wifi=${b(r.wifi)};wd=${r.wirelessDebugging?.let(::b) ?: "?"};" +
-            "notif=${b(r.notifications)};pairing=${r.pairing.name};paired=${b(r.paired)}"
-    }
-
-    // The fixed status lines a [dev.ide.core.WirelessAdbPort] answers with, here so they are translated like
-    // the rest of the page.
-    const val WIRELESS_ADB_PAIRING_STARTED = "In Developer options, open Wireless debugging and tap Pair device with " +
-        "pairing code. Then type the six-digit code into the CodeAssist notification."
-    const val WIRELESS_ADB_NEEDS_NOTIFICATIONS = "Allow notifications for CodeAssist Wireless Install first: the pairing code is typed into one."
-    const val WIRELESS_ADB_UNSUPPORTED = "Wireless debugging needs Android 11 or later."
-    const val WIRELESS_ADB_FORGOTTEN = "Pairing forgotten. Runs use the system installer again."
-
-    /** All status lines above, for the translation coverage test. */
-    val WIRELESS_ADB_STATUS_LINES = listOf(
-        WIRELESS_ADB_PAIRING_STARTED, WIRELESS_ADB_NEEDS_NOTIFICATIONS, WIRELESS_ADB_UNSUPPORTED, WIRELESS_ADB_FORGOTTEN,
-    )
-
     /** The conflict-policy choice values (mirror `dev.ide.deps.ConflictPolicy`). */
     const val CONFLICT_NEWEST = "newest"
     const val CONFLICT_PINNED = "pinned"
@@ -222,38 +187,10 @@ object BuiltInSettingsPages {
     fun all(
         analyticsAvailable: Boolean,
         returnReminders: Boolean = false,
-        wirelessAdb: dev.ide.core.WirelessAdbPort? = null,
     ): List<SettingsPage> = listOfNotNull(
         appearance, editor, completion, analysis, preview, build, buildRuntime,
-        wirelessAdb?.takeIf { it.state() != dev.ide.core.WirelessAdbPort.State.UNSUPPORTED }?.let(::wirelessAdbPage),
         privacy(analyticsAvailable, returnReminders),
     )
-
-    /** The Wireless debugging page's controls for [paired], in both states (the coverage test lists both). */
-    fun wirelessAdbControls(paired: Boolean): List<SettingControl> = if (paired) listOf(
-        SettingControl.Action(
-            WIRELESS_ADB_PAIR, "Paired with Wireless debugging",
-            "Runs install over this phone's Wireless debugging while it is on. When it is off, or the pairing " +
-                "has expired, they use the system installer.",
-            buttonLabel = "Pair again",
-        ),
-        SettingControl.Action(
-            WIRELESS_ADB_FORGET, "Forget pairing", "Stop installing over Wireless debugging.",
-            buttonLabel = "Forget", destructive = true,
-        ),
-    ) else listOf(
-        SettingControl.Action(
-            WIRELESS_ADB_PAIR, "Install over Wireless debugging",
-            "Pair once with this phone's Wireless debugging and each Run installs your app over it, the way " +
-                "Android Studio does: no install prompt, and it keeps working where Android allows only verified " +
-                "developers' apps. Needs Wi-Fi.",
-            buttonLabel = "Pair",
-        ),
-    )
-
-    private fun wirelessAdbPage(port: dev.ide.core.WirelessAdbPort) = page(WIRELESS_ADB, "Wireless debugging", "android", 46) {
-        wirelessAdbControls(port.state() == dev.ide.core.WirelessAdbPort.State.PAIRED)
-    }
 
     private val appearance = page(APPEARANCE, "Appearance", "moon", 0) {
         listOfNotNull(
@@ -429,11 +366,6 @@ object BuiltInSettingsPages {
                 PREVIEW_ISOLATE, "Render in a separate process",
                 "Render the @Preview in the :preview OS process instead of the IDE, so a runaway recomposition or crash can't take down the IDE. Falls back to the in-process renderer for @PreviewParameter / locale previews and on any remote failure. Turn off to always render in-process (more interactive, but a preview crash can affect the IDE).",
                 default = true, group = "Preview process",
-            ),
-            SettingControl.Toggle(
-                LAYOUT_RAW_INFLATION, "Skip aapt2 for layout-only edits",
-                "Render an edited XML layout straight from its text instead of recompiling the project's resources first, so the preview follows typing faster. Anything it can't render that way (a new id, a changed values file, a resource it can't find) is relinked as before.",
-                default = true, group = "Layout preview",
             ),
         )
     }

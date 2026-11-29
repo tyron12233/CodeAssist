@@ -2119,22 +2119,5 @@
  "Let an AI app work on this project": "允许 AI 应用处理此项目",
  "AI providers": "AI 提供商",
  "Choose which provider the agent uses and manage API keys, backup keys and custom endpoints.": "选择智能体使用的提供商，并管理 API 密钥、备用密钥和自定义端点。",
- "Manage": "管理",
- "Skip aapt2 for layout-only edits": "仅修改布局时跳过 aapt2",
- "Render an edited XML layout straight from its text instead of recompiling the project's resources first, so the preview follows typing faster. Anything it can't render that way (a new id, a changed values file, a resource it can't find) is relinked as before.": "直接根据文本渲染已编辑的 XML 布局，而不是先重新编译项目资源，这样预览能更快跟上输入。无法这样渲染的内容（新增 id、改动过的 values 文件、找不到的资源）仍会像以前一样重新链接。",
- "Layout preview": "布局预览",
- "Paired with Wireless debugging": "已与无线调试配对",
- "Runs install over this phone's Wireless debugging while it is on. When it is off, or the pairing has expired, they use the system installer.": "无线调试开启期间，运行时会通过这部手机的无线调试安装。关闭后，或配对已过期，则使用系统安装程序。",
- "Pair again": "重新配对",
- "Forget pairing": "忘记配对",
- "Stop installing over Wireless debugging.": "停止通过无线调试安装。",
- "Forget": "忘记",
- "Install over Wireless debugging": "通过无线调试安装",
- "Pair once with this phone's Wireless debugging and each Run installs your app over it, the way Android Studio does: no install prompt, and it keeps working where Android allows only verified developers' apps. Needs Wi-Fi.": "与这部手机的无线调试配对一次，之后每次运行都会像 Android Studio 一样通过它安装应用：没有安装提示，并且在 Android 只允许已验证开发者应用的地方也能继续使用。需要 Wi-Fi。",
- "Pair": "配对",
- "Wireless debugging": "无线调试",
- "In Developer options, open Wireless debugging and tap Pair device with pairing code. Then type the six-digit code into the CodeAssist notification.": "在开发者选项中打开无线调试，点按“使用配对码配对设备”，然后在 CodeAssist 通知中输入六位数字代码。",
- "Allow notifications for CodeAssist Wireless Install first: the pairing code is typed into one.": "请先允许 CodeAssist Wireless Install 发送通知：配对码要在通知中输入。",
- "Wireless debugging needs Android 11 or later.": "无线调试需要 Android 11 或更高版本。",
- "Pairing forgotten. Runs use the system installer again.": "已忘记配对。运行将再次使用系统安装程序。"
+ "Manage": "管理"
 }
