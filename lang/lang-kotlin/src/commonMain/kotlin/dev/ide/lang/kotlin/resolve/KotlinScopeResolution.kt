@@ -235,7 +235,7 @@ fun KotlinResolver.callableReferenceTarget(e: KtCallableReferenceExpression): Ko
         // `Type::member` — a class-name receiver denotes a type: an instance member (an unbound reference
         // `Person::age`), else a static/companion member, else a same-file (unsaved) member.
         typeDenotationFqn(receiver)?.let { fqn ->
-            instanceMemberNamed(service.typeByFqn(fqn), name)?.let { return it }
+            referenceMemberNamed(service.typeByFqn(fqn), name)?.let { return it }
             staticMemberNamed(fqn, name)?.let { return it }
             return sameFileTypeMember(fqn, name)
         }
@@ -243,12 +243,30 @@ fun KotlinResolver.callableReferenceTarget(e: KtCallableReferenceExpression): Ko
         val recvType = inferType(receiver) ?: return null
         val rt = receiverForMembers(recvType, receiver.textRange.startOffset) ?: return null
         if (rt.isTypeParameter) return null
-        return instanceMemberNamed(rt, name) ?: sameFileTypeMember(rt.qualifiedName, name)
+        return referenceMemberNamed(rt, name) ?: sameFileTypeMember(rt.qualifiedName, name)
     }
     // `::top` — a receiver-less reference to a top-level / local / enclosing-class callable.
     scopeSymbolsAt(e.textRange.startOffset, name, exactName = true).firstOrNull { it.name == name }
         ?.let { return it }
     return service.topLevelByName(name).firstOrNull { it.name == name }
+}
+
+/**
+ * The callable a `Type::name` / `value::name` reference picks among everything named [name] on [type], the way
+ * Kotlin ranks them when no expected type narrows the choice: a member beats an extension, and an extension
+ * declared on the type itself beats one declared on a supertype. So `String::trim` is `String.trim(): String`,
+ * not `CharSequence.trim(): CharSequence`, and `map(String::trim)` is a `List<String>`. Among equals, the one
+ * taking fewer parameters (`trim()` over `trim(predicate)`), then the index's own order.
+ */
+internal fun KotlinResolver.referenceMemberNamed(type: KotlinType, name: String): KotlinSymbol? {
+    val all = service.membersNamed(type.qualifiedName, type.typeArguments, name)
+    if (all.size <= 1) return all.firstOrNull()
+    fun rank(s: KotlinSymbol): Int = when {
+        !s.isExtension -> 0
+        s.receiverTypeFqn == type.qualifiedName -> 1
+        else -> 2
+    }
+    return all.minWithOrNull(compareBy<KotlinSymbol>({ rank(it) }, { it.paramTypes.size }))
 }
 
 /** A member named [name] of the class [typeFqn] read straight from the LIVE buffer's PSI — for a same-file
