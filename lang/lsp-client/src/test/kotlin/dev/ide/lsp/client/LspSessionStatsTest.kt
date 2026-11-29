@@ -23,6 +23,7 @@ import kotlin.test.assertTrue
 class LspSessionStatsTest {
     private val root: Path = Files.createTempDirectory("lsp-stats").toRealPath()
     private val stats = CopyOnWriteArrayList<Triple<Long?, Long?, Boolean>>()
+    private val started = CopyOnWriteArrayList<Long>()
     private var manager: LspSessionManager? = null
 
     @AfterTest
@@ -35,6 +36,9 @@ class LspSessionStatsTest {
         override fun projectRootFor(file: Path): Path = root
         override fun sessionStats(definition: LanguageServerDefinition, startMs: Long?, peakRssMb: Long?, ok: Boolean) {
             stats += Triple(startMs, peakRssMb, ok)
+        }
+        override fun sessionStarted(definition: LanguageServerDefinition, startMs: Long) {
+            started += startMs
         }
     }).also { manager = it }
 
@@ -50,6 +54,8 @@ class LspSessionStatsTest {
         val m = manager()
         val s = assertNotNull(m.sessionFor(server.definition, root.resolve("a.toy")))
         awaitState(s, LspSession.State.READY)
+        // Reported as soon as the handshake is done: a session on a phone is often killed without ever ending.
+        assertEquals(1, started.size, "$started")
         s.shutdown()
         s.shutdown()
         assertEquals(1, stats.size, "$stats")

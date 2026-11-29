@@ -66,6 +66,9 @@ class LspSession(
          * gone), and whether the session ended cleanly ([ok]: shut down by the IDE, not a crash or a failed start).
          */
         fun stats(session: LspSession, startMs: Long?, peakRssMb: Long?, ok: Boolean) {}
+
+        /** The handshake finished after [startMs]: reported at once, since a session often never ends cleanly. */
+        fun started(session: LspSession, startMs: Long) {}
     }
 
     enum class State { NEW, STARTING, READY, UNAVAILABLE, FAILED, CLOSED }
@@ -102,7 +105,7 @@ class LspSession(
      * The server process's peak resident memory (`VmHWM` in `/proc/<pid>/status`), in MB. Null where there is
      * no such file (not Linux, no pid, the process already exited).
      */
-    private fun peakRssMb(): Long? {
+    fun peakRssMb(): Long? {
         val pid = server?.pid?.takeIf { it > 0 } ?: return null
         return runCatching {
             java.io.File("/proc/$pid/status").useLines { lines ->
@@ -153,7 +156,11 @@ class LspSession(
             val nowReady = synchronized(this) {
                 if (state == State.STARTING) { state = State.READY; true } else false
             }
-            if (nowReady) startMs = (System.nanoTime() - startedAtNs) / 1_000_000
+            if (nowReady) {
+                val ms = (System.nanoTime() - startedAtNs) / 1_000_000
+                startMs = ms
+                runCatching { events.started(this, ms) }
+            }
             if (nowReady && configurationStale) { configurationStale = false; sendConfiguration(jsonRpc) }
             val info = result?.obj("serverInfo")
             log.info("$name started for ${context.root}" + (info?.str("name")?.let { " ($it ${info.str("version").orEmpty()})" } ?: ""))

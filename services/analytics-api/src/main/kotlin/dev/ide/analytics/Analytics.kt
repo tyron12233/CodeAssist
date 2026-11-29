@@ -150,8 +150,9 @@ object Events {
     // is built in), else `other`: a third-party plugin's name never leaves the device.
     // How long each plugin's `register` took at startup (`plugin`, `duration_ms`), once per launch.
     const val PLUGIN_LOAD_PERF = "plugin_load_perf"
-    // A plugin's language server session as it ended: `plugin`, `server`, `start_ms` (the handshake), `peak_rss_mb`
-    // (the server process's peak memory, where the process is visible), `ok` (shut down cleanly).
+    // A plugin's language server: `plugin`, `server` (named only for our installed plugins, else `other`), `phase`
+    // `start` (`start_ms`, the handshake), `live` (`peak_rss_mb`, the process's peak memory so far, taken when the app
+    // leaves the screen) or `end` (`ok`: shut down cleanly, not a crash).
     const val LSP_PERF = "lsp_perf"
     // A plugin's own numbers ([dev.ide.plugin.PluginMetrics]), summarised per window: `plugin`, `metric` (its unit
     // in the name, `_ms` or `_mb`), `t_*` tags, `count`, `mean`, `p50`, `p95`, `max`.

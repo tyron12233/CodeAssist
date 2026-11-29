@@ -50,6 +50,9 @@ class LspSessionManager(
 
         /** A session of [definition] ended; see [LspSession.Events.stats]. For the host's performance report. */
         fun sessionStats(definition: LanguageServerDefinition, startMs: Long?, peakRssMb: Long?, ok: Boolean) {}
+
+        /** A session of [definition] finished its handshake after [startMs]; see [LspSession.Events.started]. */
+        fun sessionStarted(definition: LanguageServerDefinition, startMs: Long) {}
     }
 
     private data class Key(val definition: String, val root: Path)
@@ -64,6 +67,9 @@ class LspSessionManager(
     }
 
     private val slots = ConcurrentHashMap<Key, Slot>()
+
+    /** The sessions up and serving right now, for a performance report taken while they run. */
+    fun liveSessions(): List<LspSession> = slots.values.map { it.session }.filter { it.state == LspSession.State.READY }
     private val starter: ExecutorService = Executors.newCachedThreadPool { r ->
         Thread(r, "lsp-start").apply { isDaemon = true }
     }
@@ -239,6 +245,10 @@ class LspSessionManager(
 
         override fun stats(session: LspSession, startMs: Long?, peakRssMb: Long?, ok: Boolean) {
             host.sessionStats(session.definition, startMs, peakRssMb, ok)
+        }
+
+        override fun started(session: LspSession, startMs: Long) {
+            host.sessionStarted(session.definition, startMs)
         }
     }
 
