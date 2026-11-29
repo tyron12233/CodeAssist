@@ -3093,6 +3093,20 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="nudge_failed_body">Its last build failed. Open the project to see what stopped it.</string>
     <string name="nudge_never_title">Build your first app</string>
     <string name="nudge_never_body">Pick a template and press Run. It takes about a minute.</string>
+    <string name="challenge_nudge_new_title">Today's challenge is up</string>
+    <string name="challenge_nudge_new_body">A new problem is waiting: %1$s to solve it.</string>
+    <string name="challenge_nudge_new_body_streak">Solve it to keep your %1$s going.</string>
+    <string name="challenge_nudge_last_title">Today's challenge closes soon</string>
+    <string name="challenge_nudge_last_title_streak">Don't lose your %1$s</string>
+    <string name="challenge_nudge_last_body">%1$s to solve today's challenge.</string>
+    <plurals name="challenge_nudge_hours_left">
+        <item quantity="one">%1$d hour left</item>
+        <item quantity="other">%1$d hours left</item>
+    </plurals>
+    <plurals name="challenge_nudge_streak">
+        <item quantity="one">%1$d-day streak</item>
+        <item quantity="other">%1$d-day streak</item>
+    </plurals>
     <string name="nudge_unbuilt_title">Pick up where you left off in %1$s</string>
     <string name="nudge_unbuilt_body">It has not been built yet. Open it and press Run.</string>
     <string name="nudge_first_title">Keep going with %1$s</string>

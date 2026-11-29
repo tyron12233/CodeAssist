@@ -152,6 +152,10 @@ object AndroidIde {
             ReturnReminders.attach(appContext)
             manager.applicationContainer.registerServiceIfAbsent(dev.ide.core.RETURN_NUDGE_HOST) { ReturnReminders }
             ReturnReminders.flushEvents(appContext, analytics)
+            // The daily challenge: today's problem is out, and it closes soon with a streak on the line.
+            ChallengeReminders.attach(appContext)
+            manager.applicationContainer.registerServiceIfAbsent(dev.ide.core.CHALLENGE_REMINDER_HOST) { ChallengeReminders }
+            ChallengeReminders.flushEvents(appContext, analytics)
         }
         val supabaseAccounts = buildStoreAccounts(appContext)
         val storeAccounts: dev.ide.store.StoreAccountService =

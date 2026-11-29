@@ -74,16 +74,33 @@ internal class ChallengeBackend(
     override val judging: StateFlow<UiJudgeProgress?> = judgingFlow.asStateFlow()
 
     override suspend fun day(date: String?): UiChallengeDay = withContext(Dispatchers.IO) {
+        // Today's day with no date is the Challenges tab loading: the user is playing.
+        if (date == null) reminders { it.challengesOpened() }
         when (val r = remote.day(date)) {
-            is StoreResult.Ok -> r.value.toUi()
+            is StoreResult.Ok -> r.value.toUi().also { day ->
+                if (day.you.solved) epochDay(day.date)?.let { d -> reminders { it.challengeSolved(d, day.you.streak) } }
+            }
             is StoreResult.Unavailable -> UiChallengeDay(reason = "offline")
             is StoreResult.Failed -> UiChallengeDay(reason = "failed")
         }
     }
 
     override suspend fun start(date: String?): Boolean = withContext(Dispatchers.IO) {
-        remote.start(date) is StoreResult.Ok
+        (remote.start(date) is StoreResult.Ok).also { ok ->
+            val day = if (date == null) todayEpochDay() else epochDay(date)
+            if (ok && day != null) reminders { it.challengeStarted(day) }
+        }
     }
+
+    /** Tells the launcher's challenge reminders, if it has them. Never lets them fail the call they follow. */
+    private inline fun reminders(block: (dev.ide.core.ChallengeReminderHost) -> Unit) {
+        runCatching { ctx.manager?.applicationContainer?.getServiceOrNull(dev.ide.core.CHALLENGE_REMINDER_HOST)?.let(block) }
+    }
+
+    private fun epochDay(date: String?): Long? =
+        date?.takeIf { it.isNotBlank() }?.let { runCatching { java.time.LocalDate.parse(it).toEpochDay() }.getOrNull() }
+
+    private fun todayEpochDay(): Long = Math.floorDiv(System.currentTimeMillis(), 86_400_000L)
 
     override suspend fun solution(date: String?, handle: String): UiChallengeSolution = withContext(Dispatchers.IO) {
         (remote.solution(date, handle) as? StoreResult.Ok)?.value?.toUi()
@@ -113,7 +130,10 @@ internal class ChallengeBackend(
             )
         }
         when (r) {
-            is StoreResult.Ok -> r.value.toUi()
+            is StoreResult.Ok -> r.value.toUi().also { v ->
+                // A practice solve of a past day keeps no streak and is no reason to stop reminding about today.
+                if (v.accepted && !v.practice) epochDay(date)?.let { d -> reminders { it.challengeSolved(d, v.streak ?: 0) } }
+            }
             // A refusal is not a verdict. Showing it as one would tell a solver their correct answer was
             // wrong because their connection dropped.
             is StoreResult.Unavailable -> UiChallengeVerdict(error = "Could not reach the judge. Your attempt was not used.")

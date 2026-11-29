@@ -33,17 +33,17 @@ internal class AndroidNotificationPresenter(private val context: Context) : Noti
      * one (a reminder to come back is the app's own message, and the tray is the only place it can be seen).
      * True when the system took it.
      */
-    fun post(notification: UiNotification): Boolean {
+    fun post(notification: UiNotification, channel: TrayChannel = TrayChannel.UPDATES): Boolean {
         // Denied or switched off in system settings: the in-app list still has it, so there is nothing to
         // recover from and nothing to tell the user.
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
 
         return runCatching {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return false
-            if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+            if (manager.getNotificationChannel(channel.id) == null) {
                 manager.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, "Updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                        description = "Store reviews, project updates and finished work"
+                    NotificationChannel(channel.id, channel.title, NotificationManager.IMPORTANCE_DEFAULT).apply {
+                        description = channel.description
                     },
                 )
             }
@@ -57,7 +57,7 @@ internal class AndroidNotificationPresenter(private val context: Context) : Noti
                 NotificationTargets.openIntent(context, notification.target),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-            val built = Notification.Builder(context, CHANNEL_ID)
+            val built = Notification.Builder(context, channel.id)
                 .setContentTitle(notification.title)
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
                 .setAutoCancel(true)
@@ -87,8 +87,16 @@ internal class AndroidNotificationPresenter(private val context: Context) : Noti
         UiNotificationKind.STORE_UPDATE, UiNotificationKind.LEARN, UiNotificationKind.SYSTEM -> false
     }
 
+    /**
+     * The system channels the app posts to. Separate channels are what let someone silence one kind in the
+     * system settings without losing the others; a channel's id is permanent once created.
+     */
+    enum class TrayChannel(val id: String, val title: String, val description: String) {
+        UPDATES("codeassist.updates", "Updates", "Store reviews, project updates and finished work"),
+        DAILY_CHALLENGE("codeassist.daily", "Daily challenge", "Today's coding challenge, and a reminder before it closes"),
+    }
+
     internal companion object {
-        private const val CHANNEL_ID = "codeassist.updates"
 
         /** One id per tag; the tag is what distinguishes entries, so this is a constant. */
         const val TRAY_ID = 4201

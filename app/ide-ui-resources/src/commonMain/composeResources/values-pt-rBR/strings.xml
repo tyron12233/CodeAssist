@@ -3059,6 +3059,22 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="nudge_failed_body">A última compilação falhou. Abra o projeto para ver o que a interrompeu.</string>
     <string name="nudge_never_title">Compile seu primeiro app</string>
     <string name="nudge_never_body">Escolha um modelo e toque em Executar. Leva cerca de um minuto.</string>
+    <string name="challenge_nudge_new_title">O desafio de hoje chegou</string>
+    <string name="challenge_nudge_new_body">Um novo problema está esperando: %1$s para resolvê-lo.</string>
+    <string name="challenge_nudge_new_body_streak">Resolva para manter sua %1$s.</string>
+    <string name="challenge_nudge_last_title">O desafio de hoje termina em breve</string>
+    <string name="challenge_nudge_last_title_streak">Não perca sua %1$s</string>
+    <string name="challenge_nudge_last_body">%1$s para resolver o desafio de hoje.</string>
+    <plurals name="challenge_nudge_hours_left">
+        <item quantity="one">Falta %1$d hora</item>
+        <item quantity="many">Faltam %1$d horas</item>
+        <item quantity="other">Faltam %1$d horas</item>
+    </plurals>
+    <plurals name="challenge_nudge_streak">
+        <item quantity="one">sequência de %1$d dia</item>
+        <item quantity="many">sequência de %1$d dias</item>
+        <item quantity="other">sequência de %1$d dias</item>
+    </plurals>
     <string name="nudge_unbuilt_title">Continue de onde parou em %1$s</string>
     <string name="nudge_unbuilt_body">Ele ainda não foi compilado. Abra e toque em Executar.</string>
     <string name="nudge_first_title">Continue com %1$s</string>

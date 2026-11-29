@@ -128,6 +128,9 @@ object Events {
     // A reminder to come back (see ReturnNudges): `phase` due (with `outcome` shown, withheld for the holdout, or
     // blocked by the system) and returned (the app was opened after one, `hours_after`). `kind` says which.
     const val RETURN_REMINDER = "return_reminder"
+    // A daily-challenge notification (see ChallengeNudges): `phase` due (`outcome` shown, or blocked by the system)
+    // and returned (the challenges were opened after one, `hours_after`). `kind` is `new` or `last`.
+    const val CHALLENGE_REMINDER = "challenge_reminder"
     // Aggregated latency summaries (count + mean/p50/p95/max over a window), NOT one event per keystroke.
     // The `_perf` suffix is what [categoryOf] keys on, so new latency metrics classify as PERFORMANCE for free.
     const val COMPLETION_PERF = "completion_perf"

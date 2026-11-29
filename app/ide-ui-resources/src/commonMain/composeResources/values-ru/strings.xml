@@ -3084,6 +3084,24 @@
     <string name="nudge_failed_body">Последняя сборка завершилась ошибкой. Откройте проект, чтобы увидеть, что её остановило.</string>
     <string name="nudge_never_title">Соберите своё первое приложение</string>
     <string name="nudge_never_body">Выберите шаблон и нажмите «Запустить». Это займёт около минуты.</string>
+    <string name="challenge_nudge_new_title">Новая задача дня уже здесь</string>
+    <string name="challenge_nudge_new_body">Вас ждёт новая задача: %1$s, чтобы её решить.</string>
+    <string name="challenge_nudge_new_body_streak">Решите её, чтобы сохранить %1$s.</string>
+    <string name="challenge_nudge_last_title">Задача дня скоро закроется</string>
+    <string name="challenge_nudge_last_title_streak">Не потеряйте %1$s</string>
+    <string name="challenge_nudge_last_body">%1$s, чтобы решить задачу дня.</string>
+    <plurals name="challenge_nudge_hours_left">
+        <item quantity="one">Остался %1$d час</item>
+        <item quantity="few">Осталось %1$d часа</item>
+        <item quantity="many">Осталось %1$d часов</item>
+        <item quantity="other">Осталось %1$d часа</item>
+    </plurals>
+    <plurals name="challenge_nudge_streak">
+        <item quantity="one">серию в %1$d день</item>
+        <item quantity="few">серию в %1$d дня</item>
+        <item quantity="many">серию в %1$d дней</item>
+        <item quantity="other">серию в %1$d дня</item>
+    </plurals>
     <string name="nudge_unbuilt_title">Продолжите с того места, где остановились в %1$s</string>
     <string name="nudge_unbuilt_body">Проект ещё не собирался. Откройте его и нажмите «Запустить».</string>
     <string name="nudge_first_title">Продолжайте работу над %1$s</string>

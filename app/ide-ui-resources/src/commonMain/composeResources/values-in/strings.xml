@@ -2923,6 +2923,18 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="nudge_failed_body">Build terakhirnya gagal. Buka proyek untuk melihat apa yang menghentikannya.</string>
     <string name="nudge_never_title">Buat aplikasi pertama Anda</string>
     <string name="nudge_never_body">Pilih templat lalu tekan Jalankan. Hanya perlu sekitar satu menit.</string>
+    <string name="challenge_nudge_new_title">Tantangan hari ini sudah tersedia</string>
+    <string name="challenge_nudge_new_body">Soal baru menunggu: %1$s untuk menyelesaikannya.</string>
+    <string name="challenge_nudge_new_body_streak">Selesaikan untuk menjaga %1$s Anda.</string>
+    <string name="challenge_nudge_last_title">Tantangan hari ini segera ditutup</string>
+    <string name="challenge_nudge_last_title_streak">Jangan sampai %1$s Anda putus</string>
+    <string name="challenge_nudge_last_body">%1$s untuk menyelesaikan tantangan hari ini.</string>
+    <plurals name="challenge_nudge_hours_left">
+        <item quantity="other">Tersisa %1$d jam</item>
+    </plurals>
+    <plurals name="challenge_nudge_streak">
+        <item quantity="other">runtunan %1$d hari</item>
+    </plurals>
     <string name="nudge_unbuilt_title">Lanjutkan pekerjaan Anda di %1$s</string>
     <string name="nudge_unbuilt_body">Proyek ini belum pernah di-build. Buka lalu tekan Jalankan.</string>
     <string name="nudge_first_title">Lanjutkan %1$s</string>

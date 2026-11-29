@@ -134,6 +134,27 @@ interface ReturnNudgeHost {
 }
 
 /**
+ * A host that reminds the user of the daily coding challenge: that today's problem is out, and that it closes
+ * soon when a streak rides on it (see [dev.ide.core.reengage.ChallengeNudges]). Told what the user does with the
+ * challenges; deciding and showing happen in the launcher, when the engine may not be running.
+ *
+ * Days are UTC epoch days, the challenge's calendar. Optional: a host with no notifications registers none.
+ */
+val CHALLENGE_REMINDER_HOST = ServiceKey<ChallengeReminderHost>("platform.challengeReminders")
+
+/** Implemented by the launcher; see [CHALLENGE_REMINDER_HOST]. */
+interface ChallengeReminderHost {
+    /** The user opened the Challenges tab. */
+    fun challengesOpened()
+
+    /** The user opened the problem of [day], which starts its solve clock. */
+    fun challengeStarted(day: Long)
+
+    /** [day] is solved, as a read of it or an accepted submission said; [streak] counts it. */
+    fun challengeSolved(day: Long, streak: Int)
+}
+
+/**
  * This device's own Wireless debugging as a way to install a Run (Android 11+): the IDE pairs with it once,
  * then installs over adb, which needs no install prompt and is the route Android's developer verification
  * leaves open for developers. Registered by the Android launcher; absent elsewhere, where the settings page for

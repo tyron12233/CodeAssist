@@ -165,6 +165,10 @@ object BuiltInSettingsPages {
     /** Toggle key on the [PRIVACY] page: whether the app may remind someone who stopped using it of a project
      *  they left (default on). Read by the launcher that shows them (`ReturnReminders`, :ide-android). */
     const val RETURN_REMINDERS = "returnReminders"
+
+    /** Toggle key on the [PRIVACY] page: the daily-challenge notifications (default on). Read by the launcher
+     *  that shows them (`ChallengeReminders`, :ide-android). */
+    const val CHALLENGE_REMINDERS = "challengeReminders"
     const val CLEAR_CACHES = "clearCaches"
     const val VIEW_LOGS = "viewLogs"
     const val BACKUP = "backup"
@@ -535,6 +539,7 @@ object BuiltInSettingsPages {
         buildList {
             if (returnReminders) {
                 add(SettingControl.Toggle(RETURN_REMINDERS, "Reminders", "An occasional notification about a project you left unfinished. At most one a week.", default = true, group = "Privacy"))
+                add(SettingControl.Toggle(CHALLENGE_REMINDERS, "Daily challenge reminders", "When today's challenge is out, if you've played lately, and a few hours before it closes if your streak is on the line. Never at night.", default = true, group = "Privacy"))
             }
             if (analyticsAvailable) {
                 add(SettingControl.Toggle(ANALYTICS, "Share performance analytics", "Anonymous performance metrics only — never your code or file names", default = false, group = "Privacy"))

@@ -3090,6 +3090,22 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="nudge_failed_body">Su última compilación falló. Abre el proyecto para ver qué la detuvo.</string>
     <string name="nudge_never_title">Compila tu primera app</string>
     <string name="nudge_never_body">Elige una plantilla y pulsa Ejecutar. Tarda alrededor de un minuto.</string>
+    <string name="challenge_nudge_new_title">El reto de hoy ya está disponible</string>
+    <string name="challenge_nudge_new_body">Te espera un problema nuevo: %1$s para resolverlo.</string>
+    <string name="challenge_nudge_new_body_streak">Resuélvelo para mantener tu %1$s.</string>
+    <string name="challenge_nudge_last_title">El reto de hoy cierra pronto</string>
+    <string name="challenge_nudge_last_title_streak">No pierdas tu %1$s</string>
+    <string name="challenge_nudge_last_body">%1$s para resolver el reto de hoy.</string>
+    <plurals name="challenge_nudge_hours_left">
+        <item quantity="one">Queda %1$d hora</item>
+        <item quantity="many">Quedan %1$d horas</item>
+        <item quantity="other">Quedan %1$d horas</item>
+    </plurals>
+    <plurals name="challenge_nudge_streak">
+        <item quantity="one">racha de %1$d día</item>
+        <item quantity="many">racha de %1$d días</item>
+        <item quantity="other">racha de %1$d días</item>
+    </plurals>
     <string name="nudge_unbuilt_title">Continúa donde lo dejaste en %1$s</string>
     <string name="nudge_unbuilt_body">Todavía no se ha compilado. Ábrelo y pulsa Ejecutar.</string>
     <string name="nudge_first_title">Sigue con %1$s</string>
