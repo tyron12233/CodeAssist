@@ -324,6 +324,7 @@
     <string name="conn_relay_status_signed_out">انتهت صلاحية تسجيل الدخول. سجّل الدخول مجددًا.</string>
     <string name="conn_relay_status_in_use">هذا الرابط يخص حسابًا آخر. أنشئ رابطًا جديدًا.</string>
     <string name="conn_relay_status_replaced">فُتح هذا الرابط في CodeAssist آخر. فعّله هنا مجددًا لاستعادته.</string>
+    <string name="conn_relay_status_unavailable">خادم المرحّل غير متاح الآن. سيعيد CodeAssist المحاولة بعد بضع دقائق، ويمكنك أيضًا إيقاف الرابط ثم تشغيله.</string>
     <string name="conn_relay_step">في تطبيق الذكاء الاصطناعي لديك، أضف موصل MCP مخصصًا (في Claude: الإعدادات، الموصلات، إضافة موصل مخصص). الصق هذا العنوان واختر بدون تسجيل دخول.</string>
     <string name="conn_relay_new_link">إنشاء رابط جديد</string>
     <string name="claude_screen_title">ربط تطبيق ذكاء اصطناعي</string>

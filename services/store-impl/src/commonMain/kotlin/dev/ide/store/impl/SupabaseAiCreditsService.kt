@@ -77,6 +77,29 @@ class SupabaseAiCreditsService(
 
     override fun proxyFallbackUrl(): String? = if (configured && proxyUrl.isNotBlank()) supabaseProxy else null
 
+    // Read and written from whichever thread connects the relay; a race costs at most one extra read.
+    private var relayUrl: String? = null
+    private var relayUrlCheckedAtMs = 0L
+
+    override fun mcpRelayUrl(soon: Boolean): String? {
+        if (!configured) return null
+        val now = dev.ide.store.impl.platform.nowMillis()
+        val ttl = if (soon) ENDPOINTS_SOON_TTL_MS else ENDPOINTS_TTL_MS
+        if (relayUrlCheckedAtMs != 0L && now - relayUrlCheckedAtMs < ttl) return relayUrl
+        // Once per window whatever the outcome: an unreachable backend must not be asked on every reconnect.
+        relayUrlCheckedAtMs = now
+        val r = http.request(
+            method = "POST",
+            url = "$base/rest/v1/rpc/app_endpoints",
+            headers = mapOf("Content-Type" to "application/json", "apikey" to apiKey),
+            body = "{}",
+        )
+        if (r.error == null && r.status in 200..299) {
+            relayUrl = parseEndpointUrl(JsonReader.parseOrNull(r.body), "mcp_relay")
+        }
+        return relayUrl
+    }
+
     override fun signedIn(): Boolean = configured && accounts.hasStoredSession()
 
     override fun accessToken(): String? = if (configured) accounts.bearer() else null
@@ -116,6 +139,20 @@ class SupabaseAiCreditsService(
     }
 
     internal companion object {
+        /** How long a read of the published endpoints is trusted. Every device with the relay on reads it. */
+        private const val ENDPOINTS_TTL_MS = 6 * 60 * 60_000L
+        /** While the relay in hand is refusing or unreachable, in case it was moved. */
+        private const val ENDPOINTS_SOON_TTL_MS = 15 * 60_000L
+
+        /**
+         * The address under [key] in the `app_endpoints()` answer (`{"mcp_relay": "https://..."}`), if it is a
+         * plain https root; anything else is ignored rather than handed to a client as a server to talk to.
+         */
+        fun parseEndpointUrl(root: Any?, key: String): String? {
+            val url = JsonReader.str(root, key)?.trim()?.trimEnd('/') ?: return null
+            return url.takeIf { Regex("^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*$").matches(it) }
+        }
+
         internal fun SupabaseAccountService.aiCreditsSession(): AiCreditsSession {
             val owner = this
             return object : AiCreditsSession {

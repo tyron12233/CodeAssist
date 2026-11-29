@@ -294,6 +294,7 @@
     <string name="conn_relay_status_signed_out">登录已过期，请重新登录。</string>
     <string name="conn_relay_status_in_use">此链接属于另一个账号，请生成新链接。</string>
     <string name="conn_relay_status_replaced">此链接已在另一个 CodeAssist 中打开。在此重新开启即可收回。</string>
+    <string name="conn_relay_status_unavailable">中继服务器暂时不可用。CodeAssist 会在几分钟后重试；你也可以关闭再打开链接。</string>
     <string name="conn_relay_step">在你的 AI 应用中添加自定义 MCP 连接器（在 Claude 中：设置、连接器、添加自定义连接器）。粘贴此地址并选择无需登录。</string>
     <string name="conn_relay_new_link">生成新链接</string>
     <string name="claude_screen_title">连接 AI 应用</string>

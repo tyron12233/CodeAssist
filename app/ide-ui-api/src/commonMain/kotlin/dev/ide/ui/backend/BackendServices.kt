@@ -2665,7 +2665,8 @@ data class UiMcpHost(
 private val MCP_HOST_NONE: StateFlow<UiMcpHost> = MutableStateFlow(UiMcpHost())
 
 /** Where the relay's connection stands. [REPLACED]: this account opened the same link in another CodeAssist. */
-enum class UiMcpRelayStatus { OFF, CONNECTING, CONNECTED, OFFLINE, SIGNED_OUT, IN_USE, REPLACED }
+/** Appended to, never reordered: the remote backend sends it by ordinal. UNAVAILABLE: the relay server refused. */
+enum class UiMcpRelayStatus { OFF, CONNECTING, CONNECTED, OFFLINE, SIGNED_OUT, IN_USE, REPLACED, UNAVAILABLE }
 
 /**
  * The hosted relay (see [AgentService.mcpRelay]). [url] is the address to add to Claude as a custom connector

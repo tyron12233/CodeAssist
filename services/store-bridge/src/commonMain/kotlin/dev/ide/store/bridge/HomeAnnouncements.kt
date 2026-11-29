@@ -46,7 +46,8 @@ import kotlinx.coroutines.withContext
  * Home's announcements: fetched rarely, kept on disk, and mapped for the UI.
  *
  * Home is the screen every launch lands on, so a request per visit would be a request per launch per user.
- * The rules that keep it to a few a day per device:
+ * The rules that keep it to at most one per [freshMs] per device, while an urgent notice still arrives within
+ * the half hour:
  *
  *  - The last answer is kept on disk with the time it was asked for. [announcements] without the network
  *    answers from that alone, so Home draws it on its first frame.
@@ -166,11 +167,14 @@ class AnnouncementCache(
     }
 
     companion object {
-        /** How long an answer from the server is trusted before asking again. */
-        const val FRESH_MS = 6L * 60 * 60 * 1000
+        /**
+         * How long an answer from the server is trusted before asking again. Short enough that a notice about an
+         * outage reaches people while it matters; a request is a ~2 KB read, made only when Home is opened.
+         */
+        const val FRESH_MS = 30L * 60 * 1000
 
         /** How long after an attempt that never reached the server to try again. */
-        const val RETRY_MS = 30L * 60 * 1000
+        const val RETRY_MS = 10L * 60 * 1000
 
         /** The server targets by language and sign-in state, so an answer is kept for exactly that pair. */
         fun keyFor(localeTag: String, signedIn: Boolean): String {
