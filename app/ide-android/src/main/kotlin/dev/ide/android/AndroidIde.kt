@@ -135,8 +135,13 @@ object AndroidIde {
         // reason as analytics: it is built from transport config the manager knows nothing about. An empty
         // URL or key leaves it unconfigured and the store falls back to the bundled catalog.
         manager.applicationContainer.registerServiceIfAbsent(STORE_CATALOG_SOURCE) { buildStoreSource() }
-        // 3.51.0 kept a Wireless debugging (adb) pairing key in the app's files; that install route is gone.
+        // 3.51.0 kept a Wireless debugging (adb) pairing key in the app's files and a notification channel for
+        // pairing; that install route is gone, so both go too.
         java.io.File(appContext.filesDir, "adb").takeIf { it.exists() }?.let { runCatching { it.deleteRecursively() } }
+        runCatching {
+            appContext.getSystemService(android.app.NotificationManager::class.java)
+                ?.deleteNotificationChannel("wireless_debugging")
+        }
         // Sign-in and submissions. Built here too, and held so MainActivity can hand the OAuth deep link
         // straight to the instance the engine is using rather than a second one with no session in it.
         // OS notifications for the in-app center. Registered before the backend builds the center, which
