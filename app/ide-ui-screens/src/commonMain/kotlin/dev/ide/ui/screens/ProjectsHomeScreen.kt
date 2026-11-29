@@ -1401,102 +1401,108 @@ private fun WideProjectsHome(
         // Below this the labelled Import and Clone buttons leave no room for the title, which was cut to
         // "Your ...". They keep their icons and the primary action keeps its label.
         val compactActions = maxWidth < ProjectsLabelledActionsBreakpoint
-        Column(Modifier.widthIn(max = ProjectsWideMaxWidth).fillMaxSize().padding(horizontal = 28.dp)) {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    stringResource(Res.string.home_your_projects),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = c.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (onImportProject != null) {
-                    HeaderButton(CaSymbols.folderOpen, stringResource(Res.string.home_import_project), primary = false, iconOnly = compactActions, onClick = onImportProject)
-                }
-                if (onCloneRepository != null) {
-                    HeaderButton(CaSymbols.forkRight, stringResource(Res.string.home_clone_repository), primary = false, iconOnly = compactActions, onClick = onCloneRepository)
-                }
-                HeaderButton(CaSymbols.add, stringResource(Res.string.home_new_project), primary = true, onClick = onNewProject)
-                if (!sidebarShown) {
-                    bell?.invoke()
-                    SquareToneButton(
-                        glyph = CaSymbols.accountCircle,
-                        contentDescription = stringResource(Res.string.home_account),
-                        onClick = onOpenAccount,
-                        shape = CircleShape,
-                        size = 44.dp,
+        // One scrolling list, header included: with the header, cards and search fixed above a list of their own,
+        // a landscape tablet or a short window left the projects a strip at the bottom to scroll in.
+        LazyColumn(
+            Modifier.widthIn(max = ProjectsWideMaxWidth).fillMaxSize().padding(horizontal = 28.dp),
+            contentPadding = PaddingValues(bottom = 24.dp),
+        ) { distinctKeys {
+            item("header") {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        stringResource(Res.string.home_your_projects),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = c.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
+                    if (onImportProject != null) {
+                        HeaderButton(CaSymbols.folderOpen, stringResource(Res.string.home_import_project), primary = false, iconOnly = compactActions, onClick = onImportProject)
+                    }
+                    if (onCloneRepository != null) {
+                        HeaderButton(CaSymbols.forkRight, stringResource(Res.string.home_clone_repository), primary = false, iconOnly = compactActions, onClick = onCloneRepository)
+                    }
+                    HeaderButton(CaSymbols.add, stringResource(Res.string.home_new_project), primary = true, onClick = onNewProject)
+                    if (!sidebarShown) {
+                        bell?.invoke()
+                        SquareToneButton(
+                            glyph = CaSymbols.accountCircle,
+                            contentDescription = stringResource(Res.string.home_account),
+                            onClick = onOpenAccount,
+                            shape = CircleShape,
+                            size = 44.dp,
+                        )
+                    }
                 }
             }
-            if (onJoinDiscord != null) CommunityCard(onJoinDiscord, Modifier.padding(bottom = 12.dp))
-            if (onGetPlugins != null) GetPluginsCard(onGetPlugins, Modifier.padding(bottom = 16.dp))
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                // The field caps its width; the box takes the rest, so the sort sits at the right edge, under
-                // the header's buttons, rather than wherever the capped field happens to end.
-                Box(Modifier.weight(1f)) {
-                    SearchPill(
-                        query, { query = it }, stringResource(Res.string.home_search_projects),
-                        Modifier.widthIn(max = 380.dp).fillMaxWidth(),
-                    )
+            if (onJoinDiscord != null) item("community") { CommunityCard(onJoinDiscord, Modifier.padding(bottom = 12.dp)) }
+            if (onGetPlugins != null) item("plugins") { GetPluginsCard(onGetPlugins, Modifier.padding(bottom = 16.dp)) }
+            item("search") {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    // The field caps its width; the box takes the rest, so the sort sits at the right edge, under
+                    // the header's buttons, rather than wherever the capped field happens to end.
+                    Box(Modifier.weight(1f)) {
+                        SearchPill(
+                            query, { query = it }, stringResource(Res.string.home_search_projects),
+                            Modifier.widthIn(max = 380.dp).fillMaxWidth(),
+                        )
+                    }
+                    SortChooser(sort) { sort = it }
                 }
-                SortChooser(sort) { sort = it }
             }
             // Every gap down the wide column is 16dp: the search row already leaves 8 below itself.
             if (seasonalCard != null) {
-                androidx.compose.runtime.CompositionLocalProvider(
-                    dev.ide.ui.components.LocalAnnouncementHost provides dev.ide.ui.components.AnnouncementHost(wide = true),
-                ) { seasonalCard(Modifier.padding(top = 8.dp, bottom = 8.dp)) }
+                item("seasonal") {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        dev.ide.ui.components.LocalAnnouncementHost provides dev.ide.ui.components.AnnouncementHost(wide = true),
+                    ) { seasonalCard(Modifier.padding(top = 8.dp, bottom = 8.dp)) }
+                }
             }
-            if (showLegacyRecovery) LegacyRecoveryNotice(onDismissLegacyRecovery, inset = 0.dp, top = 8.dp)
-            LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = 24.dp),
-            ) { distinctKeys {
-                if (shown.isEmpty() && projectsLoaded) {
-                    item("empty") {
-                        if (projects.isEmpty()) {
-                            EmptyList(inset = 0.dp, top = if (showLegacyRecovery) 16.dp else 8.dp)
-                        } else {
-                            Row(
-                                Modifier.padding(horizontal = 12.dp, vertical = 24.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                SeasonalMascot(44.dp)
-                                Text(
-                                    stringResource(Res.string.home_no_match, query.trim()),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = c.onSurfaceVariant,
-                                )
-                            }
+            if (showLegacyRecovery) item("legacy") { LegacyRecoveryNotice(onDismissLegacyRecovery, inset = 0.dp, top = 8.dp) }
+            if (shown.isEmpty() && projectsLoaded) {
+                item("empty") {
+                    if (projects.isEmpty()) {
+                        EmptyList(inset = 0.dp, top = if (showLegacyRecovery) 16.dp else 8.dp)
+                    } else {
+                        Row(
+                            Modifier.padding(horizontal = 12.dp, vertical = 24.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            SeasonalMascot(44.dp)
+                            Text(
+                                stringResource(Res.string.home_no_match, query.trim()),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = c.onSurfaceVariant,
+                            )
                         }
                     }
                 }
-                itemsIndexedKeyed(shown, key = { _, p -> p.rootPath }) { i, project ->
-                    DenseProjectRow(
-                        project = project,
-                        index = i,
-                        now = now,
-                        icon = projectIconImage(project, icons, loadIcon, loadIconImage),
-                        showKind = showKind,
-                        onOpen = { onOpen(project) },
-                        onShare = onExportProject?.let { export -> { export(project) } },
-                        onDelete = onRequestDelete?.let { request -> { request(project) } },
-                        onRename = onRequestRename?.let { request -> { request(project) } },
-                    )
-                }
-                item("ad") { AdSlot(AdPlacement.PROJECTS, Modifier.padding(top = 16.dp)) }
-            } }
-        }
+            }
+            itemsIndexedKeyed(shown, key = { _, p -> p.rootPath }) { i, project ->
+                DenseProjectRow(
+                    project = project,
+                    index = i,
+                    now = now,
+                    icon = projectIconImage(project, icons, loadIcon, loadIconImage),
+                    showKind = showKind,
+                    onOpen = { onOpen(project) },
+                    onShare = onExportProject?.let { export -> { export(project) } },
+                    onDelete = onRequestDelete?.let { request -> { request(project) } },
+                    onRename = onRequestRename?.let { request -> { request(project) } },
+                )
+            }
+            item("ad") { AdSlot(AdPlacement.PROJECTS, Modifier.padding(top = 16.dp)) }
+        } }
     }
 }
 
