@@ -20,10 +20,12 @@ import dev.ide.ui.backend.UiModuleDeps
 import dev.ide.ui.backend.UiRepository
 import dev.ide.ui.icons.CaIcons
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Top-level split: what the module DECLARES (the roots you added) vs the RESOLVED transitive closure. The
@@ -325,16 +327,19 @@ internal class AddDependencyState(
                 searching = false
             }
         }
-        // Load candidate modules / project-local jars when their tab is selected.
+        // Load candidate modules / project-local jars when their tab is selected. Both calls block (the jar scan
+        // walks the project's files), so they run off the main thread.
         scope.launch {
-            snapshotFlow { mode }.collect { current ->
+            snapshotFlow { mode }.collectLatest { current ->
                 if (current == AddMode.Module) {
-                    moduleTargets = runCatching { backend.deps.moduleDependencyTargets(moduleName) }
-                        .getOrDefault(emptyList())
+                    moduleTargets = withContext(Dispatchers.Default) {
+                        runCatching { backend.deps.moduleDependencyTargets(moduleName) }.getOrDefault(emptyList())
+                    }
                 }
                 if (current == AddMode.Local) {
-                    localCandidates = runCatching { backend.deps.localLibraryCandidates(moduleName) }
-                        .getOrDefault(emptyList())
+                    localCandidates = withContext(Dispatchers.Default) {
+                        runCatching { backend.deps.localLibraryCandidates(moduleName) }.getOrDefault(emptyList())
+                    }
                 }
             }
         }

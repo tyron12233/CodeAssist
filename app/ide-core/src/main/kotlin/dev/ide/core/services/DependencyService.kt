@@ -1786,19 +1786,32 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
             .flatMap { it.classesRoots.map { r -> r.path } }.toSet()
         val base = ctx.moduleRoot(module)?.parent ?: ctx.store.rootPath
         if (!Files.isDirectory(base)) return emptyList()
-        return runCatching {
-            Files.walk(base).use { s ->
-                s.filter { Files.isRegularFile(it) }
-                    .map { it.toAbsolutePath().normalize().toString() }.filter { p ->
+        // Build output, git objects and the model's own dir are never offered, so they are not walked either: a
+        // project's build/ alone can hold tens of thousands of files (observed as an ANR when this ran on main).
+        val found = sortedSetOf<String>()
+        runCatching {
+            Files.walkFileTree(base, object : java.nio.file.SimpleFileVisitor<Path>() {
+                override fun preVisitDirectory(dir: Path, attrs: java.nio.file.attribute.BasicFileAttributes) =
+                    if (dir != base && dir.fileName?.toString() in SKIPPED_LOCAL_LIBRARY_DIRS) {
+                        java.nio.file.FileVisitResult.SKIP_SUBTREE
+                    } else {
+                        java.nio.file.FileVisitResult.CONTINUE
+                    }
+
+                override fun visitFile(file: Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
+                    if (attrs.isRegularFile) {
+                        val p = file.toAbsolutePath().normalize().toString()
                         val low = p.lowercase()
-                        (low.endsWith(".jar") || (accepts && low.endsWith(".aar"))) && !p.contains("/.platform/") && !p.contains(
-                            "/build/"
-                        ) && !p.contains(
-                            "/.git/"
-                        ) && p !in declaredRoots
-                    }.sorted().distinct().collect(java.util.stream.Collectors.toList())
-            }
-        }.getOrDefault(emptyList())
+                        if ((low.endsWith(".jar") || (accepts && low.endsWith(".aar"))) && p !in declaredRoots) found += p
+                    }
+                    return java.nio.file.FileVisitResult.CONTINUE
+                }
+
+                // An unreadable dir or file is left out rather than ending the scan.
+                override fun visitFileFailed(file: Path, exc: java.io.IOException) = java.nio.file.FileVisitResult.CONTINUE
+            })
+        }
+        return found.toList()
     }
 
     /**
@@ -2135,3 +2148,6 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
         depsScope.cancel()
     }
 }
+
+/** Directories [DependencyService.localLibraryCandidates] never descends into. */
+private val SKIPPED_LOCAL_LIBRARY_DIRS = setOf("build", ".git", ".platform")
