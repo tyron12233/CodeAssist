@@ -69,13 +69,15 @@ value class LanguageLevel(val name: String) {
     val javaVersion: Int get() = name.removePrefix("JAVA_").toIntOrNull() ?: 17
 
     companion object {
+        val JAVA_7 = LanguageLevel("JAVA_7")
         val JAVA_8 = LanguageLevel("JAVA_8")
         val JAVA_11 = LanguageLevel("JAVA_11")
         val JAVA_17 = LanguageLevel("JAVA_17")
         val JAVA_21 = LanguageLevel("JAVA_21")
+        val JAVA_25 = LanguageLevel("JAVA_25")
 
         /** The Java levels the IDE itself provides, in ascending order. */
-        val entries: List<LanguageLevel> = listOf(JAVA_8, JAVA_11, JAVA_17, JAVA_21)
+        val entries: List<LanguageLevel> = listOf(JAVA_7, JAVA_8, JAVA_11, JAVA_17, JAVA_21, JAVA_25)
 
         /** Assumed when a module records no level, and the JVM reading of a level that names no Java version. */
         val DEFAULT: LanguageLevel = JAVA_17
