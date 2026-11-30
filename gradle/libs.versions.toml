@@ -8,7 +8,7 @@ kotlinForIde = "2.4.20-dev-6138"
 intellijPlatform = "251.27812.49"
 coroutines = "1.11.0"
 junit = "5.11.4"
-jdt = "3.40.0"
+jdt = "3.44.0"
 compose = "1.11.1"
 # The skia binding Compose Multiplatform 1.11.1 is built against (its ui-desktop/ui-uikit dependency).
 skiko = "0.144.6"
