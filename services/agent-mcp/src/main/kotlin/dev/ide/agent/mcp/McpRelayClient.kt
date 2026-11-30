@@ -36,7 +36,8 @@ import java.util.concurrent.TimeUnit
  * tool's answer (a screenshot) is not.
  *
  * Reconnects on its own with a growing, randomized delay until [close], so a fleet of devices dropped at the same
- * moment does not come back in lockstep. Two answers stop it instead, since retrying cannot help: the link belongs
+ * moment does not come back in lockstep. The delay starts over only once a connection has held for [STABLE_MS]:
+ * a socket that opens and drops again soon after keeps backing off instead of redialing every second. Two answers stop it instead, since retrying cannot help: the link belongs
  * to another account ([State.IN_USE]), and this account opened the same link somewhere else, which takes it over
  * ([State.REPLACED]). A rejected session is refreshed once per attempt ([refreshToken]) before the client reports
  * [State.SIGNED_OUT] and keeps trying at the slow rate. When the relay itself refuses (out of capacity, or any
@@ -45,6 +46,10 @@ import java.util.concurrent.TimeUnit
  *
  * Each request is acknowledged (`ack`) the moment it is whole, before it is answered, and the socket says so when
  * it opens (`hello`). The relay then knows within seconds when an open socket has no live app behind it.
+ *
+ * Keep-alive is a text `ping` every [KEEPALIVE_MS], which the relay's runtime answers with `pong` without waking
+ * the link's Durable Object (a woken object is what the relay's free plan runs out of). A socket that has heard no
+ * `pong` for [PONG_TIMEOUT_MS] is dead and is dropped.
  */
 class McpRelayClient(
     relayBaseUrl: String,
@@ -75,6 +80,10 @@ class McpRelayClient(
     @Volatile private var closed = false
     @Volatile private var retry: ScheduledFuture<*>? = null
     private var delayMs = FIRST_RETRY_MS
+    /** When the socket in hand opened (0 before it has), to tell a lasting connection from a flapping one. */
+    @Volatile private var openedAtMs = 0L
+    @Volatile private var lastPongMs = 0L
+    @Volatile private var keepalive: ScheduledFuture<*>? = null
     private var refusedDelayMs = FIRST_REFUSED_RETRY_MS
     private var refreshed = false
 
@@ -92,6 +101,7 @@ class McpRelayClient(
     override fun close() {
         closed = true
         retry?.cancel(false)
+        keepalive?.cancel(false)
         socket?.close(1000, "closed")
         socket = null
         scheduler.shutdownNow()
@@ -135,14 +145,18 @@ class McpRelayClient(
 
     private inner class Listener(private val session: String) : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
-            delayMs = FIRST_RETRY_MS
+            // The reconnect delay is not reset here: only a connection that lasts resets it (see [dropped]).
             refusedDelayMs = FIRST_REFUSED_RETRY_MS
             refreshed = false
+            openedAtMs = System.currentTimeMillis()
+            lastPongMs = openedAtMs
             webSocket.send(HELLO)
+            startKeepalive(webSocket)
             publish(State.CONNECTED)
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
+            if (text == PONG) { lastPongMs = System.currentTimeMillis(); return }
             val frame = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
             if (frame.string("t") != "req") return
             val id = frame.string("id") ?: return
@@ -194,11 +208,36 @@ class McpRelayClient(
         }
     }
 
+    /**
+     * Sends the text keep-alive on [webSocket] while it is the one in hand, and drops it once no `pong` has come
+     * back for [PONG_TIMEOUT_MS] (cancelling it ends in [WebSocketListener.onFailure], which reconnects).
+     */
+    private fun startKeepalive(webSocket: WebSocket) {
+        keepalive?.cancel(false)
+        keepalive = runCatching {
+            scheduler.scheduleWithFixedDelay({
+                if (socket !== webSocket || closed) {
+                    keepalive?.cancel(false)
+                } else if (System.currentTimeMillis() - lastPongMs > PONG_TIMEOUT_MS) {
+                    webSocket.cancel()
+                } else {
+                    webSocket.send(PING)
+                }
+            }, KEEPALIVE_MS, KEEPALIVE_MS, TimeUnit.MILLISECONDS)
+        }.getOrNull()
+    }
+
     /** The socket is gone for a reason a retry can fix (no network, the relay restarting). */
     private fun dropped(webSocket: WebSocket) {
         if (socket !== webSocket || closed) return
         socket = null
         incoming.clear()
+        keepalive?.cancel(false)
+        // A connection that held a while starts the backoff over; one that dropped soon after opening (or never
+        // opened) keeps growing it, so a link that cannot stay up does not redial every second.
+        val opened = openedAtMs
+        openedAtMs = 0L
+        if (opened != 0L && System.currentTimeMillis() - opened >= STABLE_MS) delayMs = FIRST_RETRY_MS
         if (state != State.REPLACED && state != State.IN_USE) publish(State.OFFLINE)
         scheduleRetry(delayMs)
         delayMs = (delayMs * 2).coerceAtMost(MAX_RETRY_MS)
@@ -212,6 +251,7 @@ class McpRelayClient(
         if (socket !== webSocket || closed) return
         socket = null
         incoming.clear()
+        keepalive?.cancel(false)
         val asked = retryAfterS?.times(1000)
         val wait = (asked ?: refusedDelayMs).coerceIn(MIN_REFUSED_RETRY_MS, MAX_REFUSED_RETRY_MS)
         refusedDelayMs = (refusedDelayMs * 2).coerceAtMost(MAX_REFUSED_RETRY_MS)
@@ -225,6 +265,7 @@ class McpRelayClient(
     private fun stop(final: State) {
         socket = null
         incoming.clear()
+        keepalive?.cancel(false)
         if (!closed) publish(final)
     }
 
@@ -297,6 +338,14 @@ class McpRelayClient(
         /** Sent when the socket opens: this app acknowledges each request as it arrives. */
         internal const val HELLO = """{"t":"hello","acks":true}"""
         private const val SLOW_RETRY_MS = 60_000L
+        /** How long a connection must last before a drop starts the reconnect delay over. */
+        internal const val STABLE_MS = 60_000L
+        /** The text keep-alive and its answer, which the relay's runtime gives without waking the link's object. */
+        internal const val PING = "ping"
+        internal const val PONG = "pong"
+        internal const val KEEPALIVE_MS = 25_000L
+        /** Silence after which the socket is taken for dead: two missed answers and a margin. */
+        internal const val PONG_TIMEOUT_MS = 65_000L
         /** Under the relay's own wait, so a slow tool is answered as an error here before the relay gives up. */
         private const val LOCAL_TIMEOUT_S = 110L
         private val REQUEST_HEADERS = setOf("accept", "content-type", "mcp-session-id", "mcp-protocol-version", "last-event-id")
@@ -330,9 +379,11 @@ class McpRelayClient(
             }
         }
 
-        /** Protocol pings keep the socket alive through idle NATs and show a dead one within the interval. */
+        /**
+         * No protocol pings: whether the relay's runtime answers those without waking the link's Durable Object is
+         * not documented, while the text `ping` is (see [startKeepalive]), and that keeps idle NATs open as well.
+         */
         private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .pingInterval(25, TimeUnit.SECONDS)
             .readTimeout(0, TimeUnit.MILLISECONDS)
             .build()
 

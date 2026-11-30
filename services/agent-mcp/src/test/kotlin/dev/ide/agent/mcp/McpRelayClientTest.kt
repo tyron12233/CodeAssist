@@ -129,4 +129,31 @@ class McpRelayClientTest {
             server.close()
         }
     }
+
+    /**
+     * A socket that opens and is closed again soon after keeps backing off, instead of the delay starting over at
+     * one second on every open. Against the relay's old path past its cutoff, which keeps a 3.51+ app briefly and
+     * then closes it: `RELAY_LEGACY_TEST_URL=http://127.0.0.1:8797`, started with `--var RELAY_TEST_AUTH:1
+     * --var LEGACY_DEVICE_CUTOFF:2000-01-01T00:00:00Z --var RELAY_TEST_LEGACY_HELLO_MS:1000
+     * --var RELAY_TEST_LEGACY_HOLD_MS:200`.
+     */
+    @Test
+    fun `a connection that keeps dropping right after it opens backs off`() {
+        val relay = System.getenv("RELAY_LEGACY_TEST_URL")
+        assumeTrue(!relay.isNullOrBlank(), "no relay with the old path cut off running; set RELAY_LEGACY_TEST_URL")
+        val opens = java.util.concurrent.atomic.AtomicInteger()
+        val link = McpRelayClient(
+            relayBaseUrl = relay!!, secret = McpRelayClient.newSecret(), localUrl = "http://127.0.0.1:1/mcp",
+            token = { "test:relay-flapping" },
+            onState = { if (it == McpRelayClient.State.CONNECTED) opens.incrementAndGet() },
+        ).start()
+        try {
+            Thread.sleep(12_000)
+            // Redialing a second after each drop would open about a dozen times; doubling waits (1, 2, 4, 8 s,
+            // halved at random) allow at most six.
+            assertTrue(opens.get() in 2..6, "opened ${opens.get()} times in 12 s")
+        } finally {
+            link.close()
+        }
+    }
 }
