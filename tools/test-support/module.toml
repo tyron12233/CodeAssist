@@ -11,6 +11,6 @@ scope = "IMPLEMENTATION"
 java = ["src/main/kotlin"]
 
 [dependencies]
-api = [{ module = "project-model-impl" }, { module = "language-api" }, { module = "index-api" }, { module = "bench-support" }, "org.ow2.asm:asm:9.7"]
+api = [{ module = "project-model-impl" }, { module = "language-api" }, { module = "index-api" }, { module = "bench-support" }, "org.ow2.asm:asm:9.8"]
 implementation = ["kotlin-stdlib"]
 testImplementation = [{ platform = "org.junit:junit-bom:5.11.4" }, "org.jetbrains.kotlin:kotlin-test:2.4.0"]

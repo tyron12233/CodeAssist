@@ -8,7 +8,7 @@ kotlinForIde = "2.4.20-dev-6138"
 intellijPlatform = "251.27812.49"
 coroutines = "1.11.0"
 junit = "5.11.4"
-jdt = "3.40.0"
+jdt = "3.44.0"
 compose = "1.11.1"
 # The skia binding Compose Multiplatform 1.11.1 is built against (its ui-desktop/ui-uikit dependency).
 skiko = "0.144.6"
@@ -31,7 +31,7 @@ apksig = "8.7.3"      # com.android.apksig.ApkSigner — APK v1/v2/v3 signing
 aapt2 = "9.2.1-15009934" # com.android.tools.build:aapt2 — the host aapt2 binary (classifier osx/linux/windows) :ide-desktop ships
 bundletool = "1.18.3" # com.android.tools.build.bundletool — builds the .aab (aligns with AGP 9.x's bundletool)
 guava = "32.0.1-jre"  # com.google.common.* — bundletool's collections (ImmutableList) at compile time
-asm = "9.7"           # org.ow2.asm — bytecode rewrite of System.exit for the in-process Java dex-run
+asm = "9.8"           # org.ow2.asm — bytecode rewrite of System.exit for the in-process Java dex-run
 layoutlib = "17.0.4"            # com.android.tools.layoutlib — the Android framework as Android Studio renders layouts with it
 androidToolsBase = "32.6.0-alpha04"  # layoutlib-api + sdk-common: the render API and the resource loader layoutlib 17 is driven through
 trove4j = "1.0.20200330"  # gnu.trove.* — IntelliJ-core dependency the Kotlin compiler needs but doesn't bundle

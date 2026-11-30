@@ -73,9 +73,10 @@ value class LanguageLevel(val name: String) {
         val JAVA_11 = LanguageLevel("JAVA_11")
         val JAVA_17 = LanguageLevel("JAVA_17")
         val JAVA_21 = LanguageLevel("JAVA_21")
+        val JAVA_25 = LanguageLevel("JAVA_25")
 
         /** The Java levels the IDE itself provides, in ascending order. */
-        val entries: List<LanguageLevel> = listOf(JAVA_8, JAVA_11, JAVA_17, JAVA_21)
+        val entries: List<LanguageLevel> = listOf(JAVA_8, JAVA_11, JAVA_17, JAVA_21, JAVA_25)
 
         /** Assumed when a module records no level, and the JVM reading of a level that names no Java version. */
         val DEFAULT: LanguageLevel = JAVA_17

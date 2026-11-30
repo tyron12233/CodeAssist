@@ -54,7 +54,8 @@ class LspPluginReachTest {
         context!!.notifyConfigurationChanged()
         session.requestOrThrow("textDocument/hover", null, 10_000) // fence: earlier notifications are received
 
-        assertEquals(before + 1, count("workspace/didChangeConfiguration"), "${server.received}")
+        val after = count("workspace/didChangeConfiguration")
+        assertEquals(before + 1, after, "before=$before after=$after received=${server.received}")
     }
 
     @Test
