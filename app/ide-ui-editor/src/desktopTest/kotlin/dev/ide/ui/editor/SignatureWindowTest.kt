@@ -107,4 +107,17 @@ class SignatureWindowTest {
         assertEquals(p1.start, dimSpans[0].start)
         assertEquals(p1.end, dimSpans[0].end)
     }
+
+    @Test
+    fun rangesOutOfOrderRenderThePlainLabelInsteadOfThrowing() {
+        // Seen in the field: a parameter located past its neighbour (begin 186, end 83) made the separator cut
+        // run backwards and crashed the editor while it drew the popup.
+        val base = sig(8)
+        val swapped = base.parameters.toMutableList().also { val t = it[2]; it[2] = it[5]; it[5] = t }
+        val s = base.copy(parameters = swapped)
+        for (windowed in listOf(true, false)) {
+            for (active in 0..8) assertEquals(s.label, rendered(s, active, windowed))
+        }
+        assertEquals(false, signatureWouldWindow(s))
+    }
 }

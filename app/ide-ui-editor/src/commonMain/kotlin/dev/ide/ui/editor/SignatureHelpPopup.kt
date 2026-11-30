@@ -223,8 +223,7 @@ internal fun signatureAnnotated(
     windowed: Boolean,
 ): AnnotatedString = buildAnnotatedString {
     val params = sig.parameters
-    val rangesValid = params.isNotEmpty() &&
-        params.all { it.start in 0..sig.label.length && it.end in it.start..sig.label.length }
+    val rangesValid = paramRangesUsable(sig)
     val doWindow = windowed && rangesValid && params.size > SIGNATURE_WINDOW_THRESHOLD
 
     fun ellipsis() { pushStyle(SpanStyle(color = dim)); append("…"); pop() }
@@ -292,9 +291,21 @@ internal fun peekWorthwhile(sig: UiSignature): Boolean =
  *  would elide parameters, i.e. the peek shows strictly more of the signature. */
 internal fun signatureWouldWindow(sig: UiSignature): Boolean {
     val params = sig.parameters
-    val rangesValid = params.isNotEmpty() &&
-        params.all { it.start in 0..sig.label.length && it.end in it.start..sig.label.length }
-    return rangesValid && params.size > SIGNATURE_WINDOW_THRESHOLD
+    return paramRangesUsable(sig) && params.size > SIGNATURE_WINDOW_THRESHOLD
+}
+
+/**
+ * Whether every parameter's range lies inside the label and the ranges run left to right without overlapping.
+ * Rendering cuts the label between neighbouring parameters, so ranges out of order (a backend that located a
+ * parameter at the wrong occurrence of its name, say) would cut backwards and throw; such a signature is shown
+ * as its plain label instead.
+ */
+private fun paramRangesUsable(sig: UiSignature): Boolean {
+    val params = sig.parameters
+    val n = sig.label.length
+    return params.isNotEmpty() &&
+        params.all { it.start in 0..n && it.end in it.start..n } &&
+        params.zipWithNext().all { (a, b) -> a.end <= b.start }
 }
 
 /** Clamp the active-parameter index to a valid window centre (a trailing/vararg caret centres on the last param). */
