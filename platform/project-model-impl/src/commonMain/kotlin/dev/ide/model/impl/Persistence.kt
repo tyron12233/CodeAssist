@@ -424,7 +424,9 @@ object ModelPersistence {
         // project open — a legacy project must still open (observed as an IllegalArgumentException in the field).
         val languageLevel = runCatching { LanguageLevel.valueOf(moduleTable["languageLevel"] as String) }
             .getOrDefault(LanguageLevel.JAVA_17)
-        val output = moduleTable["output"] as String
+        // A hand-written or foreign module.toml can leave `output` out: use the default a new module gets rather
+        // than failing the whole project open (observed in the field on an imported folder).
+        val output = moduleTable["output"] as? String ?: DEFAULT_MODULE_OUTPUT
         val sdk = moduleTable["sdk"] as String?
 
         val sourceSets = (doc["sourceSets"] as? Map<*, *>)?.map { (ssName, ssTableAny) ->
