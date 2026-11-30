@@ -286,6 +286,9 @@ internal fun rememberEditorGeometry(
     editorIme: EditorImeHandle,
     wordWrap: Boolean,
     wrapIndent: Boolean,
+    /** A split pane's other view of this buffer (see `CodeEditor`'s passiveSelection): it neither follows the
+     *  editing view's caret nor writes the session's scroll anchor or IME geometry. */
+    passive: Boolean = false,
 ): EditorGeometry {
     val density = LocalDensity.current
     val state = remember(session) { EditorGeometry(session) }
@@ -408,14 +411,15 @@ internal fun rememberEditorGeometry(
     }
 
     // If the caret lands inside a collapsed fold (go-to-definition, rename, programmatic navigation), reveal it.
-    LaunchedEffect(session.selection) {
-        session.expandFoldAt(session.selection.end)
+    LaunchedEffect(session.selection, passive) {
+        if (!passive) session.expandFoldAt(session.selection.end)
     }
 
     // Feed the platform IME bridge the caret's pixel geometry for CursorAnchorInfo (the keyboard positions its
     // floating UI / handwriting box from it). Viewport coordinates are offset by the content's window position so
     // they land in view-pixel space; best-effort (null when layout isn't ready) and only read by the Android node.
-    DisposableEffect(editorIme) {
+    DisposableEffect(editorIme, passive) {
+        if (passive) return@DisposableEffect onDispose { }
         editorIme.caretGeometryProvider = {
             runCatching {
                 val (_, x, top) = state.caretGeometry(session.selection.min)
@@ -435,8 +439,8 @@ internal fun rememberEditorGeometry(
     // ---- bring the caret into view after every edit/caret move ----
     // While the symbol bar's trackpad floats a cursor, that cursor is what the user is steering, and it can be
     // past a line's end or between lines where the snapped caret is not: follow it instead.
-    LaunchedEffect(session.editCount, state.viewport.value, session.floatingCaret) {
-        if (state.viewport.value == IntSize.Zero) return@LaunchedEffect
+    LaunchedEffect(session.editCount, state.viewport.value, session.floatingCaret, passive) {
+        if (state.viewport.value == IntSize.Zero || passive) return@LaunchedEffect
         val doc = session.doc
         val floating = session.floatingCaret
         val line: Int
@@ -496,7 +500,8 @@ internal fun rememberEditorGeometry(
     // Keep the session's scroll anchor current as the user scrolls, so the next session save persists it. A
     // fling changes vOffset every frame; debounce to the settled top line (a plain snapshot Int write, no
     // per-frame cost, and it only re-emits the host's save when the top line actually changes).
-    LaunchedEffect(session) {
+    LaunchedEffect(session, passive) {
+        if (passive) return@LaunchedEffect
         snapshotFlow { vOffset.floatValue }.collectLatest {
             delay(200)
             if (state.viewport.value != IntSize.Zero) {

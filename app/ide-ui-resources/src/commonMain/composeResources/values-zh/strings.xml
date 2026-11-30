@@ -296,6 +296,16 @@
     <string name="tab_close_to_the_right">收拢到右侧</string>
     <string name="tab_close_to_the_left">收拢到左侧</string>
     <string name="tab_close_all">全部关闭</string>
+    <string name="split_right">向右拆分</string>
+    <string name="split_down">向下拆分</string>
+    <string name="split_move_to_other_pane">移到另一个窗格</string>
+    <string name="split_unsplit">取消拆分</string>
+    <string name="split_layout">编辑器布局</string>
+    <string name="split_preset_single">单个窗格</string>
+    <string name="split_preset_two_columns">两列</string>
+    <string name="split_preset_two_rows">两行</string>
+    <string name="split_preset_three_columns">三列</string>
+    <string name="split_preset_grid">网格</string>
     <string name="tab_open_files">打开的文件</string>
 
     <!-- filetree (FileNavigator) — reuses existing `modules` plural -->

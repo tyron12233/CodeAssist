@@ -192,6 +192,16 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="tab_close_to_the_right">Fechar à direita</string>
     <string name="tab_close_to_the_left">Fechar à esquerda</string>
     <string name="tab_close_all">Fechar todas</string>
+    <string name="split_right">Dividir à direita</string>
+    <string name="split_down">Dividir para baixo</string>
+    <string name="split_move_to_other_pane">Mover para o outro painel</string>
+    <string name="split_unsplit">Desfazer divisão</string>
+    <string name="split_layout">Layout do editor</string>
+    <string name="split_preset_single">Um painel</string>
+    <string name="split_preset_two_columns">Duas colunas</string>
+    <string name="split_preset_two_rows">Duas linhas</string>
+    <string name="split_preset_three_columns">Três colunas</string>
+    <string name="split_preset_grid">Grade</string>
 
     <!-- filetree (FileNavigator) -->
     <string name="filetree_open_in_file_manager">Abrir no gerenciador de arquivos</string>

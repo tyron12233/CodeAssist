@@ -206,6 +206,16 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="tab_close_to_the_right">Cerrar a la derecha</string>
     <string name="tab_close_to_the_left">Cerrar a la izquierda</string>
     <string name="tab_close_all">Cerrar todas</string>
+    <string name="split_right">Dividir a la derecha</string>
+    <string name="split_down">Dividir hacia abajo</string>
+    <string name="split_move_to_other_pane">Mover al otro panel</string>
+    <string name="split_unsplit">Quitar división</string>
+    <string name="split_layout">Diseño del editor</string>
+    <string name="split_preset_single">Un panel</string>
+    <string name="split_preset_two_columns">Dos columnas</string>
+    <string name="split_preset_two_rows">Dos filas</string>
+    <string name="split_preset_three_columns">Tres columnas</string>
+    <string name="split_preset_grid">Cuadrícula</string>
 
     <!-- File tree -->
     <string name="filetree_open_in_file_manager">Abrir en el administrador de archivos</string>

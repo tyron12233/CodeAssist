@@ -167,6 +167,16 @@
     <string name="tab_close_to_the_right">Закрыть справа</string>
     <string name="tab_close_to_the_left">Закрыть слева</string>
     <string name="tab_close_all">Закрыть все</string>
+    <string name="split_right">Разделить вправо</string>
+    <string name="split_down">Разделить вниз</string>
+    <string name="split_move_to_other_pane">Переместить в другую панель</string>
+    <string name="split_unsplit">Убрать разделение</string>
+    <string name="split_layout">Раскладка редактора</string>
+    <string name="split_preset_single">Одна панель</string>
+    <string name="split_preset_two_columns">Две колонки</string>
+    <string name="split_preset_two_rows">Две строки</string>
+    <string name="split_preset_three_columns">Три колонки</string>
+    <string name="split_preset_grid">Сетка</string>
     <string name="filetree_open_in_file_manager">Открыть в файловом менеджере</string>
     <string name="filetree_import_files">Импортировать файлы</string>
     <string name="filetree_change_view">Изменить вид</string>

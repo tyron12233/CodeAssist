@@ -342,6 +342,16 @@
     <string name="tab_close_to_the_right">إغلاق ما على اليمين</string>
     <string name="tab_close_to_the_left">إغلاق ما على اليسار</string>
     <string name="tab_close_all">إغلاق الكل</string>
+    <string name="split_right">تقسيم إلى اليمين</string>
+    <string name="split_down">تقسيم إلى الأسفل</string>
+    <string name="split_move_to_other_pane">نقل إلى اللوحة الأخرى</string>
+    <string name="split_unsplit">إلغاء التقسيم</string>
+    <string name="split_layout">تخطيط المحرر</string>
+    <string name="split_preset_single">لوحة واحدة</string>
+    <string name="split_preset_two_columns">عمودان</string>
+    <string name="split_preset_two_rows">صفّان</string>
+    <string name="split_preset_three_columns">ثلاثة أعمدة</string>
+    <string name="split_preset_grid">شبكة</string>
     <string name="tab_open_files">الملفات المفتوحة</string>
 
     <!-- filetree (FileNavigator) — reuses existing `modules` plural -->

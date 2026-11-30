@@ -30,6 +30,13 @@ object AppCommands {
     const val CLOSE_ALL_TABS = "app.closeAllTabs"
     const val REOPEN_CLOSED_TAB = "app.reopenClosedTab"
 
+    // Editor splits (IntelliJ's Split Right / Split Down / Move to Opposite Group / Unsplit All).
+    const val SPLIT_RIGHT = "app.splitRight"
+    const val SPLIT_DOWN = "app.splitDown"
+    const val MOVE_TO_OTHER_PANE = "app.moveTabToOtherPane"
+    const val NEXT_PANE = "app.nextPane"
+    const val UNSPLIT = "app.unsplit"
+
     /** Tab [n] (1..8) of the strip, or the last tab for 9, as in a browser. */
     fun goToTab(n: Int) = "app.goToTab$n"
     const val GO_TO_TAB_PREFIX = "app.goToTab"
@@ -94,6 +101,13 @@ val APP_KEY_DEFAULTS: List<AppKeyDefault> = buildList {
     add(AppCommands.CLOSE_ALL_TABS, "Close all tabs", tabs)
     add(AppCommands.REOPEN_CLOSED_TAB, "Reopen closed tab", tabs, "primary+shift+T")
     for (n in 1..9) add(AppCommands.goToTab(n), if (n == 9) "Go to last tab" else "Go to tab $n", tabs, "primary+$n")
+
+    val splits = "Editor splits"
+    add(AppCommands.SPLIT_RIGHT, "Split right", splits, "primary+Backslash")
+    add(AppCommands.SPLIT_DOWN, "Split down", splits, "primary+shift+Backslash")
+    add(AppCommands.MOVE_TO_OTHER_PANE, "Move tab to the other pane", splits)
+    add(AppCommands.NEXT_PANE, "Next editor pane", splits, "primary+alt+Backslash")
+    add(AppCommands.UNSPLIT, "Unsplit editor", splits)
 
     val nav = "Navigation"
     // IntelliJ's Back/Forward: Ctrl+Alt+Left/Right (Cmd+Alt on a Mac), and its macOS Cmd+[ / Cmd+].

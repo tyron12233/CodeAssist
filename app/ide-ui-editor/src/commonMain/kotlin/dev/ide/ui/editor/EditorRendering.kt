@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
 import dev.ide.ui.backend.UiDecorationStyle
@@ -120,6 +121,7 @@ internal interface VLayout {
 /** The per-frame geometry the layers of [drawEditor] share: which lines are on screen, where a line or an offset sits, and the range fill. */
 private class FrameGeo(
     val session: EditorSession,
+    val sel: TextRange,
     val metrics: EditorMetrics,
     val colors: EditorDrawColors,
     val wrap: Boolean,
@@ -136,7 +138,6 @@ private class FrameGeo(
     val visibleLines: List<Int>,
 ) {
     val doc = session.doc
-    val sel = session.selection
     val lineH = metrics.lineHeight
     val caretLine = doc.lineForOffset(sel.end)
     val caretSubRow = if (wrap) {
@@ -253,9 +254,12 @@ internal fun DrawScope.drawEditor(
      *  a gutter that scrolls with the code (Settings → Editor) passes a smaller edge here, down to 0 once it is
      *  off screen. */
     gutterEdge: Float = gutterWidth,
+    /** The selection to draw in place of the session's: a split pane's other view of this file passes its own
+     *  parked caret, since the session's belongs to the view that edits. */
+    selectionOverride: TextRange? = null,
 ): Float {
     val doc = session.doc
-    val sel = session.selection
+    val sel = selectionOverride ?: session.selection
     val lineH = metrics.lineHeight
     // Viewport bounds are visual ROWS (folds compress, wrap expands); map back to the doc lines they show.
     // When wrapping, shape the on-screen lines first so their exact wrapped heights feed the row map before we
@@ -285,7 +289,7 @@ internal fun DrawScope.drawEditor(
         }
     }
     val textLeft = gutterWidth + metrics.padLeft - hOff
-    val f = FrameGeo(session, metrics, colors, wrap, vlayout, foldModel, layoutFor, rawToVisual, gutterWidth, gutterEdge, vOff, textLeft, firstVisible, lastVisible, visibleLines)
+    val f = FrameGeo(session, sel, metrics, colors, wrap, vlayout, foldModel, layoutFor, rawToVisual, gutterWidth, gutterEdge, vOff, textLeft, firstVisible, lastVisible, visibleLines)
     val caretLine = f.caretLine
     val caretSubRow = f.caretSubRow
     fun lineTop(line: Int) = f.lineTop(line)

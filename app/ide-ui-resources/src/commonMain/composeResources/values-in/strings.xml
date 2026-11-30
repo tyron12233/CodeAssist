@@ -191,6 +191,16 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="tab_close_to_the_right">Tutup ke Kanan</string>
     <string name="tab_close_to_the_left">Tutup ke Kiri</string>
     <string name="tab_close_all">Tutup Semua</string>
+    <string name="split_right">Bagi ke Kanan</string>
+    <string name="split_down">Bagi ke Bawah</string>
+    <string name="split_move_to_other_pane">Pindah ke Panel Lain</string>
+    <string name="split_unsplit">Batalkan Pembagian</string>
+    <string name="split_layout">Tata letak editor</string>
+    <string name="split_preset_single">Satu panel</string>
+    <string name="split_preset_two_columns">Dua kolom</string>
+    <string name="split_preset_two_rows">Dua baris</string>
+    <string name="split_preset_three_columns">Tiga kolom</string>
+    <string name="split_preset_grid">Kisi</string>
     <string name="filetree_open_in_file_manager">Buka di pengelola file</string>
     <string name="filetree_import_files">Impor file</string>
     <string name="filetree_change_view">Ubah tampilan</string>

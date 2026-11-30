@@ -304,6 +304,16 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="tab_close_to_the_right">Close to the Right</string>
     <string name="tab_close_to_the_left">Close to the Left</string>
     <string name="tab_close_all">Close All</string>
+    <string name="split_right">Split Right</string>
+    <string name="split_down">Split Down</string>
+    <string name="split_move_to_other_pane">Move to Other Pane</string>
+    <string name="split_unsplit">Unsplit</string>
+    <string name="split_layout">Editor layout</string>
+    <string name="split_preset_single">One pane</string>
+    <string name="split_preset_two_columns">Two columns</string>
+    <string name="split_preset_two_rows">Two rows</string>
+    <string name="split_preset_three_columns">Three columns</string>
+    <string name="split_preset_grid">Grid</string>
     <string name="tab_open_files">Open files</string>
 
     <!-- filetree (FileNavigator) — reuses existing `modules` plural -->

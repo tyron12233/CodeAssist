@@ -221,19 +221,47 @@ internal fun BoxScope.AppShortcutsHost(
                     return@Runner switcher.open || openSwitcher(sticky = false, backwards = id == AppCommands.SWITCHER_BACK)
                 id == AppCommands.RECENT_FILES -> return@Runner openSwitcher(sticky = true, backwards = false)
                 id == AppCommands.NEXT_TAB || id == AppCommands.PREVIOUS_TAB -> {
-                    if (state.openFiles.size < 2) return@Runner false
+                    if (state.focusedTabs.size < 2) return@Runner false
                     state.cycleTab(if (id == AppCommands.NEXT_TAB) 1 else -1)
                     focusEditor()
                 }
                 id == AppCommands.CLOSE_TAB -> state.close(active ?: return@Runner false)
                 id == AppCommands.CLOSE_OTHER_TABS -> state.closeOthers(active ?: return@Runner false)
-                id == AppCommands.CLOSE_ALL_TABS -> if (state.openFiles.isEmpty()) return@Runner false else state.closeAll()
+                // Split, it closes the pane's tabs, as the strip's Close All (which shows this shortcut) does.
+                id == AppCommands.CLOSE_ALL_TABS -> when {
+                    state.openFiles.isEmpty() -> return@Runner false
+                    state.panes.isSplit -> state.closeAllIn(state.panes.focused)
+                    else -> state.closeAll()
+                }
                 id == AppCommands.REOPEN_CLOSED_TAB -> if (!state.reopenClosedTab()) toast = nothingToReopen
                 id.startsWith(AppCommands.GO_TO_TAB_PREFIX) -> {
                     val n = id.removePrefix(AppCommands.GO_TO_TAB_PREFIX).toIntOrNull() ?: return@Runner false
-                    val index = if (n == 9) state.openFiles.lastIndex else n - 1
-                    if (index !in state.openFiles.indices) return@Runner false
-                    state.selectTab(index)
+                    // The strip of the pane the user is in (all the tabs, while the editor is one pane).
+                    val tabs = state.focusedTabs
+                    val index = if (n == 9) tabs.lastIndex else n - 1
+                    val tab = tabs.getOrNull(index) ?: return@Runner false
+                    state.selectTab(state.panes.focused, tab)
+                    focusEditor()
+                }
+                id == AppCommands.SPLIT_RIGHT || id == AppCommands.SPLIT_DOWN -> {
+                    if (active == null) return@Runner false
+                    state.splitPane(if (id == AppCommands.SPLIT_RIGHT) dev.ide.ui.PaneEdge.Right else dev.ide.ui.PaneEdge.Bottom)
+                    focusEditor()
+                }
+                id == AppCommands.MOVE_TO_OTHER_PANE -> {
+                    // Moving the only tab of the only pane would just split it: leave that to Split Right.
+                    if (active == null || (!state.panes.isSplit && state.focusedTabs.size < 2)) return@Runner false
+                    state.moveToOtherPane(active)
+                    focusEditor()
+                }
+                id == AppCommands.NEXT_PANE -> {
+                    if (!state.panes.isSplit) return@Runner false
+                    state.focusNextPane()
+                    focusEditor()
+                }
+                id == AppCommands.UNSPLIT -> {
+                    if (!state.panes.isSplit) return@Runner false
+                    state.panes.unsplit()
                     focusEditor()
                 }
 
