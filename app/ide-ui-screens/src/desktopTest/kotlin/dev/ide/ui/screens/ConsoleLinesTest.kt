@@ -1,6 +1,8 @@
 package dev.ide.ui.screens
 
 import dev.ide.ui.backend.ConsoleChunk
+import dev.ide.ui.backend.MAX_CONSOLE_LINE_CHARS
+import dev.ide.ui.backend.consoleLines
 import dev.ide.ui.backend.ConsoleChunkKind.INPUT
 import dev.ide.ui.backend.ConsoleChunkKind.OUTPUT
 import dev.ide.ui.backend.ConsoleChunkKind.SYSTEM

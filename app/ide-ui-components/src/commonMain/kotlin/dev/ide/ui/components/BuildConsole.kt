@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,6 +80,10 @@ import dev.ide.ui.backend.BuildDiagnosticUi
 import dev.ide.ui.backend.BuildLogLine
 import dev.ide.ui.backend.BuildState
 import dev.ide.ui.backend.BuildStepUi
+import dev.ide.ui.backend.ConsoleChunk
+import dev.ide.ui.backend.ConsoleChunkKind
+import dev.ide.ui.backend.consoleLines
+import dev.ide.ui.backend.consoleText
 import dev.ide.ui.backend.IdeBackend
 import dev.ide.ui.backend.IndexUiStatus
 import dev.ide.ui.backend.RunStatus
@@ -493,7 +498,7 @@ private fun renderLogForCopy(l: BuildLogLine): String = buildString {
     if (!l.task.isNullOrEmpty()) {
         append('['); append(l.task); append("] ")
     }
-    append(l.message)
+    append(plainMessage(l.message))
 }
 
 /** One compiler-style line per diagnostic — `severity: file:line:col: message [source]` + any snippet. */
@@ -882,7 +887,7 @@ private fun LogTab(log: List<BuildLogLine>, running: Boolean) {
     }
     val filtered = remember(log, level, q, verbose) {
         log.filter {
-            (verbose || it.level != UiLogLevel.Debug) && level.keep(it.level) && (q.isEmpty() || it.message.contains(
+            (verbose || it.level != UiLogLevel.Debug) && level.keep(it.level) && (q.isEmpty() || plainMessage(it.message).contains(
                 q,
                 true
             ) || (it.task?.contains(q, true) == true))
@@ -1109,12 +1114,7 @@ private fun LogLineRow(
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                 )
-                Text(
-                    line.message,
-                    color = logColor(line.level, line.message),
-                    style = Ide.type.codeSmall,
-                    modifier = Modifier.weight(1f),
-                )
+                LogMessage(line, Modifier.weight(1f))
             }
             if (line.timeLabel.isNotEmpty()) Text(
                 line.timeLabel,
@@ -1152,14 +1152,44 @@ private fun LogLineRow(
                 maxLines = 1
             )
         }
-        Text(
-            line.message,
-            color = logColor(line.level, line.message),
-            style = Ide.type.codeSmall,
-            modifier = Modifier.weight(1f)
-        )
+        LogMessage(line, Modifier.weight(1f))
     }
 }
+
+/**
+ * A log line's message. Most are plain and drawn as they are; one a tool wrote with ANSI colors, or with carriage
+ * returns redrawing a progress bar, is drawn the way a terminal would show it, each line on its own (the log is
+ * filtered and grouped, so a color can't carry from one line to the next).
+ */
+@Composable
+private fun LogMessage(line: BuildLogLine, modifier: Modifier) {
+    val color = logColor(line.level, line.message)
+    val message = line.message
+    if (!hasTerminalControls(message)) {
+        Text(message, color = color, style = Ide.type.codeSmall, modifier = modifier)
+        return
+    }
+    val ansi = ConsoleAnsiColors(Ide.colors.isDark, Ide.colors.consoleBg)
+    val text = remember(message, color, ansi) {
+        val lines = consoleLines(listOf(ConsoleChunk(message, ConsoleChunkKind.OUTPUT)), Int.MAX_VALUE)
+        buildAnnotatedString {
+            lines.forEachIndexed { i, l ->
+                if (i > 0) append('\n')
+                append(ansi.annotate(l) { color })
+            }
+        }
+    }
+    Text(text, style = Ide.type.codeSmall, modifier = modifier)
+}
+
+private fun hasTerminalControls(s: String): Boolean {
+    for (c in s) if (c == '\u001b' || c == '\r' || c == '\b') return true
+    return false
+}
+
+/** [message] as plain text, as the log shows it: for searching and copying. */
+private fun plainMessage(message: String): String =
+    if (hasTerminalControls(message)) consoleText(listOf(ConsoleChunk(message, ConsoleChunkKind.OUTPUT))) else message
 
 @Composable
 private fun logColor(level: UiLogLevel, message: String): Color = when (level) {

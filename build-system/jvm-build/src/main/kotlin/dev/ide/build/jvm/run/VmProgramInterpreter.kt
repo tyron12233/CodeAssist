@@ -101,9 +101,10 @@ class VmProgramInterpreter(
         io.started()
         // Redirect the process-global console streams to the run for the duration; both interpreted `System.out`
         // and bridged standard-library I/O then reach the run console. Runs are sequential, so this is safe.
-        val programOut = PrintStream(ProgramOut(io), true, "UTF-8")
+        val programOut = PrintStream(ProgramOut(io::stdout), true, "UTF-8")
+        val programErr = PrintStream(ProgramOut(io::stderr), true, "UTF-8")
         val savedOut = System.out; val savedErr = System.err; val savedIn = System.`in`
-        System.setOut(programOut); System.setErr(programOut); System.setIn(io.stdin)
+        System.setOut(programOut); System.setErr(programErr); System.setIn(io.stdin)
         // Bridged libraries (Compose resources) look the program's resources up on the run's classpath.
         val resources = RunResources.install(javaClass.classLoader, request.classpath)
         try {
@@ -239,8 +240,8 @@ class VmProgramInterpreter(
         null -> 0
         is ControlledExit -> e.code // the program called System.exit / Runtime.exit|halt
         is VmInterruptedException -> 130 // cancelled mid-run
-        is StackOverflowError -> { io.stdout("\nStackOverflowError: the program recursed too deeply.\n"); 1 }
-        is OutOfMemoryError -> { io.stdout("\nOutOfMemoryError: the program ran out of memory.\n"); 1 }
+        is StackOverflowError -> { io.stderr("\nStackOverflowError: the program recursed too deeply.\n"); 1 }
+        is OutOfMemoryError -> { io.stderr("\nOutOfMemoryError: the program ran out of memory.\n"); 1 }
         else -> { report("main", e, io); 1 }
     }
 
@@ -331,14 +332,15 @@ class VmProgramInterpreter(
         }
     }
 
-    /** Turns the program's raw output bytes into text and forwards it to the run console; the decoder carries
-     *  an incomplete trailing UTF-8 sequence across writes so a multi-byte char never splits. */
-    private class ProgramOut(private val io: ProgramIo) : OutputStream() {
+    /** Turns one of the program's raw output streams into text and forwards it to [sink] (the run console's
+     *  stdout or stderr); the decoder carries an incomplete trailing UTF-8 sequence across writes so a
+     *  multi-byte char never splits. */
+    private class ProgramOut(private val sink: (String) -> Unit) : OutputStream() {
         private val decoder = StreamingTextDecoder()
         override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
         override fun write(b: ByteArray, off: Int, len: Int) {
             val text = decoder.decode(b, off, len)
-            if (text.isNotEmpty()) io.stdout(text)
+            if (text.isNotEmpty()) sink(text)
         }
     }
 
@@ -382,7 +384,7 @@ class VmProgramInterpreter(
 private fun report(threadName: String, t: Throwable, io: ProgramIo) {
     val sw = StringWriter()
     t.printStackTrace(PrintWriter(sw))
-    io.stdout("\nException in thread \"$threadName\" $sw")
+    io.stderr("\nException in thread \"$threadName\" $sw")
 }
 
 /** What a program thread actually threw. An interpreted lambda or peer reaches platform code as a

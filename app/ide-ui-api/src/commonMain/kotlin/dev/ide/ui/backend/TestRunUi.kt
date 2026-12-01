@@ -116,6 +116,8 @@ object TestOutput {
         var carry = ""
         for (chunk in transcript) {
             if (chunk.kind != ConsoleChunkKind.OUTPUT) {
+                // stderr is a separate stream: a record cut by it continues in the next stdout chunk.
+                if (chunk.kind == ConsoleChunkKind.ERROR) { out.add(chunk); continue }
                 if (carry.isNotEmpty()) { out.add(ConsoleChunk(carry, ConsoleChunkKind.OUTPUT)); carry = "" }
                 out.add(chunk)
                 continue

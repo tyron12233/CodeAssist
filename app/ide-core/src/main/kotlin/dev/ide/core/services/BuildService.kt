@@ -533,6 +533,10 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
             )
         }
 
+        override fun stderr(text: String) {
+            if (_runConsole.value?.id == sessionId) appendConsoleChunk(ConsoleChunkKind.ERROR, text)
+        }
+
         override fun frame(path: String, width: Int, height: Int, seq: Long) {
             _runConsole.update {
                 if (it?.id == sessionId) it.copy(frame = RunFrameUi(path, width, height, seq)) else it

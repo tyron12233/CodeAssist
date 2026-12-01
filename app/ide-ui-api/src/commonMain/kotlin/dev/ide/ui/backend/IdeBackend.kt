@@ -765,8 +765,12 @@ data class BuildDiagnosticUi(
     val task: String? = null,
 )
 
-/** The kind of text in a [ConsoleChunk]: program output, user-typed input (echoed back), or a runner notice. */
-enum class ConsoleChunkKind { OUTPUT, INPUT, SYSTEM }
+/**
+ * The kind of text in a [ConsoleChunk]: program output, user-typed input (echoed back), a runner notice, or what
+ * the program wrote to its error stream. Crosses process boundaries by ordinal, so new kinds go at the end; a
+ * reader that doesn't know one shows it as [OUTPUT].
+ */
+enum class ConsoleChunkKind { OUTPUT, INPUT, SYSTEM, ERROR }
 
 /** A run of console text of one [kind]. Adjacent same-kind chunks are coalesced by the producer. */
 data class ConsoleChunk(val text: String, val kind: ConsoleChunkKind)

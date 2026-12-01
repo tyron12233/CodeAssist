@@ -10,6 +10,7 @@ import dev.ide.model.impl.rootPath
 import dev.ide.ui.backend.LearnService
 import dev.ide.ui.backend.UiCompletionResult
 import dev.ide.ui.backend.UiExerciseResult
+import dev.ide.ui.backend.stripAnsi
 import dev.ide.ui.backend.UiFoldRegion
 import dev.ide.ui.backend.UiInlayHint
 import dev.ide.ui.backend.UiInlayKind
@@ -542,7 +543,7 @@ internal class LearnBackend(
             override fun runOutputSinceStep(): String? {
                 val rc = services.build.runConsole.value ?: return null
                 if (rc.id == runBaseline[key]) return null
-                return rc.transcript.joinToString("") { it.text }
+                return stripAnsi(rc.transcript.joinToString("") { it.text })
             }
 
             override fun dependencies(): List<String> = services.modules().flatMap { m ->

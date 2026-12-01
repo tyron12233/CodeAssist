@@ -11,6 +11,7 @@ import dev.ide.ui.backend.RunConsoleUi
 import dev.ide.ui.backend.RunPhase
 import dev.ide.ui.backend.RunStatus
 import dev.ide.ui.backend.TestOutput
+import dev.ide.ui.backend.consoleText
 import dev.ide.ui.backend.UiTestRun
 import dev.ide.ui.backend.UiTestStatus
 import kotlinx.coroutines.flow.dropWhile
@@ -96,7 +97,7 @@ internal object TestTools {
             )
         }
         val view = TestOutput.split(console.transcript)
-        val output = view.transcript.joinToString("") { it.text }.trim()
+        val output = consoleText(view.transcript).trim()
         val tests = view.tests ?: return ToolExecutionResult.error(
             "The run produced no test results.\n" + output.takeLast(OUTPUT_CHARS),
         )

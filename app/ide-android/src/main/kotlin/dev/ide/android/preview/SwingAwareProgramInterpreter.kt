@@ -49,7 +49,7 @@ class SwingAwareProgramInterpreter(
             override fun onFrame(bitmap: android.graphics.Bitmap, seq: Long) = Unit
             override fun onOutput(text: String) = io.stdout(text)
             override fun onExited(exitCode: Int, error: String) {
-                if (error.isNotEmpty()) io.stdout("\n$error\n")
+                if (error.isNotEmpty()) io.stderr("\n$error\n")
                 exit.complete(exitCode)
             }
         }

@@ -21,11 +21,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,13 +54,10 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.ide.ui.backend.AdPlacement
 import dev.ide.ui.backend.BuildDiagnosticUi
@@ -76,6 +71,10 @@ import dev.ide.ui.backend.RunConsoleUi
 import dev.ide.ui.backend.RunPhase
 import dev.ide.ui.backend.RunStatus
 import dev.ide.ui.backend.UiSeverity
+import dev.ide.ui.backend.ConsoleLine
+import dev.ide.ui.backend.consoleLines
+import dev.ide.ui.backend.consoleText
+import dev.ide.ui.components.ConsoleAnsiColors
 import dev.ide.ui.components.AdSlot
 import dev.ide.ui.components.Chip
 import dev.ide.ui.components.CircularProgressIndicator
@@ -269,7 +268,7 @@ private fun RunTopBar(
         if (console != null && shownTranscript.isNotEmpty()) {
             IconButtonCa(
                 CaIcons.copy, stringResource(Res.string.copy),
-                onClick = { clipboard.setText(AnnotatedString(clipForClipboard(shownTranscript.joinToString("") { it.text }))) },
+                onClick = { clipboard.setText(AnnotatedString(clipForClipboard(consoleText(shownTranscript)))) },
                 boxSize = iconBox, iconSize = 16, tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -323,11 +322,14 @@ private fun BuildPhaseStrip(console: RunConsoleUi, build: BuildState, onOpen: (B
             }
         }
         if (build.diagnostics.isNotEmpty()) {
-            Column(
-                Modifier.fillMaxWidth().heightIn(max = 180.dp).verticalScroll(rememberScrollState()),
+            // Lazy: a build can report thousands of warnings, and composing every row at once in a scrolling
+            // Column froze the main thread (Play ANR in ProblemRow, 3.51.2). Sorted once per list, not per frame.
+            val sorted = remember(build.diagnostics) { build.diagnostics.sortedBy { if (it.severity == UiSeverity.Error) 0 else 1 } }
+            LazyColumn(
+                Modifier.fillMaxWidth().heightIn(max = 180.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                for (d in build.diagnostics.sortedBy { if (it.severity == UiSeverity.Error) 0 else 1 }) ProblemRow(d, onOpen)
+                items(sorted.size) { i -> ProblemRow(sorted[i], onOpen) }
             }
         }
     }
@@ -408,6 +410,8 @@ private fun Transcript(lines: List<ConsoleLine>, phase: RunPhase, modifier: Modi
         output = MaterialTheme.colorScheme.onSurface,
         input = MaterialTheme.colorScheme.primary,
         system = MaterialTheme.colorScheme.outline,
+        error = MaterialTheme.colorScheme.error,
+        ansi = ConsoleAnsiColors(Ide.colors.isDark, Ide.colors.consoleBg),
     )
     val pane = modifier.fillMaxWidth()
         .background(Ide.colors.consoleBg, RoundedCornerShape(Ca.radius.md))
@@ -432,26 +436,22 @@ private fun Transcript(lines: List<ConsoleLine>, phase: RunPhase, modifier: Modi
 }
 
 @Immutable
-private data class ConsoleColors(val output: Color, val input: Color, val system: Color) {
+private data class ConsoleColors(val output: Color, val input: Color, val system: Color, val error: Color, val ansi: ConsoleAnsiColors) {
     fun of(kind: ConsoleChunkKind) = when (kind) {
         ConsoleChunkKind.OUTPUT -> output
         ConsoleChunkKind.INPUT -> input
         ConsoleChunkKind.SYSTEM -> system
+        ConsoleChunkKind.ERROR -> error
     }
 }
 
 @Composable
 private fun ConsoleLineText(line: ConsoleLine, colors: ConsoleColors) {
     val parts = line.parts
-    when (parts.size) {
-        0 -> Text("", style = Ide.type.codeSmall)
-        1 -> Text(parts[0].text, color = colors.of(parts[0].kind), style = Ide.type.codeSmall)
-        else -> Text(
-            remember(line, colors) {
-                buildAnnotatedString { for (p in parts) withStyle(SpanStyle(color = colors.of(p.kind))) { append(p.text) } }
-            },
-            style = Ide.type.codeSmall,
-        )
+    when {
+        parts.isEmpty() -> Text("", style = Ide.type.codeSmall)
+        line.isPlain -> Text(parts[0].text, color = colors.of(parts[0].kind), style = Ide.type.codeSmall)
+        else -> Text(remember(line, colors) { colors.ansi.annotate(line, colors::of) }, style = Ide.type.codeSmall)
     }
 }
 

@@ -6,13 +6,22 @@ import java.nio.file.Path
 
 /**
  * The running program's standard I/O for an interactive console run, supplied by the host. [stdout] receives
- * the program's combined stdout/stderr as raw text — chunks may be partial lines, so a prompt with no trailing
+ * the program's standard output and [stderr] its error stream (a runner that can't tell them apart sends both to
+ * [stdout]), as raw text — chunks may be partial lines, so a prompt with no trailing
  * newline (`print("Enter name: ")`) shows immediately. [stdin] is the program's standard input; reads block
  * until the host feeds input or signals end-of-input. [started]/[exited] bracket the program's execution so
  * the UI can enable input while it runs and record the exit code.
  */
 interface ProgramIo {
     fun stdout(text: String)
+
+    /**
+     * What the program writes to its error stream, raw like [stdout]. A host that shows the two apart (the Run
+     * console draws it in the error color) overrides this; by default it joins [stdout]. Since SPI 3.11.0: a
+     * runner that calls it on an older host throws a `LinkageError`.
+     */
+    fun stderr(text: String) = stdout(text)
+
     val stdin: InputStream
     fun started() {}
     fun exited(code: Int) {}
