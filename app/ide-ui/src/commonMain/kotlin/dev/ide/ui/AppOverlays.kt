@@ -105,7 +105,7 @@ internal fun AppOverlays(
     // "Unrecognized file" notice when a picked/opened file wasn't a readable .caproj package.
     ImportErrorDialog(importError, onDismissImportError)
     // Blocking spinner while a Gradle folder is being copied in + imported (no cancel point).
-    BusyOverlay(visible = importBusy, label = stringResource(Res.string.import_gradle_busy))
+    BusyOverlay(visible = importBusy) { stringResource(Res.string.import_gradle_busy) }
 }
 
 /** "Learn CodeAssist in a few minutes": offered once, right after onboarding. */

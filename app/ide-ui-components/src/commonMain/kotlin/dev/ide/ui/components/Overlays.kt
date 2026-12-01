@@ -268,9 +268,13 @@ fun CenteredDialog(
  * A modal busy indicator — a scrim (that swallows all input so the user can't touch the UI behind it) plus a
  * centered card with a spinner and [label]. Used for blocking, indeterminate work with no cancel point, e.g.
  * copying + importing a Gradle project. Fades in/out with [visible].
+ *
+ * [label] is read only while the overlay shows: it sits in every screen's overlay layer, hidden almost always,
+ * and a `stringResource` evaluated on each composition there blocked the main thread on its first read of the
+ * strings file (a Play ANR, AppOverlays on 3.51.2).
  */
 @Composable
-fun BusyOverlay(visible: Boolean, label: String) {
+fun BusyOverlay(visible: Boolean, label: @Composable () -> String) {
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
             visible = visible,
@@ -296,7 +300,7 @@ fun BusyOverlay(visible: Boolean, label: String) {
                 ) {
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     androidx.compose.material3.Text(
-                        label,
+                        label(),
                         color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.bodyLarge,
                     )

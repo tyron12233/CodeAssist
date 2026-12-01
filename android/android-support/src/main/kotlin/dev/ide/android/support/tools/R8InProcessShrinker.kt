@@ -116,7 +116,7 @@ class R8InProcessShrinker : Shrinker {
         val shrink = request.release && Files.exists(request.keepRules)
         return try {
             val builder = L8Command.builder(handler)
-                .addProgramFiles(request.desugarJdkLibs)
+                .addProgramFiles(listOf(request.desugarJdkLibs) + request.extraProgramFiles.filter { Files.exists(it) })
                 .setMinApiLevel(request.minApi)
                 .setMode(if (shrink) CompilationMode.RELEASE else CompilationMode.DEBUG)
                 .setOutput(request.outDir, OutputMode.DexIndexed)

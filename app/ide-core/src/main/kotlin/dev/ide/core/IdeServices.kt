@@ -2636,7 +2636,12 @@ class IdeServices private constructor(
             return ApiLevelContext.jdk(module.languageLevel.javaVersion, jdk, enforced = JdtBatchCompiler.releaseAvailable)
         }
         val platformJar = SdkResolution.sdkFor(store.workspace, module)?.bootClasspath?.firstOrNull()?.let { Paths.get(it.path) }
-        val levels = AndroidApiDatabase.forPlatform(platformJar) ?: return null
+        val platformLevels = AndroidApiDatabase.forPlatform(platformJar) ?: return null
+        // With core-library desugaring on, what the declared runtime backports is usable below its API level.
+        val levels = if (!facet.coreLibraryDesugaringEnabled) platformLevels
+        else dev.ide.android.support.AndroidLibraries.desugarLib(module)?.let {
+            dev.ide.android.support.apilevels.DesugaredApiLevels.of(platformLevels, it.runtimeJar)
+        } ?: platformLevels
         return ApiLevelContext.android(facet.minSdk, levels, jdkApiReference)
     }
 

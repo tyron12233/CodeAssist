@@ -453,9 +453,22 @@ class DependencyScope(
         val NATIVES =
             DependencyScope("NATIVES", "natives", onCompile = false, onRuntime = false, onTest = false)
 
+        /**
+         * The core-library desugaring runtime, AGP's `coreLibraryDesugaring` configuration: an Android app
+         * declares `com.android.tools:desugar_jdk_libs` (or a flavour of it, such as `desugar_jdk_libs_nio`)
+         * here, and the build compiles that runtime into the APK with L8 and rewrites the app's `java.time`,
+         * `java.util.stream` and other calls to it. On no classpath: the runtime's classes replace the platform's
+         * only after the rewrite, so compiling or dexing against them directly would be wrong.
+         *
+         * [offClasspath], so requesting it from [Module.classpath] yields exactly what was declared in it (the
+         * runtime and, through its POM, the configuration jar that holds `desugar.json`).
+         */
+        val CORE_LIBRARY_DESUGARING =
+            DependencyScope("CORE_LIBRARY_DESUGARING", "coreLibraryDesugaring", onCompile = false, onRuntime = false, onTest = false)
+
         /** The scopes the IDE itself provides, in classpath-declaration order. */
         val entries: List<DependencyScope> =
-            listOf(API, IMPLEMENTATION, COMPILE_ONLY, RUNTIME_ONLY, TEST_IMPLEMENTATION, NATIVES)
+            listOf(API, IMPLEMENTATION, COMPILE_ONLY, RUNTIME_ONLY, TEST_IMPLEMENTATION, NATIVES, CORE_LIBRARY_DESUGARING)
 
         fun values(): List<DependencyScope> = entries
 

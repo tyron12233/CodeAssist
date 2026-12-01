@@ -29,13 +29,11 @@ class GradleBuildFileWriter : BuildFileWriter {
             ?: return WriteOutcome.failed("Couldn't read ${file.fileName}.")
         val kts = file.fileName.toString().endsWith(".kts")
         val configuration = gradleConfiguration(scope)
-        val entry = GradleDependencyEdits.declaration(kts, configuration, coordinate.toString(), scope.offClasspath)
-        val added = GradleDependencyEdits.add(text, kts, configuration, coordinate, scope.offClasspath)
+        val custom = scriptOwnedConfiguration(scope)
+        val entry = GradleDependencyEdits.declaration(kts, configuration, coordinate.toString(), custom)
+        val added = GradleDependencyEdits.add(text, kts, configuration, coordinate, custom)
             ?: return WriteOutcome.ok(file, "${coordinate.group}:${coordinate.name} is already declared in ${file.fileName}.")
-        // A scope Gradle has no configuration for (`natives`) has to be created before it can be declared
-        // into, or the script the IDE just wrote no longer builds.
-        val updated =
-            if (scope.offClasspath) GradleDependencyEdits.ensureConfiguration(added, kts, configuration) else added
+        val updated = if (custom) GradleDependencyEdits.ensureConfiguration(added, kts, configuration) else added
         return runCatching {
             file.writeText(updated)
             WriteOutcome.ok(file, "Declared $entry in ${file.fileName}.")
@@ -58,6 +56,17 @@ class GradleBuildFileWriter : BuildFileWriter {
     }
 
     /** The module's own build script (Kotlin DSL first, as a modern project uses it), or null. */
+    internal companion object {
+        /**
+         * Whether [scope]'s configuration is one the script itself has to create: a scope Gradle has no
+         * configuration for (`natives`) is addressed by name and created before it can be declared into, or the
+         * script the IDE just wrote no longer builds. `coreLibraryDesugaring` is off every classpath too, but the
+         * Android plugin defines it, accessor and all, and creating it a second time fails the sync.
+         */
+        fun scriptOwnedConfiguration(scope: DependencyScope): Boolean =
+            scope.offClasspath && scope != DependencyScope.CORE_LIBRARY_DESUGARING
+    }
+
     private fun buildFileFor(module: Module): Path? {
         val moduleDir = Paths.get(module.dir.path)
         return listOf("build.gradle.kts", "build.gradle")

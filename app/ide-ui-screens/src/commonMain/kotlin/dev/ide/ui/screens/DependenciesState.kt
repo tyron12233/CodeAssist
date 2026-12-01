@@ -18,7 +18,11 @@ import dev.ide.ui.backend.UiCachedVersion
 import dev.ide.ui.backend.UiDependencyNode
 import dev.ide.ui.backend.UiModuleDeps
 import dev.ide.ui.backend.UiRepository
+import dev.ide.ui.generated.resources.Res
+import dev.ide.ui.generated.resources.dep_moved_to
+import dev.ide.ui.generated.resources.dep_undo
 import dev.ide.ui.icons.CaIcons
+import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,14 +48,23 @@ internal enum class DepView(val icon: ImageVector) {
  *  another module, or attach a local jar/aar file. */
 internal enum class AddMode { Library, Platform, Module, Local }
 
-/** A transient confirmation/result toast. */
-internal data class ToastMsg(val text: String, val error: Boolean)
+/** A transient confirmation/result toast, with an optional action (Undo) the snackbar offers beside it. */
+internal data class ToastMsg(val text: String, val error: Boolean, val actionLabel: String? = null, val onAction: (() -> Unit)? = null)
 
 /** The Gradle configurations a declaration can go into, in the order the chips are offered. `natives` is
  *  last because it is the narrow one: it packages an artifact's prebuilt `.so` files into the APK and puts
  *  it on no classpath, which is what a per-ABI native library (`gdx-platform:…:natives-arm64-v8a`) needs. */
 internal val DEP_CONFIGURATIONS =
     listOf("implementation", "api", "compileOnly", "runtimeOnly", "testImplementation", "natives")
+
+/** AGP's configuration for the core-library desugaring runtime (`desugar_jdk_libs` or a flavour such as
+ *  `desugar_jdk_libs_nio`), which only an Android module has. */
+internal const val DESUGARING_CONFIGURATION = "coreLibraryDesugaring"
+
+/** The configurations to offer [android] modules or not, plus [current] so an existing declaration's own stays
+ *  selectable whatever the module is. */
+internal fun depConfigurations(android: Boolean, current: String? = null): List<String> =
+    if (android || current == DESUGARING_CONFIGURATION) DEP_CONFIGURATIONS + DESUGARING_CONFIGURATION else DEP_CONFIGURATIONS
 
 /**
  * A typed string is treated as a direct coordinate when it carries a `:`:
@@ -200,6 +213,36 @@ internal class DependenciesPaneState(
         pendingRemove = null
     }
 
+    /**
+     * A local jar/aar's configuration, applied the moment it is picked (its sheet has nothing else to save), with
+     * Undo on the snackbar. Picking the one it already has just closes the sheet.
+     */
+    fun applyLocalConfiguration(node: UiDependencyNode, configuration: String) {
+        pendingEdit = null
+        val previous = node.scope ?: return
+        if (configuration == previous) return
+        scope.launch {
+            val result = backend.deps.updateDependency(moduleName, node.coordinate, "", configuration, emptyList())
+            if (!result.success) { report(result, success = result.message); return@launch }
+            reload()
+            showToast(
+                getString(Res.string.dep_moved_to, node.name, configuration), error = false,
+                actionLabel = getString(Res.string.dep_undo),
+            ) {
+                scope.launch {
+                    val undone = backend.deps.updateDependency(moduleName, node.coordinate, "", previous, emptyList())
+                    report(undone, success = getString(Res.string.dep_moved_to, node.name, previous))
+                }
+            }
+        }
+    }
+
+    /** "Remove from module" in the edit sheet: close it and ask the usual confirmation. */
+    fun removeFromEdit(node: UiDependencyNode) {
+        pendingEdit = null
+        pendingRemove = node.coordinate
+    }
+
     /** Apply the edit sheet's version / configuration / exclusions to [node] and close the sheet. */
     fun saveEdit(node: UiDependencyNode, version: String, configuration: String, exclusions: List<String>) {
         scope.launch {
@@ -217,13 +260,22 @@ internal class DependenciesPaneState(
         showToast(result.message, error = false)
     }
 
-    fun showToast(text: String, error: Boolean) {
-        toast = ToastMsg(text, error)
+    fun showToast(text: String, error: Boolean, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+        toast = ToastMsg(text, error, actionLabel, onAction)
         toastJob?.cancel()
         toastJob = scope.launch {
-            delay(2600)
+            // One with an action stays long enough to reach for it (Material's long snackbar duration).
+            delay(if (onAction != null) 8000 else 2600)
             toast = null
         }
+    }
+
+    /** The toast's action was taken: run it and dismiss the toast. */
+    fun takeToastAction() {
+        val action = toast?.onAction ?: return
+        toastJob?.cancel()
+        toast = null
+        action()
     }
 
     /** Toast the outcome of a mutation, re-reading the model when it stuck. */
@@ -255,6 +307,9 @@ internal class AddDependencyState(
 ) {
     private val backend: IdeBackend get() = pane.backend
     private val moduleName: String get() = pane.moduleName
+
+    /** Whether the module takes Android-only configurations (`coreLibraryDesugaring`). */
+    val androidModule: Boolean get() = pane.deps?.acceptsAar == true
 
     var mode: AddMode by mutableStateOf(AddMode.Library)
         private set
@@ -540,7 +595,7 @@ internal class EditDependencyState(
 
     var versions: List<String> by mutableStateOf(emptyList())
         private set
-    var loadingVersions: Boolean by mutableStateOf(true)
+    var loadingVersions: Boolean by mutableStateOf(!node.local)
         private set
 
     /** Versions of this artifact already downloaded to the shared cache, so old ones can be pruned to free
@@ -557,11 +612,17 @@ internal class EditDependencyState(
         get() = newest != null && node.version in versions && newest != node.version
 
     val trimmedVersion: String get() = sanitizeCoordinateInput(versionText)
+
+    /** Whether anything differs from the dependency as declared, which is when Save has something to do. */
+    val changed: Boolean
+        get() = trimmedVersion != node.version || configuration != (node.scope ?: "implementation") ||
+            parsedExclusions != node.exclusions
     val parsedExclusions: List<String>
         get() = exclusionsText.split(',', ' ', '\n', '\t').map { it.trim() }.filter { it.isNotEmpty() }
 
     init {
-        scope.launch {
+        // A local jar/aar has no coordinate, so there are no repository versions to look up.
+        if (!node.local) scope.launch {
             loadingVersions = true
             versions = runCatching { backend.deps.availableVersions(moduleName, node.coordinate) }
                 .getOrDefault(emptyList())

@@ -202,4 +202,17 @@ class GradleDependencyEditsTest {
         assertNull(GradleDependencyEdits.remove("dependencies {\n}\n", okhttp))
         assertNull(GradleDependencyEdits.remove("plugins {\n}\n", okhttp), "no dependencies block at all")
     }
+
+    /** The desugaring runtime is declared through the Android plugin's own configuration: its accessor, and no
+     *  `configurations { create(...) }`, which would fail the sync for a configuration AGP already defines. */
+    @Test
+    fun theDesugaringRuntimeUsesTheAndroidPluginsConfiguration() {
+        assertEquals(false, GradleBuildFileWriter.scriptOwnedConfiguration(dev.ide.model.DependencyScope.CORE_LIBRARY_DESUGARING))
+        assertEquals(true, GradleBuildFileWriter.scriptOwnedConfiguration(dev.ide.model.DependencyScope.NATIVES))
+        val script = "plugins { id(\"com.android.application\") }\n\ndependencies {\n    implementation(\"androidx.core:core:1.13.0\")\n}\n"
+        val coordinate = dev.ide.model.Coordinate.parseOrNull("com.android.tools:desugar_jdk_libs_nio:2.1.5")!!
+        val added = GradleDependencyEdits.add(script, kts = true, configuration = "coreLibraryDesugaring", coordinate = coordinate, byName = false)!!
+        assertTrue("coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs_nio:2.1.5\")" in added, added)
+        assertTrue("create(" !in added, added)
+    }
 }

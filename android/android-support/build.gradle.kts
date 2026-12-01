@@ -58,6 +58,12 @@ dependencies {
     desugarLibTest(libs.desugar.jdk.libs)
     desugarLibTest(libs.desugar.jdk.libs.configuration)
 }
+// The `_nio` flavour (adds java.nio.file), resolved as an app's declaration would be: the runtime alone, its POM
+// bringing the matching configuration.
+val desugarNioLibTest: Configuration by configurations.creating { isCanBeConsumed = false }
+dependencies {
+    desugarNioLibTest("com.android.tools:desugar_jdk_libs_nio:${libs.versions.desugarJdkLibs.get()}")
+}
 
 // AppLogInjectTest needs the compiled :applog-runtime jar as a real file to hand to the build system as the
 // injectable log-bridge runtime. Resolve the module's default artifact into its own configuration (its only
@@ -70,10 +76,12 @@ dependencies {
 
 tasks.test {
     val desugarFiles = desugarLibTest
+    val desugarNioFiles = desugarNioLibTest
     val appLogFiles = appLogRuntimeTest
     jvmArgumentProviders.add(CommandLineArgumentProvider {
         listOf(
             "-Ddesugar.lib.path=${desugarFiles.asPath}",
+            "-Ddesugar.nio.lib.path=${desugarNioFiles.asPath}",
             "-Dapplog.runtime.jar=${appLogFiles.asPath}",
         )
     })

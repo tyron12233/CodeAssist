@@ -331,6 +331,7 @@ class GradleModelImporter : ProjectImporter {
             isApplication = android["isApplication"] as? Boolean ?: true,
             // AGP 8's default unless the build's gradle.properties turns it off (or the model says otherwise).
             nonTransitiveRClass = android["nonTransitiveRClass"] as? Boolean ?: nonTransitiveRClassOf(moduleDir) ?: true,
+            coreLibraryDesugaringEnabled = android["coreLibraryDesugaringEnabled"] as? Boolean ?: false,
             buildFeatures = BuildFeatures(
                 compose = features?.get("compose") as? Boolean ?: false,
                 parcelize = features?.get("parcelize") as? Boolean ?: false,

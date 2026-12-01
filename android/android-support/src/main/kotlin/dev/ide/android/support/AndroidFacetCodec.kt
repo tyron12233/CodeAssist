@@ -36,7 +36,9 @@ object AndroidFacetCodec : FacetCodec<AndroidFacet> {
         if (facet.productFlavors.isNotEmpty()) put("productFlavors", facet.productFlavors.map { encodeFlavor(it) })
         // Emit the R8/D8 knobs only when non-default so the encoded map matches a default-valued reload.
         if (!facet.r8FullMode) put("r8FullMode", false)
-        if (facet.coreLibraryDesugaringEnabled) put("coreLibraryDesugaringEnabled", true)
+        // Always written, like nonTransitiveRClass below: Module Settings derives its switches from this map, so a
+        // key written only when on left a module with it off no switch to turn it on with.
+        put("coreLibraryDesugaringEnabled", facet.coreLibraryDesugaringEnabled)
         // Always written, like AGP's `android.nonTransitiveRClass`: the module settings then show the switch, and
         // which way a module builds its R classes is stated rather than implied by the absence of a key.
         put("nonTransitiveRClass", facet.nonTransitiveRClass)

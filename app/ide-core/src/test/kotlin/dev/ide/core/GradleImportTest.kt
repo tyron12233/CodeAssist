@@ -74,6 +74,56 @@ class GradleImportTest {
     }
 
     /** Lay down a two-module legacy Gradle project (android `app` -> java `core`) like older versions produced. */
+    /** `isCoreLibraryDesugaringEnabled` turns the facet flag on, and the runtime keeps its own configuration so it
+     *  never lands on a classpath: the `_nio` flavour as declared, in Kotlin DSL and in Groovy. */
+    @Test
+    fun importsCoreLibraryDesugaringAndItsRuntime() {
+        for (kts in listOf(true, false)) withTempDir("ide-gradle-desugar") { dir ->
+            fun w(rel: String, text: String) {
+                val p = dir.resolve(rel); Files.createDirectories(p.parent); Files.writeString(p, text.trimIndent())
+            }
+            val ext = if (kts) ".kts" else ""
+            w("settings.gradle$ext", if (kts) "include(\":app\")" else "include ':app'")
+            w(
+                "app/build.gradle$ext",
+                if (kts) """
+                plugins { id("com.android.application") }
+                android {
+                    namespace = "com.example.app"
+                    compileSdk = 34
+                    defaultConfig { minSdk = 21 }
+                    compileOptions { isCoreLibraryDesugaringEnabled = true }
+                }
+                dependencies {
+                    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+                    implementation("androidx.core:core:1.13.0")
+                }
+                """ else """
+                plugins { id 'com.android.application' }
+                android {
+                    namespace 'com.example.app'
+                    compileSdk 34
+                    defaultConfig { minSdk 21 }
+                    compileOptions { coreLibraryDesugaringEnabled true }
+                }
+                dependencies {
+                    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
+                    implementation 'androidx.core:core:1.13.0'
+                }
+                """,
+            )
+            w("app/src/main/AndroidManifest.xml", "<manifest/>")
+            val app = assertNotNull(GradleImport.parse(dir)).modules.single()
+            assertTrue(app.coreLibraryDesugaring, "kts=$kts: the flag")
+            assertEquals(
+                listOf("com.android.tools:desugar_jdk_libs_nio:2.1.5"),
+                app.mavenDeps.filter { it.scope == DependencyScope.CORE_LIBRARY_DESUGARING }.map { it.coordinate },
+                "kts=$kts",
+            )
+            assertEquals(listOf("androidx.core:core:1.13.0"), app.mavenDeps.filter { it.scope == DependencyScope.IMPLEMENTATION }.map { it.coordinate })
+        }
+    }
+
     private fun writeLegacyGradleProject(dir: Path) {
         fun w(rel: String, text: String) {
             val f = dir.resolve(rel)

@@ -52,8 +52,9 @@ object GradleProjectExport {
     const val KOTLIN_VERSION: String = "2.4.0"
     const val GRADLE_VERSION: String = "8.13"
 
-    /** The core-library desugaring runtime AGP pairs with `isCoreLibraryDesugaringEnabled`. */
-    private const val DESUGAR_JDK_LIBS = "com.android.tools:desugar_jdk_libs:2.1.5"
+    /** The core-library desugaring runtime AGP pairs with `isCoreLibraryDesugaringEnabled`, for a module that
+     *  turned it on without declaring one. */
+    private const val DESUGAR_JDK_LIBS = dev.ide.android.support.AndroidFeatureDependencies.DESUGAR_JDK_LIBS
 
     /** The library name the IDE provisions for its bundled Kotlin standard library (never a Maven coord). */
     private const val BUNDLED_STDLIB = "kotlin-stdlib"
@@ -881,7 +882,10 @@ object GradleProjectExport {
     ) {
         val byId = modules.associateBy { it.data.id }
         k.blockIfAny("dependencies") {
-            if (module.android?.coreLibraryDesugaringEnabled == true) {
+            // A module that declares its own runtime (a flavour such as `desugar_jdk_libs_nio`) writes it below,
+            // as an ordinary coreLibraryDesugaring declaration.
+            val declaresRuntime = module.data.dependencies.any { it.scope == DependencyScope.CORE_LIBRARY_DESUGARING }
+            if (module.android?.coreLibraryDesugaringEnabled == true && !declaresRuntime) {
                 line("coreLibraryDesugaring(\"$DESUGAR_JDK_LIBS\")")
             }
             for (entry in module.data.dependencies) {
@@ -933,8 +937,9 @@ object GradleProjectExport {
         // A configuration the script itself created has no generated accessor, so `natives("…")` would not
         // compile. The Kotlin DSL's `"name"(notation)` form addresses a configuration by name and takes the
         // same optional configuration block.
+        // `coreLibraryDesugaring` is the Android plugin's own configuration, accessor and all.
         val declare =
-            if (entry.scope.offClasspath) "\"$configuration\"(\"${escape(name)}\")"
+            if (entry.scope.offClasspath && entry.scope != DependencyScope.CORE_LIBRARY_DESUGARING) "\"$configuration\"(\"${escape(name)}\")"
             else "$configuration(\"${escape(name)}\")"
         if (entry.exclusions.isEmpty()) {
             k.line(declare)

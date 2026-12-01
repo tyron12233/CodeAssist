@@ -487,6 +487,13 @@ data class L8Request(
     val minApi: Int,
     val release: Boolean,
     val outDir: Path,
+    /**
+     * More program input beside [desugarJdkLibs]: the configuration jar, whose conversion classes
+     * (`java.time.TimeConversions`, `java.util.OptionalConversions`, … which L8 renames into `j$`) the
+     * desugared code calls. AGP hands L8 every jar of the `coreLibraryDesugaring` configuration; without these
+     * the APK referenced `j$.time.TimeConversions` and never defined it.
+     */
+    val extraProgramFiles: List<Path> = emptyList(),
 )
 
 /** R8 (shrink/optimize/obfuscate/dex) plus its L8 sidekick (core-library-desugaring runtime). */

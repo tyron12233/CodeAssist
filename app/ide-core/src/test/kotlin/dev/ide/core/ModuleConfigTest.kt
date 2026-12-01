@@ -54,7 +54,7 @@ class ModuleConfigTest {
                 languageLevel = "JAVA_21",
                 facetValues = mapOf("android" to android.toValues(overrides = mapOf("minSdk" to 24L))),
             )
-            val result = ide.moduleService.updateModuleConfig("app", edit)
+            val result = kotlinx.coroutines.runBlocking { ide.moduleService.updateModuleConfig("app", edit) }
             assertTrue(result.success, "update should succeed: ${result.message}")
 
             // Visible in the live model immediately.
@@ -95,7 +95,7 @@ class ModuleConfigTest {
 
             // Pin an explicit override and confirm it's visible immediately.
             val target = core.availableSdks.first().name
-            val res = ide.moduleService.updateModuleConfig("core", UiModuleConfigEdit(platformSdk = target))
+            val res = kotlinx.coroutines.runBlocking { ide.moduleService.updateModuleConfig("core", UiModuleConfigEdit(platformSdk = target)) }
             assertTrue(res.success, res.message)
             assertEquals(target, assertNotNull(ide.moduleService.getModuleConfig("core")).platformSdk)
         }
@@ -172,12 +172,35 @@ class ModuleConfigTest {
             val android = assertNotNull(cfg.facets.firstOrNull { it.table == "android" })
             assertTrue(android.fields.none { it.key == "packaging" }, "packaging isn't a generic Settings field")
             val edit = UiModuleConfigEdit(facetValues = mapOf("android" to android.toValues(overrides = mapOf("minSdk" to 23L))))
-            assertTrue(ide.moduleService.updateModuleConfig("app", edit).success)
+            assertTrue(kotlinx.coroutines.runBlocking { ide.moduleService.updateModuleConfig("app", edit) }.success)
 
             // The Settings save changed minSdk but preserved the separately-configured packaging.
             val minSdk = (ide.moduleService.getModuleConfig("app")!!.facets.first { it.table == "android" }.fields.first { it.key == "minSdk" } as UiConfigField.Number).value
             assertEquals(23L, minSdk)
             assertEquals(listOf("/META-INF/keep-me.txt"), ide.moduleService.getPackagingOptions("app")!!.resources.excludes, "packaging survived a Settings save")
+        }
+        dir.toFile().deleteRecursively()
+    }
+
+    /** Module Settings shows the desugaring switch while it is off, and turning it on declares the runtime in the
+     *  module's `coreLibraryDesugaring` dependencies (or says why it couldn't, offline), as AGP needs both. */
+    @Test
+    fun turningDesugaringOnDeclaresTheRuntime(): Unit = withTempDir("ide-cfg-desugar") { dir ->
+        IdeServices.bootstrapDemo(dir).use { ide ->
+            val android = assertNotNull(ide.moduleService.getModuleConfig("app")!!.facets.firstOrNull { it.table == "android" })
+            val field = android.fields.firstOrNull { it.key == "coreLibraryDesugaringEnabled" }
+            assertTrue(field is UiConfigField.Bool && !field.value, "the switch is offered while off: ${android.fields.map { it.key }}")
+            val edit = UiModuleConfigEdit(facetValues = mapOf("android" to android.toValues(overrides = mapOf("coreLibraryDesugaringEnabled" to true))))
+            val result = kotlinx.coroutines.runBlocking { ide.moduleService.updateModuleConfig("app", edit) }
+            assertTrue(result.success, result.message)
+            val module = ide.modules().first { it.name == "app" }
+            assertEquals(true, module.facets.get(dev.ide.android.support.AndroidFacet.KEY)?.coreLibraryDesugaringEnabled)
+            val declared = module.dependencies.filterIsInstance<dev.ide.model.LibraryDependency>()
+                .filter { it.scope == dev.ide.model.DependencyScope.CORE_LIBRARY_DESUGARING }.map { it.library.name }
+            assertTrue(
+                declared == listOf(dev.ide.android.support.AndroidFeatureDependencies.DESUGAR_JDK_LIBS) || "couldn't add" in result.message,
+                "declared=$declared message=${result.message}",
+            )
         }
         dir.toFile().deleteRecursively()
     }

@@ -1695,6 +1695,10 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
     ): UiAddResult {
         val module = ctx.modules().firstOrNull { it.name == moduleName }
             ?: return UiAddResult(false, "No module '$moduleName'.")
+        // A local `.jar`/`.aar` is declared by its file name, not a coordinate: only its scope can change.
+        module.dependencies.filterIsInstance<LibraryDependency>()
+            .firstOrNull { it.library.name == coordinate && parseCoordinate(it.library.name) == null }
+            ?.let { return changeLocalLibraryScope(module, it, scope) }
         val target = parseInputCoordinate(coordinate)
             ?: return UiAddResult(false, "$coordinate is not a Maven coordinate.")
         // Match on group:name: the resolved coordinate shown in the tree can be a newest-wins bump of the
@@ -1739,7 +1743,10 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
             }
             project.beginModification().apply {
                 module(module.id).removeDependency(entry)
-                module(module.id).addDependency(LibraryDependency(LibraryRef(newLibraryName), newScope, exclusions = parsedExclusions))
+                // The variant stays: an edit of a `debugImplementation` declaration must not make it shared.
+                module(module.id).addDependency(
+                    LibraryDependency(LibraryRef(newLibraryName), newScope, exclusions = parsedExclusions, variant = entry.variant),
+                )
                 commit()
             }
             persistDeclaredDependencies()
@@ -1820,6 +1827,27 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
      * manifest siblings) so the editor reads its classes and the Android build routes its resources. No Maven
      * resolution — a local library has no transitive closure.
      */
+    /**
+     * Moves the local library [entry] of [module] to [scope]: the same declaration (its variant and exclusions
+     * kept) in another configuration. Nothing to download or re-resolve, since the library is its own files; the
+     * commit's DependenciesChanged re-syncs the classpaths.
+     */
+    private fun changeLocalLibraryScope(module: Module, entry: LibraryDependency, scope: String): UiAddResult {
+        val newScope = parseScope(scope)
+        if (newScope == entry.scope) return UiAddResult(true, "No changes.")
+        if (newScope == DependencyScope.NATIVES && !acceptsAar(module)) return UiAddResult(
+            false, "The natives configuration packages native libraries into an APK; '${module.name}' is not an Android module.",
+        )
+        val project = ctx.projectOf(module) ?: return UiAddResult(false, "No project owns '${module.name}'.")
+        project.beginModification().apply {
+            module(module.id).removeDependency(entry)
+            module(module.id).addDependency(entry.copy(scope = newScope))
+            commit()
+        }
+        ctx.store.save()
+        return UiAddResult(true, "Moved ${entry.library.name} to ${scopeLabel(newScope)}", 1)
+    }
+
     suspend fun addLocalLibrary(moduleName: String, path: String, scope: String): UiAddResult {
         val module = ctx.modules().firstOrNull { it.name == moduleName } ?: return UiAddResult(
             false, "No module '$moduleName'."

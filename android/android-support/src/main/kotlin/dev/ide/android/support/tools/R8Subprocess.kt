@@ -91,6 +91,7 @@ class R8Subprocess(
             if (shrink) { add("--pg-conf"); add(request.keepRules.toString()) }
             add("--output"); add(request.outDir.toString())
             add(request.desugarJdkLibs.toString())
+            request.extraProgramFiles.filter { Files.exists(it) }.forEach { add(it.toString()) }
         }
         return ToolArgFile.withArgFile(request.outDir, l8Args) { argFile ->
             val cmd = listOf(javaLauncher.toString()) + vmArgs + listOf("-cp", classpath, "com.android.tools.r8.L8", argFile)

@@ -2564,10 +2564,12 @@ internal class L8DexTask(
     private val release: Boolean,
     private val outDexDir: Path,
     private val shrinker: Shrinker,
+    /** The configuration jar: its conversion classes are program input too (see [L8Request.extraProgramFiles]). */
+    private val desugarConfigJar: Path? = null,
 ) : Task {
     override val inputs: TaskInputs
         get() = TaskInputsImpl().apply {
-            filePaths("lib", listOf(desugarJdkLibs).filter { Files.exists(it) })
+            filePaths("lib", listOfNotNull(desugarJdkLibs, desugarConfigJar).filter { Files.exists(it) })
             filePaths("config", listOf(configJson).filter { Files.exists(it) })
             filePaths("keep", listOf(keepRules).filter { Files.exists(it) })
             property("minApi", minApi)
@@ -2578,7 +2580,7 @@ internal class L8DexTask(
     override suspend fun execute(ctx: TaskContext): TaskResult {
         ctx.checkCanceled()
         Files.createDirectories(outDexDir)
-        val r = shrinker.l8(L8Request(desugarJdkLibs, configJson, keepRules, androidJar, minApi, release, outDexDir))
+        val r = shrinker.l8(L8Request(desugarJdkLibs, configJson, keepRules, androidJar, minApi, release, outDexDir, listOfNotNull(desugarConfigJar)))
         ctx.reportTool("l8", r, DiagnosticKind.DEX)
         return if (r.success) TaskResult.Success else TaskResult.Failed(DexDiagnostics.firstError(r.log) ?: "L8 desugared-library dexing failed")
     }

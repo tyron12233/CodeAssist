@@ -34,4 +34,9 @@ object AndroidFeatureDependencies {
      *  Adding it puts the `@Serializable` marker on the classpath, which activates the bundled serialization
      *  compiler plugin (and the editor's synthetic `serializer()` support). */
     val SERIALIZATION: List<String> = listOf("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+
+    /** The core-library desugaring runtime declared (in the `coreLibraryDesugaring` configuration) when a module
+     *  turns desugaring on and declares none. Its POM brings the matching configuration jar. The `_nio` flavour
+     *  (adds `java.nio.file`) and `_minimal` are the same coordinate with that suffix on the name. */
+    const val DESUGAR_JDK_LIBS = "com.android.tools:desugar_jdk_libs:2.1.5"
 }
