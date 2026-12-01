@@ -1330,6 +1330,23 @@ interface StoreService {
     suspend fun deleteSubmission(itemId: String, version: String): String? =
         "Publishing is not available in this build"
 
+    /**
+     * Hide one of your live listings from the store, or show one you hid again.
+     *
+     * Returns null when it worked, or a sentence to show as it is (for example that a moderator took the
+     * listing down, so it cannot be put back from here).
+     */
+    suspend fun setListingHidden(itemId: String, hidden: Boolean): String? =
+        "Publishing is not available in this build"
+
+    /**
+     * Delete one of your listings for good, with every version and the files behind them.
+     *
+     * Returns null when it went, or a sentence to show as it is. The project on the device is untouched.
+     */
+    suspend fun deleteListing(itemId: String): String? =
+        "Publishing is not available in this build"
+
     // ---- your own profile ----
 
     /**

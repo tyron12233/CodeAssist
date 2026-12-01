@@ -63,6 +63,12 @@ class YouScreenSnapshot {
             summary = "Forecasts with a widget"),
     )
 
+    /** A listing its publisher hid: it keeps its version, and its card must not read as live. */
+    private val hidden = UiPublishedItem(
+        "lumen-1", "Lumen", "unpublished", publishedVersion = "1.2.0", iconPath = "i/lumen.png",
+        summary = "A reading light for the night", hiddenByOwner = true,
+    )
+
     private val liveSubmissions = listOf(
         UiStoreSubmission("prism-1", "Prism", "1.0.0", UiSubmissionStatus.PUBLISHED),
         UiStoreSubmission("slate-1", "Slate Tasks", "1.0.0", UiSubmissionStatus.PUBLISHED),
@@ -120,7 +126,7 @@ class YouScreenSnapshot {
     fun renderBusyTall() {
         snapshot(
             "you-busy-tall.png",
-            YouBackend(profile.copy(pendingCount = 1), busySubmissions, published),
+            YouBackend(profile.copy(pendingCount = 1), busySubmissions, published + hidden),
             dark = true,
             height = 3600,
         )

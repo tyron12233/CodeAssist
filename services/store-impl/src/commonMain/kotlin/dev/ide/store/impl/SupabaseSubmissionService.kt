@@ -222,7 +222,7 @@ class SupabaseSubmissionService(
             "?publisher_id=eq.$uid" +
             // The listing's own text comes back too: an update form that cannot show what the listing says
             // is a form that asks for it to be typed again.
-            "&select=slug,title,status,icon_path,summary,description,category,tags,screenshots," +
+            "&select=slug,title,status,owner_hidden_at,icon_path,summary,description,category,tags,screenshots," +
             "store_item_versions!store_items_latest_version_id_fkey(version)" +
             "&order=updated_at.desc"
         val rows = when (val r = rest("GET", path, null, token)) {
@@ -256,6 +256,7 @@ class SupabaseSubmissionService(
                     category = JsonReader.str(row, "category").orEmpty(),
                     tags = JsonReader.strings(row, "tags"),
                     screenshots = JsonReader.strings(row, "screenshots"),
+                    hiddenByOwner = JsonReader.str(row, "owner_hidden_at") != null,
                 )
             },
         )
@@ -308,6 +309,39 @@ class SupabaseSubmissionService(
                     StoreResult.Ok(Unit)
                 }
             }
+            is StoreResult.Unavailable -> StoreResult.Unavailable(r.reason)
+            is StoreResult.Failed -> StoreResult.Failed(r.message, r.status)
+        }
+    }
+
+    /** Hide or show a listing, through `store_set_item_hidden`, which checks the owner and who hid it. */
+    override fun setItemHidden(itemSlug: String, hidden: Boolean): StoreResult<Unit> {
+        if (!configured) return StoreResult.Unavailable("Submissions are not configured in this build")
+        val token = accounts.bearer() ?: return StoreResult.Failed("Sign in first")
+        val body = """{"p_slug":${q(itemSlug)},"p_hidden":$hidden}"""
+        return when (val r = rest("POST", "/rest/v1/rpc/store_set_item_hidden", body, token)) {
+            is StoreResult.Ok -> {
+                val json = JsonReader.parseOrNull(r.value)
+                if (JsonReader.bool(json, "ok")) StoreResult.Ok(Unit)
+                else StoreResult.Failed(JsonReader.str(json, "message") ?: "Could not change that listing")
+            }
+            is StoreResult.Unavailable -> StoreResult.Unavailable(r.reason)
+            is StoreResult.Failed -> StoreResult.Failed(r.message, r.status)
+        }
+    }
+
+    /**
+     * Delete a listing through the `store-delete-item` edge function.
+     *
+     * Not a database call like the rest: the published zip and media live in buckets only the service role
+     * may write, so the function removes them (and the private uploads) before it deletes the row.
+     */
+    override fun deleteItem(itemSlug: String): StoreResult<Unit> {
+        if (!configured) return StoreResult.Unavailable("Submissions are not configured in this build")
+        val token = accounts.bearer() ?: return StoreResult.Failed("Sign in first")
+        val body = """{"slug":${q(itemSlug)}}"""
+        return when (val r = rest("POST", "/functions/v1/store-delete-item", body, token)) {
+            is StoreResult.Ok -> StoreResult.Ok(Unit)
             is StoreResult.Unavailable -> StoreResult.Unavailable(r.reason)
             is StoreResult.Failed -> StoreResult.Failed(r.message, r.status)
         }

@@ -2174,6 +2174,14 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="you_delete">Eliminar</string>
     <string name="you_delete_title">¿Eliminar este envío?</string>
     <string name="you_delete_body">%1$s %2$s y los archivos que subió se eliminan de la tienda. Un proyecto cuyo único envío era este se elimina con él.</string>
+    <string name="you_listing_more">Más opciones de %1$s</string>
+    <string name="you_listing_hide">Ocultar de la tienda</string>
+    <string name="you_listing_show">Mostrar en la tienda</string>
+    <string name="you_listing_delete">Eliminar de la tienda</string>
+    <string name="you_status_listing_hidden">Oculto</string>
+    <string name="you_delete_listing_title">¿Eliminar %1$s?</string>
+    <string name="you_delete_listing_body">Todas las versiones de %1$s, sus archivos subidos, valoraciones y me gusta se eliminan de la tienda para siempre. Quienes lo instalaron conservan su copia y el proyecto de este dispositivo se mantiene. Para retirarlo solo por un tiempo, usa Ocultar de la tienda. Escribe el nombre del proyecto para confirmar.</string>
+    <string name="you_delete_listing_name">Nombre del proyecto</string>
     <string name="you_status_listing_pending">Pendiente de revisión</string>
     <string name="you_status_listing_rejected">No aceptado</string>
     <string name="you_status_listing_unpublished">Sin publicar</string>

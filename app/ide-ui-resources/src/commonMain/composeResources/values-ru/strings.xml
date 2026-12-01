@@ -2078,6 +2078,14 @@
     <string name="you_delete">Удалить</string>
     <string name="you_delete_title">Удалить эту заявку?</string>
     <string name="you_delete_body">%1$s %2$s и загруженные файлы будут удалены из магазина. Проект, у которого это была единственная заявка, удалится вместе с ней.</string>
+    <string name="you_listing_more">Ещё для %1$s</string>
+    <string name="you_listing_hide">Скрыть из магазина</string>
+    <string name="you_listing_show">Показать в магазине</string>
+    <string name="you_listing_delete">Удалить из магазина</string>
+    <string name="you_status_listing_hidden">Скрыт</string>
+    <string name="you_delete_listing_title">Удалить %1$s?</string>
+    <string name="you_delete_listing_body">Все версии %1$s, загруженные файлы, оценки и лайки будут навсегда удалены из магазина. У тех, кто уже установил проект, останется их копия, а проект на этом устройстве сохранится. Чтобы убрать его только на время, выберите «Скрыть из магазина». Введите название проекта для подтверждения.</string>
+    <string name="you_delete_listing_name">Название проекта</string>
     <string name="you_status_listing_pending">Ожидает проверки</string>
     <string name="you_status_listing_rejected">Не принято</string>
     <string name="you_status_listing_unpublished">Снято с публикации</string>

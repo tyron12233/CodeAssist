@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -63,6 +65,14 @@ import dev.ide.ui.components.LinearProgressIndicator
 import dev.ide.ui.generated.resources.Res
 import dev.ide.ui.generated.resources.learn_section_title
 import dev.ide.ui.generated.resources.you_delete_account_deleting
+import dev.ide.ui.generated.resources.you_listing_more
+import dev.ide.ui.generated.resources.you_listing_hide
+import dev.ide.ui.generated.resources.you_listing_show
+import dev.ide.ui.generated.resources.you_listing_delete
+import dev.ide.ui.generated.resources.you_status_listing_hidden
+import dev.ide.ui.generated.resources.you_delete_listing_title
+import dev.ide.ui.generated.resources.you_delete_listing_body
+import dev.ide.ui.generated.resources.you_delete_listing_name
 import dev.ide.ui.generated.resources.you_delete_account_body
 import dev.ide.ui.generated.resources.you_delete_account_title
 import dev.ide.ui.generated.resources.you_delete_account
@@ -135,6 +145,10 @@ fun YouScreen(
     // Why a delete did not happen, from the backend. "That one is still in review" and "that one is
     // published" both name the next step, so they are shown as they were written.
     var deleteError by remember { mutableStateOf<String?>(null) }
+    // A listing's own actions: Hide/Show answer at once, Delete asks for the name first. Their refusals
+    // ("a moderator took this down") are shown under the app grid as the backend wrote them.
+    var listingError by remember { mutableStateOf<String?>(null) }
+    var pendingListingDelete by remember { mutableStateOf<UiPublishedItem?>(null) }
     // The Learning section: synced first, so a phone that just signed in shows the account's figures.
     var learning by remember { mutableStateOf<dev.ide.ui.backend.UiLearnAccount?>(null) }
     var lessonsStarted by remember { mutableStateOf(0) }
@@ -196,6 +210,15 @@ fun YouScreen(
                     },
                     onUpdate = onUpdateListing,
                     onDelete = { deleteError = null; pendingDelete = it },
+                    listingError = listingError,
+                    onSetHidden = { item, hidden ->
+                        listingError = null
+                        scope.launch {
+                            listingError = backend.store.setListingHidden(item.slug, hidden)
+                            if (listingError == null) epoch++
+                        }
+                    },
+                    onDeleteListing = { listingError = null; pendingListingDelete = it },
                     onOpenItem = onOpenItem,
                     onPublish = onPublish,
                     learning = rememberLocalized(learning) { l, t -> l?.localized(t) },
@@ -248,6 +271,19 @@ fun YouScreen(
                 TextButton(enabled = !deletingAccount, onClick = { confirmAccountDelete = false }) {
                     Text(stringResource(Res.string.cancel))
                 }
+            },
+        )
+    }
+
+    pendingListingDelete?.let { target ->
+        DeleteListingDialog(
+            target = target,
+            onDismiss = { pendingListingDelete = null },
+            delete = { backend.store.deleteListing(target.slug) },
+            onDone = { error ->
+                pendingListingDelete = null
+                listingError = error
+                if (error == null) epoch++
             },
         )
     }
@@ -307,6 +343,9 @@ private fun YouPage(
     onWithdraw: (UiStoreSubmission) -> Unit,
     onUpdate: ((String) -> Unit)?,
     onDelete: (UiStoreSubmission) -> Unit,
+    listingError: String?,
+    onSetHidden: (UiPublishedItem, Boolean) -> Unit,
+    onDeleteListing: (UiPublishedItem) -> Unit,
     onOpenItem: (String) -> Unit,
     onPublish: (() -> Unit)?,
     onOpenPublicProfile: () -> Unit,
@@ -403,6 +442,14 @@ private fun YouPage(
                 Muted(stringResource(Res.string.you_published_none))
                 Spacer(Modifier.height(12.dp))
             }
+            listingError?.let { reason ->
+                Text(
+                    reason,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                )
+            }
         }
         itemsKeyed(rows.size, key = { "apps_$it" }) { r ->
             Row(
@@ -421,6 +468,8 @@ private fun YouPage(
                             pendingVersion = pendingBySlug[cell.slug],
                             releases = releases[cell.slug] ?: 0,
                             onOpen = { onOpenItem(cell.slug) },
+                            onSetHidden = { hidden -> onSetHidden(cell, hidden) },
+                            onDelete = { onDeleteListing(cell) },
                             modifier = cellModifier,
                         )
                     }
@@ -677,16 +726,51 @@ private fun AppCard(
     pendingVersion: String?,
     releases: Int,
     onOpen: () -> Unit,
+    onSetHidden: (Boolean) -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.colorScheme
-    val live = item.publishedVersion != null
+    // An unpublished listing keeps its published version, so the version alone does not make it live.
+    val takenDown = item.status == "unpublished"
+    val live = item.publishedVersion != null && !takenDown
+    var menuOpen by remember { mutableStateOf(false) }
     Surface(onClick = onOpen, shape = RoundedCornerShape(24.dp), color = c.surfaceContainer, modifier = modifier) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 ListingIcon(backend, item.iconPath, size = 56.dp)
                 Spacer(Modifier.weight(1f))
-                Symbol(CaSymbols.arrowForward, contentDescription = null, size = 20.dp, tint = c.onSurfaceVariant)
+                Box {
+                    Box(
+                        Modifier.size(36.dp).clip(CircleShape).clickable { menuOpen = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Symbol(
+                            CaSymbols.moreVert,
+                            contentDescription = stringResource(Res.string.you_listing_more, item.title),
+                            size = 20.dp,
+                            tint = c.onSurfaceVariant,
+                        )
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (item.status == "approved" && item.publishedVersion != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.you_listing_hide)) },
+                                onClick = { menuOpen = false; onSetHidden(true) },
+                            )
+                        }
+                        if (item.hiddenByOwner) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.you_listing_show)) },
+                                onClick = { menuOpen = false; onSetHidden(false) },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.you_listing_delete), color = c.error) },
+                            onClick = { menuOpen = false; onDelete() },
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(14.dp))
             Text(
@@ -713,7 +797,12 @@ private fun AppCard(
                     Modifier.size(8.dp).clip(CircleShape)
                         .background(if (live) c.primary else if (item.status == "rejected") c.error else c.outline),
                 )
-                val state = item.publishedVersion?.let { v ->
+                val state = if (takenDown) {
+                    stringResource(
+                        if (item.hiddenByOwner) Res.string.you_status_listing_hidden
+                        else Res.string.you_status_listing_unpublished,
+                    )
+                } else item.publishedVersion?.let { v ->
                     listOfNotNull(
                         "v$v",
                         releases.takeIf { it > 1 }?.let { pluralStringResource(Res.plurals.you_releases, it, it) },
@@ -751,6 +840,62 @@ private fun AppCard(
             }
         }
     }
+}
+
+/**
+ * Asks before a listing is deleted, by having its name typed: the delete cannot be undone, and on a grid
+ * of similar cards the wrong one is the mistake worth preventing.
+ */
+@Composable
+private fun DeleteListingDialog(
+    target: UiPublishedItem,
+    onDismiss: () -> Unit,
+    delete: suspend () -> String?,
+    onDone: (String?) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var typed by remember(target.slug) { mutableStateOf("") }
+    var deleting by remember(target.slug) { mutableStateOf(false) }
+    val matches = typed.trim().equals(target.title.trim(), ignoreCase = true)
+    AlertDialog(
+        onDismissRequest = { if (!deleting) onDismiss() },
+        title = { Text(stringResource(Res.string.you_delete_listing_title, target.title)) },
+        text = {
+            Column {
+                Text(stringResource(Res.string.you_delete_listing_body, target.title))
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = typed,
+                    onValueChange = { typed = it },
+                    singleLine = true,
+                    enabled = !deleting,
+                    label = { Text(stringResource(Res.string.you_delete_listing_name)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = matches && !deleting,
+                onClick = {
+                    deleting = true
+                    scope.launch {
+                        val error = delete()
+                        deleting = false
+                        onDone(error)
+                    }
+                },
+            ) {
+                Text(
+                    stringResource(if (deleting) Res.string.you_delete_account_deleting else Res.string.you_listing_delete),
+                    color = if (matches && !deleting) MaterialTheme.colorScheme.error else Color.Unspecified,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !deleting, onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+        },
+    )
 }
 
 /** The last cell of the app grid: an empty slot, dashed, that is the way to fill it. */

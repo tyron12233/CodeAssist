@@ -779,6 +779,10 @@ class ProjectManager private constructor(
 
     fun preference(key: String): String? = cachedPrefs().getProperty(key)
 
+    /** Every preference key that starts with [prefix], for callers that keep one key per project or item. */
+    fun preferenceKeys(prefix: String): List<String> =
+        cachedPrefs().stringPropertyNames().filter { it.startsWith(prefix) }
+
     /**
      * Persist one app-global preference.
      *

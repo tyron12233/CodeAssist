@@ -2066,6 +2066,14 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="you_delete">Excluir</string>
     <string name="you_delete_title">Excluir este envio?</string>
     <string name="you_delete_body">%1$s %2$s e os arquivos enviados com ele são removidos da loja. Um projeto que só tinha este envio é removido junto.</string>
+    <string name="you_listing_more">Mais opções de %1$s</string>
+    <string name="you_listing_hide">Ocultar da loja</string>
+    <string name="you_listing_show">Mostrar na loja</string>
+    <string name="you_listing_delete">Excluir da loja</string>
+    <string name="you_status_listing_hidden">Oculto</string>
+    <string name="you_delete_listing_title">Excluir %1$s?</string>
+    <string name="you_delete_listing_body">Todas as versões de %1$s, os arquivos enviados, avaliações e curtidas são excluídos da loja para sempre. Quem instalou mantém sua cópia, e o projeto neste dispositivo continua. Para tirá-lo do ar só por um tempo, use Ocultar da loja. Digite o nome do projeto para confirmar.</string>
+    <string name="you_delete_listing_name">Nome do projeto</string>
     <string name="you_status_listing_pending">Aguardando revisão</string>
     <string name="you_status_listing_rejected">Não aceito</string>
     <string name="you_status_listing_unpublished">Despublicado</string>

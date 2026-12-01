@@ -599,6 +599,14 @@ internal class StoreBackend(
      */
     private fun listingKey(rootPath: String) = "store.project.listing.$rootPath"
 
+    /** Blank out what this device remembers about [slug]: blank reads back as absent everywhere it is read. */
+    private fun forgetListing(slug: String) {
+        val manager = ctx.manager ?: return
+        val stale = manager.preferenceKeys("store.project.listing.").filter { manager.preference(it) == slug } +
+            manager.preferenceKeys("store.submission.seen.$slug.")
+        manager.setPreferences(stale.associateWith { "" })
+    }
+
     // ---- your own profile ----
 
     override suspend fun myProfile(): dev.ide.ui.backend.UiMyProfile? = withContext(storeIo) {
@@ -701,6 +709,22 @@ internal class StoreBackend(
     override suspend fun deleteSubmission(itemId: String, version: String): String? = withContext(storeIo) {
         submissionState.delete(itemId, version).also { error ->
             if (error == null) ctx.manager?.setPreference("store.submission.seen.$itemId.$version", "")
+        }
+    }
+
+    override suspend fun setListingHidden(itemId: String, hidden: Boolean): String? =
+        withContext(storeIo) { submissionState.setHidden(itemId, hidden) }
+
+    /**
+     * Delete a listing for good.
+     *
+     * What this device remembers about it goes too: the projects that were published as it (so publishing
+     * one again starts a new listing instead of offering an update to a slug that no longer exists) and the
+     * review states last seen for its versions.
+     */
+    override suspend fun deleteListing(itemId: String): String? = withContext(storeIo) {
+        submissionState.deleteItem(itemId).also { error ->
+            if (error == null) forgetListing(itemId)
         }
     }
 

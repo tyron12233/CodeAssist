@@ -406,6 +406,8 @@ data class UiPublishedItem(
     val tags: List<String> = emptyList(),
     /** The screenshots the listing shows, as paths in the public media bucket. */
     val screenshots: List<String> = emptyList(),
+    /** The publisher hid it from the store themselves, so they can show it again. */
+    val hiddenByOwner: Boolean = false,
 )
 
 /**

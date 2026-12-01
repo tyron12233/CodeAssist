@@ -1056,6 +1056,14 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="you_delete">Delete</string>
     <string name="you_delete_title">Delete this submission?</string>
     <string name="you_delete_body">%1$s %2$s and the files it uploaded are removed from the store. A project whose only submission this was goes with it.</string>
+    <string name="you_listing_more">More for %1$s</string>
+    <string name="you_listing_hide">Hide from store</string>
+    <string name="you_listing_show">Show in store</string>
+    <string name="you_listing_delete">Delete from store</string>
+    <string name="you_status_listing_hidden">Hidden</string>
+    <string name="you_delete_listing_title">Delete %1$s?</string>
+    <string name="you_delete_listing_body">Every version of %1$s, its uploaded files, ratings and likes are deleted from the store for good. People who installed it keep their copy, and the project on this device stays. To take it down only for a while, use Hide from store instead. Type the project name to confirm.</string>
+    <string name="you_delete_listing_name">Project name</string>
     <string name="you_status_listing_pending">Waiting on review</string>
     <string name="you_status_listing_rejected">Not accepted</string>
     <string name="you_status_listing_unpublished">Unpublished</string>

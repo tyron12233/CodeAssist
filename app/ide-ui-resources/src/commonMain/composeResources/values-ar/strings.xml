@@ -1127,6 +1127,14 @@
     <string name="you_delete">حذف</string>
     <string name="you_delete_title">حذف هذا الإرسال؟</string>
     <string name="you_delete_body">ستُزال %1$s %2$s والملفات التي رفعها من المتجر. والمشروع الذي كان هذا إرساله الوحيد يُزال معه.</string>
+    <string name="you_listing_more">المزيد لـ %1$s</string>
+    <string name="you_listing_hide">إخفاء من المتجر</string>
+    <string name="you_listing_show">إظهار في المتجر</string>
+    <string name="you_listing_delete">حذف من المتجر</string>
+    <string name="you_status_listing_hidden">مخفي</string>
+    <string name="you_delete_listing_title">حذف %1$s؟</string>
+    <string name="you_delete_listing_body">ستُحذف كل إصدارات %1$s وملفاتها المرفوعة وتقييماتها وإعجاباتها من المتجر نهائيًا. يحتفظ من ثبّتها بنسختهم، ويبقى المشروع على هذا الجهاز. لإزالته مؤقتًا فقط، استخدم «إخفاء من المتجر». اكتب اسم المشروع للتأكيد.</string>
+    <string name="you_delete_listing_name">اسم المشروع</string>
     <string name="you_status_listing_pending">في انتظار المراجعة</string>
     <string name="you_status_listing_rejected">غير مقبول</string>
     <string name="you_status_listing_unpublished">غير منشور</string>

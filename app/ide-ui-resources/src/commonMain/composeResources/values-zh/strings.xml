@@ -1044,6 +1044,14 @@
     <string name="you_delete">删除</string>
     <string name="you_delete_title">删除这份提交？</string>
     <string name="you_delete_body">%1$s %2$s 及其上传的文件将从商店中移除。若项目仅有这一份提交，项目也会随之删除。</string>
+    <string name="you_listing_more">%1$s 的更多选项</string>
+    <string name="you_listing_hide">从商店隐藏</string>
+    <string name="you_listing_show">在商店中显示</string>
+    <string name="you_listing_delete">从商店删除</string>
+    <string name="you_status_listing_hidden">已隐藏</string>
+    <string name="you_delete_listing_title">删除 %1$s？</string>
+    <string name="you_delete_listing_body">%1$s 的所有版本、上传的文件、评分和点赞都将从商店永久删除。已安装的用户会保留其副本，此设备上的项目也会保留。如果只想暂时下架，请使用“从商店隐藏”。输入项目名称以确认。</string>
+    <string name="you_delete_listing_name">项目名称</string>
     <string name="you_status_listing_pending">等待审核</string>
     <string name="you_status_listing_rejected">未通过</string>
     <string name="you_status_listing_unpublished">已下架</string>
