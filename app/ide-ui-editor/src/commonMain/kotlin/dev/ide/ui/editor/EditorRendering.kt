@@ -163,7 +163,12 @@ private class FrameGeo(
     // Fill the visual columns [vStart, vEnd] on [line] with [color], one rect per wrapped sub-row. vEnd == -1
     // means "to the end of the line" (interior lines of a multi-line selection/match); [trailingMarker] adds a
     // sliver past the last row's end to mark a selected line break. Reduces to one rect when not wrapping.
-    fun DrawScope.fillRange(line: Int, vStart: Int, vEnd: Int, color: Color, trailingMarker: Boolean) {
+    /**
+     * Returns true when, unwrapped, the range starts past the viewport's right edge: nothing was drawn, and on
+     * left-to-right text every later range starting on the same line is off-screen too, so a caller walking a
+     * line's ranges in order can stop measuring them (see [drawHighlights]).
+     */
+    fun DrawScope.fillRange(line: Int, vStart: Int, vEnd: Int, color: Color, trailingMarker: Boolean): Boolean {
         val l = layoutFor(line)
         val top = lineTop(line)
         val marker = if (trailingMarker) metrics.charWidth * 0.6f else 0f
@@ -179,9 +184,15 @@ private class FrameGeo(
         // Compose's getHorizontalPosition/getLineForOffset throw an internal IllegalArgumentException on some
         // budget-device layouts. This is pure decoration (selection / occurrence / template-field highlight) that
         // re-renders next frame, so degrade to skipping this line rather than crashing the whole editor.
+        var pastRight = false
         runCatching {
             if (!wrap) {
                 val x0 = textLeft + l.getHorizontalPosition(startCol, usePrimaryDirection = true)
+                // Off-screen to the right: skip the end's measurement, which re-measures the line from its start.
+                if (x0 > size.width) {
+                    pastRight = true
+                    return@runCatching
+                }
                 val x1 = if (endCol >= 0) textLeft + l.getHorizontalPosition(endCol, usePrimaryDirection = true)
                 else textLeft + l.size.width + marker
                 if (x1 > x0) drawRect(color, Offset(x0, top), Size(x1 - x0, lineH))
@@ -198,6 +209,7 @@ private class FrameGeo(
                 }
             }
         }
+        return pastRight
     }
 }
 
@@ -399,37 +411,44 @@ private fun DrawScope.drawHighlights(f: FrameGeo, templateFields: List<IntRange>
         // language can, else textual), tinted subtly, writes in their own tint. The selection / find layers
         // paint over the current one.
         // The match lists are sorted and non-overlapping, so only the visible slice is walked, not the file's.
+        // Within a line they come left to right, and each fill re-measures the line from its start, so a long line
+        // with many matches cost (matches x line length) per frame: a Play ANR on 3.51.2 (fillRange under here).
+        // Once a match starts past the right edge, the line's later single-line matches are skipped unmeasured.
         val visibleFrom = doc.lineStart(firstVisible)
         val visibleTo = doc.lineEnd(lastVisible)
         for ((list, tint) in arrayOf(occurrences to colors.occurrence, occurrenceWrites to colors.occurrenceWrite)) {
             if (list.isEmpty()) continue
+            var offscreenLine = -1
             for (idx in visibleMatchIndices(list, visibleFrom, visibleTo)) {
                 val m = list[idx]
                 val sLine = doc.lineForOffset(m.start)
                 val eLine = doc.lineForOffset(m.end)
                 if (eLine < firstVisible || sLine > lastVisible) continue
+                if (sLine == offscreenLine && eLine == sLine) continue
                 for (line in max(sLine, firstVisible)..min(eLine, lastVisible)) {
                     if (foldModel.isHidden(line)) continue
                     val vStart = if (line == sLine) rawToVisual(line, m.start - doc.lineStart(line)) else 0
                     val vEnd = if (line == eLine) rawToVisual(line, m.end - doc.lineStart(line)) else -1
-                    fillRange(line, vStart, vEnd, tint, trailingMarker = false)
+                    if (fillRange(line, vStart, vEnd, tint, trailingMarker = false) && line == sLine) offscreenLine = sLine
                 }
             }
         }
 
         // find-match highlights (under the selection/text): every match tinted, the current one stronger.
         if (findMatches.isNotEmpty()) {
+            var offscreenLine = -1
             for (idx in visibleMatchIndices(findMatches, visibleFrom, visibleTo)) {
                 val m = findMatches[idx]
                 val sLine = doc.lineForOffset(m.start)
                 val eLine = doc.lineForOffset(m.end)
                 if (eLine < firstVisible || sLine > lastVisible) continue
+                if (sLine == offscreenLine && eLine == sLine) continue
                 val color = if (idx == currentMatch) colors.findCurrent else colors.findMatch
                 for (line in max(sLine, firstVisible)..min(eLine, lastVisible)) {
                     if (foldModel.isHidden(line)) continue
                     val vStart = if (line == sLine) rawToVisual(line, m.start - doc.lineStart(line)) else 0
                     val vEnd = if (line == eLine) rawToVisual(line, m.end - doc.lineStart(line)) else -1
-                    fillRange(line, vStart, vEnd, color, trailingMarker = false)
+                    if (fillRange(line, vStart, vEnd, color, trailingMarker = false) && line == sLine) offscreenLine = sLine
                 }
             }
         }
