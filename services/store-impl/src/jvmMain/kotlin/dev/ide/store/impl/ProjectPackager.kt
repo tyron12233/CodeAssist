@@ -120,6 +120,8 @@ class ProjectPackager(
             return name == KEYSTORE_DIR && !ProjectFiles.inSourceTree(rel)
         }
         if (name in EXCLUDED_FILES) return true
+        // A downloaded copy arrives as `google-services (1).json`, which the exact name above misses.
+        if (name.startsWith("google-services", ignoreCase = true) && name.endsWith(".json", ignoreCase = true)) return true
         if (SECRET_SUFFIXES.any { name.endsWith(it, ignoreCase = true) }) return true
         if (!ProjectFiles.inSourceTree(rel) && LOCAL_SUFFIXES.any { name.endsWith(it, ignoreCase = true) }) return true
         return ProjectFiles.isBuildOutput(rel, isDirectory = false)
@@ -167,6 +169,12 @@ class ProjectPackager(
             // which tree nodes were expanded. Useless to the recipient and leaks their directory layout.
             ".platform/settings.properties",
             ".platform/open-tabs.txt",
+            // PRIVATE HISTORY. The archive becomes public, and these hold what the submitter never meant to
+            // publish: agent chats (pasted API keys included), every saved version of every file (secrets
+            // since deleted from the source included), and deleted files.
+            ".platform/agent",
+            ".platform/local-history",
+            ".platform/trash",
         )
 
         /** Signing keys kept in a folder of their own; excluded outside a source tree (see [isExcluded]). */
