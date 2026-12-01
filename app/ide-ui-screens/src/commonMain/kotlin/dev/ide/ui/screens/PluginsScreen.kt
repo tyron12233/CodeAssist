@@ -759,7 +759,12 @@ private fun PluginDetail(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(Res.string.plugins_detail_enabled), style = MaterialTheme.typography.titleSmall, color = c.onSurface)
-                        Text(stringResource(Res.string.plugins_detail_enabled_hint), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                        // Only a built-in waits for a restart. An installed plugin loads or unloads as the switch
+                        // moves, and one that cannot is named in the restart banner above instead (#1806: the
+                        // caption under an installed plugin read as a change still waiting).
+                        if (p.builtIn) {
+                            Text(stringResource(Res.string.plugins_detail_enabled_hint), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                        }
                     }
                     CaSwitch(p.enabled, onToggle)
                 }
