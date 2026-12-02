@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -180,7 +181,9 @@ fun RightToolOverlay(state: IdeUiState) {
 
     BoxWithConstraints(Modifier.fillMaxSize().then(edgeGrab)) {
         val density = LocalDensity.current
-        val panelWidth = if (maxWidth < 480.dp) maxWidth - 48.dp else 420.dp
+        // Never negative: a window narrower than 48dp (a pane being resized) would make the slide bounds inverted,
+        // which updateBounds rejects.
+        val panelWidth = (if (maxWidth < 480.dp) maxWidth - 48.dp else 420.dp).coerceAtLeast(0.dp)
         val openPx = with(density) { panelWidth.toPx() }
         val flingPx = with(density) { FlingCommit.toPx() }
         SideEffect { openPxState.floatValue = openPx }

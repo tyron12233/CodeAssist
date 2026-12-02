@@ -55,7 +55,9 @@ internal fun ClipboardManager.copyFromEditor(text: String) {
  *  how a copy made in another app gets there. */
 @Suppress("DEPRECATION")
 internal fun ClipboardManager.textForPaste(): String? =
-    getText()?.text?.takeIf { it.isNotEmpty() }?.also(ClipboardHistory::record)
+    // The read is a call into the system's clipboard service, which throws when that service is gone
+    // (DeadSystemException while the system restarts); a paste then does nothing instead of crashing.
+    runCatching { getText() }.getOrNull()?.text?.takeIf { it.isNotEmpty() }?.also(ClipboardHistory::record)
 
 /**
  * Paste from History, anchored under the caret line like the code-actions menu: the recent clipboard texts,

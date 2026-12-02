@@ -60,6 +60,9 @@ private val LITERAL_TOKEN = Regex(
     """(?<![\w.])(?:0[xX][0-9a-fA-F_]+(?:[uU]?L|[uU])?|(?:\d[\d_]*)?\.?\d[\d_]*(?:[eE][+-]?\d+)?(?:[fF]|[uU]?L|[uU])?)(?![\w])|\b(?:true|false)\b"""
 )
 
+/** Longest line the literal chip looks at. */
+internal const val MAX_TWEAK_LINE_COLS = 1_000
+
 /**
  * The tweakable literal at [caret] in [text] (the caret may sit anywhere inside it or right after it), or null.
  * Lexical and line-local: a literal inside a string or after `//` on its line is ignored. A literal inside a block
@@ -67,10 +70,18 @@ private val LITERAL_TOKEN = Regex(
  */
 fun tweakableLiteralAt(text: CharSequence, caret: Int): TweakableLiteral? {
     if (caret < 0 || caret > text.length) return null
+    // Runs on the main thread whenever the caret moves, so a minified file's one huge line must not be walked,
+    // copied and scanned whole: past the limit there is no chip.
     var lineStart = caret
-    while (lineStart > 0 && text[lineStart - 1] != '\n') lineStart--
+    while (lineStart > 0 && text[lineStart - 1] != '\n') {
+        if (caret - lineStart >= MAX_TWEAK_LINE_COLS) return null
+        lineStart--
+    }
     var lineEnd = caret
-    while (lineEnd < text.length && text[lineEnd] != '\n') lineEnd++
+    while (lineEnd < text.length && text[lineEnd] != '\n') {
+        if (lineEnd - lineStart >= MAX_TWEAK_LINE_COLS) return null
+        lineEnd++
+    }
     val line = text.subSequence(lineStart, lineEnd).toString()
     val col = caret - lineStart
     val codeEnd = codePrefixEnd(line)
