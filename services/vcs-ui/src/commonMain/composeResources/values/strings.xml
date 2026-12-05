@@ -116,6 +116,7 @@
     <!-- Accounts -->
     <string name="vcs_accounts">Accounts</string>
     <string name="vcs_sign_in_github">Sign in with GitHub</string>
+    <string name="vcs_add_account">Add another account</string>
     <string name="vcs_sign_in_intro">Sign in to clone your private repositories, push over HTTPS without a password, and open pull requests.</string>
     <string name="vcs_sign_out">Sign out</string>
     <string name="vcs_active_account">Used for Git operations</string>

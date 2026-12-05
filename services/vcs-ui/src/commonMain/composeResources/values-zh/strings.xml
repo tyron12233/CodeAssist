@@ -116,6 +116,7 @@
     <!-- Accounts -->
     <string name="vcs_accounts">账号</string>
     <string name="vcs_sign_in_github">使用 GitHub 登录</string>
+    <string name="vcs_add_account">添加其他账号</string>
     <string name="vcs_sign_in_intro">登录后可克隆你的私有仓库、通过 HTTPS 免密码推送，以及创建拉取请求。</string>
     <string name="vcs_sign_out">退出登录</string>
     <string name="vcs_active_account">用于 Git 操作</string>

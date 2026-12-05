@@ -116,6 +116,7 @@
     <!-- Accounts -->
     <string name="vcs_accounts">الحسابات</string>
     <string name="vcs_sign_in_github">تسجيل الدخول عبر GitHub</string>
+    <string name="vcs_add_account">إضافة حساب آخر</string>
     <string name="vcs_sign_in_intro">سجّل الدخول لاستنساخ مستودعاتك الخاصة، والدفع عبر HTTPS دون كلمة مرور، وفتح طلبات السحب.</string>
     <string name="vcs_sign_out">تسجيل الخروج</string>
     <string name="vcs_active_account">يُستخدم لعمليات Git</string>

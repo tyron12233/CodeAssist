@@ -93,6 +93,7 @@
     <string name="vcs_add_ignores">Tambah entri .gitignore default</string>
     <string name="vcs_accounts">Akun</string>
     <string name="vcs_sign_in_github">Masuk dengan GitHub</string>
+    <string name="vcs_add_account">Tambahkan akun lain</string>
     <string name="vcs_sign_in_intro">Masuk untuk mengkloning repositori privat Anda, push lewat HTTPS tanpa kata sandi, dan membuka pull request.</string>
     <string name="vcs_sign_out">Keluar</string>
     <string name="vcs_active_account">Dipakai untuk operasi Git</string>

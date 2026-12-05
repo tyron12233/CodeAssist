@@ -33,6 +33,24 @@ class GitHubClientTest {
         assertContains(failure, "personal access token")
     }
 
+    /** A signed-in user with no name and email set commits as this (#1810). */
+    @Test
+    fun `the commit identity is the profile name and the private no-reply address`() {
+        val user = GitHubClient.parseBody("""{"login":"elite5x","id":123456,"name":"Ali","email":"ali@example.com"}""") as JsonObject
+        val identity = assertNotNull(GitHubClient.commitIdentityOf(user))
+        assertEquals("Ali", identity.name)
+        assertEquals("123456+elite5x@users.noreply.github.com", identity.email)
+
+        val unnamed = GitHubClient.parseBody("""{"login":"elite5x","id":123456,"name":null}""") as JsonObject
+        assertEquals("elite5x", GitHubClient.commitIdentityOf(unnamed)?.name)
+        assertNull(GitHubClient.commitIdentityOf(GitHubClient.parseBody("""{"login":"elite5x"}""") as JsonObject))
+    }
+
+    @Test
+    fun `an enterprise server has no commit identity to offer`() {
+        assertNull(GitHubClient(apiBase = "https://git.example.com/api/v3").commitIdentity("token"))
+    }
+
     @Test
     fun `an oauth app client id enables the browser flow`() {
         assertTrue(GitHubClient(clientId = "Ov23liExampleClientId").deviceAuthSupported)

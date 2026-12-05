@@ -198,7 +198,9 @@ internal class VcsBackend(private val ctx: BackendContext) : VcsService {
         // The Settings identity wins over one in the repository config. Earlier builds copied it into every
         // repository it was saved in, so a repository identity is usually a stale copy of it, and preferring
         // that meant a later edit in Settings was silently ignored.
-        val commit = withRepository { repo -> repo.commit(message, configuredIdentity() ?: repo.identity(), amend) }
+        // Signed in but never asked for a name and email: the account's own is what the user would have typed.
+        val adopted = if (message.isBlank()) null else identityFromAccountIfMissing()
+        val commit = withRepository { repo -> repo.commit(message, configuredIdentity() ?: repo.identity() ?: adopted, amend) }
         ctx.countFeature(UiFeatures.GIT_COMMIT)
         ok(VcsMessage.COMMITTED, commit.shortId)
     }
@@ -406,6 +408,7 @@ internal class VcsBackend(private val ctx: BackendContext) : VcsService {
                             }
                             refusedAccounts.remove(account.id)
                             reloadAccounts()
+                            identityFromAccountIfMissing()
                             _signIn.value = UiVcsSignIn.Done(account.toUi(active = true))
                             return@launch
                         }
@@ -438,6 +441,7 @@ internal class VcsBackend(private val ctx: BackendContext) : VcsService {
         }
         refusedAccounts.remove(account.id)
         reloadAccounts()
+        identityFromAccountIfMissing()
         _signIn.value = UiVcsSignIn.Done(account.toUi(active = true))
         ok(VcsMessage.SIGNED_IN, account.login)
     }
@@ -705,6 +709,32 @@ internal class VcsBackend(private val ctx: BackendContext) : VcsService {
             val active = accounts.activeAccount()?.id
             accounts.accounts().map { it.toUi(it.id == active).copy(needsSignIn = it.id in refusedAccounts) }
         }
+    }
+
+    /**
+     * When no commit name and email are set, neither in settings nor in the open repository, take them from the
+     * active GitHub account and save them as the settings identity, where the accounts screen shows them for
+     * editing. Returns what was saved, or null when an identity is already set or none could be had: no account,
+     * an Enterprise account, or GitHub out of reach.
+     *
+     * Without this a signed-in user's first commit was refused and sent to the accounts screen, whose sign-in
+     * card read as "sign in again"; signing in again changed nothing (#1810).
+     */
+    private suspend fun identityFromAccountIfMissing(): VcsAuthor? {
+        if (configuredIdentity() != null || read { it.identity() } != null) return null
+        val accounts = store ?: return null
+        val author = withContext(Dispatchers.IO) {
+            val active = accounts.activeAccount() ?: return@withContext null
+            if (active.forgeId != VcsAccount.FORGE_GITHUB || active.host != forge.host) return@withContext null
+            val token = accounts.token(active.id) ?: return@withContext null
+            runCatching { forge.commitIdentity(token) }
+                .onFailure { log.warn("Could not read the GitHub account's commit identity", it) }
+                .getOrNull()
+        } ?: return null
+        val manager = ctx.manager ?: return author
+        manager.setPreference(VcsPlugin.PREF_USER_NAME, author.name)
+        manager.setPreference(VcsPlugin.PREF_USER_EMAIL, author.email)
+        return author
     }
 
     /** The identity from the Version Control settings page, used when the repository config carries none. */

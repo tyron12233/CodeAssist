@@ -93,6 +93,7 @@
     <string name="vcs_add_ignores">Adicionar entradas padrão ao .gitignore</string>
     <string name="vcs_accounts">Contas</string>
     <string name="vcs_sign_in_github">Entrar com o GitHub</string>
+    <string name="vcs_add_account">Adicionar outra conta</string>
     <string name="vcs_sign_in_intro">Entre para clonar seus repositórios privados, fazer push por HTTPS sem senha e abrir pull requests.</string>
     <string name="vcs_sign_out">Sair</string>
     <string name="vcs_active_account">Usada nas operações do Git</string>

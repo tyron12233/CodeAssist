@@ -93,6 +93,7 @@
     <string name="vcs_add_ignores">Добавить стандартные записи в .gitignore</string>
     <string name="vcs_accounts">Аккаунты</string>
     <string name="vcs_sign_in_github">Войти через GitHub</string>
+    <string name="vcs_add_account">Добавить другой аккаунт</string>
     <string name="vcs_sign_in_intro">Войдите, чтобы клонировать приватные репозитории, отправлять по HTTPS без пароля и открывать пул-реквесты.</string>
     <string name="vcs_sign_out">Выйти</string>
     <string name="vcs_active_account">Используется для операций Git</string>

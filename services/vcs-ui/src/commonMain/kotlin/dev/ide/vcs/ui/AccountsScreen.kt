@@ -50,6 +50,7 @@ import dev.ide.ui.icons.CaIcons
 import dev.ide.ui.theme.Ca
 import dev.ide.vcs.ui.generated.resources.Res
 import dev.ide.vcs.ui.generated.resources.vcs_accounts
+import dev.ide.vcs.ui.generated.resources.vcs_add_account
 import dev.ide.vcs.ui.generated.resources.vcs_active_account
 import dev.ide.vcs.ui.generated.resources.vcs_cancel
 import dev.ide.vcs.ui.generated.resources.vcs_copied
@@ -104,12 +105,21 @@ internal fun AccountsScreen(ctx: ScreenContext) {
     var hostUser by remember { mutableStateOf("") }
     var hostPassword by remember { mutableStateOf("") }
     var reload by remember { mutableStateOf(0) }
+    var addingAccount by remember { mutableStateOf(false) }
+    val signedIn = accounts.isNotEmpty()
 
     LaunchedEffect(reload) {
         val identity = vcs.identity()
         identityName = identity.name
         identityEmail = identity.email
         hosts = vcs.credentialHosts()
+    }
+    // A finished sign-in folds the form away again, and may have filled in the identity from the account.
+    LaunchedEffect(signIn) {
+        if (signIn is UiVcsSignIn.Done) {
+            addingAccount = false
+            reload++
+        }
     }
     // An abandoned screen must not leave the poll running against a code the user will never enter.
     DisposableEffect(Unit) { onDispose { vcs.cancelSignIn() } }
@@ -145,30 +155,49 @@ internal fun AccountsScreen(ctx: ScreenContext) {
                     )
                 }
 
-                SignInCard(
-                    state = signIn,
-                    canUseBrowser = vcs.deviceAuthSupported(),
-                    signedIn = accounts.isNotEmpty(),
-                    onStart = { scope.launch { vcs.startSignIn() } },
-                    onCancel = { vcs.cancelSignIn() },
-                    onOpenUrl = { url -> if (ctx.fileActions.canOpenUrl) ctx.fileActions.openUrl(url) },
-                    canOpenUrl = ctx.fileActions.canOpenUrl,
-                    token = token,
-                    onToken = { token = it },
-                    onSubmitToken = {
-                        val entered = token
-                        token = ""
-                        perform { vcs.signInWithToken(entered) }
-                    },
-                )
-
-                IdentityCard(
-                    name = identityName,
-                    email = identityEmail,
-                    onName = { identityName = it },
-                    onEmail = { identityEmail = it },
-                    onSave = { perform { vcs.setIdentity(identityName, identityEmail) } },
-                )
+                // Signed in, the sign-in form is only for adding a second account, so it folds into one row below
+                // the identity. Shown in full first it read as "sign in again" to someone sent here because a
+                // commit had no name and email, and signing in again fixed nothing (#1810).
+                val signInOpen = !signedIn || addingAccount || accounts.any { it.needsSignIn } ||
+                    (signIn !is UiVcsSignIn.Idle && signIn !is UiVcsSignIn.Done)
+                val signInSection: @Composable () -> Unit = {
+                    if (signInOpen) {
+                        SignInCard(
+                            state = signIn,
+                            canUseBrowser = vcs.deviceAuthSupported(),
+                            signedIn = signedIn,
+                            onStart = { scope.launch { vcs.startSignIn() } },
+                            onCancel = { vcs.cancelSignIn() },
+                            onOpenUrl = { url -> if (ctx.fileActions.canOpenUrl) ctx.fileActions.openUrl(url) },
+                            canOpenUrl = ctx.fileActions.canOpenUrl,
+                            token = token,
+                            onToken = { token = it },
+                            onSubmitToken = {
+                                val entered = token
+                                token = ""
+                                perform { vcs.signInWithToken(entered) }
+                            },
+                        )
+                    } else {
+                        AddAccountRow(onClick = { addingAccount = true })
+                    }
+                }
+                val identitySection: @Composable () -> Unit = {
+                    IdentityCard(
+                        name = identityName,
+                        email = identityEmail,
+                        onName = { identityName = it },
+                        onEmail = { identityEmail = it },
+                        onSave = { perform { vcs.setIdentity(identityName, identityEmail) } },
+                    )
+                }
+                if (signedIn) {
+                    identitySection()
+                    signInSection()
+                } else {
+                    signInSection()
+                    identitySection()
+                }
 
                 HostCredentialsCard(
                     hosts = hosts,
@@ -256,6 +285,30 @@ private fun AccountCard(account: UiVcsAccount, onUse: () -> Unit, onSignOut: () 
             onSignOut,
             iconSize = 16,
             boxSize = 32,
+        )
+    }
+}
+
+/** The sign-in form folded away while an account is signed in. */
+@Composable
+private fun AddAccountRow(onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(scheme.surfaceContainerLow)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(CaIcons.plus, null, Modifier.size(18.dp), tint = scheme.primary)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            stringResource(Res.string.vcs_add_account),
+            style = MaterialTheme.typography.titleSmall,
+            color = scheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }
