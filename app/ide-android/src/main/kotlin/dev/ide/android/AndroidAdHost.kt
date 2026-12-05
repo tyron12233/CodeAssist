@@ -62,6 +62,15 @@ import dev.ide.ui.theme.Ca
 
 private val adLog = Log.logger("ide.ads")
 
+// One thread for building native ad loaders, shared by every AndroidAdHost (one per Activity): idle almost always,
+// so it costs nothing until an ad is asked for.
+private val adBuildThread = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+    Thread(r, "ad-loader").apply { isDaemon = true }
+}
+
+@Volatile
+private var offMainFailureReported = false
+
 /**
  * Whether this device has a system WebView provider. AdMob can't render without one — building an
  * [AdLoader] (and `MobileAds.initialize`) reads the WebView user-agent, which throws
@@ -432,6 +441,15 @@ class AndroidAdHost(
         return true
     }
 
+    /**
+     * Starts one native request; false when it can't (no WebView, no Activity), which the pool treats as not sent.
+     *
+     * `AdLoader.Builder`'s constructor makes a synchronous binder call into Play services, and on a slow phone that
+     * was an ANR on the main thread (3.51.2). So the loader is built on [adBuildThread] and comes back to the main
+     * thread for `loadAd` and every pool callback, since the pool is main-thread only. The SDK has no main-thread
+     * check on the builder. If building off main fails anyway, it is retried once on main (the old path) and
+     * logged, so a background-thread problem shows up in logcat instead of turning every slot into the house ad.
+     */
     private fun sendNativeAd(placement: AdPlacement, callbacks: NativeAdPool.Callbacks<NativeAd>): Boolean {
         // AdLoader.Builder reads the system WebView user-agent as it's built (and loadAd needs it too), so on an
         // image with no WebView provider it throws MissingWebViewPackageException. `webViewAvailable` short-
@@ -440,32 +458,67 @@ class AndroidAdHost(
         if (!webViewAvailable) return false
         val context = activityProvider() ?: return false
         val unit = nativeAdUnitId(placement)
-        return runCatching {
-            AdLoader.Builder(context, unit)
-                .forNativeAd { loaded ->
-                    adLog.info("native ad loaded for $placement (unit $unit)")
-                    callbacks.loaded(loaded)
-                }
-                .withAdListener(object : AdListener() {
-                    // Log the error (don't swallow it) so a stuck house-ad state is diagnosable from logcat: code
-                    // 3 is NO_FILL (expected for hours/days on a brand-new real unit), while other codes point at
-                    // a config/network/Play-services problem (the reason even test ads may not fill).
-                    override fun onAdFailedToLoad(error: LoadAdError) {
-                        adLog.warn(
-                            "native ad failed for $placement (unit $unit): " +
-                                "code=${error.code} domain=${error.domain} message=${error.message} " +
-                                "response=${error.responseInfo}"
-                        )
-                        callbacks.failed()
+        adBuildThread.execute {
+            val offMain = runCatching { buildNativeLoader(context, unit, placement, callbacks) }
+            mainHandler.post {
+                val loader = offMain.getOrElse { e ->
+                    // ERROR once per process, so analytics sees it (error_logged): if building off main fails in the
+                    // field, every ad pays twice and the main-thread binder call is back.
+                    if (!offMainFailureReported) {
+                        offMainFailureReported = true
+                        adLog.error("native ad loader could not be built off the main thread; retrying on main", e)
+                    } else {
+                        adLog.warn("native ad loader could not be built off the main thread for $placement, retrying on main: $e")
                     }
+                    runCatching { buildNativeLoader(context, unit, placement, callbacks) }.getOrElse { e2 ->
+                        adLog.warn("native ad load skipped for $placement (no WebView / SDK unavailable): ${e2.message}")
+                        callbacks.cancelled()
+                        return@post
+                    }
+                }
+                // The slot may have gone while the loader was built; like a held request, it is dropped unsent.
+                if (!callbacks.wanted) {
+                    callbacks.cancelled()
+                    return@post
+                }
+                runCatching { loader.loadAd(AdRequest.Builder().build()) }.onFailure { e ->
+                    adLog.warn("native ad load skipped for $placement (no WebView / SDK unavailable): ${e.message}")
+                    callbacks.cancelled()
+                }
+            }
+        }
+        return true
+    }
 
-                    override fun onAdImpression() = callbacks.impression()
-                })
-                .build()
-                .loadAd(AdRequest.Builder().build())
-        }.onFailure { e ->
-            adLog.warn("native ad load skipped for $placement (no WebView / SDK unavailable): ${e.message}")
-        }.isSuccess
+    private fun buildNativeLoader(
+        context: Context, unit: String, placement: AdPlacement, callbacks: NativeAdPool.Callbacks<NativeAd>,
+    ): AdLoader = AdLoader.Builder(context, unit)
+        .forNativeAd { loaded ->
+            onMain {
+                adLog.info("native ad loaded for $placement (unit $unit)")
+                callbacks.loaded(loaded)
+            }
+        }
+        .withAdListener(object : AdListener() {
+            // Log the error (don't swallow it) so a stuck house-ad state is diagnosable from logcat: code
+            // 3 is NO_FILL (expected for hours/days on a brand-new real unit), while other codes point at
+            // a config/network/Play-services problem (the reason even test ads may not fill).
+            override fun onAdFailedToLoad(error: LoadAdError) = onMain {
+                adLog.warn(
+                    "native ad failed for $placement (unit $unit): " +
+                        "code=${error.code} domain=${error.domain} message=${error.message} " +
+                        "response=${error.responseInfo}"
+                )
+                callbacks.failed()
+            }
+
+            override fun onAdImpression() = onMain { callbacks.impression() }
+        })
+        .build()
+
+    /** Runs [block] on the main thread: now if already there, else posted. The pool's callbacks need it. */
+    private fun onMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post(block)
     }
 
     @Composable

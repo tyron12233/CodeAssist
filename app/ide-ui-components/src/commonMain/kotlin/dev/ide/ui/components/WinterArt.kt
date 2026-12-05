@@ -85,17 +85,30 @@ fun DrawScope.drawStar(center: Offset, radius: Float, color: Color, glow: Float 
     if (glow > 0f) {
         drawRadialGlow(listOf(color.copy(alpha = 0.45f * glow), color.copy(alpha = 0f)), center, radius * 2.2f)
     }
-    val path = Path()
+    drawPath(starPath(center, radius, rotation, scratchStar), color)
+}
+
+/**
+ * The outline [drawStar] fills, written into [into] (reset first) and returned. A caller that draws the same
+ * star every frame builds it once and keeps it.
+ */
+fun starPath(center: Offset, radius: Float, rotation: Float = 0f, into: Path = Path()): Path {
+    into.reset()
     val inner = radius * 0.45f
     for (i in 0 until 10) {
         val r = if (i % 2 == 0) radius else inner
         val a = (-PI / 2 + i * PI / 5).toFloat() + rotation * (PI / 180f).toFloat()
         val p = Offset(center.x + cos(a) * r, center.y + sin(a) * r)
-        if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
+        if (i == 0) into.moveTo(p.x, p.y) else into.lineTo(p.x, p.y)
     }
-    path.close()
-    drawPath(path, color)
+    into.close()
+    return into
 }
+
+// One path for every [drawStar] call, rebuilt each time: drawing happens on the UI thread only, and drawPath
+// records a copy of the path, so reusing it is safe. A new Path per call was a native allocation with a cleaner
+// for every star of every frame of an animation, which on a nearly full heap had the main thread waiting on GC.
+private val scratchStar = Path()
 
 /**
  * A star in the night sky: a bright core with four soft rays and a halo, [radius] being the rays' reach.

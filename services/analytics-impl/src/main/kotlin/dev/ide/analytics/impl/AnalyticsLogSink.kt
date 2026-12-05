@@ -24,6 +24,9 @@ class AnalyticsLogSink(
     private val throttleMs: Long = 10_000,
     /** Records that are not this app's errors to report (a plugin sandbox's log relayed into the real IDE). */
     private val ignore: (LogRecord) -> Boolean = { false },
+    /** The last screens and tools shown (the crash rows' `trail`), or null; for an error whose frames can't say
+     *  where it came from. */
+    private val trail: () -> String? = { null },
 ) : LogSink {
 
     private val lastSent = ConcurrentHashMap<String, Long>()
@@ -41,6 +44,7 @@ class AnalyticsLogSink(
 
         val props = HashMap(CrashScrub.scrub(t))
         props["tag"] = record.tag
+        runCatching { trail() }.getOrNull()?.let { props["trail"] = it }
         analytics.track(AnalyticsEvent(Events.ERROR_LOGGED, EventCategory.CRASH, props))
     }
 }

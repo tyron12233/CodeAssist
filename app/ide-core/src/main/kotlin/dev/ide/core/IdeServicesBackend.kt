@@ -847,6 +847,9 @@ class IdeServicesBackend(
     /** Where the user has just been, for a crash whose stack cannot say; holds only what [usage] may count. */
     private val trail = dev.ide.core.perf.FeatureTrail()
 
+    /** [trail] as the crash rows send it, for other reports (the analytics log sink's `error_logged`). */
+    fun crashTrail(): String? = trail.render()
+
     override fun countFeature(feature: String) {
         if (consentCoversUsage()) {
             usage.count(feature)

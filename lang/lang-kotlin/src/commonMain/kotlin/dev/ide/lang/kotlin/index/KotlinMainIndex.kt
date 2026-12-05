@@ -41,23 +41,39 @@ object KotlinMainScan {
     private val ktCache = LinkedHashMap<String, KtFile?>()
     private val ktCacheLock = Lock()
 
+    // The standalone callers' own cache ([scan], [hits]): the run picker on a background dispatcher and the
+    // editor's run marks. A KtFile's tree session caches its elements in maps that are not thread-safe, so a tree
+    // must never be walked on two threads at once. These callers therefore never get an index's tree from
+    // [ktCache] (the indexer walks those outside any lock), and walk their own only while holding [scanLock].
+    // Sharing one tree is what crashed a Run tap in 3.51.2: an ArrayIndexOutOfBoundsException in IntKeyedMap.get
+    // while another thread grew the same map.
+    private const val SCAN_CACHE_MAX = 4
+    private val scanCache = LinkedHashMap<String, KtFile?>()
+    private val scanLock = Lock()
+
     /** Parse [text] as [fileName] to a [KtFile], content-cached across passes ([ktCache]); null on failure. */
-    fun parse(fileName: String, text: String): KtFile? = ktCacheLock.withLock {
+    fun parse(fileName: String, text: String): KtFile? = ktCacheLock.withLock { cachedParse(ktCache, KT_CACHE_MAX, fileName, text) }
+
+    /** The tree [scan] and [hits] walk: never one [parse] handed out. The caller holds [scanLock]. */
+    internal fun parseForScan(fileName: String, text: String): KtFile? = cachedParse(scanCache, SCAN_CACHE_MAX, fileName, text)
+
+    private fun cachedParse(cache: LinkedHashMap<String, KtFile?>, max: Int, fileName: String, text: String): KtFile? {
         val key = "$fileName $text"
-        if (ktCache.containsKey(key)) {
-            val hit = ktCache.remove(key)
-            ktCache[key] = hit
-            return@withLock hit
+        if (cache.containsKey(key)) {
+            val hit = cache.remove(key)
+            cache[key] = hit
+            return hit
         }
         val kt = runCatching { KotlinParserHost.parse(fileName, text) }.getOrNull()
-        ktCache[key] = kt
-        while (ktCache.size > KT_CACHE_MAX) ktCache.remove(ktCache.keys.first())
-        kt
+        cache[key] = kt
+        while (cache.size > max) cache.remove(cache.keys.first())
+        return kt
     }
 
     /** Standalone scan of [text] (input-less callers, e.g. the run service's cold-start fallback). Inside an
-     *  index, prefer [mainsOf] over the shared [KtFile] so the file is parsed once. */
-    fun scan(fileName: String, text: String): List<Pair<String, Boolean>> = mainsOf(parse(fileName, text))
+     *  index, prefer [mainsOf] over the shared [KtFile] so the file is parsed once. Thread-safe. */
+    fun scan(fileName: String, text: String): List<Pair<String, Boolean>> =
+        scanLock.withLock { mainsOf(parseForScan(fileName, text)) }
 
     /** Each hit: the class FQN to launch, paired with whether it must be invoked on an instance (no static main). */
     fun mainsOf(kt: KtFile?): List<Pair<String, Boolean>> = hitsOf(kt).map { it.fqn to it.instance }.distinct()
@@ -67,7 +83,7 @@ object KotlinMainScan {
     data class Hit(val fqn: String, val instance: Boolean, val offset: Int)
 
     /** [mainsOf] with each `main`'s position, for the editor's run marks. */
-    fun hits(fileName: String, text: String): List<Hit> = hitsOf(parse(fileName, text))
+    fun hits(fileName: String, text: String): List<Hit> = scanLock.withLock { hitsOf(parseForScan(fileName, text)) }
 
     fun hitsOf(kt: KtFile?): List<Hit> {
         if (kt == null) return emptyList()

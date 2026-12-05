@@ -891,6 +891,17 @@ private fun RunControl(
         // tasks() runs on Dispatchers.Default: right after a project opens it scans every source file for a `main`
         // and can wait on the Kotlin parser lock the indexer holds, which froze the UI when it ran on the tap.
         val scope = rememberCoroutineScope()
+        // Detection parses the module's sources; whatever goes wrong there leaves an empty menu, never a crash
+        // (an exception here is rethrown on the main thread by the launch below).
+        suspend fun listTasks(): List<RunTaskOption> = withContext(Dispatchers.Default) {
+            try {
+                tasks()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
         fun showMenu(listed: List<RunTaskOption>) {
             items = if (selected == null || listed.any { it.id == selected.id } || !RunGutter.stillApplies(selected, listed)) {
                 listed
@@ -901,13 +912,13 @@ private fun RunControl(
         }
         val openMenu: () -> Unit = {
             keyboard?.hide(); query = ""
-            scope.launch { showMenu(withContext(Dispatchers.Default) { tasks() }) }
+            scope.launch { showMenu(listTasks()) }
         }
         // A remembered task that no longer applies would only fail ("No module 'app'"): pick from the list instead.
         val runSelected: () -> Unit = {
             keyboard?.hide()
             scope.launch {
-                val listed = withContext(Dispatchers.Default) { tasks() }
+                val listed = listTasks()
                 if (selected != null && RunGutter.stillApplies(selected, listed)) onPickTask(selected)
                 else { query = ""; showMenu(listed) }
             }

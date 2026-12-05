@@ -57,6 +57,10 @@ private const val ANR_FRAMES_CHARS = 4_000
  * desktop runs, surfaced through the same `IdeServicesBackend`.
  */
 object AndroidIde {
+    /** The backend's screen trail, once there is a backend: the analytics log sink is built before it. */
+    @Volatile
+    private var trailSource: (() -> String?)? = null
+
 
     /**
      * How [dev.ide.core.BackgroundThreads] lower themselves here: nice 5, a third of a normal thread's CPU share
@@ -225,6 +229,7 @@ object AndroidIde {
                 NotificationManagerCompat.from(appContext).areNotificationsEnabled()
             },
         )
+        trailSource = backend::crashTrail
         // The owned layout renderer draws through Compose; the layout services hand its output to plugins as pixels.
         val layoutFonts = androidx.compose.ui.text.font.createFontFamilyResolver(appContext)
         backend.ownedLayoutRasterizer = dev.ide.core.backend.OwnedLayoutRasterizer { r, w, h ->
@@ -1073,7 +1078,7 @@ object AndroidIde {
         )
         // Bridge the logging facade to analytics: caught ERROR logs become scrubbed `error_logged` events
         // (no messages/paths). No-ops while the service is disabled, and starts working on consent.
-        addSink(AnalyticsLogSink(service, ignore = { dev.ide.core.PluginSandbox.isRelayed(it) }))
+        addSink(AnalyticsLogSink(service, ignore = { dev.ide.core.PluginSandbox.isRelayed(it) }, trail = { trailSource?.invoke() }))
         return service
     }
 

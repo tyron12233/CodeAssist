@@ -9,8 +9,11 @@ import dev.ide.ui.backend.BackendText
 import dev.ide.ui.backend.UiExerciseResult
 import dev.ide.ui.backend.UiExerciseVerdict as V
 import dev.ide.ui.generated.resources.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.stringResource
 
@@ -38,10 +41,16 @@ internal object BackendTextTables {
     suspend fun load(language: String): BackendText = lock.withLock {
         loaded[language]?.let { return@withLock it }
         // English is the source; a language with no table (or a table that fails to read) shows it unchanged.
+        // The parse runs on Default: the table is 250-340 KB of JSON, and parsing it on the main thread (where
+        // produceState runs this) was an ANR for people whose UI is not in English (3.51.2). The cache write below
+        // stays on the caller's thread, because [cached] reads the map from composition.
         val table = if (language == "en") BackendText.EMPTY else runCatching {
-            val parsed = BackendText.parse(Res.readBytes("files/i18n/backend-$language.json").decodeToString())
-            if (language in RTL_LANGUAGES) BackendText(parsed.entries.mapValues { isolateLatinCalls(it.value) }) else parsed
-        }.getOrDefault(BackendText.EMPTY)
+            val json = Res.readBytes("files/i18n/backend-$language.json")
+            withContext(Dispatchers.Default) {
+                val parsed = BackendText.parse(json.decodeToString())
+                if (language in RTL_LANGUAGES) BackendText(parsed.entries.mapValues { isolateLatinCalls(it.value) }) else parsed
+            }
+        }.getOrElse { if (it is CancellationException) throw it else BackendText.EMPTY } // never cache a cancelled load
         loaded[language] = table
         table
     }

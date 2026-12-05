@@ -102,6 +102,7 @@ import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -109,6 +110,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -370,18 +372,36 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
             delay(DEX_PREFETCH_DELAY_MS)      // coalesce a burst of model commits into one pass
             if (buildJob?.isActive == true || dev.ide.platform.BuildActivity.active.value) return@launch
             val android = androidBuild ?: return@launch
-            for (module in ctx.modules()) {
-                if (module.facets.get(AndroidFacet.KEY)?.isApplication != true) continue
-                if (unresolvedBlocker(module) != null) continue
-                val n = runCatching {
+            // Best effort throughout. The project can close while this runs: then the workspace's services are
+            // gone and a lookup throws (a 3.51.2 report). A cancel (a newer pass, a build, the close itself) ends
+            // the loop instead of being swallowed per module.
+            val modules = try {
+                ctx.modules()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                memLog.info("dex prefetch skipped: $e")
+                return@launch
+            }
+            for (module in modules) {
+                ensureActive()
+                if (dev.ide.platform.BuildActivity.active.value) return@launch
+                val n = try {
+                    if (module.facets.get(AndroidFacet.KEY)?.isApplication != true) continue
+                    if (unresolvedBlocker(module) != null) continue
                     kotlinx.coroutines.runInterruptible(kotlinx.coroutines.Dispatchers.IO) {
                         android.prefetchLibraryDex(
                             module, ctx.activeVariant(module),
                             log = { memLog.info("dex prefetch ${module.name}: $it") },
-                            checkCanceled = { if (dev.ide.platform.BuildActivity.active.value) throw kotlinx.coroutines.CancellationException("build started") },
+                            checkCanceled = { if (dev.ide.platform.BuildActivity.active.value) throw CancellationException("build started") },
                         )
                     }
-                }.getOrDefault(0)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    memLog.info("dex prefetch ${module.name} failed: $e")
+                    0
+                }
                 if (n > 0) memLog.info("dex prefetch: ${module.name} — $n library(ies) ready before the build")
             }
         }

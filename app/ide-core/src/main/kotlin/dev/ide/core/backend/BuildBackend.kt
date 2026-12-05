@@ -25,7 +25,19 @@ internal class BuildBackend(private val ctx: BackendContext) : BuildService {
     private fun runner(s: IdeServices): BuildRunner = ctx.buildRunnerFor(s)
 
     override val buildState: StateFlow<BuildState> = ctx.engineFlow(BuildState()) { runner(it).buildState }
-    override fun runTasks(): List<RunTaskOption> = runner(ctx.services).runTasks()
+    /**
+     * The Run picker's tasks. Detection parses the module's sources, so a failure there (a 3.51.2 Run tap died in
+     * the Kotlin main scan) is logged at ERROR, which analytics counts as `error_logged`, and gives an empty list
+     * instead of reaching the UI.
+     */
+    override fun runTasks(): List<RunTaskOption> = try {
+        runner(ctx.services).runTasks()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.logger("ide.run").error("listing run tasks failed", e)
+        emptyList()
+    }
     override fun runTask(id: String) = beforeBuild { it.runTask(id) }
     override fun runBuild() = beforeBuild { it.runBuild() }
 
