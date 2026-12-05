@@ -172,6 +172,7 @@ internal object ImageFreeJavaCompiler {
         11 -> ClassFileConstants.JDK11
         17 -> ClassFileConstants.JDK17
         21 -> ClassFileConstants.JDK21
+        25 -> ClassFileConstants.JDK25
         else -> ClassFileConstants.JDK17
     }
 }
