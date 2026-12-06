@@ -511,6 +511,9 @@ data class UiPendingSubmission(
     val listing: UiSubmissionListing,
 )
 
+/** Where a review copy of a submission landed ([rootPath], a project), or why there is none. Exactly one is set. */
+data class UiSubmissionCheckout(val rootPath: String? = null, val message: String? = null)
+
 /** What is waiting, and the last few decisions. */
 data class UiModerationQueue(
     val pending: List<UiPendingSubmission> = emptyList(),

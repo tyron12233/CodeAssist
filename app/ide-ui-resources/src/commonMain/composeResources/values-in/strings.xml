@@ -1927,6 +1927,16 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="submit_field_changelog">Apa yang berubah</string>
     <string name="submit_required_version">Tulis versi sebagai tiga angka, seperti 1.2.0.</string>
     <string name="submit_required_screenshot">Tambahkan minimal satu tangkapan layar. Inilah yang dilihat orang sebelum memasang apa pun.</string>
+    <string name="submit_too_long">Persingkat listing: judul maksimal %1$d karakter, ringkasan %2$d, dan deskripsi %3$d.</string>
+    <string name="submit_title_update">Perbarui %1$s</string>
+    <string name="submit_updating">Memperbarui</string>
+    <string name="submit_update_versions_live">Aktif %1$s → %2$s</string>
+    <string name="submit_update_versions_first">Belum dipublikasikan → %1$s</string>
+    <string name="submit_as_new_listing">Publikasikan sebagai listing baru</string>
+    <string name="submit_pick_project_update">Proyek mana yang menjadi versi baru %1$s?</string>
+    <string name="submit_changelog_hint">Apa yang baru di versi ini. Orang melihatnya di listing.</string>
+    <string name="submit_send_update">Kirim %1$s untuk ditinjau</string>
+    <string name="you_new_version">Versi baru</string>
     <string name="submit_screenshots_unavailable">Listing baru memerlukan minimal satu tangkapan layar, dan gambar tidak dapat dipilih di sini. Kirim dari CodeAssist di Android atau desktop.</string>
     <string name="submit_mine_title">Kiriman Anda</string>
     <string name="submit_withdraw">Tarik kembali</string>

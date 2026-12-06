@@ -1084,6 +1084,16 @@
     <string name="submit_field_changelog">ما الذي تغيّر</string>
     <string name="submit_required_version">اكتب الإصدار في ثلاثة أرقام، مثل 1.2.0.</string>
     <string name="submit_required_screenshot">أضف لقطة شاشة واحدة على الأقل. هذا ما ينظر إليه الناس قبل أن يثبّتوا أي شيء.</string>
+    <string name="submit_too_long">اختصر بيانات المشروع: العنوان حتى %1$d حرفًا، والملخص حتى %2$d، والوصف حتى %3$d.</string>
+    <string name="submit_title_update">تحديث %1$s</string>
+    <string name="submit_updating">جارٍ التحديث</string>
+    <string name="submit_update_versions_live">المنشور %1$s ← %2$s</string>
+    <string name="submit_update_versions_first">لم يُنشر بعد ← %1$s</string>
+    <string name="submit_as_new_listing">انشره كمشروع جديد بدلًا من ذلك</string>
+    <string name="submit_pick_project_update">أي مشروع هو الإصدار الجديد من %1$s؟</string>
+    <string name="submit_changelog_hint">ما الجديد في هذا الإصدار. يراه الناس في صفحة المشروع.</string>
+    <string name="submit_send_update">أرسل %1$s للمراجعة</string>
+    <string name="you_new_version">إصدار جديد</string>
     <string name="submit_screenshots_unavailable">تحتاج القائمة الجديدة إلى لقطة شاشة واحدة على الأقل، ولا يمكن اختيار الصور هنا. أرسلها من CodeAssist على أندرويد أو سطح المكتب.</string>
     <string name="submit_mine_title">إرسالاتك</string>
     <string name="submit_withdraw">سحب</string>

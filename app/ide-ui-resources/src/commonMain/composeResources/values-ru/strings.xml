@@ -2049,6 +2049,16 @@
     <string name="submit_field_changelog">Что изменилось</string>
     <string name="submit_required_version">Укажите версию тремя числами, например 1.2.0.</string>
     <string name="submit_required_screenshot">Добавьте хотя бы один скриншот. На него смотрят перед установкой.</string>
+    <string name="submit_too_long">Сократите описание проекта: название — до %1$d символов, краткое описание — до %2$d, описание — до %3$d.</string>
+    <string name="submit_title_update">Обновить %1$s</string>
+    <string name="submit_updating">Обновление</string>
+    <string name="submit_update_versions_live">Сейчас %1$s → %2$s</string>
+    <string name="submit_update_versions_first">Ещё не опубликовано → %1$s</string>
+    <string name="submit_as_new_listing">Опубликовать как новый проект</string>
+    <string name="submit_pick_project_update">Какой проект — новая версия %1$s?</string>
+    <string name="submit_changelog_hint">Что нового в этой версии. Это видно на странице проекта.</string>
+    <string name="submit_send_update">Отправить %1$s на проверку</string>
+    <string name="you_new_version">Новая версия</string>
     <string name="submit_screenshots_unavailable">Новой странице нужен хотя бы один скриншот, а здесь нельзя выбрать изображения. Отправьте заявку из CodeAssist на Android или компьютере.</string>
     <string name="submit_mine_title">Ваши заявки</string>
     <string name="submit_withdraw">Отозвать</string>

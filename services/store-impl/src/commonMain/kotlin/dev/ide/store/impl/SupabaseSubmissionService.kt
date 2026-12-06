@@ -699,6 +699,7 @@ class SupabaseSubmissionService(
         if (msg.contains("store_items_slug_key") || (msg.contains("duplicate key") && msg.contains("slug"))) {
             return "You already have a project with that name — rename it or publish a new version instead"
         }
+        checkViolation(msg)?.let { return it }
         return msg.removePrefix("store: ")
     }
 
@@ -710,6 +711,37 @@ class SupabaseSubmissionService(
 
     companion object {
         private const val TAG = "StoreSubmit"
+
+        /**
+         * A listing column's check constraint as a sentence, or null for any other message.
+         *
+         * The form enforces the same limits, but an older client (or one that drifts from the table) still
+         * reaches the row, and `new row for relation "store_items" violates check constraint
+         * "store_items_summary_check"` reached a user verbatim. The limits are the ones in
+         * `20260901000100_store_core.sql` and the listing-patch shape in `20260914000100`.
+         */
+        internal fun checkViolation(msg: String): String? {
+            if (!msg.contains("check constraint")) return null
+            return when {
+                msg.contains("store_items_title_check") ->
+                    "The title must be between 1 and $MAX_TITLE characters"
+                msg.contains("store_items_summary_check") ->
+                    "The summary must be between 1 and $MAX_SUMMARY characters"
+                msg.contains("store_items_description_check") ->
+                    "The description must be at most $MAX_DESCRIPTION characters"
+                msg.contains("store_items_tags_check") -> "A listing can have at most 10 tags"
+                msg.contains("store_items_highlights_check") -> "A listing can have at most 8 highlights"
+                msg.contains("store_versions_listing_patch_shape") ->
+                    "The listing is too long: the title can be $MAX_TITLE characters, the summary " +
+                        "$MAX_SUMMARY and the description $MAX_DESCRIPTION, with at most 10 tags"
+                else -> null
+            }
+        }
+
+        /** `store_items` column limits, mirrored by the submit form. */
+        const val MAX_TITLE = 70
+        const val MAX_SUMMARY = 160
+        const val MAX_DESCRIPTION = 8000
 
         /**
          * The listing text this submission proposes, as the `listing_patch` column, or null.

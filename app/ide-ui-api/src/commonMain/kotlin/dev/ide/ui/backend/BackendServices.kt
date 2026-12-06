@@ -1667,6 +1667,20 @@ interface StoreService {
      */
     suspend fun submissionImageFile(storagePath: String): String? = null
 
+    /** Whether [checkOutSubmission] works on this host. False hides the moderator's Download button. */
+    fun canCheckOutSubmissions(): Boolean = false
+
+    /**
+     * Download a PENDING submission and unpack it into the workspace as `review-{slug}-{version}`, so a
+     * moderator can open and read the project before deciding.
+     *
+     * Verified against its recorded sha256 and unpacked through the same extractor an install uses (which
+     * drops executables and build output). It is never built or run from here: opening it and building are
+     * separate steps the moderator takes. It does not count an install.
+     */
+    suspend fun checkOutSubmission(versionId: String): UiSubmissionCheckout =
+        UiSubmissionCheckout(message = "Moderation is not available in this build")
+
     companion object {
         /** A store that advertises nothing — the default for backends that wire no catalog. */
         val Unsupported: StoreService = object : StoreService {}

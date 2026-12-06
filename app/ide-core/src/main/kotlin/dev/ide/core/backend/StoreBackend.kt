@@ -790,6 +790,24 @@ internal class StoreBackend(
     override suspend fun submissionImageFile(storagePath: String): String? =
         media.submissionImage(storagePath)
 
+    override fun canCheckOutSubmissions(): Boolean = moderationState.available() && ctx.manager?.projectsRoot != null
+
+    /**
+     * A pending submission as a project in the workspace (see [StoreModeration.checkOut]). Adopted without
+     * opening, and never built: opening is the UI's move once the moderator asks for it.
+     */
+    override suspend fun checkOutSubmission(versionId: String): dev.ide.ui.backend.UiSubmissionCheckout =
+        withContext(storeIo) {
+            val manager = ctx.manager
+            val root = manager?.projectsRoot?.toFile()?.absolutePath
+                ?: return@withContext dev.ide.ui.backend.UiSubmissionCheckout(message = "There is no projects folder to unpack into")
+            val result = moderationState.checkOut(versionId, root) { dir ->
+                // Paths.get, not Path.of: the latter is API 34 and this ships in an APK whose floor is 26.
+                manager?.adoptProjectInPlace(java.nio.file.Paths.get(dir)) == true
+            }
+            dev.ide.ui.backend.UiSubmissionCheckout(result.rootPath, result.message)
+        }
+
     /**
      * The bundled catalog keyed by the id a remote row would use, for the overlay.
      *

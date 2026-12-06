@@ -158,6 +158,40 @@ class ProjectSharingSnapshot {
         }
     }
 
+    /**
+     * A publisher sending a new version of a live listing: "Update Nimbus Weather" picked, the listing's
+     * text, tags and screenshots carried in, the version bumped past the live one, and the changelog field.
+     */
+    @Test
+    fun renderSubmitUpdate() {
+        snapshot("submit-project-update.png", height = 4200) {
+            SubmitProjectScreen(
+                backend = SubmitBackend(
+                    published = listOf(
+                        dev.ide.ui.backend.UiPublishedItem(
+                            slug = "nimbus-weather-2d1c56",
+                            title = "Nimbus Weather",
+                            status = "approved",
+                            publishedVersion = "1.1.0",
+                            suggestedVersion = "1.2.0",
+                            summary = "A weather app with hourly and 10-day forecasts",
+                            description = "Forecasts, with a home-screen widget.\n\n- Hourly and 10-day views\n- Material You colours",
+                            category = "android",
+                            tags = listOf("weather", "compose"),
+                            screenshots = listOf("nimbus/1.1.0/shot-0.png", "nimbus/1.1.0/shot-1.png"),
+                        ),
+                        dev.ide.ui.backend.UiPublishedItem(slug = "pocket-ledger-77aa00", title = "Pocket Ledger", status = "approved", publishedVersion = "2.0.1"),
+                    ),
+                ),
+                initialProject = ProjectInfo("Nimbus Weather", "/ws/nimbus", 2, isAndroid = true),
+                initialItemSlug = "nimbus-weather-2d1c56",
+                fileActions = AllActions,
+                onBack = {},
+                onSubmitted = {},
+            )
+        }
+    }
+
     /** [SharingBackend] plus the store side the publish form reads: a packaged project and the categories. */
     private inner class SubmitBackend(
         private val published: List<dev.ide.ui.backend.UiPublishedItem> = emptyList(),
@@ -177,6 +211,7 @@ class ProjectSharingSnapshot {
                 listOf("android" to "Android", "kotlin" to "Kotlin", "tools" to "Tools")
 
             override suspend fun myPublishedItems(): List<dev.ide.ui.backend.UiPublishedItem> = published
+            override suspend fun screenshotFile(storagePath: String): String = "/cache/$storagePath"
         }
     }
 

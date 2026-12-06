@@ -838,243 +838,247 @@ private class RemoteStoreService(private val c: RemoteCalls, private val local: 
         c.callSuspend(21, 7) { o -> o.string(url) }.let { i -> i.opt { i.str() } }
     override fun beginSignIn(provider: kotlin.String): kotlin.String? =
         c.call(21, 8) { o -> o.string(provider) }.let { i -> i.opt { i.str() } }
+    override fun canCheckOutSubmissions(): kotlin.Boolean =
+        c.call(21, 9) { o ->  }.let { i -> i.bool() }
     override suspend fun catalog(): dev.ide.ui.backend.UiStoreCatalog =
-        c.callSuspend(21, 9) { o ->  }.let { i -> r363(i) }
-    override fun completeSignIn(redirect: kotlin.String): kotlin.Unit { c.call(21, 10) { o -> o.string(redirect) } }
+        c.callSuspend(21, 10) { o ->  }.let { i -> r363(i) }
+    override suspend fun checkOutSubmission(versionId: kotlin.String): dev.ide.ui.backend.UiSubmissionCheckout =
+        c.callSuspend(21, 11) { o -> o.string(versionId) }.let { i -> r365(i) }
+    override fun completeSignIn(redirect: kotlin.String): kotlin.Unit { c.call(21, 12) { o -> o.string(redirect) } }
     override suspend fun deleteAccount(): kotlin.String? =
-        c.callSuspend(21, 11) { o ->  }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 13) { o ->  }.let { i -> i.opt { i.str() } }
     override suspend fun deleteListing(itemId: kotlin.String): kotlin.String? =
-        c.callSuspend(21, 12) { o -> o.string(itemId) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 14) { o -> o.string(itemId) }.let { i -> i.opt { i.str() } }
     override suspend fun deleteMyReview(itemId: kotlin.String): kotlin.Boolean =
-        c.callSuspend(21, 13) { o -> o.string(itemId) }.let { i -> i.bool() }
+        c.callSuspend(21, 15) { o -> o.string(itemId) }.let { i -> i.bool() }
     override suspend fun deleteReply(itemId: kotlin.String, authorId: kotlin.String): kotlin.String? =
-        c.callSuspend(21, 14) { o -> o.string(itemId); o.string(authorId) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 16) { o -> o.string(itemId); o.string(authorId) }.let { i -> i.opt { i.str() } }
     override suspend fun deleteSubmission(itemId: kotlin.String, version: kotlin.String): kotlin.String? =
-        c.callSuspend(21, 15) { o -> o.string(itemId); o.string(version) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 17) { o -> o.string(itemId); o.string(version) }.let { i -> i.opt { i.str() } }
     override suspend fun feed(seedItemId: kotlin.String?, refresh: kotlin.Boolean): dev.ide.ui.backend.UiStoreFeed? =
-        c.callSuspend(21, 16) { o -> o.opt(seedItemId) { n56 -> o.string(n56) }; o.bool(refresh) }.let { i -> i.opt { r365(i) } }
+        c.callSuspend(21, 18) { o -> o.opt(seedItemId) { n56 -> o.string(n56) }; o.bool(refresh) }.let { i -> i.opt { r366(i) } }
     override suspend fun handleAvailable(handle: kotlin.String): kotlin.Boolean? =
-        c.callSuspend(21, 17) { o -> o.string(handle) }.let { i -> i.opt { i.bool() } }
+        c.callSuspend(21, 19) { o -> o.string(handle) }.let { i -> i.opt { i.bool() } }
     override suspend fun homeAnnouncements(localeTag: kotlin.String, allowNetwork: kotlin.Boolean): kotlin.collections.List<dev.ide.ui.backend.UiAnnouncement> =
-        c.callSuspend(21, 18) { o -> o.string(localeTag); o.bool(allowNetwork) }.let { i -> i.list { r387(i) } }
+        c.callSuspend(21, 20) { o -> o.string(localeTag); o.bool(allowNetwork) }.let { i -> i.list { r388(i) } }
     override suspend fun install(id: kotlin.String, args: kotlin.collections.Map<kotlin.String, kotlin.String>): dev.ide.ui.backend.UiStoreInstallResult =
-        c.callSuspend(21, 19) { o -> o.string(id); o.map(args, { k57 -> o.string(k57) }, { v58 -> o.string(v58) }) }.let { i -> r422(i) }
-    private val flow20 by lazy { c.stateFlow(21, 20) { i -> i.map({ i.str() }, { r423(i) }) } }
-    override fun installProgress(): kotlinx.coroutines.flow.StateFlow<kotlin.collections.Map<kotlin.String, dev.ide.ui.backend.UiInstallProgress>> = flow20
+        c.callSuspend(21, 21) { o -> o.string(id); o.map(args, { k57 -> o.string(k57) }, { v58 -> o.string(v58) }) }.let { i -> r423(i) }
+    private val flow22 by lazy { c.stateFlow(21, 22) { i -> i.map({ i.str() }, { r424(i) }) } }
+    override fun installProgress(): kotlinx.coroutines.flow.StateFlow<kotlin.collections.Map<kotlin.String, dev.ide.ui.backend.UiInstallProgress>> = flow22
     override fun isLiked(itemId: kotlin.String): kotlin.Boolean =
-        c.call(21, 21) { o -> o.string(itemId) }.let { i -> i.bool() }
+        c.call(21, 23) { o -> o.string(itemId) }.let { i -> i.bool() }
     override fun isModerator(): kotlin.Boolean =
-        c.call(21, 22) { o ->  }.let { i -> i.bool() }
+        c.call(21, 24) { o ->  }.let { i -> i.bool() }
     override fun launchNotificationEnabled(): kotlin.Boolean =
-        c.call(21, 23) { o ->  }.let { i -> i.bool() }
+        c.call(21, 25) { o ->  }.let { i -> i.bool() }
     override suspend fun likedItems(): kotlin.collections.Set<kotlin.String> =
-        c.callSuspend(21, 24) { o ->  }.let { i -> i.list { i.str() }.toSet() }
+        c.callSuspend(21, 26) { o ->  }.let { i -> i.list { i.str() }.toSet() }
     override suspend fun listingSlugForProject(rootPath: kotlin.String): kotlin.String? =
-        c.callSuspend(21, 25) { o -> o.string(rootPath) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 27) { o -> o.string(rootPath) }.let { i -> i.opt { i.str() } }
     override suspend fun localChanges(itemId: kotlin.String): dev.ide.ui.backend.UiLocalChanges? =
-        c.callSuspend(21, 26) { o -> o.string(itemId) }.let { i -> i.opt { r424(i) } }
+        c.callSuspend(21, 28) { o -> o.string(itemId) }.let { i -> i.opt { r425(i) } }
     override suspend fun mergeUpdate(itemId: kotlin.String): dev.ide.ui.backend.UiStoreMergeResult =
-        c.callSuspend(21, 27) { o -> o.string(itemId) }.let { i -> r425(i) }
+        c.callSuspend(21, 29) { o -> o.string(itemId) }.let { i -> r426(i) }
     override suspend fun moderatedItem(slug: kotlin.String): dev.ide.ui.backend.UiModeratedItem? =
-        c.callSuspend(21, 28) { o -> o.string(slug) }.let { i -> i.opt { r426(i) } }
+        c.callSuspend(21, 30) { o -> o.string(slug) }.let { i -> i.opt { r427(i) } }
     override fun moderationAvailable(): kotlin.Boolean =
-        c.call(21, 29) { o ->  }.let { i -> i.bool() }
+        c.call(21, 31) { o ->  }.let { i -> i.bool() }
     override suspend fun myProfile(): dev.ide.ui.backend.UiMyProfile? =
-        c.callSuspend(21, 30) { o ->  }.let { i -> i.opt { r429(i) } }
+        c.callSuspend(21, 32) { o ->  }.let { i -> i.opt { r430(i) } }
     override suspend fun myPublishedItems(): kotlin.collections.List<dev.ide.ui.backend.UiPublishedItem> =
-        c.callSuspend(21, 31) { o ->  }.let { i -> i.list { r430(i) } }
+        c.callSuspend(21, 33) { o ->  }.let { i -> i.list { r431(i) } }
     override suspend fun mySubmissions(): kotlin.collections.List<dev.ide.ui.backend.UiStoreSubmission> =
-        c.callSuspend(21, 32) { o ->  }.let { i -> i.list { r431(i) } }
+        c.callSuspend(21, 34) { o ->  }.let { i -> i.list { r432(i) } }
     override suspend fun openReports(): kotlin.collections.List<dev.ide.ui.backend.UiReportedContent> =
-        c.callSuspend(21, 33) { o ->  }.let { i -> i.list { r432(i) } }
+        c.callSuspend(21, 35) { o ->  }.let { i -> i.list { r433(i) } }
     override suspend fun packFailure(rootPath: kotlin.String): kotlin.String? =
-        c.callSuspend(21, 34) { o -> o.string(rootPath) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 36) { o -> o.string(rootPath) }.let { i -> i.opt { i.str() } }
     override suspend fun packProject(rootPath: kotlin.String): dev.ide.ui.backend.UiPackagedProject? =
-        c.callSuspend(21, 35) { o -> o.string(rootPath) }.let { i -> i.opt { r433(i) } }
+        c.callSuspend(21, 37) { o -> o.string(rootPath) }.let { i -> i.opt { r434(i) } }
     override suspend fun publisherProfile(handle: kotlin.String): dev.ide.ui.backend.UiPublisherProfile? =
-        c.callSuspend(21, 36) { o -> o.string(handle) }.let { i -> i.opt { r434(i) } }
+        c.callSuspend(21, 38) { o -> o.string(handle) }.let { i -> i.opt { r435(i) } }
     override suspend fun rate(itemId: kotlin.String, stars: kotlin.Int, review: kotlin.String?): kotlin.String? =
-        c.callSuspend(21, 37) { o -> o.string(itemId); o.int(stars); o.opt(review) { n59 -> o.string(n59) } }.let { i -> i.opt { i.str() } }
-    override fun recordInstall(id: kotlin.String): kotlin.Unit { c.call(21, 38) { o -> o.string(id) } }
+        c.callSuspend(21, 39) { o -> o.string(itemId); o.int(stars); o.opt(review) { n59 -> o.string(n59) } }.let { i -> i.opt { i.str() } }
+    override fun recordInstall(id: kotlin.String): kotlin.Unit { c.call(21, 40) { o -> o.string(id) } }
     override suspend fun refreshAuthProviders(): kotlin.collections.List<kotlin.String> =
-        c.callSuspend(21, 39) { o ->  }.let { i -> i.list { i.str() } }
+        c.callSuspend(21, 41) { o ->  }.let { i -> i.list { i.str() } }
     override suspend fun rejectSubmission(versionId: kotlin.String, note: kotlin.String): kotlin.String? =
-        c.callSuspend(21, 40) { o -> o.string(versionId); o.string(note) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 42) { o -> o.string(versionId); o.string(note) }.let { i -> i.opt { i.str() } }
     override suspend fun removeItem(slug: kotlin.String, reason: kotlin.String): kotlin.String? =
-        c.callSuspend(21, 41) { o -> o.string(slug); o.string(reason) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 43) { o -> o.string(slug); o.string(reason) }.let { i -> i.opt { i.str() } }
     override suspend fun replyToReview(itemId: kotlin.String, authorId: kotlin.String, body: kotlin.String): kotlin.String? =
-        c.callSuspend(21, 42) { o -> o.string(itemId); o.string(authorId); o.string(body) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 44) { o -> o.string(itemId); o.string(authorId); o.string(body) }.let { i -> i.opt { i.str() } }
     override suspend fun reportItem(itemId: kotlin.String, reason: dev.ide.ui.backend.UiReportReason, detail: kotlin.String?): kotlin.String? =
-        c.callSuspend(21, 43) { o -> o.string(itemId); o.int(reason.ordinal); o.opt(detail) { n60 -> o.string(n60) } }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 45) { o -> o.string(itemId); o.int(reason.ordinal); o.opt(detail) { n60 -> o.string(n60) } }.let { i -> i.opt { i.str() } }
     override suspend fun reportPublisher(handle: kotlin.String, reason: dev.ide.ui.backend.UiReportReason, detail: kotlin.String?): kotlin.String? =
-        c.callSuspend(21, 44) { o -> o.string(handle); o.int(reason.ordinal); o.opt(detail) { n61 -> o.string(n61) } }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 46) { o -> o.string(handle); o.int(reason.ordinal); o.opt(detail) { n61 -> o.string(n61) } }.let { i -> i.opt { i.str() } }
     override suspend fun reportReview(itemId: kotlin.String, authorId: kotlin.String, reason: dev.ide.ui.backend.UiReportReason, detail: kotlin.String?): kotlin.String? =
-        c.callSuspend(21, 45) { o -> o.string(itemId); o.string(authorId); o.int(reason.ordinal); o.opt(detail) { n62 -> o.string(n62) } }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 47) { o -> o.string(itemId); o.string(authorId); o.int(reason.ordinal); o.opt(detail) { n62 -> o.string(n62) } }.let { i -> i.opt { i.str() } }
     override suspend fun resolveReport(reportId: kotlin.String, actioned: kotlin.Boolean): kotlin.String? =
-        c.callSuspend(21, 46) { o -> o.string(reportId); o.bool(actioned) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 48) { o -> o.string(reportId); o.bool(actioned) }.let { i -> i.opt { i.str() } }
     override suspend fun reviewQueue(): dev.ide.ui.backend.UiModerationQueue =
-        c.callSuspend(21, 47) { o ->  }.let { i -> r435(i) }
+        c.callSuspend(21, 49) { o ->  }.let { i -> r436(i) }
     override suspend fun reviews(itemId: kotlin.String, sort: dev.ide.ui.backend.UiReviewSort, limit: kotlin.Int, offset: kotlin.Int): dev.ide.ui.backend.UiReviewPage =
-        c.callSuspend(21, 48) { o -> o.string(itemId); o.int(sort.ordinal); o.int(limit); o.int(offset) }.let { i -> r441(i) }
+        c.callSuspend(21, 50) { o -> o.string(itemId); o.int(sort.ordinal); o.int(limit); o.int(offset) }.let { i -> r442(i) }
     override fun reviewsAvailable(): kotlin.Boolean =
-        c.call(21, 49) { o ->  }.let { i -> i.bool() }
+        c.call(21, 51) { o ->  }.let { i -> i.bool() }
     override suspend fun rollbackItem(slug: kotlin.String, versionCode: kotlin.Int, reason: kotlin.String): kotlin.String? =
-        c.callSuspend(21, 50) { o -> o.string(slug); o.int(versionCode); o.string(reason) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 52) { o -> o.string(slug); o.int(versionCode); o.string(reason) }.let { i -> i.opt { i.str() } }
     override suspend fun saveProfile(handle: kotlin.String, displayName: kotlin.String, bio: kotlin.String?, location: kotlin.String?, linkUrl: kotlin.String?): kotlin.String? =
-        c.callSuspend(21, 51) { o -> o.string(handle); o.string(displayName); o.opt(bio) { n63 -> o.string(n63) }; o.opt(location) { n64 -> o.string(n64) }; o.opt(linkUrl) { n65 -> o.string(n65) } }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 53) { o -> o.string(handle); o.string(displayName); o.opt(bio) { n63 -> o.string(n63) }; o.opt(location) { n64 -> o.string(n64) }; o.opt(linkUrl) { n65 -> o.string(n65) } }.let { i -> i.opt { i.str() } }
     override suspend fun screenshotFile(storagePath: kotlin.String): kotlin.String? =
-        c.callSuspend(21, 52) { o -> o.string(storagePath) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 54) { o -> o.string(storagePath) }.let { i -> i.opt { i.str() } }
     override suspend fun search(query: kotlin.String, category: kotlin.String?): kotlin.collections.List<dev.ide.ui.backend.UiStoreItem> =
-        c.callSuspend(21, 53) { o -> o.string(query); o.opt(category) { n66 -> o.string(n66) } }.let { i -> i.list { r362(i) } }
+        c.callSuspend(21, 55) { o -> o.string(query); o.opt(category) { n66 -> o.string(n66) } }.let { i -> i.list { r362(i) } }
     override suspend fun searchCategories(): kotlin.collections.List<dev.ide.ui.backend.UiStoreCategory> =
-        c.callSuspend(21, 54) { o ->  }.let { i -> i.list { r372(i) } }
+        c.callSuspend(21, 56) { o ->  }.let { i -> i.list { r373(i) } }
     override suspend fun searchPage(query: kotlin.String, category: kotlin.String?, offset: kotlin.Int, limit: kotlin.Int): dev.ide.ui.backend.UiStoreSearchPage =
-        c.callSuspend(21, 55) { o -> o.string(query); o.opt(category) { n67 -> o.string(n67) }; o.int(offset); o.int(limit) }.let { i -> r443(i) }
+        c.callSuspend(21, 57) { o -> o.string(query); o.opt(category) { n67 -> o.string(n67) }; o.int(offset); o.int(limit) }.let { i -> r444(i) }
     override suspend fun setEditorsChoice(slug: kotlin.String, on: kotlin.Boolean): kotlin.String? =
-        c.callSuspend(21, 56) { o -> o.string(slug); o.bool(on) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 58) { o -> o.string(slug); o.bool(on) }.let { i -> i.opt { i.str() } }
     override suspend fun setFollowing(handle: kotlin.String, following: kotlin.Boolean): kotlin.String? =
-        c.callSuspend(21, 57) { o -> o.string(handle); o.bool(following) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 59) { o -> o.string(handle); o.bool(following) }.let { i -> i.opt { i.str() } }
     override suspend fun setLaunchNotification(enabled: kotlin.Boolean): kotlin.String? =
-        c.callSuspend(21, 58) { o -> o.bool(enabled) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 60) { o -> o.bool(enabled) }.let { i -> i.opt { i.str() } }
     override suspend fun setLike(itemId: kotlin.String, liked: kotlin.Boolean): kotlin.String? =
-        c.callSuspend(21, 59) { o -> o.string(itemId); o.bool(liked) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 61) { o -> o.string(itemId); o.bool(liked) }.let { i -> i.opt { i.str() } }
     override suspend fun setListingHidden(itemId: kotlin.String, hidden: kotlin.Boolean): kotlin.String? =
-        c.callSuspend(21, 60) { o -> o.string(itemId); o.bool(hidden) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 62) { o -> o.string(itemId); o.bool(hidden) }.let { i -> i.opt { i.str() } }
     override suspend fun setPublisherBanned(handle: kotlin.String, banned: kotlin.Boolean): kotlin.String? =
-        c.callSuspend(21, 61) { o -> o.string(handle); o.bool(banned) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 63) { o -> o.string(handle); o.bool(banned) }.let { i -> i.opt { i.str() } }
     override suspend fun setPublisherVerified(handle: kotlin.String, verified: kotlin.Boolean): kotlin.String? =
-        c.callSuspend(21, 62) { o -> o.string(handle); o.bool(verified) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 64) { o -> o.string(handle); o.bool(verified) }.let { i -> i.opt { i.str() } }
     override suspend fun setReviewHidden(itemId: kotlin.String, authorId: kotlin.String, hidden: kotlin.Boolean): kotlin.String? =
-        c.callSuspend(21, 63) { o -> o.string(itemId); o.string(authorId); o.bool(hidden) }.let { i -> i.opt { i.str() } }
-    override fun signOut(): kotlin.Unit { c.call(21, 64) { o ->  } }
+        c.callSuspend(21, 65) { o -> o.string(itemId); o.string(authorId); o.bool(hidden) }.let { i -> i.opt { i.str() } }
+    override fun signOut(): kotlin.Unit { c.call(21, 66) { o ->  } }
     override fun storeAvailable(): kotlin.Boolean =
-        c.call(21, 65) { o ->  }.let { i -> i.bool() }
-    override suspend fun submissionImageFile(storagePath: kotlin.String): kotlin.String? =
-        c.callSuspend(21, 66) { o -> o.string(storagePath) }.let { i -> i.opt { i.str() } }
-    override fun submissionsAvailable(): kotlin.Boolean =
         c.call(21, 67) { o ->  }.let { i -> i.bool() }
+    override suspend fun submissionImageFile(storagePath: kotlin.String): kotlin.String? =
+        c.callSuspend(21, 68) { o -> o.string(storagePath) }.let { i -> i.opt { i.str() } }
+    override fun submissionsAvailable(): kotlin.Boolean =
+        c.call(21, 69) { o ->  }.let { i -> i.bool() }
     override suspend fun submit(draft: dev.ide.ui.backend.UiSubmissionDraft, packaged: dev.ide.ui.backend.UiPackagedProject): dev.ide.ui.backend.UiSubmitResult =
-        c.callSuspend(21, 68) { o -> w444(o, draft); w433(o, packaged) }.let { i -> r445(i) }
+        c.callSuspend(21, 70) { o -> w445(o, draft); w434(o, packaged) }.let { i -> r446(i) }
     override suspend fun submitCategories(): kotlin.collections.List<kotlin.Pair<kotlin.String, kotlin.String>> =
-        c.callSuspend(21, 69) { o ->  }.let { i -> i.list { Pair(i.str(), i.str()) } }
+        c.callSuspend(21, 71) { o ->  }.let { i -> i.list { Pair(i.str(), i.str()) } }
     override suspend fun translateListing(itemId: kotlin.String, target: kotlin.String): dev.ide.ui.backend.UiTranslation =
-        c.callSuspend(21, 70) { o -> o.string(itemId); o.string(target) }.let { i -> r446(i) }
+        c.callSuspend(21, 72) { o -> o.string(itemId); o.string(target) }.let { i -> r447(i) }
     override suspend fun translateReview(itemId: kotlin.String, authorId: kotlin.String, target: kotlin.String): dev.ide.ui.backend.UiTranslation =
-        c.callSuspend(21, 71) { o -> o.string(itemId); o.string(authorId); o.string(target) }.let { i -> r446(i) }
+        c.callSuspend(21, 73) { o -> o.string(itemId); o.string(authorId); o.string(target) }.let { i -> r447(i) }
     override fun translationAvailable(): kotlin.Boolean =
-        c.call(21, 72) { o ->  }.let { i -> i.bool() }
+        c.call(21, 74) { o ->  }.let { i -> i.bool() }
     override suspend fun update(itemId: kotlin.String, asCopy: kotlin.Boolean): dev.ide.ui.backend.UiStoreInstallResult =
-        c.callSuspend(21, 73) { o -> o.string(itemId); o.bool(asCopy) }.let { i -> r422(i) }
+        c.callSuspend(21, 75) { o -> o.string(itemId); o.bool(asCopy) }.let { i -> r423(i) }
     override suspend fun updateFor(itemId: kotlin.String): dev.ide.ui.backend.UiStoreUpdate? =
-        c.callSuspend(21, 74) { o -> o.string(itemId) }.let { i -> i.opt { r361(i) } }
+        c.callSuspend(21, 76) { o -> o.string(itemId) }.let { i -> i.opt { r361(i) } }
     override suspend fun versionHistory(itemId: kotlin.String): kotlin.collections.List<dev.ide.ui.backend.UiVersionNote> =
-        c.callSuspend(21, 75) { o -> o.string(itemId) }.let { i -> i.list { r447(i) } }
+        c.callSuspend(21, 77) { o -> o.string(itemId) }.let { i -> i.list { r448(i) } }
     override suspend fun voteReview(itemId: kotlin.String, authorId: kotlin.String, helpful: kotlin.Boolean): kotlin.String? =
-        c.callSuspend(21, 76) { o -> o.string(itemId); o.string(authorId); o.bool(helpful) }.let { i -> i.opt { i.str() } }
+        c.callSuspend(21, 78) { o -> o.string(itemId); o.string(authorId); o.bool(helpful) }.let { i -> i.opt { i.str() } }
     override suspend fun withdrawSubmission(itemId: kotlin.String, version: kotlin.String): kotlin.Boolean =
-        c.callSuspend(21, 77) { o -> o.string(itemId); o.string(version) }.let { i -> i.bool() }
+        c.callSuspend(21, 79) { o -> o.string(itemId); o.string(version) }.let { i -> i.bool() }
 }
 
 private class RemoteVcsService(private val c: RemoteCalls, private val local: dev.ide.ui.backend.VcsService) : dev.ide.ui.backend.VcsService {
     override suspend fun abortMerge(): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 0) { o ->  }.let { i -> r448(i) }
-    override val accounts: kotlinx.coroutines.flow.StateFlow<kotlin.collections.List<dev.ide.ui.backend.UiVcsAccount>> by lazy { c.stateFlow(22, 1) { i -> i.list { r450(i) } } }
-    override val activity: kotlinx.coroutines.flow.StateFlow<dev.ide.ui.backend.UiVcsActivity> by lazy { c.stateFlow(22, 2) { i -> r451(i) } }
+        c.callSuspend(22, 0) { o ->  }.let { i -> r449(i) }
+    override val accounts: kotlinx.coroutines.flow.StateFlow<kotlin.collections.List<dev.ide.ui.backend.UiVcsAccount>> by lazy { c.stateFlow(22, 1) { i -> i.list { r451(i) } } }
+    override val activity: kotlinx.coroutines.flow.StateFlow<dev.ide.ui.backend.UiVcsActivity> by lazy { c.stateFlow(22, 2) { i -> r452(i) } }
     override suspend fun addDefaultIgnores(): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 3) { o ->  }.let { i -> r448(i) }
+        c.callSuspend(22, 3) { o ->  }.let { i -> r449(i) }
     override suspend fun addRemote(name: kotlin.String, url: kotlin.String): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 4) { o -> o.string(name); o.string(url) }.let { i -> r448(i) }
+        c.callSuspend(22, 4) { o -> o.string(name); o.string(url) }.let { i -> r449(i) }
     override suspend fun baseText(path: kotlin.String): kotlin.String? =
         c.callSuspend(22, 5) { o -> o.string(path) }.let { i -> i.opt { i.str() } }
     override suspend fun blame(path: kotlin.String): kotlin.collections.List<dev.ide.ui.backend.UiBlameLine?> =
-        c.callSuspend(22, 6) { o -> o.string(path) }.let { i -> i.list { i.opt { r452(i) } } }
+        c.callSuspend(22, 6) { o -> o.string(path) }.let { i -> i.list { i.opt { r453(i) } } }
     override suspend fun branches(includeRemote: kotlin.Boolean): kotlin.collections.List<dev.ide.ui.backend.UiVcsBranch> =
-        c.callSuspend(22, 7) { o -> o.bool(includeRemote) }.let { i -> i.list { r453(i) } }
+        c.callSuspend(22, 7) { o -> o.bool(includeRemote) }.let { i -> i.list { r454(i) } }
     override fun cancelSignIn(): kotlin.Unit { c.call(22, 8) { o ->  } }
     override suspend fun checkoutBranch(name: kotlin.String): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 9) { o -> o.string(name) }.let { i -> r448(i) }
+        c.callSuspend(22, 9) { o -> o.string(name) }.let { i -> r449(i) }
     override suspend fun clearHostCredentials(host: kotlin.String): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 10) { o -> o.string(host) }.let { i -> r448(i) }
+        c.callSuspend(22, 10) { o -> o.string(host) }.let { i -> r449(i) }
     override suspend fun cloneRepository(url: kotlin.String, directoryName: kotlin.String): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 11) { o -> o.string(url); o.string(directoryName) }.let { i -> r448(i) }
+        c.callSuspend(22, 11) { o -> o.string(url); o.string(directoryName) }.let { i -> r449(i) }
     override suspend fun commit(message: kotlin.String, amend: kotlin.Boolean): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 12) { o -> o.string(message); o.bool(amend) }.let { i -> r448(i) }
+        c.callSuspend(22, 12) { o -> o.string(message); o.bool(amend) }.let { i -> r449(i) }
     override suspend fun commitDetail(id: kotlin.String): dev.ide.ui.backend.UiVcsCommitDetail? =
-        c.callSuspend(22, 13) { o -> o.string(id) }.let { i -> i.opt { r454(i) } }
+        c.callSuspend(22, 13) { o -> o.string(id) }.let { i -> i.opt { r455(i) } }
     override suspend fun createBranch(name: kotlin.String, startPoint: kotlin.String?, checkout: kotlin.Boolean): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 14) { o -> o.string(name); o.opt(startPoint) { n68 -> o.string(n68) }; o.bool(checkout) }.let { i -> r448(i) }
+        c.callSuspend(22, 14) { o -> o.string(name); o.opt(startPoint) { n68 -> o.string(n68) }; o.bool(checkout) }.let { i -> r449(i) }
     override suspend fun createPullRequest(title: kotlin.String, body: kotlin.String, base: kotlin.String): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 15) { o -> o.string(title); o.string(body); o.string(base) }.let { i -> r448(i) }
+        c.callSuspend(22, 15) { o -> o.string(title); o.string(body); o.string(base) }.let { i -> r449(i) }
     override suspend fun credentialHosts(): kotlin.collections.List<kotlin.String> =
         c.callSuspend(22, 16) { o ->  }.let { i -> i.list { i.str() } }
     override suspend fun defaultBranch(): kotlin.String? =
         c.callSuspend(22, 17) { o ->  }.let { i -> i.opt { i.str() } }
     override suspend fun deleteBranch(name: kotlin.String, force: kotlin.Boolean): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 18) { o -> o.string(name); o.bool(force) }.let { i -> r448(i) }
+        c.callSuspend(22, 18) { o -> o.string(name); o.bool(force) }.let { i -> r449(i) }
     override fun deviceAuthSupported(): kotlin.Boolean =
         c.call(22, 19) { o ->  }.let { i -> i.bool() }
     override suspend fun diff(path: kotlin.String, staged: kotlin.Boolean, commitId: kotlin.String?): dev.ide.ui.backend.UiVcsDiff? =
-        c.callSuspend(22, 20) { o -> o.string(path); o.bool(staged); o.opt(commitId) { n69 -> o.string(n69) } }.let { i -> i.opt { r457(i) } }
+        c.callSuspend(22, 20) { o -> o.string(path); o.bool(staged); o.opt(commitId) { n69 -> o.string(n69) } }.let { i -> i.opt { r458(i) } }
     override suspend fun discard(paths: kotlin.collections.List<kotlin.String>): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 21) { o -> o.list(paths) { e70 -> o.string(e70) } }.let { i -> r448(i) }
+        c.callSuspend(22, 21) { o -> o.list(paths) { e70 -> o.string(e70) } }.let { i -> r449(i) }
     override suspend fun fetch(): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 22) { o ->  }.let { i -> r448(i) }
+        c.callSuspend(22, 22) { o ->  }.let { i -> r449(i) }
     override suspend fun forgeRepositories(query: kotlin.String, page: kotlin.Int): kotlin.collections.List<dev.ide.ui.backend.UiForgeRepo> =
-        c.callSuspend(22, 23) { o -> o.string(query); o.int(page) }.let { i -> i.list { r458(i) } }
+        c.callSuspend(22, 23) { o -> o.string(query); o.int(page) }.let { i -> i.list { r459(i) } }
     override suspend fun identity(): dev.ide.ui.backend.UiVcsIdentity =
-        c.callSuspend(22, 24) { o ->  }.let { i -> r459(i) }
+        c.callSuspend(22, 24) { o ->  }.let { i -> r460(i) }
     override suspend fun initRepository(): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 25) { o ->  }.let { i -> r448(i) }
+        c.callSuspend(22, 25) { o ->  }.let { i -> r449(i) }
     override suspend fun log(limit: kotlin.Int, skip: kotlin.Int, path: kotlin.String?): kotlin.collections.List<dev.ide.ui.backend.UiVcsCommit> =
-        c.callSuspend(22, 26) { o -> o.int(limit); o.int(skip); o.opt(path) { n71 -> o.string(n71) } }.let { i -> i.list { r455(i) } }
+        c.callSuspend(22, 26) { o -> o.int(limit); o.int(skip); o.opt(path) { n71 -> o.string(n71) } }.let { i -> i.list { r456(i) } }
     override suspend fun markResolved(paths: kotlin.collections.List<kotlin.String>): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 27) { o -> o.list(paths) { e72 -> o.string(e72) } }.let { i -> r448(i) }
+        c.callSuspend(22, 27) { o -> o.list(paths) { e72 -> o.string(e72) } }.let { i -> r449(i) }
     override suspend fun mergeBranch(name: kotlin.String): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 28) { o -> o.string(name) }.let { i -> r448(i) }
+        c.callSuspend(22, 28) { o -> o.string(name) }.let { i -> r449(i) }
     override suspend fun publishToForge(name: kotlin.String, description: kotlin.String, private: kotlin.Boolean): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 29) { o -> o.string(name); o.string(description); o.bool(private) }.let { i -> r448(i) }
+        c.callSuspend(22, 29) { o -> o.string(name); o.string(description); o.bool(private) }.let { i -> r449(i) }
     override suspend fun pull(): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 30) { o ->  }.let { i -> r448(i) }
+        c.callSuspend(22, 30) { o ->  }.let { i -> r449(i) }
     override suspend fun pullRequests(): kotlin.collections.List<dev.ide.ui.backend.UiForgePullRequest> =
-        c.callSuspend(22, 31) { o ->  }.let { i -> i.list { r460(i) } }
+        c.callSuspend(22, 31) { o ->  }.let { i -> i.list { r461(i) } }
     override suspend fun push(force: kotlin.Boolean): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 32) { o -> o.bool(force) }.let { i -> r448(i) }
+        c.callSuspend(22, 32) { o -> o.bool(force) }.let { i -> r449(i) }
     override suspend fun refresh(): kotlin.Unit { c.callSuspend(22, 33) { o ->  } }
     override suspend fun remotes(): kotlin.collections.List<dev.ide.ui.backend.UiVcsRemote> =
-        c.callSuspend(22, 34) { o ->  }.let { i -> i.list { r461(i) } }
+        c.callSuspend(22, 34) { o ->  }.let { i -> i.list { r462(i) } }
     override suspend fun removeRemote(name: kotlin.String): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 35) { o -> o.string(name) }.let { i -> r448(i) }
+        c.callSuspend(22, 35) { o -> o.string(name) }.let { i -> r449(i) }
     override suspend fun renameBranch(from: kotlin.String, to: kotlin.String): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 36) { o -> o.string(from); o.string(to) }.let { i -> r448(i) }
+        c.callSuspend(22, 36) { o -> o.string(from); o.string(to) }.let { i -> r449(i) }
     override suspend fun saveHostCredentials(host: kotlin.String, username: kotlin.String, password: kotlin.String): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 37) { o -> o.string(host); o.string(username); o.string(password) }.let { i -> r448(i) }
+        c.callSuspend(22, 37) { o -> o.string(host); o.string(username); o.string(password) }.let { i -> r449(i) }
     override suspend fun setActiveAccount(accountId: kotlin.String): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 38) { o -> o.string(accountId) }.let { i -> r448(i) }
+        c.callSuspend(22, 38) { o -> o.string(accountId) }.let { i -> r449(i) }
     override suspend fun setIdentity(name: kotlin.String, email: kotlin.String): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 39) { o -> o.string(name); o.string(email) }.let { i -> r448(i) }
-    override val signIn: kotlinx.coroutines.flow.StateFlow<dev.ide.ui.backend.UiVcsSignIn> by lazy { c.stateFlow(22, 40) { i -> r462(i) } }
+        c.callSuspend(22, 39) { o -> o.string(name); o.string(email) }.let { i -> r449(i) }
+    override val signIn: kotlinx.coroutines.flow.StateFlow<dev.ide.ui.backend.UiVcsSignIn> by lazy { c.stateFlow(22, 40) { i -> r463(i) } }
     override suspend fun signInWithToken(token: kotlin.String): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 41) { o -> o.string(token) }.let { i -> r448(i) }
+        c.callSuspend(22, 41) { o -> o.string(token) }.let { i -> r449(i) }
     override suspend fun signOut(accountId: kotlin.String): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 42) { o -> o.string(accountId) }.let { i -> r448(i) }
+        c.callSuspend(22, 42) { o -> o.string(accountId) }.let { i -> r449(i) }
     override suspend fun stage(paths: kotlin.collections.List<kotlin.String>): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 43) { o -> o.list(paths) { e73 -> o.string(e73) } }.let { i -> r448(i) }
+        c.callSuspend(22, 43) { o -> o.list(paths) { e73 -> o.string(e73) } }.let { i -> r449(i) }
     override suspend fun startSignIn(): kotlin.Unit { c.callSuspend(22, 44) { o ->  } }
     override suspend fun stashApply(index: kotlin.Int, drop: kotlin.Boolean): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 45) { o -> o.int(index); o.bool(drop) }.let { i -> r448(i) }
+        c.callSuspend(22, 45) { o -> o.int(index); o.bool(drop) }.let { i -> r449(i) }
     override suspend fun stashDrop(index: kotlin.Int): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 46) { o -> o.int(index) }.let { i -> r448(i) }
+        c.callSuspend(22, 46) { o -> o.int(index) }.let { i -> r449(i) }
     override suspend fun stashPush(message: kotlin.String, includeUntracked: kotlin.Boolean): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 47) { o -> o.string(message); o.bool(includeUntracked) }.let { i -> r448(i) }
+        c.callSuspend(22, 47) { o -> o.string(message); o.bool(includeUntracked) }.let { i -> r449(i) }
     override suspend fun stashes(): kotlin.collections.List<dev.ide.ui.backend.UiVcsStash> =
-        c.callSuspend(22, 48) { o ->  }.let { i -> i.list { r468(i) } }
-    override val status: kotlinx.coroutines.flow.StateFlow<dev.ide.ui.backend.UiVcsStatus> by lazy { c.stateFlow(22, 49) { i -> r469(i) } }
+        c.callSuspend(22, 48) { o ->  }.let { i -> i.list { r469(i) } }
+    override val status: kotlinx.coroutines.flow.StateFlow<dev.ide.ui.backend.UiVcsStatus> by lazy { c.stateFlow(22, 49) { i -> r470(i) } }
     override fun supported(): kotlin.Boolean =
         c.call(22, 50) { o ->  }.let { i -> i.bool() }
     override fun underVersionControl(): kotlin.Boolean =
         c.call(22, 51) { o ->  }.let { i -> i.bool() }
     override suspend fun unstage(paths: kotlin.collections.List<kotlin.String>): dev.ide.ui.backend.UiVcsResult =
-        c.callSuspend(22, 52) { o -> o.list(paths) { e74 -> o.string(e74) } }.let { i -> r448(i) }
+        c.callSuspend(22, 52) { o -> o.list(paths) { e74 -> o.string(e74) } }.let { i -> r449(i) }
 }
 
 // ---- values ----
@@ -6519,174 +6523,183 @@ internal fun r364(i: RemoteIn): dev.ide.ui.backend.UiStoreSection = dev.ide.ui.b
     items = i.list { r362(i) },
 )
 
-internal fun w365(o: RemoteOut, v: dev.ide.ui.backend.UiStoreFeed) {
+internal fun w365(o: RemoteOut, v: dev.ide.ui.backend.UiSubmissionCheckout) {
+    o.opt(v.rootPath) { n839 -> o.string(n839) }
+    o.opt(v.message) { n840 -> o.string(n840) }
+}
+internal fun r365(i: RemoteIn): dev.ide.ui.backend.UiSubmissionCheckout = dev.ide.ui.backend.UiSubmissionCheckout(
+    rootPath = i.opt { i.str() },
+    message = i.opt { i.str() },
+)
+
+internal fun w366(o: RemoteOut, v: dev.ide.ui.backend.UiStoreFeed) {
     o.int(v.mode.ordinal)
-    w366(o, v.state)
-    o.list(v.sections) { e867 -> w368(o, e867) }
+    w367(o, v.state)
+    o.list(v.sections) { e869 -> w369(o, e869) }
     o.bool(v.fromCache)
 }
-internal fun r365(i: RemoteIn): dev.ide.ui.backend.UiStoreFeed = dev.ide.ui.backend.UiStoreFeed(
+internal fun r366(i: RemoteIn): dev.ide.ui.backend.UiStoreFeed = dev.ide.ui.backend.UiStoreFeed(
     mode = dev.ide.ui.backend.UiStoreMode.entries[i.int()],
-    state = r366(i),
-    sections = i.list { r368(i) },
+    state = r367(i),
+    sections = i.list { r369(i) },
     fromCache = i.bool(),
 )
 
-internal fun w366(o: RemoteOut, v: dev.ide.ui.backend.UiStoreState) {
+internal fun w367(o: RemoteOut, v: dev.ide.ui.backend.UiStoreState) {
     o.int(v.publishedProjectCount)
     o.bool(v.acceptingSubmissions)
-    w367(o, v.thresholds)
+    w368(o, v.thresholds)
 }
-internal fun r366(i: RemoteIn): dev.ide.ui.backend.UiStoreState = dev.ide.ui.backend.UiStoreState(
+internal fun r367(i: RemoteIn): dev.ide.ui.backend.UiStoreState = dev.ide.ui.backend.UiStoreState(
     publishedProjectCount = i.int(),
     acceptingSubmissions = i.bool(),
-    thresholds = r367(i),
+    thresholds = r368(i),
 )
 
-internal fun w367(o: RemoteOut, v: dev.ide.ui.backend.UiStoreThresholds) {
+internal fun w368(o: RemoteOut, v: dev.ide.ui.backend.UiStoreThresholds) {
     o.int(v.charts)
     o.int(v.collections)
     o.int(v.recommendations)
 }
-internal fun r367(i: RemoteIn): dev.ide.ui.backend.UiStoreThresholds = dev.ide.ui.backend.UiStoreThresholds(
+internal fun r368(i: RemoteIn): dev.ide.ui.backend.UiStoreThresholds = dev.ide.ui.backend.UiStoreThresholds(
     charts = i.int(),
     collections = i.int(),
     recommendations = i.int(),
 )
 
-internal fun w368(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection) {
+internal fun w369(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection) {
     when (v) {
-        is dev.ide.ui.backend.UiFeedSection.Bundled -> { o.int(0); w369(o, v) }
-        is dev.ide.ui.backend.UiFeedSection.Catalogue -> { o.int(1); w370(o, v) }
-        is dev.ide.ui.backend.UiFeedSection.Categories -> { o.int(2); w371(o, v) }
-        is dev.ide.ui.backend.UiFeedSection.Charts -> { o.int(3); w373(o, v) }
-        is dev.ide.ui.backend.UiFeedSection.Collections -> { o.int(4); w376(o, v) }
-        is dev.ide.ui.backend.UiFeedSection.Featured -> { o.int(5); w378(o, v) }
-        is dev.ide.ui.backend.UiFeedSection.GhostShelves -> { o.int(6); w379(o, v) }
-        is dev.ide.ui.backend.UiFeedSection.Personalized -> { o.int(7); w381(o, v) }
-        is dev.ide.ui.backend.UiFeedSection.PublishPitch -> { o.int(8); w382(o, v) }
-        is dev.ide.ui.backend.UiFeedSection.Shelf -> { o.int(9); w383(o, v) }
-        is dev.ide.ui.backend.UiFeedSection.Spotlight -> { o.int(10); w384(o, v) }
-        is dev.ide.ui.backend.UiFeedSection.Ticker -> { o.int(11); w386(o, v) }
+        is dev.ide.ui.backend.UiFeedSection.Bundled -> { o.int(0); w370(o, v) }
+        is dev.ide.ui.backend.UiFeedSection.Catalogue -> { o.int(1); w371(o, v) }
+        is dev.ide.ui.backend.UiFeedSection.Categories -> { o.int(2); w372(o, v) }
+        is dev.ide.ui.backend.UiFeedSection.Charts -> { o.int(3); w374(o, v) }
+        is dev.ide.ui.backend.UiFeedSection.Collections -> { o.int(4); w377(o, v) }
+        is dev.ide.ui.backend.UiFeedSection.Featured -> { o.int(5); w379(o, v) }
+        is dev.ide.ui.backend.UiFeedSection.GhostShelves -> { o.int(6); w380(o, v) }
+        is dev.ide.ui.backend.UiFeedSection.Personalized -> { o.int(7); w382(o, v) }
+        is dev.ide.ui.backend.UiFeedSection.PublishPitch -> { o.int(8); w383(o, v) }
+        is dev.ide.ui.backend.UiFeedSection.Shelf -> { o.int(9); w384(o, v) }
+        is dev.ide.ui.backend.UiFeedSection.Spotlight -> { o.int(10); w385(o, v) }
+        is dev.ide.ui.backend.UiFeedSection.Ticker -> { o.int(11); w387(o, v) }
     }
 }
-internal fun r368(i: RemoteIn): dev.ide.ui.backend.UiFeedSection = when (val tag = i.int()) {
-    0 -> r369(i)
-    1 -> r370(i)
-    2 -> r371(i)
-    3 -> r373(i)
-    4 -> r376(i)
-    5 -> r378(i)
-    6 -> r379(i)
-    7 -> r381(i)
-    8 -> r382(i)
-    9 -> r383(i)
-    10 -> r384(i)
-    11 -> r386(i)
+internal fun r369(i: RemoteIn): dev.ide.ui.backend.UiFeedSection = when (val tag = i.int()) {
+    0 -> r370(i)
+    1 -> r371(i)
+    2 -> r372(i)
+    3 -> r374(i)
+    4 -> r377(i)
+    5 -> r379(i)
+    6 -> r380(i)
+    7 -> r382(i)
+    8 -> r383(i)
+    9 -> r384(i)
+    10 -> r385(i)
+    11 -> r387(i)
     else -> error("unknown UiFeedSection $tag")
 }
 
-internal fun w369(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Bundled) {
+internal fun w370(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Bundled) {
     o.string(v.id)
-    o.list(v.items) { e839 -> w362(o, e839) }
+    o.list(v.items) { e841 -> w362(o, e841) }
 }
-internal fun r369(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Bundled = dev.ide.ui.backend.UiFeedSection.Bundled(
+internal fun r370(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Bundled = dev.ide.ui.backend.UiFeedSection.Bundled(
     id = i.str(),
     items = i.list { r362(i) },
 )
 
-internal fun w370(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Catalogue) {
+internal fun w371(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Catalogue) {
     o.string(v.id)
     o.string(v.title)
-    o.list(v.items) { e840 -> w362(o, e840) }
+    o.list(v.items) { e842 -> w362(o, e842) }
 }
-internal fun r370(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Catalogue = dev.ide.ui.backend.UiFeedSection.Catalogue(
+internal fun r371(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Catalogue = dev.ide.ui.backend.UiFeedSection.Catalogue(
     id = i.str(),
     title = i.str(),
     items = i.list { r362(i) },
 )
 
-internal fun w371(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Categories) {
+internal fun w372(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Categories) {
     o.string(v.id)
     o.string(v.title)
-    o.list(v.categories) { e841 -> w372(o, e841) }
+    o.list(v.categories) { e843 -> w373(o, e843) }
 }
-internal fun r371(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Categories = dev.ide.ui.backend.UiFeedSection.Categories(
+internal fun r372(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Categories = dev.ide.ui.backend.UiFeedSection.Categories(
     id = i.str(),
     title = i.str(),
-    categories = i.list { r372(i) },
+    categories = i.list { r373(i) },
 )
 
-internal fun w372(o: RemoteOut, v: dev.ide.ui.backend.UiStoreCategory) {
+internal fun w373(o: RemoteOut, v: dev.ide.ui.backend.UiStoreCategory) {
     o.string(v.id)
     o.string(v.title)
     o.int(v.count)
 }
-internal fun r372(i: RemoteIn): dev.ide.ui.backend.UiStoreCategory = dev.ide.ui.backend.UiStoreCategory(
+internal fun r373(i: RemoteIn): dev.ide.ui.backend.UiStoreCategory = dev.ide.ui.backend.UiStoreCategory(
     id = i.str(),
     title = i.str(),
     count = i.int(),
 )
 
-internal fun w373(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Charts) {
+internal fun w374(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Charts) {
     o.string(v.id)
-    o.list(v.tabs) { e845 -> w374(o, e845) }
-    o.opt(v.computedAt) { n846 -> o.string(n846) }
-    o.opt(v.title) { n847 -> o.string(n847) }
+    o.list(v.tabs) { e847 -> w375(o, e847) }
+    o.opt(v.computedAt) { n848 -> o.string(n848) }
+    o.opt(v.title) { n849 -> o.string(n849) }
 }
-internal fun r373(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Charts = dev.ide.ui.backend.UiFeedSection.Charts(
+internal fun r374(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Charts = dev.ide.ui.backend.UiFeedSection.Charts(
     id = i.str(),
-    tabs = i.list { r374(i) },
+    tabs = i.list { r375(i) },
     computedAt = i.opt { i.str() },
     title = i.opt { i.str() },
 )
 
-internal fun w374(o: RemoteOut, v: dev.ide.ui.backend.UiChartTab) {
+internal fun w375(o: RemoteOut, v: dev.ide.ui.backend.UiChartTab) {
     o.string(v.key)
     o.string(v.label)
-    o.list(v.entries) { e843 -> w375(o, e843) }
-    o.opt(v.metric) { n844 -> o.string(n844) }
+    o.list(v.entries) { e845 -> w376(o, e845) }
+    o.opt(v.metric) { n846 -> o.string(n846) }
 }
-internal fun r374(i: RemoteIn): dev.ide.ui.backend.UiChartTab = dev.ide.ui.backend.UiChartTab(
+internal fun r375(i: RemoteIn): dev.ide.ui.backend.UiChartTab = dev.ide.ui.backend.UiChartTab(
     key = i.str(),
     label = i.str(),
-    entries = i.list { r375(i) },
+    entries = i.list { r376(i) },
     metric = i.opt { i.str() },
 )
 
-internal fun w375(o: RemoteOut, v: dev.ide.ui.backend.UiChartEntry) {
+internal fun w376(o: RemoteOut, v: dev.ide.ui.backend.UiChartEntry) {
     o.int(v.rank)
-    o.opt(v.previousRank) { n842 -> o.int(n842) }
+    o.opt(v.previousRank) { n844 -> o.int(n844) }
     w362(o, v.item)
 }
-internal fun r375(i: RemoteIn): dev.ide.ui.backend.UiChartEntry = dev.ide.ui.backend.UiChartEntry(
+internal fun r376(i: RemoteIn): dev.ide.ui.backend.UiChartEntry = dev.ide.ui.backend.UiChartEntry(
     rank = i.int(),
     previousRank = i.opt { i.int() },
     item = r362(i),
 )
 
-internal fun w376(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Collections) {
+internal fun w377(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Collections) {
     o.string(v.id)
     o.string(v.title)
-    o.opt(v.subtitle) { n850 -> o.string(n850) }
-    o.list(v.items) { e851 -> w377(o, e851) }
+    o.opt(v.subtitle) { n852 -> o.string(n852) }
+    o.list(v.items) { e853 -> w378(o, e853) }
 }
-internal fun r376(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Collections = dev.ide.ui.backend.UiFeedSection.Collections(
+internal fun r377(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Collections = dev.ide.ui.backend.UiFeedSection.Collections(
     id = i.str(),
     title = i.str(),
     subtitle = i.opt { i.str() },
-    items = i.list { r377(i) },
+    items = i.list { r378(i) },
 )
 
-internal fun w377(o: RemoteOut, v: dev.ide.ui.backend.UiStoreCollection) {
+internal fun w378(o: RemoteOut, v: dev.ide.ui.backend.UiStoreCollection) {
     o.string(v.id)
     o.string(v.eyebrow)
     o.string(v.title)
-    o.opt(v.iconId) { n848 -> o.string(n848) }
+    o.opt(v.iconId) { n850 -> o.string(n850) }
     o.int(v.projectCount)
-    o.list(v.previewIconIds) { e849 -> o.string(e849) }
+    o.list(v.previewIconIds) { e851 -> o.string(e851) }
 }
-internal fun r377(i: RemoteIn): dev.ide.ui.backend.UiStoreCollection = dev.ide.ui.backend.UiStoreCollection(
+internal fun r378(i: RemoteIn): dev.ide.ui.backend.UiStoreCollection = dev.ide.ui.backend.UiStoreCollection(
     id = i.str(),
     eyebrow = i.str(),
     title = i.str(),
@@ -6695,32 +6708,32 @@ internal fun r377(i: RemoteIn): dev.ide.ui.backend.UiStoreCollection = dev.ide.u
     previewIconIds = i.list { i.str() },
 )
 
-internal fun w378(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Featured) {
+internal fun w379(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Featured) {
     o.string(v.id)
-    o.list(v.items) { e852 -> w362(o, e852) }
+    o.list(v.items) { e854 -> w362(o, e854) }
 }
-internal fun r378(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Featured = dev.ide.ui.backend.UiFeedSection.Featured(
+internal fun r379(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Featured = dev.ide.ui.backend.UiFeedSection.Featured(
     id = i.str(),
     items = i.list { r362(i) },
 )
 
-internal fun w379(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.GhostShelves) {
+internal fun w380(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.GhostShelves) {
     o.string(v.id)
-    o.list(v.shelves) { e855 -> w380(o, e855) }
+    o.list(v.shelves) { e857 -> w381(o, e857) }
 }
-internal fun r379(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.GhostShelves = dev.ide.ui.backend.UiFeedSection.GhostShelves(
+internal fun r380(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.GhostShelves = dev.ide.ui.backend.UiFeedSection.GhostShelves(
     id = i.str(),
-    shelves = i.list { r380(i) },
+    shelves = i.list { r381(i) },
 )
 
-internal fun w380(o: RemoteOut, v: dev.ide.ui.backend.UiGhostShelf) {
+internal fun w381(o: RemoteOut, v: dev.ide.ui.backend.UiGhostShelf) {
     o.string(v.key)
     o.int(v.have)
     o.int(v.need)
-    o.opt(v.title) { n853 -> o.string(n853) }
-    o.opt(v.note) { n854 -> o.string(n854) }
+    o.opt(v.title) { n855 -> o.string(n855) }
+    o.opt(v.note) { n856 -> o.string(n856) }
 }
-internal fun r380(i: RemoteIn): dev.ide.ui.backend.UiGhostShelf = dev.ide.ui.backend.UiGhostShelf(
+internal fun r381(i: RemoteIn): dev.ide.ui.backend.UiGhostShelf = dev.ide.ui.backend.UiGhostShelf(
     key = i.str(),
     have = i.int(),
     need = i.int(),
@@ -6728,38 +6741,38 @@ internal fun r380(i: RemoteIn): dev.ide.ui.backend.UiGhostShelf = dev.ide.ui.bac
     note = i.opt { i.str() },
 )
 
-internal fun w381(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Personalized) {
+internal fun w382(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Personalized) {
     o.string(v.id)
     o.string(v.title)
-    o.opt(v.subtitle) { n856 -> o.string(n856) }
-    o.list(v.items) { e857 -> w362(o, e857) }
+    o.opt(v.subtitle) { n858 -> o.string(n858) }
+    o.list(v.items) { e859 -> w362(o, e859) }
 }
-internal fun r381(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Personalized = dev.ide.ui.backend.UiFeedSection.Personalized(
+internal fun r382(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Personalized = dev.ide.ui.backend.UiFeedSection.Personalized(
     id = i.str(),
     title = i.str(),
     subtitle = i.opt { i.str() },
     items = i.list { r362(i) },
 )
 
-internal fun w382(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.PublishPitch) {
+internal fun w383(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.PublishPitch) {
     o.string(v.id)
     o.int(v.projectCount)
 }
-internal fun r382(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.PublishPitch = dev.ide.ui.backend.UiFeedSection.PublishPitch(
+internal fun r383(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.PublishPitch = dev.ide.ui.backend.UiFeedSection.PublishPitch(
     id = i.str(),
     projectCount = i.int(),
 )
 
-internal fun w383(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Shelf) {
+internal fun w384(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Shelf) {
     o.string(v.id)
-    o.opt(v.title) { n858 -> o.string(n858) }
-    o.opt(v.subtitle) { n859 -> o.string(n859) }
-    o.opt(v.eyebrow) { n860 -> o.string(n860) }
-    o.opt(v.iconId) { n861 -> o.string(n861) }
+    o.opt(v.title) { n860 -> o.string(n860) }
+    o.opt(v.subtitle) { n861 -> o.string(n861) }
+    o.opt(v.eyebrow) { n862 -> o.string(n862) }
+    o.opt(v.iconId) { n863 -> o.string(n863) }
     o.int(v.layout.ordinal)
-    o.list(v.items) { e862 -> w362(o, e862) }
+    o.list(v.items) { e864 -> w362(o, e864) }
 }
-internal fun r383(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Shelf = dev.ide.ui.backend.UiFeedSection.Shelf(
+internal fun r384(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Shelf = dev.ide.ui.backend.UiFeedSection.Shelf(
     id = i.str(),
     title = i.opt { i.str() },
     subtitle = i.opt { i.str() },
@@ -6769,27 +6782,27 @@ internal fun r383(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Shelf = dev.ide
     items = i.list { r362(i) },
 )
 
-internal fun w384(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Spotlight) {
+internal fun w385(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Spotlight) {
     o.string(v.id)
-    w385(o, v.publisher)
+    w386(o, v.publisher)
 }
-internal fun r384(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Spotlight = dev.ide.ui.backend.UiFeedSection.Spotlight(
+internal fun r385(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Spotlight = dev.ide.ui.backend.UiFeedSection.Spotlight(
     id = i.str(),
-    publisher = r385(i),
+    publisher = r386(i),
 )
 
-internal fun w385(o: RemoteOut, v: dev.ide.ui.backend.UiStorePublisher) {
+internal fun w386(o: RemoteOut, v: dev.ide.ui.backend.UiStorePublisher) {
     o.string(v.id)
-    o.opt(v.handle) { n863 -> o.string(n863) }
+    o.opt(v.handle) { n865 -> o.string(n865) }
     o.string(v.name)
-    o.opt(v.bio) { n864 -> o.string(n864) }
+    o.opt(v.bio) { n866 -> o.string(n866) }
     o.bool(v.verified)
     o.int(v.projectCount)
     o.int(v.installCount)
-    o.opt(v.rating) { n865 -> o.float(n865) }
+    o.opt(v.rating) { n867 -> o.float(n867) }
     o.int(v.followerCount)
 }
-internal fun r385(i: RemoteIn): dev.ide.ui.backend.UiStorePublisher = dev.ide.ui.backend.UiStorePublisher(
+internal fun r386(i: RemoteIn): dev.ide.ui.backend.UiStorePublisher = dev.ide.ui.backend.UiStorePublisher(
     id = i.str(),
     handle = i.opt { i.str() },
     name = i.str(),
@@ -6801,30 +6814,30 @@ internal fun r385(i: RemoteIn): dev.ide.ui.backend.UiStorePublisher = dev.ide.ui
     followerCount = i.int(),
 )
 
-internal fun w386(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Ticker) {
+internal fun w387(o: RemoteOut, v: dev.ide.ui.backend.UiFeedSection.Ticker) {
     o.string(v.id)
-    o.list(v.terms) { e866 -> o.string(e866) }
+    o.list(v.terms) { e868 -> o.string(e868) }
 }
-internal fun r386(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Ticker = dev.ide.ui.backend.UiFeedSection.Ticker(
+internal fun r387(i: RemoteIn): dev.ide.ui.backend.UiFeedSection.Ticker = dev.ide.ui.backend.UiFeedSection.Ticker(
     id = i.str(),
     terms = i.list { i.str() },
 )
 
-internal fun w387(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncement) {
+internal fun w388(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncement) {
     o.string(v.id)
     o.int(v.revision)
     o.int(v.priority)
     o.bool(v.dismissible)
-    o.opt(v.endsAtMillis) { n915 -> o.long(n915) }
+    o.opt(v.endsAtMillis) { n917 -> o.long(n917) }
     o.int(v.style.ordinal)
     o.int(v.accent.ordinal)
-    o.opt(v.icon) { n916 -> o.string(n916) }
-    o.opt(v.action) { n917 -> w388(o, n917) }
-    o.list(v.blocks) { e918 -> w395(o, e918) }
+    o.opt(v.icon) { n918 -> o.string(n918) }
+    o.opt(v.action) { n919 -> w389(o, n919) }
+    o.list(v.blocks) { e920 -> w396(o, e920) }
     o.int(v.version)
-    o.opt(v.design) { n919 -> w420(o, n919) }
+    o.opt(v.design) { n921 -> w421(o, n921) }
 }
-internal fun r387(i: RemoteIn): dev.ide.ui.backend.UiAnnouncement = dev.ide.ui.backend.UiAnnouncement(
+internal fun r388(i: RemoteIn): dev.ide.ui.backend.UiAnnouncement = dev.ide.ui.backend.UiAnnouncement(
     id = i.str(),
     revision = i.int(),
     priority = i.int(),
@@ -6833,439 +6846,439 @@ internal fun r387(i: RemoteIn): dev.ide.ui.backend.UiAnnouncement = dev.ide.ui.b
     style = dev.ide.ui.backend.UiAnnouncementStyle.entries[i.int()],
     accent = dev.ide.ui.backend.UiAnnouncementAccent.entries[i.int()],
     icon = i.opt { i.str() },
-    action = i.opt { r388(i) },
-    blocks = i.list { r395(i) },
+    action = i.opt { r389(i) },
+    blocks = i.list { r396(i) },
     version = i.int(),
-    design = i.opt { r420(i) },
+    design = i.opt { r421(i) },
 )
 
-internal fun w388(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementAction) {
+internal fun w389(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementAction) {
     when (v) {
-        is dev.ide.ui.backend.UiAnnouncementAction.Dismiss -> { o.int(0); w389(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementAction.Learn -> { o.int(1); w390(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementAction.Screen -> { o.int(2); w391(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementAction.Settings -> { o.int(3); w392(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementAction.StoreItem -> { o.int(4); w393(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementAction.Url -> { o.int(5); w394(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementAction.Dismiss -> { o.int(0); w390(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementAction.Learn -> { o.int(1); w391(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementAction.Screen -> { o.int(2); w392(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementAction.Settings -> { o.int(3); w393(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementAction.StoreItem -> { o.int(4); w394(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementAction.Url -> { o.int(5); w395(o, v) }
     }
 }
-internal fun r388(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementAction = when (val tag = i.int()) {
-    0 -> r389(i)
-    1 -> r390(i)
-    2 -> r391(i)
-    3 -> r392(i)
-    4 -> r393(i)
-    5 -> r394(i)
+internal fun r389(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementAction = when (val tag = i.int()) {
+    0 -> r390(i)
+    1 -> r391(i)
+    2 -> r392(i)
+    3 -> r393(i)
+    4 -> r394(i)
+    5 -> r395(i)
     else -> error("unknown UiAnnouncementAction $tag")
 }
 
-internal fun w389(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementAction.Dismiss) {}
-internal fun r389(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementAction.Dismiss = dev.ide.ui.backend.UiAnnouncementAction.Dismiss
+internal fun w390(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementAction.Dismiss) {}
+internal fun r390(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementAction.Dismiss = dev.ide.ui.backend.UiAnnouncementAction.Dismiss
 
-internal fun w390(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementAction.Learn) {
+internal fun w391(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementAction.Learn) {
     o.string(v.id)
 }
-internal fun r390(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementAction.Learn = dev.ide.ui.backend.UiAnnouncementAction.Learn(
+internal fun r391(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementAction.Learn = dev.ide.ui.backend.UiAnnouncementAction.Learn(
     id = i.str(),
 )
 
-internal fun w391(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementAction.Screen) {
+internal fun w392(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementAction.Screen) {
     o.string(v.id)
 }
-internal fun r391(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementAction.Screen = dev.ide.ui.backend.UiAnnouncementAction.Screen(
+internal fun r392(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementAction.Screen = dev.ide.ui.backend.UiAnnouncementAction.Screen(
     id = i.str(),
 )
 
-internal fun w392(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementAction.Settings) {
+internal fun w393(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementAction.Settings) {
     o.string(v.id)
 }
-internal fun r392(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementAction.Settings = dev.ide.ui.backend.UiAnnouncementAction.Settings(
+internal fun r393(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementAction.Settings = dev.ide.ui.backend.UiAnnouncementAction.Settings(
     id = i.str(),
 )
 
-internal fun w393(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementAction.StoreItem) {
+internal fun w394(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementAction.StoreItem) {
     o.string(v.id)
 }
-internal fun r393(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementAction.StoreItem = dev.ide.ui.backend.UiAnnouncementAction.StoreItem(
+internal fun r394(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementAction.StoreItem = dev.ide.ui.backend.UiAnnouncementAction.StoreItem(
     id = i.str(),
 )
 
-internal fun w394(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementAction.Url) {
+internal fun w395(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementAction.Url) {
     o.string(v.url)
 }
-internal fun r394(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementAction.Url = dev.ide.ui.backend.UiAnnouncementAction.Url(
+internal fun r395(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementAction.Url = dev.ide.ui.backend.UiAnnouncementAction.Url(
     url = i.str(),
 )
 
-internal fun w395(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock) {
+internal fun w396(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock) {
     when (v) {
-        is dev.ide.ui.backend.UiAnnouncementBlock.Badge -> { o.int(0); w396(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementBlock.Buttons -> { o.int(1); w407(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementBlock.Chips -> { o.int(2); w409(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementBlock.Column -> { o.int(3); w410(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementBlock.Divider -> { o.int(4); w411(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementBlock.Icon -> { o.int(5); w412(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementBlock.Image -> { o.int(6); w413(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementBlock.Row -> { o.int(7); w414(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementBlock.Spacer -> { o.int(8); w415(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementBlock.Stack -> { o.int(9); w416(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementBlock.Text -> { o.int(10); w417(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementBlock.Title -> { o.int(11); w419(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementBlock.Badge -> { o.int(0); w397(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementBlock.Buttons -> { o.int(1); w408(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementBlock.Chips -> { o.int(2); w410(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementBlock.Column -> { o.int(3); w411(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementBlock.Divider -> { o.int(4); w412(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementBlock.Icon -> { o.int(5); w413(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementBlock.Image -> { o.int(6); w414(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementBlock.Row -> { o.int(7); w415(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementBlock.Spacer -> { o.int(8); w416(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementBlock.Stack -> { o.int(9); w417(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementBlock.Text -> { o.int(10); w418(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementBlock.Title -> { o.int(11); w420(o, v) }
     }
 }
-internal fun r395(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock = when (val tag = i.int()) {
-    0 -> r396(i)
-    1 -> r407(i)
-    2 -> r409(i)
-    3 -> r410(i)
-    4 -> r411(i)
-    5 -> r412(i)
-    6 -> r413(i)
-    7 -> r414(i)
-    8 -> r415(i)
-    9 -> r416(i)
-    10 -> r417(i)
-    11 -> r419(i)
+internal fun r396(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock = when (val tag = i.int()) {
+    0 -> r397(i)
+    1 -> r408(i)
+    2 -> r410(i)
+    3 -> r411(i)
+    4 -> r412(i)
+    5 -> r413(i)
+    6 -> r414(i)
+    7 -> r415(i)
+    8 -> r416(i)
+    9 -> r417(i)
+    10 -> r418(i)
+    11 -> r420(i)
     else -> error("unknown UiAnnouncementBlock $tag")
 }
 
-internal fun w396(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Badge) {
+internal fun w397(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Badge) {
     o.string(v.text)
-    o.opt(v.color) { n880 -> w397(o, n880) }
-    w401(o, v.props)
+    o.opt(v.color) { n882 -> w398(o, n882) }
+    w402(o, v.props)
 }
-internal fun r396(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Badge = dev.ide.ui.backend.UiAnnouncementBlock.Badge(
+internal fun r397(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Badge = dev.ide.ui.backend.UiAnnouncementBlock.Badge(
     text = i.str(),
-    color = i.opt { r397(i) },
-    props = r401(i),
+    color = i.opt { r398(i) },
+    props = r402(i),
 )
 
-internal fun w397(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementColor) {
+internal fun w398(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementColor) {
     when (v) {
-        is dev.ide.ui.backend.UiAnnouncementColor.Auto -> { o.int(0); w398(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementColor.Fixed -> { o.int(1); w399(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementColor.Token -> { o.int(2); w400(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementColor.Auto -> { o.int(0); w399(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementColor.Fixed -> { o.int(1); w400(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementColor.Token -> { o.int(2); w401(o, v) }
     }
 }
-internal fun r397(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementColor = when (val tag = i.int()) {
-    0 -> r398(i)
-    1 -> r399(i)
-    2 -> r400(i)
+internal fun r398(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementColor = when (val tag = i.int()) {
+    0 -> r399(i)
+    1 -> r400(i)
+    2 -> r401(i)
     else -> error("unknown UiAnnouncementColor $tag")
 }
 
-internal fun w398(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementColor.Auto) {}
-internal fun r398(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementColor.Auto = dev.ide.ui.backend.UiAnnouncementColor.Auto
+internal fun w399(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementColor.Auto) {}
+internal fun r399(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementColor.Auto = dev.ide.ui.backend.UiAnnouncementColor.Auto
 
-internal fun w399(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementColor.Fixed) {
+internal fun w400(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementColor.Fixed) {
     o.long(v.light)
     o.long(v.dark)
 }
-internal fun r399(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementColor.Fixed = dev.ide.ui.backend.UiAnnouncementColor.Fixed(
+internal fun r400(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementColor.Fixed = dev.ide.ui.backend.UiAnnouncementColor.Fixed(
     light = i.long(),
     dark = i.long(),
 )
 
-internal fun w400(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementColor.Token) {
+internal fun w401(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementColor.Token) {
     o.string(v.name)
 }
-internal fun r400(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementColor.Token = dev.ide.ui.backend.UiAnnouncementColor.Token(
+internal fun r401(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementColor.Token = dev.ide.ui.backend.UiAnnouncementColor.Token(
     name = i.str(),
 )
 
-internal fun w401(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementProps) {
-    o.opt(v.pad) { n871 -> o.list(n871) { e872 -> o.float(e872) } }
-    o.opt(v.align) { n873 -> o.int(n873.ordinal) }
-    o.opt(v.width) { n874 -> o.int(n874.ordinal) }
-    o.opt(v.weight) { n875 -> o.float(n875) }
-    o.opt(v.background) { n876 -> w402(o, n876) }
-    o.opt(v.corner) { n877 -> o.float(n877) }
-    o.opt(v.hideOn) { n878 -> o.int(n878.ordinal) }
-    o.opt(v.at) { n879 -> o.int(n879.ordinal) }
+internal fun w402(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementProps) {
+    o.opt(v.pad) { n873 -> o.list(n873) { e874 -> o.float(e874) } }
+    o.opt(v.align) { n875 -> o.int(n875.ordinal) }
+    o.opt(v.width) { n876 -> o.int(n876.ordinal) }
+    o.opt(v.weight) { n877 -> o.float(n877) }
+    o.opt(v.background) { n878 -> w403(o, n878) }
+    o.opt(v.corner) { n879 -> o.float(n879) }
+    o.opt(v.hideOn) { n880 -> o.int(n880.ordinal) }
+    o.opt(v.at) { n881 -> o.int(n881.ordinal) }
 }
-internal fun r401(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementProps = dev.ide.ui.backend.UiAnnouncementProps(
+internal fun r402(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementProps = dev.ide.ui.backend.UiAnnouncementProps(
     pad = i.opt { i.list { i.float() } },
     align = i.opt { dev.ide.ui.backend.UiAnnouncementAlign.entries[i.int()] },
     width = i.opt { dev.ide.ui.backend.UiAnnouncementWidth.entries[i.int()] },
     weight = i.opt { i.float() },
-    background = i.opt { r402(i) },
+    background = i.opt { r403(i) },
     corner = i.opt { i.float() },
     hideOn = i.opt { dev.ide.ui.backend.UiAnnouncementHideOn.entries[i.int()] },
     at = i.opt { dev.ide.ui.backend.UiAnnouncementAt.entries[i.int()] },
 )
 
-internal fun w402(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementPaint) {
+internal fun w403(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementPaint) {
     when (v) {
-        is dev.ide.ui.backend.UiAnnouncementPaint.Image -> { o.int(0); w403(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementPaint.Linear -> { o.int(1); w404(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementPaint.Radial -> { o.int(2); w405(o, v) }
-        is dev.ide.ui.backend.UiAnnouncementPaint.Solid -> { o.int(3); w406(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementPaint.Image -> { o.int(0); w404(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementPaint.Linear -> { o.int(1); w405(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementPaint.Radial -> { o.int(2); w406(o, v) }
+        is dev.ide.ui.backend.UiAnnouncementPaint.Solid -> { o.int(3); w407(o, v) }
     }
 }
-internal fun r402(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementPaint = when (val tag = i.int()) {
-    0 -> r403(i)
-    1 -> r404(i)
-    2 -> r405(i)
-    3 -> r406(i)
+internal fun r403(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementPaint = when (val tag = i.int()) {
+    0 -> r404(i)
+    1 -> r405(i)
+    2 -> r406(i)
+    3 -> r407(i)
     else -> error("unknown UiAnnouncementPaint $tag")
 }
 
-internal fun w403(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementPaint.Image) {
+internal fun w404(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementPaint.Image) {
     o.string(v.src)
     o.int(v.fit.ordinal)
     o.float(v.scrim)
-    o.opt(v.scrimColor) { n868 -> w397(o, n868) }
+    o.opt(v.scrimColor) { n870 -> w398(o, n870) }
 }
-internal fun r403(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementPaint.Image = dev.ide.ui.backend.UiAnnouncementPaint.Image(
+internal fun r404(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementPaint.Image = dev.ide.ui.backend.UiAnnouncementPaint.Image(
     src = i.str(),
     fit = dev.ide.ui.backend.UiAnnouncementFit.entries[i.int()],
     scrim = i.float(),
-    scrimColor = i.opt { r397(i) },
+    scrimColor = i.opt { r398(i) },
 )
 
-internal fun w404(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementPaint.Linear) {
-    o.list(v.colors) { e869 -> w397(o, e869) }
+internal fun w405(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementPaint.Linear) {
+    o.list(v.colors) { e871 -> w398(o, e871) }
     o.float(v.angle)
 }
-internal fun r404(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementPaint.Linear = dev.ide.ui.backend.UiAnnouncementPaint.Linear(
-    colors = i.list { r397(i) },
+internal fun r405(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementPaint.Linear = dev.ide.ui.backend.UiAnnouncementPaint.Linear(
+    colors = i.list { r398(i) },
     angle = i.float(),
 )
 
-internal fun w405(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementPaint.Radial) {
-    o.list(v.colors) { e870 -> w397(o, e870) }
+internal fun w406(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementPaint.Radial) {
+    o.list(v.colors) { e872 -> w398(o, e872) }
     o.float(v.centerX)
     o.float(v.centerY)
     o.float(v.radius)
 }
-internal fun r405(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementPaint.Radial = dev.ide.ui.backend.UiAnnouncementPaint.Radial(
-    colors = i.list { r397(i) },
+internal fun r406(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementPaint.Radial = dev.ide.ui.backend.UiAnnouncementPaint.Radial(
+    colors = i.list { r398(i) },
     centerX = i.float(),
     centerY = i.float(),
     radius = i.float(),
 )
 
-internal fun w406(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementPaint.Solid) {
-    w397(o, v.color)
+internal fun w407(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementPaint.Solid) {
+    w398(o, v.color)
 }
-internal fun r406(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementPaint.Solid = dev.ide.ui.backend.UiAnnouncementPaint.Solid(
-    color = r397(i),
+internal fun r407(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementPaint.Solid = dev.ide.ui.backend.UiAnnouncementPaint.Solid(
+    color = r398(i),
 )
 
-internal fun w407(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Buttons) {
-    o.list(v.items) { e884 -> w408(o, e884) }
-    o.opt(v.arrange) { n885 -> o.int(n885.ordinal) }
-    w401(o, v.props)
+internal fun w408(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Buttons) {
+    o.list(v.items) { e886 -> w409(o, e886) }
+    o.opt(v.arrange) { n887 -> o.int(n887.ordinal) }
+    w402(o, v.props)
 }
-internal fun r407(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Buttons = dev.ide.ui.backend.UiAnnouncementBlock.Buttons(
-    items = i.list { r408(i) },
+internal fun r408(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Buttons = dev.ide.ui.backend.UiAnnouncementBlock.Buttons(
+    items = i.list { r409(i) },
     arrange = i.opt { dev.ide.ui.backend.UiAnnouncementArrange.entries[i.int()] },
-    props = r401(i),
+    props = r402(i),
 )
 
-internal fun w408(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementButton) {
+internal fun w409(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementButton) {
     o.string(v.label)
     o.int(v.style.ordinal)
-    w388(o, v.action)
-    o.opt(v.color) { n881 -> w397(o, n881) }
-    o.opt(v.content) { n882 -> w397(o, n882) }
+    w389(o, v.action)
+    o.opt(v.color) { n883 -> w398(o, n883) }
+    o.opt(v.content) { n884 -> w398(o, n884) }
     o.bool(v.fullWidth)
-    o.opt(v.icon) { n883 -> o.string(n883) }
+    o.opt(v.icon) { n885 -> o.string(n885) }
 }
-internal fun r408(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementButton = dev.ide.ui.backend.UiAnnouncementButton(
+internal fun r409(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementButton = dev.ide.ui.backend.UiAnnouncementButton(
     label = i.str(),
     style = dev.ide.ui.backend.UiAnnouncementButtonStyle.entries[i.int()],
-    action = r388(i),
-    color = i.opt { r397(i) },
-    content = i.opt { r397(i) },
+    action = r389(i),
+    color = i.opt { r398(i) },
+    content = i.opt { r398(i) },
     fullWidth = i.bool(),
     icon = i.opt { i.str() },
 )
 
-internal fun w409(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Chips) {
-    o.list(v.items) { e886 -> o.string(e886) }
-    o.opt(v.color) { n887 -> w397(o, n887) }
-    w401(o, v.props)
+internal fun w410(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Chips) {
+    o.list(v.items) { e888 -> o.string(e888) }
+    o.opt(v.color) { n889 -> w398(o, n889) }
+    w402(o, v.props)
 }
-internal fun r409(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Chips = dev.ide.ui.backend.UiAnnouncementBlock.Chips(
+internal fun r410(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Chips = dev.ide.ui.backend.UiAnnouncementBlock.Chips(
     items = i.list { i.str() },
-    color = i.opt { r397(i) },
-    props = r401(i),
+    color = i.opt { r398(i) },
+    props = r402(i),
 )
 
-internal fun w410(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Column) {
-    o.list(v.children) { e888 -> w395(o, e888) }
-    o.opt(v.gap) { n889 -> o.float(n889) }
-    w401(o, v.props)
+internal fun w411(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Column) {
+    o.list(v.children) { e890 -> w396(o, e890) }
+    o.opt(v.gap) { n891 -> o.float(n891) }
+    w402(o, v.props)
 }
-internal fun r410(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Column = dev.ide.ui.backend.UiAnnouncementBlock.Column(
-    children = i.list { r395(i) },
+internal fun r411(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Column = dev.ide.ui.backend.UiAnnouncementBlock.Column(
+    children = i.list { r396(i) },
     gap = i.opt { i.float() },
-    props = r401(i),
+    props = r402(i),
 )
 
-internal fun w411(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Divider) {
-    o.opt(v.color) { n890 -> w397(o, n890) }
-    o.opt(v.thickness) { n891 -> o.float(n891) }
-    w401(o, v.props)
+internal fun w412(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Divider) {
+    o.opt(v.color) { n892 -> w398(o, n892) }
+    o.opt(v.thickness) { n893 -> o.float(n893) }
+    w402(o, v.props)
 }
-internal fun r411(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Divider = dev.ide.ui.backend.UiAnnouncementBlock.Divider(
-    color = i.opt { r397(i) },
+internal fun r412(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Divider = dev.ide.ui.backend.UiAnnouncementBlock.Divider(
+    color = i.opt { r398(i) },
     thickness = i.opt { i.float() },
-    props = r401(i),
+    props = r402(i),
 )
 
-internal fun w412(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Icon) {
+internal fun w413(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Icon) {
     o.string(v.name)
-    o.opt(v.size) { n892 -> o.float(n892) }
-    o.opt(v.color) { n893 -> w397(o, n893) }
-    w401(o, v.props)
+    o.opt(v.size) { n894 -> o.float(n894) }
+    o.opt(v.color) { n895 -> w398(o, n895) }
+    w402(o, v.props)
 }
-internal fun r412(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Icon = dev.ide.ui.backend.UiAnnouncementBlock.Icon(
+internal fun r413(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Icon = dev.ide.ui.backend.UiAnnouncementBlock.Icon(
     name = i.str(),
     size = i.opt { i.float() },
-    color = i.opt { r397(i) },
-    props = r401(i),
+    color = i.opt { r398(i) },
+    props = r402(i),
 )
 
-internal fun w413(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Image) {
+internal fun w414(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Image) {
     o.string(v.src)
     o.float(v.aspect)
-    o.opt(v.alt) { n894 -> o.string(n894) }
-    o.opt(v.height) { n895 -> o.float(n895) }
-    o.opt(v.fit) { n896 -> o.int(n896.ordinal) }
-    w401(o, v.props)
+    o.opt(v.alt) { n896 -> o.string(n896) }
+    o.opt(v.height) { n897 -> o.float(n897) }
+    o.opt(v.fit) { n898 -> o.int(n898.ordinal) }
+    w402(o, v.props)
 }
-internal fun r413(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Image = dev.ide.ui.backend.UiAnnouncementBlock.Image(
+internal fun r414(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Image = dev.ide.ui.backend.UiAnnouncementBlock.Image(
     src = i.str(),
     aspect = i.float(),
     alt = i.opt { i.str() },
     height = i.opt { i.float() },
     fit = i.opt { dev.ide.ui.backend.UiAnnouncementFit.entries[i.int()] },
-    props = r401(i),
+    props = r402(i),
 )
 
-internal fun w414(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Row) {
-    o.list(v.children) { e897 -> w395(o, e897) }
-    o.opt(v.gap) { n898 -> o.float(n898) }
-    o.opt(v.valign) { n899 -> o.int(n899.ordinal) }
-    o.opt(v.arrange) { n900 -> o.int(n900.ordinal) }
-    w401(o, v.props)
+internal fun w415(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Row) {
+    o.list(v.children) { e899 -> w396(o, e899) }
+    o.opt(v.gap) { n900 -> o.float(n900) }
+    o.opt(v.valign) { n901 -> o.int(n901.ordinal) }
+    o.opt(v.arrange) { n902 -> o.int(n902.ordinal) }
+    w402(o, v.props)
 }
-internal fun r414(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Row = dev.ide.ui.backend.UiAnnouncementBlock.Row(
-    children = i.list { r395(i) },
+internal fun r415(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Row = dev.ide.ui.backend.UiAnnouncementBlock.Row(
+    children = i.list { r396(i) },
     gap = i.opt { i.float() },
     valign = i.opt { dev.ide.ui.backend.UiAnnouncementVAlign.entries[i.int()] },
     arrange = i.opt { dev.ide.ui.backend.UiAnnouncementArrange.entries[i.int()] },
-    props = r401(i),
+    props = r402(i),
 )
 
-internal fun w415(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Spacer) {
-    o.opt(v.size) { n901 -> o.float(n901) }
-    w401(o, v.props)
-}
-internal fun r415(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Spacer = dev.ide.ui.backend.UiAnnouncementBlock.Spacer(
-    size = i.opt { i.float() },
-    props = r401(i),
-)
-
-internal fun w416(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Stack) {
-    o.list(v.children) { e902 -> w395(o, e902) }
-    w401(o, v.props)
-}
-internal fun r416(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Stack = dev.ide.ui.backend.UiAnnouncementBlock.Stack(
-    children = i.list { r395(i) },
-    props = r401(i),
-)
-
-internal fun w417(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Text) {
-    o.string(v.text)
-    w418(o, v.style)
-    w401(o, v.props)
-}
-internal fun r417(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Text = dev.ide.ui.backend.UiAnnouncementBlock.Text(
-    text = i.str(),
-    style = r418(i),
-    props = r401(i),
-)
-
-internal fun w418(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementTextStyle) {
+internal fun w416(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Spacer) {
     o.opt(v.size) { n903 -> o.float(n903) }
-    o.opt(v.weight) { n904 -> o.int(n904.ordinal) }
-    o.opt(v.color) { n905 -> w397(o, n905) }
-    o.opt(v.textAlign) { n906 -> o.int(n906.ordinal) }
-    o.opt(v.maxLines) { n907 -> o.int(n907) }
+    w402(o, v.props)
+}
+internal fun r416(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Spacer = dev.ide.ui.backend.UiAnnouncementBlock.Spacer(
+    size = i.opt { i.float() },
+    props = r402(i),
+)
+
+internal fun w417(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Stack) {
+    o.list(v.children) { e904 -> w396(o, e904) }
+    w402(o, v.props)
+}
+internal fun r417(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Stack = dev.ide.ui.backend.UiAnnouncementBlock.Stack(
+    children = i.list { r396(i) },
+    props = r402(i),
+)
+
+internal fun w418(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Text) {
+    o.string(v.text)
+    w419(o, v.style)
+    w402(o, v.props)
+}
+internal fun r418(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Text = dev.ide.ui.backend.UiAnnouncementBlock.Text(
+    text = i.str(),
+    style = r419(i),
+    props = r402(i),
+)
+
+internal fun w419(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementTextStyle) {
+    o.opt(v.size) { n905 -> o.float(n905) }
+    o.opt(v.weight) { n906 -> o.int(n906.ordinal) }
+    o.opt(v.color) { n907 -> w398(o, n907) }
+    o.opt(v.textAlign) { n908 -> o.int(n908.ordinal) }
+    o.opt(v.maxLines) { n909 -> o.int(n909) }
     o.bool(v.italic)
 }
-internal fun r418(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementTextStyle = dev.ide.ui.backend.UiAnnouncementTextStyle(
+internal fun r419(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementTextStyle = dev.ide.ui.backend.UiAnnouncementTextStyle(
     size = i.opt { i.float() },
     weight = i.opt { dev.ide.ui.backend.UiAnnouncementFontWeight.entries[i.int()] },
-    color = i.opt { r397(i) },
+    color = i.opt { r398(i) },
     textAlign = i.opt { dev.ide.ui.backend.UiAnnouncementAlign.entries[i.int()] },
     maxLines = i.opt { i.int() },
     italic = i.bool(),
 )
 
-internal fun w419(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Title) {
+internal fun w420(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBlock.Title) {
     o.string(v.text)
-    w418(o, v.style)
-    w401(o, v.props)
+    w419(o, v.style)
+    w402(o, v.props)
 }
-internal fun r419(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Title = dev.ide.ui.backend.UiAnnouncementBlock.Title(
+internal fun r420(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBlock.Title = dev.ide.ui.backend.UiAnnouncementBlock.Title(
     text = i.str(),
-    style = r418(i),
-    props = r401(i),
+    style = r419(i),
+    props = r402(i),
 )
 
-internal fun w420(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementDesign) {
-    o.opt(v.background) { n908 -> w402(o, n908) }
-    o.opt(v.content) { n909 -> w397(o, n909) }
-    o.opt(v.corner) { n910 -> o.float(n910) }
-    o.opt(v.padding) { n911 -> o.float(n911) }
-    o.opt(v.border) { n912 -> w421(o, n912) }
-    o.opt(v.minHeight) { n913 -> o.float(n913) }
+internal fun w421(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementDesign) {
+    o.opt(v.background) { n910 -> w403(o, n910) }
+    o.opt(v.content) { n911 -> w398(o, n911) }
+    o.opt(v.corner) { n912 -> o.float(n912) }
+    o.opt(v.padding) { n913 -> o.float(n913) }
+    o.opt(v.border) { n914 -> w422(o, n914) }
+    o.opt(v.minHeight) { n915 -> o.float(n915) }
     o.bool(v.fullBleed)
-    o.opt(v.elevation) { n914 -> o.float(n914) }
+    o.opt(v.elevation) { n916 -> o.float(n916) }
 }
-internal fun r420(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementDesign = dev.ide.ui.backend.UiAnnouncementDesign(
-    background = i.opt { r402(i) },
-    content = i.opt { r397(i) },
+internal fun r421(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementDesign = dev.ide.ui.backend.UiAnnouncementDesign(
+    background = i.opt { r403(i) },
+    content = i.opt { r398(i) },
     corner = i.opt { i.float() },
     padding = i.opt { i.float() },
-    border = i.opt { r421(i) },
+    border = i.opt { r422(i) },
     minHeight = i.opt { i.float() },
     fullBleed = i.bool(),
     elevation = i.opt { i.float() },
 )
 
-internal fun w421(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBorder) {
-    w397(o, v.color)
+internal fun w422(o: RemoteOut, v: dev.ide.ui.backend.UiAnnouncementBorder) {
+    w398(o, v.color)
     o.float(v.width)
 }
-internal fun r421(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBorder = dev.ide.ui.backend.UiAnnouncementBorder(
-    color = r397(i),
+internal fun r422(i: RemoteIn): dev.ide.ui.backend.UiAnnouncementBorder = dev.ide.ui.backend.UiAnnouncementBorder(
+    color = r398(i),
     width = i.float(),
 )
 
-internal fun w422(o: RemoteOut, v: dev.ide.ui.backend.UiStoreInstallResult) {
+internal fun w423(o: RemoteOut, v: dev.ide.ui.backend.UiStoreInstallResult) {
     o.bool(v.success)
     o.string(v.message)
-    o.opt(v.rootPath) { n920 -> o.string(n920) }
+    o.opt(v.rootPath) { n922 -> o.string(n922) }
 }
-internal fun r422(i: RemoteIn): dev.ide.ui.backend.UiStoreInstallResult = dev.ide.ui.backend.UiStoreInstallResult(
+internal fun r423(i: RemoteIn): dev.ide.ui.backend.UiStoreInstallResult = dev.ide.ui.backend.UiStoreInstallResult(
     success = i.bool(),
     message = i.str(),
     rootPath = i.opt { i.str() },
 )
 
-internal fun w423(o: RemoteOut, v: dev.ide.ui.backend.UiInstallProgress) {
+internal fun w424(o: RemoteOut, v: dev.ide.ui.backend.UiInstallProgress) {
     o.string(v.itemId)
     o.int(v.state.ordinal)
     o.float(v.fraction)
-    o.opt(v.message) { n921 -> o.string(n921) }
-    o.opt(v.rootPath) { n922 -> o.string(n922) }
+    o.opt(v.message) { n923 -> o.string(n923) }
+    o.opt(v.rootPath) { n924 -> o.string(n924) }
 }
-internal fun r423(i: RemoteIn): dev.ide.ui.backend.UiInstallProgress = dev.ide.ui.backend.UiInstallProgress(
+internal fun r424(i: RemoteIn): dev.ide.ui.backend.UiInstallProgress = dev.ide.ui.backend.UiInstallProgress(
     itemId = i.str(),
     state = dev.ide.ui.backend.UiInstallState.entries[i.int()],
     fraction = i.float(),
@@ -7273,14 +7286,14 @@ internal fun r423(i: RemoteIn): dev.ide.ui.backend.UiInstallProgress = dev.ide.u
     rootPath = i.opt { i.str() },
 )
 
-internal fun w424(o: RemoteOut, v: dev.ide.ui.backend.UiLocalChanges) {
-    o.list(v.modified) { e923 -> o.string(e923) }
-    o.list(v.deleted) { e924 -> o.string(e924) }
-    o.list(v.added) { e925 -> o.string(e925) }
+internal fun w425(o: RemoteOut, v: dev.ide.ui.backend.UiLocalChanges) {
+    o.list(v.modified) { e925 -> o.string(e925) }
+    o.list(v.deleted) { e926 -> o.string(e926) }
+    o.list(v.added) { e927 -> o.string(e927) }
     o.bool(v.known)
     o.bool(v.canMerge)
 }
-internal fun r424(i: RemoteIn): dev.ide.ui.backend.UiLocalChanges = dev.ide.ui.backend.UiLocalChanges(
+internal fun r425(i: RemoteIn): dev.ide.ui.backend.UiLocalChanges = dev.ide.ui.backend.UiLocalChanges(
     modified = i.list { i.str() },
     deleted = i.list { i.str() },
     added = i.list { i.str() },
@@ -7288,34 +7301,34 @@ internal fun r424(i: RemoteIn): dev.ide.ui.backend.UiLocalChanges = dev.ide.ui.b
     canMerge = i.bool(),
 )
 
-internal fun w425(o: RemoteOut, v: dev.ide.ui.backend.UiStoreMergeResult) {
+internal fun w426(o: RemoteOut, v: dev.ide.ui.backend.UiStoreMergeResult) {
     o.bool(v.success)
     o.string(v.message)
-    o.list(v.conflicts) { e926 -> o.string(e926) }
-    o.opt(v.rootPath) { n927 -> o.string(n927) }
+    o.list(v.conflicts) { e928 -> o.string(e928) }
+    o.opt(v.rootPath) { n929 -> o.string(n929) }
 }
-internal fun r425(i: RemoteIn): dev.ide.ui.backend.UiStoreMergeResult = dev.ide.ui.backend.UiStoreMergeResult(
+internal fun r426(i: RemoteIn): dev.ide.ui.backend.UiStoreMergeResult = dev.ide.ui.backend.UiStoreMergeResult(
     success = i.bool(),
     message = i.str(),
     conflicts = i.list { i.str() },
     rootPath = i.opt { i.str() },
 )
 
-internal fun w426(o: RemoteOut, v: dev.ide.ui.backend.UiModeratedItem) {
+internal fun w427(o: RemoteOut, v: dev.ide.ui.backend.UiModeratedItem) {
     o.string(v.slug)
     o.string(v.title)
     o.int(v.state.ordinal)
-    o.opt(v.holdReason) { n929 -> o.string(n929) }
-    o.opt(v.purgeAtMs) { n930 -> o.long(n930) }
+    o.opt(v.holdReason) { n931 -> o.string(n931) }
+    o.opt(v.purgeAtMs) { n932 -> o.long(n932) }
     o.bool(v.editorsChoice)
-    o.opt(v.publisherHandle) { n931 -> o.string(n931) }
-    o.opt(v.publisherName) { n932 -> o.string(n932) }
+    o.opt(v.publisherHandle) { n933 -> o.string(n933) }
+    o.opt(v.publisherName) { n934 -> o.string(n934) }
     o.bool(v.publisherBanned)
     o.bool(v.publisherVerified)
-    o.list(v.versions) { e933 -> w427(o, e933) }
-    o.list(v.openReports) { e934 -> w428(o, e934) }
+    o.list(v.versions) { e935 -> w428(o, e935) }
+    o.list(v.openReports) { e936 -> w429(o, e936) }
 }
-internal fun r426(i: RemoteIn): dev.ide.ui.backend.UiModeratedItem = dev.ide.ui.backend.UiModeratedItem(
+internal fun r427(i: RemoteIn): dev.ide.ui.backend.UiModeratedItem = dev.ide.ui.backend.UiModeratedItem(
     slug = i.str(),
     title = i.str(),
     state = dev.ide.ui.backend.UiListingState.entries[i.int()],
@@ -7326,48 +7339,48 @@ internal fun r426(i: RemoteIn): dev.ide.ui.backend.UiModeratedItem = dev.ide.ui.
     publisherName = i.opt { i.str() },
     publisherBanned = i.bool(),
     publisherVerified = i.bool(),
-    versions = i.list { r427(i) },
-    openReports = i.list { r428(i) },
+    versions = i.list { r428(i) },
+    openReports = i.list { r429(i) },
 )
 
-internal fun w427(o: RemoteOut, v: dev.ide.ui.backend.UiModeratedVersion) {
+internal fun w428(o: RemoteOut, v: dev.ide.ui.backend.UiModeratedVersion) {
     o.string(v.version)
     o.int(v.versionCode)
     o.bool(v.current)
 }
-internal fun r427(i: RemoteIn): dev.ide.ui.backend.UiModeratedVersion = dev.ide.ui.backend.UiModeratedVersion(
+internal fun r428(i: RemoteIn): dev.ide.ui.backend.UiModeratedVersion = dev.ide.ui.backend.UiModeratedVersion(
     version = i.str(),
     versionCode = i.int(),
     current = i.bool(),
 )
 
-internal fun w428(o: RemoteOut, v: dev.ide.ui.backend.UiModeratedReport) {
+internal fun w429(o: RemoteOut, v: dev.ide.ui.backend.UiModeratedReport) {
     o.string(v.reason)
-    o.opt(v.detail) { n928 -> o.string(n928) }
+    o.opt(v.detail) { n930 -> o.string(n930) }
 }
-internal fun r428(i: RemoteIn): dev.ide.ui.backend.UiModeratedReport = dev.ide.ui.backend.UiModeratedReport(
+internal fun r429(i: RemoteIn): dev.ide.ui.backend.UiModeratedReport = dev.ide.ui.backend.UiModeratedReport(
     reason = i.str(),
     detail = i.opt { i.str() },
 )
 
-internal fun w429(o: RemoteOut, v: dev.ide.ui.backend.UiMyProfile) {
+internal fun w430(o: RemoteOut, v: dev.ide.ui.backend.UiMyProfile) {
     o.string(v.handle)
     o.string(v.displayName)
-    o.opt(v.bio) { n935 -> o.string(n935) }
-    o.opt(v.location) { n936 -> o.string(n936) }
-    o.opt(v.linkUrl) { n937 -> o.string(n937) }
-    o.opt(v.avatarUrl) { n938 -> o.string(n938) }
+    o.opt(v.bio) { n937 -> o.string(n937) }
+    o.opt(v.location) { n938 -> o.string(n938) }
+    o.opt(v.linkUrl) { n939 -> o.string(n939) }
+    o.opt(v.avatarUrl) { n940 -> o.string(n940) }
     o.bool(v.verified)
     o.int(v.followers)
     o.int(v.publishedCount)
     o.int(v.pendingCount)
     o.int(v.totalInstalls)
     o.int(v.totalLikes)
-    o.opt(v.averageRating) { n939 -> o.float(n939) }
+    o.opt(v.averageRating) { n941 -> o.float(n941) }
     o.bool(v.isModerator)
     o.int(v.moderationQueue)
 }
-internal fun r429(i: RemoteIn): dev.ide.ui.backend.UiMyProfile = dev.ide.ui.backend.UiMyProfile(
+internal fun r430(i: RemoteIn): dev.ide.ui.backend.UiMyProfile = dev.ide.ui.backend.UiMyProfile(
     handle = i.str(),
     displayName = i.str(),
     bio = i.opt { i.str() },
@@ -7385,21 +7398,21 @@ internal fun r429(i: RemoteIn): dev.ide.ui.backend.UiMyProfile = dev.ide.ui.back
     moderationQueue = i.int(),
 )
 
-internal fun w430(o: RemoteOut, v: dev.ide.ui.backend.UiPublishedItem) {
+internal fun w431(o: RemoteOut, v: dev.ide.ui.backend.UiPublishedItem) {
     o.string(v.slug)
     o.string(v.title)
     o.string(v.status)
-    o.opt(v.publishedVersion) { n940 -> o.string(n940) }
+    o.opt(v.publishedVersion) { n942 -> o.string(n942) }
     o.string(v.suggestedVersion)
-    o.opt(v.iconPath) { n941 -> o.string(n941) }
+    o.opt(v.iconPath) { n943 -> o.string(n943) }
     o.string(v.summary)
     o.string(v.description)
     o.string(v.category)
-    o.list(v.tags) { e942 -> o.string(e942) }
-    o.list(v.screenshots) { e943 -> o.string(e943) }
+    o.list(v.tags) { e944 -> o.string(e944) }
+    o.list(v.screenshots) { e945 -> o.string(e945) }
     o.bool(v.hiddenByOwner)
 }
-internal fun r430(i: RemoteIn): dev.ide.ui.backend.UiPublishedItem = dev.ide.ui.backend.UiPublishedItem(
+internal fun r431(i: RemoteIn): dev.ide.ui.backend.UiPublishedItem = dev.ide.ui.backend.UiPublishedItem(
     slug = i.str(),
     title = i.str(),
     status = i.str(),
@@ -7414,14 +7427,14 @@ internal fun r430(i: RemoteIn): dev.ide.ui.backend.UiPublishedItem = dev.ide.ui.
     hiddenByOwner = i.bool(),
 )
 
-internal fun w431(o: RemoteOut, v: dev.ide.ui.backend.UiStoreSubmission) {
+internal fun w432(o: RemoteOut, v: dev.ide.ui.backend.UiStoreSubmission) {
     o.string(v.itemId)
     o.string(v.projectName)
     o.string(v.version)
     o.int(v.status.ordinal)
-    o.opt(v.note) { n944 -> o.string(n944) }
+    o.opt(v.note) { n946 -> o.string(n946) }
 }
-internal fun r431(i: RemoteIn): dev.ide.ui.backend.UiStoreSubmission = dev.ide.ui.backend.UiStoreSubmission(
+internal fun r432(i: RemoteIn): dev.ide.ui.backend.UiStoreSubmission = dev.ide.ui.backend.UiStoreSubmission(
     itemId = i.str(),
     projectName = i.str(),
     version = i.str(),
@@ -7429,25 +7442,25 @@ internal fun r431(i: RemoteIn): dev.ide.ui.backend.UiStoreSubmission = dev.ide.u
     note = i.opt { i.str() },
 )
 
-internal fun w432(o: RemoteOut, v: dev.ide.ui.backend.UiReportedContent) {
+internal fun w433(o: RemoteOut, v: dev.ide.ui.backend.UiReportedContent) {
     o.string(v.reportId)
     o.string(v.reason)
-    o.opt(v.detail) { n945 -> o.string(n945) }
-    o.opt(v.itemSlug) { n946 -> o.string(n946) }
-    o.opt(v.itemTitle) { n947 -> o.string(n947) }
+    o.opt(v.detail) { n947 -> o.string(n947) }
+    o.opt(v.itemSlug) { n948 -> o.string(n948) }
+    o.opt(v.itemTitle) { n949 -> o.string(n949) }
     o.bool(v.isItemReport)
-    o.opt(v.reviewAuthorId) { n948 -> o.string(n948) }
+    o.opt(v.reviewAuthorId) { n950 -> o.string(n950) }
     o.int(v.reviewStars)
-    o.opt(v.reviewText) { n949 -> o.string(n949) }
+    o.opt(v.reviewText) { n951 -> o.string(n951) }
     o.bool(v.reviewHidden)
-    o.opt(v.itemState) { n950 -> o.int(n950.ordinal) }
+    o.opt(v.itemState) { n952 -> o.int(n952.ordinal) }
     o.int(v.itemOpenReports)
     o.bool(v.isPublisherReport)
-    o.opt(v.publisherHandle) { n951 -> o.string(n951) }
-    o.opt(v.publisherName) { n952 -> o.string(n952) }
+    o.opt(v.publisherHandle) { n953 -> o.string(n953) }
+    o.opt(v.publisherName) { n954 -> o.string(n954) }
     o.bool(v.publisherBanned)
 }
-internal fun r432(i: RemoteIn): dev.ide.ui.backend.UiReportedContent = dev.ide.ui.backend.UiReportedContent(
+internal fun r433(i: RemoteIn): dev.ide.ui.backend.UiReportedContent = dev.ide.ui.backend.UiReportedContent(
     reportId = i.str(),
     reason = i.str(),
     detail = i.opt { i.str() },
@@ -7466,15 +7479,15 @@ internal fun r432(i: RemoteIn): dev.ide.ui.backend.UiReportedContent = dev.ide.u
     publisherBanned = i.bool(),
 )
 
-internal fun w433(o: RemoteOut, v: dev.ide.ui.backend.UiPackagedProject) {
+internal fun w434(o: RemoteOut, v: dev.ide.ui.backend.UiPackagedProject) {
     o.string(v.rootPath)
     o.int(v.fileCount)
     o.long(v.totalBytes)
     o.string(v.sha256)
-    o.list(v.excluded) { e953 -> o.string(e953) }
+    o.list(v.excluded) { e955 -> o.string(e955) }
     o.string(v.archivePath)
 }
-internal fun r433(i: RemoteIn): dev.ide.ui.backend.UiPackagedProject = dev.ide.ui.backend.UiPackagedProject(
+internal fun r434(i: RemoteIn): dev.ide.ui.backend.UiPackagedProject = dev.ide.ui.backend.UiPackagedProject(
     rootPath = i.str(),
     fileCount = i.int(),
     totalBytes = i.long(),
@@ -7483,26 +7496,26 @@ internal fun r433(i: RemoteIn): dev.ide.ui.backend.UiPackagedProject = dev.ide.u
     archivePath = i.str(),
 )
 
-internal fun w434(o: RemoteOut, v: dev.ide.ui.backend.UiPublisherProfile) {
+internal fun w435(o: RemoteOut, v: dev.ide.ui.backend.UiPublisherProfile) {
     o.string(v.handle)
     o.string(v.displayName)
-    o.opt(v.bio) { n954 -> o.string(n954) }
-    o.opt(v.avatarUrl) { n955 -> o.string(n955) }
-    o.opt(v.location) { n956 -> o.string(n956) }
-    o.opt(v.linkUrl) { n957 -> o.string(n957) }
+    o.opt(v.bio) { n956 -> o.string(n956) }
+    o.opt(v.avatarUrl) { n957 -> o.string(n957) }
+    o.opt(v.location) { n958 -> o.string(n958) }
+    o.opt(v.linkUrl) { n959 -> o.string(n959) }
     o.bool(v.verified)
     o.int(v.followers)
     o.bool(v.following)
-    o.opt(v.joinedAt) { n958 -> o.string(n958) }
+    o.opt(v.joinedAt) { n960 -> o.string(n960) }
     o.int(v.projectCount)
     o.int(v.totalInstalls)
     o.int(v.totalLikes)
-    o.opt(v.averageRating) { n959 -> o.float(n959) }
-    o.list(v.items) { e960 -> w362(o, e960) }
+    o.opt(v.averageRating) { n961 -> o.float(n961) }
+    o.list(v.items) { e962 -> w362(o, e962) }
     o.bool(v.loading)
-    o.opt(v.error) { n961 -> o.string(n961) }
+    o.opt(v.error) { n963 -> o.string(n963) }
 }
-internal fun r434(i: RemoteIn): dev.ide.ui.backend.UiPublisherProfile = dev.ide.ui.backend.UiPublisherProfile(
+internal fun r435(i: RemoteIn): dev.ide.ui.backend.UiPublisherProfile = dev.ide.ui.backend.UiPublisherProfile(
     handle = i.str(),
     displayName = i.str(),
     bio = i.opt { i.str() },
@@ -7522,84 +7535,84 @@ internal fun r434(i: RemoteIn): dev.ide.ui.backend.UiPublisherProfile = dev.ide.
     error = i.opt { i.str() },
 )
 
-internal fun w435(o: RemoteOut, v: dev.ide.ui.backend.UiModerationQueue) {
-    o.list(v.pending) { e976 -> w436(o, e976) }
-    o.list(v.recent) { e977 -> w436(o, e977) }
+internal fun w436(o: RemoteOut, v: dev.ide.ui.backend.UiModerationQueue) {
+    o.list(v.pending) { e978 -> w437(o, e978) }
+    o.list(v.recent) { e979 -> w437(o, e979) }
     o.int(v.pendingCount)
     o.bool(v.loading)
-    o.opt(v.error) { n978 -> o.string(n978) }
+    o.opt(v.error) { n980 -> o.string(n980) }
 }
-internal fun r435(i: RemoteIn): dev.ide.ui.backend.UiModerationQueue = dev.ide.ui.backend.UiModerationQueue(
-    pending = i.list { r436(i) },
-    recent = i.list { r436(i) },
+internal fun r436(i: RemoteIn): dev.ide.ui.backend.UiModerationQueue = dev.ide.ui.backend.UiModerationQueue(
+    pending = i.list { r437(i) },
+    recent = i.list { r437(i) },
     pendingCount = i.int(),
     loading = i.bool(),
     error = i.opt { i.str() },
 )
 
-internal fun w436(o: RemoteOut, v: dev.ide.ui.backend.UiPendingSubmission) {
+internal fun w437(o: RemoteOut, v: dev.ide.ui.backend.UiPendingSubmission) {
     o.string(v.versionId)
     o.string(v.version)
     o.string(v.status)
     o.long(v.sizeBytes)
-    o.opt(v.sha256) { n968 -> o.string(n968) }
+    o.opt(v.sha256) { n970 -> o.string(n970) }
     o.int(v.fileCount)
-    o.list(v.files) { e969 -> w437(o, e969) }
-    o.opt(v.changelog) { n970 -> o.string(n970) }
+    o.list(v.files) { e971 -> w438(o, e971) }
+    o.opt(v.changelog) { n972 -> o.string(n972) }
     o.long(v.submittedAtMs)
-    o.opt(v.reviewNote) { n971 -> o.string(n971) }
-    o.list(v.screenshotPaths) { e972 -> o.string(e972) }
-    o.opt(v.iconPath) { n973 -> o.string(n973) }
-    o.list(v.edits) { e974 -> w438(o, e974) }
-    o.opt(v.submitter) { n975 -> w439(o, n975) }
-    w440(o, v.listing)
+    o.opt(v.reviewNote) { n973 -> o.string(n973) }
+    o.list(v.screenshotPaths) { e974 -> o.string(e974) }
+    o.opt(v.iconPath) { n975 -> o.string(n975) }
+    o.list(v.edits) { e976 -> w439(o, e976) }
+    o.opt(v.submitter) { n977 -> w440(o, n977) }
+    w441(o, v.listing)
 }
-internal fun r436(i: RemoteIn): dev.ide.ui.backend.UiPendingSubmission = dev.ide.ui.backend.UiPendingSubmission(
+internal fun r437(i: RemoteIn): dev.ide.ui.backend.UiPendingSubmission = dev.ide.ui.backend.UiPendingSubmission(
     versionId = i.str(),
     version = i.str(),
     status = i.str(),
     sizeBytes = i.long(),
     sha256 = i.opt { i.str() },
     fileCount = i.int(),
-    files = i.list { r437(i) },
+    files = i.list { r438(i) },
     changelog = i.opt { i.str() },
     submittedAtMs = i.long(),
     reviewNote = i.opt { i.str() },
     screenshotPaths = i.list { i.str() },
     iconPath = i.opt { i.str() },
-    edits = i.list { r438(i) },
-    submitter = i.opt { r439(i) },
-    listing = r440(i),
+    edits = i.list { r439(i) },
+    submitter = i.opt { r440(i) },
+    listing = r441(i),
 )
 
-internal fun w437(o: RemoteOut, v: dev.ide.ui.backend.UiSubmissionFile) {
+internal fun w438(o: RemoteOut, v: dev.ide.ui.backend.UiSubmissionFile) {
     o.string(v.path)
     o.long(v.sizeBytes)
 }
-internal fun r437(i: RemoteIn): dev.ide.ui.backend.UiSubmissionFile = dev.ide.ui.backend.UiSubmissionFile(
+internal fun r438(i: RemoteIn): dev.ide.ui.backend.UiSubmissionFile = dev.ide.ui.backend.UiSubmissionFile(
     path = i.str(),
     sizeBytes = i.long(),
 )
 
-internal fun w438(o: RemoteOut, v: dev.ide.ui.backend.UiListingEdit) {
+internal fun w439(o: RemoteOut, v: dev.ide.ui.backend.UiListingEdit) {
     o.string(v.field)
     o.string(v.current)
     o.string(v.proposed)
 }
-internal fun r438(i: RemoteIn): dev.ide.ui.backend.UiListingEdit = dev.ide.ui.backend.UiListingEdit(
+internal fun r439(i: RemoteIn): dev.ide.ui.backend.UiListingEdit = dev.ide.ui.backend.UiListingEdit(
     field = i.str(),
     current = i.str(),
     proposed = i.str(),
 )
 
-internal fun w439(o: RemoteOut, v: dev.ide.ui.backend.UiSubmissionSubmitter) {
+internal fun w440(o: RemoteOut, v: dev.ide.ui.backend.UiSubmissionSubmitter) {
     o.string(v.userId)
-    o.opt(v.handle) { n962 -> o.string(n962) }
-    o.opt(v.displayName) { n963 -> o.string(n963) }
+    o.opt(v.handle) { n964 -> o.string(n964) }
+    o.opt(v.displayName) { n965 -> o.string(n965) }
     o.bool(v.verified)
     o.bool(v.banned)
 }
-internal fun r439(i: RemoteIn): dev.ide.ui.backend.UiSubmissionSubmitter = dev.ide.ui.backend.UiSubmissionSubmitter(
+internal fun r440(i: RemoteIn): dev.ide.ui.backend.UiSubmissionSubmitter = dev.ide.ui.backend.UiSubmissionSubmitter(
     userId = i.str(),
     handle = i.opt { i.str() },
     displayName = i.opt { i.str() },
@@ -7607,20 +7620,20 @@ internal fun r439(i: RemoteIn): dev.ide.ui.backend.UiSubmissionSubmitter = dev.i
     banned = i.bool(),
 )
 
-internal fun w440(o: RemoteOut, v: dev.ide.ui.backend.UiSubmissionListing) {
+internal fun w441(o: RemoteOut, v: dev.ide.ui.backend.UiSubmissionListing) {
     o.string(v.slug)
     o.string(v.title)
     o.string(v.summary)
     o.string(v.description)
     o.string(v.category)
-    o.opt(v.language) { n964 -> o.string(n964) }
-    o.list(v.tags) { e965 -> o.string(e965) }
+    o.opt(v.language) { n966 -> o.string(n966) }
+    o.list(v.tags) { e967 -> o.string(e967) }
     o.string(v.status)
-    o.opt(v.iconPath) { n966 -> o.string(n966) }
-    o.list(v.screenshots) { e967 -> o.string(e967) }
+    o.opt(v.iconPath) { n968 -> o.string(n968) }
+    o.list(v.screenshots) { e969 -> o.string(e969) }
     o.int(v.installs)
 }
-internal fun r440(i: RemoteIn): dev.ide.ui.backend.UiSubmissionListing = dev.ide.ui.backend.UiSubmissionListing(
+internal fun r441(i: RemoteIn): dev.ide.ui.backend.UiSubmissionListing = dev.ide.ui.backend.UiSubmissionListing(
     slug = i.str(),
     title = i.str(),
     summary = i.str(),
@@ -7634,24 +7647,24 @@ internal fun r440(i: RemoteIn): dev.ide.ui.backend.UiSubmissionListing = dev.ide
     installs = i.int(),
 )
 
-internal fun w441(o: RemoteOut, v: dev.ide.ui.backend.UiReviewPage) {
+internal fun w442(o: RemoteOut, v: dev.ide.ui.backend.UiReviewPage) {
     o.float(v.average)
     o.int(v.count)
-    o.map(v.distribution, { k985 -> o.int(k985) }, { v986 -> o.int(v986) })
-    o.opt(v.mine) { n987 -> w442(o, n987) }
-    o.list(v.reviews) { e988 -> w442(o, e988) }
+    o.map(v.distribution, { k987 -> o.int(k987) }, { v988 -> o.int(v988) })
+    o.opt(v.mine) { n989 -> w443(o, n989) }
+    o.list(v.reviews) { e990 -> w443(o, e990) }
     o.bool(v.hasMore)
     o.bool(v.loading)
-    o.opt(v.error) { n989 -> o.string(n989) }
+    o.opt(v.error) { n991 -> o.string(n991) }
     o.bool(v.canReply)
     o.bool(v.canModerate)
 }
-internal fun r441(i: RemoteIn): dev.ide.ui.backend.UiReviewPage = dev.ide.ui.backend.UiReviewPage(
+internal fun r442(i: RemoteIn): dev.ide.ui.backend.UiReviewPage = dev.ide.ui.backend.UiReviewPage(
     average = i.float(),
     count = i.int(),
     distribution = i.map({ i.int() }, { i.int() }),
-    mine = i.opt { r442(i) },
-    reviews = i.list { r442(i) },
+    mine = i.opt { r443(i) },
+    reviews = i.list { r443(i) },
     hasMore = i.bool(),
     loading = i.bool(),
     error = i.opt { i.str() },
@@ -7659,22 +7672,22 @@ internal fun r441(i: RemoteIn): dev.ide.ui.backend.UiReviewPage = dev.ide.ui.bac
     canModerate = i.bool(),
 )
 
-internal fun w442(o: RemoteOut, v: dev.ide.ui.backend.UiStoreReview) {
+internal fun w443(o: RemoteOut, v: dev.ide.ui.backend.UiStoreReview) {
     o.string(v.authorId)
-    o.opt(v.authorName) { n979 -> o.string(n979) }
-    o.opt(v.authorHandle) { n980 -> o.string(n980) }
+    o.opt(v.authorName) { n981 -> o.string(n981) }
+    o.opt(v.authorHandle) { n982 -> o.string(n982) }
     o.bool(v.verified)
     o.int(v.stars)
-    o.opt(v.review) { n981 -> o.string(n981) }
+    o.opt(v.review) { n983 -> o.string(n983) }
     o.int(v.helpful)
     o.bool(v.votedByMe)
-    o.opt(v.appVersion) { n982 -> o.string(n982) }
-    o.opt(v.itemVersion) { n983 -> o.string(n983) }
+    o.opt(v.appVersion) { n984 -> o.string(n984) }
+    o.opt(v.itemVersion) { n985 -> o.string(n985) }
     o.long(v.postedAtMs)
-    o.opt(v.reply) { n984 -> o.string(n984) }
+    o.opt(v.reply) { n986 -> o.string(n986) }
     o.bool(v.mine)
 }
-internal fun r442(i: RemoteIn): dev.ide.ui.backend.UiStoreReview = dev.ide.ui.backend.UiStoreReview(
+internal fun r443(i: RemoteIn): dev.ide.ui.backend.UiStoreReview = dev.ide.ui.backend.UiStoreReview(
     authorId = i.str(),
     authorName = i.opt { i.str() },
     authorHandle = i.opt { i.str() },
@@ -7690,32 +7703,32 @@ internal fun r442(i: RemoteIn): dev.ide.ui.backend.UiStoreReview = dev.ide.ui.ba
     mine = i.bool(),
 )
 
-internal fun w443(o: RemoteOut, v: dev.ide.ui.backend.UiStoreSearchPage) {
-    o.list(v.items) { e990 -> w362(o, e990) }
+internal fun w444(o: RemoteOut, v: dev.ide.ui.backend.UiStoreSearchPage) {
+    o.list(v.items) { e992 -> w362(o, e992) }
     o.bool(v.hasMore)
-    o.opt(v.error) { n991 -> o.string(n991) }
+    o.opt(v.error) { n993 -> o.string(n993) }
 }
-internal fun r443(i: RemoteIn): dev.ide.ui.backend.UiStoreSearchPage = dev.ide.ui.backend.UiStoreSearchPage(
+internal fun r444(i: RemoteIn): dev.ide.ui.backend.UiStoreSearchPage = dev.ide.ui.backend.UiStoreSearchPage(
     items = i.list { r362(i) },
     hasMore = i.bool(),
     error = i.opt { i.str() },
 )
 
-internal fun w444(o: RemoteOut, v: dev.ide.ui.backend.UiSubmissionDraft) {
+internal fun w445(o: RemoteOut, v: dev.ide.ui.backend.UiSubmissionDraft) {
     o.string(v.title)
     o.string(v.summary)
     o.string(v.description)
     o.string(v.category)
-    o.opt(v.language) { n992 -> o.string(n992) }
-    o.list(v.tags) { e993 -> o.string(e993) }
+    o.opt(v.language) { n994 -> o.string(n994) }
+    o.list(v.tags) { e995 -> o.string(e995) }
     o.string(v.version)
-    o.list(v.screenshotPaths) { e994 -> o.string(e994) }
-    o.opt(v.itemSlug) { n995 -> o.string(n995) }
-    o.opt(v.changelog) { n996 -> o.string(n996) }
-    o.opt(v.iconBytes) { n997 -> o.bytes(n997) }
+    o.list(v.screenshotPaths) { e996 -> o.string(e996) }
+    o.opt(v.itemSlug) { n997 -> o.string(n997) }
+    o.opt(v.changelog) { n998 -> o.string(n998) }
+    o.opt(v.iconBytes) { n999 -> o.bytes(n999) }
     o.bool(v.listingEdits)
 }
-internal fun r444(i: RemoteIn): dev.ide.ui.backend.UiSubmissionDraft = dev.ide.ui.backend.UiSubmissionDraft(
+internal fun r445(i: RemoteIn): dev.ide.ui.backend.UiSubmissionDraft = dev.ide.ui.backend.UiSubmissionDraft(
     title = i.str(),
     summary = i.str(),
     description = i.str(),
@@ -7730,70 +7743,70 @@ internal fun r444(i: RemoteIn): dev.ide.ui.backend.UiSubmissionDraft = dev.ide.u
     listingEdits = i.bool(),
 )
 
-internal fun w445(o: RemoteOut, v: dev.ide.ui.backend.UiSubmitResult) {
+internal fun w446(o: RemoteOut, v: dev.ide.ui.backend.UiSubmitResult) {
     o.bool(v.success)
     o.string(v.message)
-    o.opt(v.submission) { n998 -> w431(o, n998) }
+    o.opt(v.submission) { n1000 -> w432(o, n1000) }
 }
-internal fun r445(i: RemoteIn): dev.ide.ui.backend.UiSubmitResult = dev.ide.ui.backend.UiSubmitResult(
+internal fun r446(i: RemoteIn): dev.ide.ui.backend.UiSubmitResult = dev.ide.ui.backend.UiSubmitResult(
     success = i.bool(),
     message = i.str(),
-    submission = i.opt { r431(i) },
+    submission = i.opt { r432(i) },
 )
 
-internal fun w446(o: RemoteOut, v: dev.ide.ui.backend.UiTranslation) {
-    o.map(v.fields, { k999 -> o.string(k999) }, { v1000 -> o.string(v1000) })
-    o.opt(v.error) { n1001 -> o.string(n1001) }
+internal fun w447(o: RemoteOut, v: dev.ide.ui.backend.UiTranslation) {
+    o.map(v.fields, { k1001 -> o.string(k1001) }, { v1002 -> o.string(v1002) })
+    o.opt(v.error) { n1003 -> o.string(n1003) }
 }
-internal fun r446(i: RemoteIn): dev.ide.ui.backend.UiTranslation = dev.ide.ui.backend.UiTranslation(
+internal fun r447(i: RemoteIn): dev.ide.ui.backend.UiTranslation = dev.ide.ui.backend.UiTranslation(
     fields = i.map({ i.str() }, { i.str() }),
     error = i.opt { i.str() },
 )
 
-internal fun w447(o: RemoteOut, v: dev.ide.ui.backend.UiVersionNote) {
+internal fun w448(o: RemoteOut, v: dev.ide.ui.backend.UiVersionNote) {
     o.string(v.version)
     o.int(v.versionCode)
-    o.opt(v.changelog) { n1002 -> o.string(n1002) }
-    o.opt(v.publishedAt) { n1003 -> o.string(n1003) }
+    o.opt(v.changelog) { n1004 -> o.string(n1004) }
+    o.opt(v.publishedAt) { n1005 -> o.string(n1005) }
 }
-internal fun r447(i: RemoteIn): dev.ide.ui.backend.UiVersionNote = dev.ide.ui.backend.UiVersionNote(
+internal fun r448(i: RemoteIn): dev.ide.ui.backend.UiVersionNote = dev.ide.ui.backend.UiVersionNote(
     version = i.str(),
     versionCode = i.int(),
     changelog = i.opt { i.str() },
     publishedAt = i.opt { i.str() },
 )
 
-internal fun w448(o: RemoteOut, v: dev.ide.ui.backend.UiVcsResult) {
+internal fun w449(o: RemoteOut, v: dev.ide.ui.backend.UiVcsResult) {
     o.bool(v.ok)
     o.string(v.message)
     o.bool(v.authRequired)
-    o.opt(v.path) { n1005 -> o.string(n1005) }
-    o.list(v.conflicts) { e1006 -> o.string(e1006) }
-    o.opt(v.projectKind) { n1007 -> o.int(n1007.ordinal) }
-    o.opt(v.text) { n1008 -> w449(o, n1008) }
+    o.opt(v.path) { n1007 -> o.string(n1007) }
+    o.list(v.conflicts) { e1008 -> o.string(e1008) }
+    o.opt(v.projectKind) { n1009 -> o.int(n1009.ordinal) }
+    o.opt(v.text) { n1010 -> w450(o, n1010) }
 }
-internal fun r448(i: RemoteIn): dev.ide.ui.backend.UiVcsResult = dev.ide.ui.backend.UiVcsResult(
+internal fun r449(i: RemoteIn): dev.ide.ui.backend.UiVcsResult = dev.ide.ui.backend.UiVcsResult(
     ok = i.bool(),
     message = i.str(),
     authRequired = i.bool(),
     path = i.opt { i.str() },
     conflicts = i.list { i.str() },
     projectKind = i.opt { dev.ide.ui.backend.UiProjectFolderKind.entries[i.int()] },
-    text = i.opt { r449(i) },
+    text = i.opt { r450(i) },
 )
 
-internal fun w449(o: RemoteOut, v: dev.ide.ui.backend.UiVcsText) {
+internal fun w450(o: RemoteOut, v: dev.ide.ui.backend.UiVcsText) {
     o.string(v.key)
-    o.list(v.args) { e1004 -> w449(o, e1004) }
+    o.list(v.args) { e1006 -> w450(o, e1006) }
     o.string(v.text)
 }
-internal fun r449(i: RemoteIn): dev.ide.ui.backend.UiVcsText = dev.ide.ui.backend.UiVcsText(
+internal fun r450(i: RemoteIn): dev.ide.ui.backend.UiVcsText = dev.ide.ui.backend.UiVcsText(
     key = i.str(),
-    args = i.list { r449(i) },
+    args = i.list { r450(i) },
     text = i.str(),
 )
 
-internal fun w450(o: RemoteOut, v: dev.ide.ui.backend.UiVcsAccount) {
+internal fun w451(o: RemoteOut, v: dev.ide.ui.backend.UiVcsAccount) {
     o.string(v.id)
     o.string(v.forgeId)
     o.string(v.host)
@@ -7803,7 +7816,7 @@ internal fun w450(o: RemoteOut, v: dev.ide.ui.backend.UiVcsAccount) {
     o.bool(v.active)
     o.bool(v.needsSignIn)
 }
-internal fun r450(i: RemoteIn): dev.ide.ui.backend.UiVcsAccount = dev.ide.ui.backend.UiVcsAccount(
+internal fun r451(i: RemoteIn): dev.ide.ui.backend.UiVcsAccount = dev.ide.ui.backend.UiVcsAccount(
     id = i.str(),
     forgeId = i.str(),
     host = i.str(),
@@ -7814,40 +7827,40 @@ internal fun r450(i: RemoteIn): dev.ide.ui.backend.UiVcsAccount = dev.ide.ui.bac
     needsSignIn = i.bool(),
 )
 
-internal fun w451(o: RemoteOut, v: dev.ide.ui.backend.UiVcsActivity) {
+internal fun w452(o: RemoteOut, v: dev.ide.ui.backend.UiVcsActivity) {
     o.bool(v.busy)
     o.string(v.task)
     o.float(v.fraction)
-    o.opt(v.taskText) { n1009 -> w449(o, n1009) }
+    o.opt(v.taskText) { n1011 -> w450(o, n1011) }
 }
-internal fun r451(i: RemoteIn): dev.ide.ui.backend.UiVcsActivity = dev.ide.ui.backend.UiVcsActivity(
+internal fun r452(i: RemoteIn): dev.ide.ui.backend.UiVcsActivity = dev.ide.ui.backend.UiVcsActivity(
     busy = i.bool(),
     task = i.str(),
     fraction = i.float(),
-    taskText = i.opt { r449(i) },
+    taskText = i.opt { r450(i) },
 )
 
-internal fun w452(o: RemoteOut, v: dev.ide.ui.backend.UiBlameLine) {
+internal fun w453(o: RemoteOut, v: dev.ide.ui.backend.UiBlameLine) {
     o.string(v.author)
     o.string(v.age)
     o.string(v.summary)
     o.string(v.shortId)
 }
-internal fun r452(i: RemoteIn): dev.ide.ui.backend.UiBlameLine = dev.ide.ui.backend.UiBlameLine(
+internal fun r453(i: RemoteIn): dev.ide.ui.backend.UiBlameLine = dev.ide.ui.backend.UiBlameLine(
     author = i.str(),
     age = i.str(),
     summary = i.str(),
     shortId = i.str(),
 )
 
-internal fun w453(o: RemoteOut, v: dev.ide.ui.backend.UiVcsBranch) {
+internal fun w454(o: RemoteOut, v: dev.ide.ui.backend.UiVcsBranch) {
     o.string(v.name)
     o.bool(v.remote)
     o.bool(v.current)
     o.string(v.upstream)
     o.string(v.shortId)
 }
-internal fun r453(i: RemoteIn): dev.ide.ui.backend.UiVcsBranch = dev.ide.ui.backend.UiVcsBranch(
+internal fun r454(i: RemoteIn): dev.ide.ui.backend.UiVcsBranch = dev.ide.ui.backend.UiVcsBranch(
     name = i.str(),
     remote = i.bool(),
     current = i.bool(),
@@ -7855,20 +7868,20 @@ internal fun r453(i: RemoteIn): dev.ide.ui.backend.UiVcsBranch = dev.ide.ui.back
     shortId = i.str(),
 )
 
-internal fun w454(o: RemoteOut, v: dev.ide.ui.backend.UiVcsCommitDetail) {
-    w455(o, v.commit)
-    o.list(v.files) { e1012 -> w456(o, e1012) }
+internal fun w455(o: RemoteOut, v: dev.ide.ui.backend.UiVcsCommitDetail) {
+    w456(o, v.commit)
+    o.list(v.files) { e1014 -> w457(o, e1014) }
     o.int(v.insertions)
     o.int(v.deletions)
 }
-internal fun r454(i: RemoteIn): dev.ide.ui.backend.UiVcsCommitDetail = dev.ide.ui.backend.UiVcsCommitDetail(
-    commit = r455(i),
-    files = i.list { r456(i) },
+internal fun r455(i: RemoteIn): dev.ide.ui.backend.UiVcsCommitDetail = dev.ide.ui.backend.UiVcsCommitDetail(
+    commit = r456(i),
+    files = i.list { r457(i) },
     insertions = i.int(),
     deletions = i.int(),
 )
 
-internal fun w455(o: RemoteOut, v: dev.ide.ui.backend.UiVcsCommit) {
+internal fun w456(o: RemoteOut, v: dev.ide.ui.backend.UiVcsCommit) {
     o.string(v.id)
     o.string(v.shortId)
     o.string(v.summary)
@@ -7877,10 +7890,10 @@ internal fun w455(o: RemoteOut, v: dev.ide.ui.backend.UiVcsCommit) {
     o.string(v.authorEmail)
     o.long(v.timeMs)
     o.string(v.timeLabel)
-    o.list(v.refs) { e1010 -> o.string(e1010) }
+    o.list(v.refs) { e1012 -> o.string(e1012) }
     o.bool(v.merge)
 }
-internal fun r455(i: RemoteIn): dev.ide.ui.backend.UiVcsCommit = dev.ide.ui.backend.UiVcsCommit(
+internal fun r456(i: RemoteIn): dev.ide.ui.backend.UiVcsCommit = dev.ide.ui.backend.UiVcsCommit(
     id = i.str(),
     shortId = i.str(),
     summary = i.str(),
@@ -7893,16 +7906,16 @@ internal fun r455(i: RemoteIn): dev.ide.ui.backend.UiVcsCommit = dev.ide.ui.back
     merge = i.bool(),
 )
 
-internal fun w456(o: RemoteOut, v: dev.ide.ui.backend.UiVcsChange) {
+internal fun w457(o: RemoteOut, v: dev.ide.ui.backend.UiVcsChange) {
     o.string(v.path)
     o.string(v.name)
     o.string(v.directory)
     o.string(v.status)
     o.bool(v.staged)
     o.bool(v.conflicted)
-    o.opt(v.oldPath) { n1011 -> o.string(n1011) }
+    o.opt(v.oldPath) { n1013 -> o.string(n1013) }
 }
-internal fun r456(i: RemoteIn): dev.ide.ui.backend.UiVcsChange = dev.ide.ui.backend.UiVcsChange(
+internal fun r457(i: RemoteIn): dev.ide.ui.backend.UiVcsChange = dev.ide.ui.backend.UiVcsChange(
     path = i.str(),
     name = i.str(),
     directory = i.str(),
@@ -7912,14 +7925,14 @@ internal fun r456(i: RemoteIn): dev.ide.ui.backend.UiVcsChange = dev.ide.ui.back
     oldPath = i.opt { i.str() },
 )
 
-internal fun w457(o: RemoteOut, v: dev.ide.ui.backend.UiVcsDiff) {
+internal fun w458(o: RemoteOut, v: dev.ide.ui.backend.UiVcsDiff) {
     o.string(v.path)
     o.string(v.text)
     o.bool(v.binary)
     o.int(v.insertions)
     o.int(v.deletions)
 }
-internal fun r457(i: RemoteIn): dev.ide.ui.backend.UiVcsDiff = dev.ide.ui.backend.UiVcsDiff(
+internal fun r458(i: RemoteIn): dev.ide.ui.backend.UiVcsDiff = dev.ide.ui.backend.UiVcsDiff(
     path = i.str(),
     text = i.str(),
     binary = i.bool(),
@@ -7927,7 +7940,7 @@ internal fun r457(i: RemoteIn): dev.ide.ui.backend.UiVcsDiff = dev.ide.ui.backen
     deletions = i.int(),
 )
 
-internal fun w458(o: RemoteOut, v: dev.ide.ui.backend.UiForgeRepo) {
+internal fun w459(o: RemoteOut, v: dev.ide.ui.backend.UiForgeRepo) {
     o.string(v.owner)
     o.string(v.name)
     o.string(v.fullName)
@@ -7942,7 +7955,7 @@ internal fun w458(o: RemoteOut, v: dev.ide.ui.backend.UiForgeRepo) {
     o.long(v.updatedMs)
     o.string(v.updatedLabel)
 }
-internal fun r458(i: RemoteIn): dev.ide.ui.backend.UiForgeRepo = dev.ide.ui.backend.UiForgeRepo(
+internal fun r459(i: RemoteIn): dev.ide.ui.backend.UiForgeRepo = dev.ide.ui.backend.UiForgeRepo(
     owner = i.str(),
     name = i.str(),
     fullName = i.str(),
@@ -7958,16 +7971,16 @@ internal fun r458(i: RemoteIn): dev.ide.ui.backend.UiForgeRepo = dev.ide.ui.back
     updatedLabel = i.str(),
 )
 
-internal fun w459(o: RemoteOut, v: dev.ide.ui.backend.UiVcsIdentity) {
+internal fun w460(o: RemoteOut, v: dev.ide.ui.backend.UiVcsIdentity) {
     o.string(v.name)
     o.string(v.email)
 }
-internal fun r459(i: RemoteIn): dev.ide.ui.backend.UiVcsIdentity = dev.ide.ui.backend.UiVcsIdentity(
+internal fun r460(i: RemoteIn): dev.ide.ui.backend.UiVcsIdentity = dev.ide.ui.backend.UiVcsIdentity(
     name = i.str(),
     email = i.str(),
 )
 
-internal fun w460(o: RemoteOut, v: dev.ide.ui.backend.UiForgePullRequest) {
+internal fun w461(o: RemoteOut, v: dev.ide.ui.backend.UiForgePullRequest) {
     o.int(v.number)
     o.string(v.title)
     o.string(v.author)
@@ -7978,7 +7991,7 @@ internal fun w460(o: RemoteOut, v: dev.ide.ui.backend.UiForgePullRequest) {
     o.long(v.updatedMs)
     o.string(v.updatedLabel)
 }
-internal fun r460(i: RemoteIn): dev.ide.ui.backend.UiForgePullRequest = dev.ide.ui.backend.UiForgePullRequest(
+internal fun r461(i: RemoteIn): dev.ide.ui.backend.UiForgePullRequest = dev.ide.ui.backend.UiForgePullRequest(
     number = i.int(),
     title = i.str(),
     author = i.str(),
@@ -7990,80 +8003,80 @@ internal fun r460(i: RemoteIn): dev.ide.ui.backend.UiForgePullRequest = dev.ide.
     updatedLabel = i.str(),
 )
 
-internal fun w461(o: RemoteOut, v: dev.ide.ui.backend.UiVcsRemote) {
+internal fun w462(o: RemoteOut, v: dev.ide.ui.backend.UiVcsRemote) {
     o.string(v.name)
     o.string(v.url)
 }
-internal fun r461(i: RemoteIn): dev.ide.ui.backend.UiVcsRemote = dev.ide.ui.backend.UiVcsRemote(
+internal fun r462(i: RemoteIn): dev.ide.ui.backend.UiVcsRemote = dev.ide.ui.backend.UiVcsRemote(
     name = i.str(),
     url = i.str(),
 )
 
-internal fun w462(o: RemoteOut, v: dev.ide.ui.backend.UiVcsSignIn) {
+internal fun w463(o: RemoteOut, v: dev.ide.ui.backend.UiVcsSignIn) {
     when (v) {
-        is dev.ide.ui.backend.UiVcsSignIn.AwaitingUser -> { o.int(0); w463(o, v) }
-        is dev.ide.ui.backend.UiVcsSignIn.Done -> { o.int(1); w464(o, v) }
-        is dev.ide.ui.backend.UiVcsSignIn.Failed -> { o.int(2); w465(o, v) }
-        is dev.ide.ui.backend.UiVcsSignIn.Idle -> { o.int(3); w466(o, v) }
-        is dev.ide.ui.backend.UiVcsSignIn.Starting -> { o.int(4); w467(o, v) }
+        is dev.ide.ui.backend.UiVcsSignIn.AwaitingUser -> { o.int(0); w464(o, v) }
+        is dev.ide.ui.backend.UiVcsSignIn.Done -> { o.int(1); w465(o, v) }
+        is dev.ide.ui.backend.UiVcsSignIn.Failed -> { o.int(2); w466(o, v) }
+        is dev.ide.ui.backend.UiVcsSignIn.Idle -> { o.int(3); w467(o, v) }
+        is dev.ide.ui.backend.UiVcsSignIn.Starting -> { o.int(4); w468(o, v) }
     }
 }
-internal fun r462(i: RemoteIn): dev.ide.ui.backend.UiVcsSignIn = when (val tag = i.int()) {
-    0 -> r463(i)
-    1 -> r464(i)
-    2 -> r465(i)
-    3 -> r466(i)
-    4 -> r467(i)
+internal fun r463(i: RemoteIn): dev.ide.ui.backend.UiVcsSignIn = when (val tag = i.int()) {
+    0 -> r464(i)
+    1 -> r465(i)
+    2 -> r466(i)
+    3 -> r467(i)
+    4 -> r468(i)
     else -> error("unknown UiVcsSignIn $tag")
 }
 
-internal fun w463(o: RemoteOut, v: dev.ide.ui.backend.UiVcsSignIn.AwaitingUser) {
+internal fun w464(o: RemoteOut, v: dev.ide.ui.backend.UiVcsSignIn.AwaitingUser) {
     o.string(v.userCode)
     o.string(v.verificationUri)
     o.int(v.expiresInSeconds)
 }
-internal fun r463(i: RemoteIn): dev.ide.ui.backend.UiVcsSignIn.AwaitingUser = dev.ide.ui.backend.UiVcsSignIn.AwaitingUser(
+internal fun r464(i: RemoteIn): dev.ide.ui.backend.UiVcsSignIn.AwaitingUser = dev.ide.ui.backend.UiVcsSignIn.AwaitingUser(
     userCode = i.str(),
     verificationUri = i.str(),
     expiresInSeconds = i.int(),
 )
 
-internal fun w464(o: RemoteOut, v: dev.ide.ui.backend.UiVcsSignIn.Done) {
-    w450(o, v.account)
+internal fun w465(o: RemoteOut, v: dev.ide.ui.backend.UiVcsSignIn.Done) {
+    w451(o, v.account)
 }
-internal fun r464(i: RemoteIn): dev.ide.ui.backend.UiVcsSignIn.Done = dev.ide.ui.backend.UiVcsSignIn.Done(
-    account = r450(i),
+internal fun r465(i: RemoteIn): dev.ide.ui.backend.UiVcsSignIn.Done = dev.ide.ui.backend.UiVcsSignIn.Done(
+    account = r451(i),
 )
 
-internal fun w465(o: RemoteOut, v: dev.ide.ui.backend.UiVcsSignIn.Failed) {
+internal fun w466(o: RemoteOut, v: dev.ide.ui.backend.UiVcsSignIn.Failed) {
     o.string(v.message)
-    o.opt(v.text) { n1013 -> w449(o, n1013) }
+    o.opt(v.text) { n1015 -> w450(o, n1015) }
 }
-internal fun r465(i: RemoteIn): dev.ide.ui.backend.UiVcsSignIn.Failed = dev.ide.ui.backend.UiVcsSignIn.Failed(
+internal fun r466(i: RemoteIn): dev.ide.ui.backend.UiVcsSignIn.Failed = dev.ide.ui.backend.UiVcsSignIn.Failed(
     message = i.str(),
-    text = i.opt { r449(i) },
+    text = i.opt { r450(i) },
 )
 
-internal fun w466(o: RemoteOut, v: dev.ide.ui.backend.UiVcsSignIn.Idle) {}
-internal fun r466(i: RemoteIn): dev.ide.ui.backend.UiVcsSignIn.Idle = dev.ide.ui.backend.UiVcsSignIn.Idle
+internal fun w467(o: RemoteOut, v: dev.ide.ui.backend.UiVcsSignIn.Idle) {}
+internal fun r467(i: RemoteIn): dev.ide.ui.backend.UiVcsSignIn.Idle = dev.ide.ui.backend.UiVcsSignIn.Idle
 
-internal fun w467(o: RemoteOut, v: dev.ide.ui.backend.UiVcsSignIn.Starting) {}
-internal fun r467(i: RemoteIn): dev.ide.ui.backend.UiVcsSignIn.Starting = dev.ide.ui.backend.UiVcsSignIn.Starting
+internal fun w468(o: RemoteOut, v: dev.ide.ui.backend.UiVcsSignIn.Starting) {}
+internal fun r468(i: RemoteIn): dev.ide.ui.backend.UiVcsSignIn.Starting = dev.ide.ui.backend.UiVcsSignIn.Starting
 
-internal fun w468(o: RemoteOut, v: dev.ide.ui.backend.UiVcsStash) {
+internal fun w469(o: RemoteOut, v: dev.ide.ui.backend.UiVcsStash) {
     o.int(v.index)
     o.string(v.message)
     o.long(v.timeMs)
     o.string(v.timeLabel)
 }
-internal fun r468(i: RemoteIn): dev.ide.ui.backend.UiVcsStash = dev.ide.ui.backend.UiVcsStash(
+internal fun r469(i: RemoteIn): dev.ide.ui.backend.UiVcsStash = dev.ide.ui.backend.UiVcsStash(
     index = i.int(),
     message = i.str(),
     timeMs = i.long(),
     timeLabel = i.str(),
 )
 
-internal fun w469(o: RemoteOut, v: dev.ide.ui.backend.UiVcsStatus) {
+internal fun w470(o: RemoteOut, v: dev.ide.ui.backend.UiVcsStatus) {
     o.bool(v.present)
     o.string(v.root)
     o.string(v.branch)
@@ -8073,16 +8086,16 @@ internal fun w469(o: RemoteOut, v: dev.ide.ui.backend.UiVcsStatus) {
     o.int(v.ahead)
     o.int(v.behind)
     o.string(v.operation)
-    o.list(v.staged) { e1014 -> w456(o, e1014) }
-    o.list(v.unstaged) { e1015 -> w456(o, e1015) }
-    o.list(v.conflicted) { e1016 -> w456(o, e1016) }
+    o.list(v.staged) { e1016 -> w457(o, e1016) }
+    o.list(v.unstaged) { e1017 -> w457(o, e1017) }
+    o.list(v.conflicted) { e1018 -> w457(o, e1018) }
     o.string(v.headSummary)
     o.string(v.headShortId)
     o.string(v.error)
-    o.opt(v.errorText) { n1017 -> w449(o, n1017) }
-    o.list(v.remotes) { e1018 -> o.string(e1018) }
+    o.opt(v.errorText) { n1019 -> w450(o, n1019) }
+    o.list(v.remotes) { e1020 -> o.string(e1020) }
 }
-internal fun r469(i: RemoteIn): dev.ide.ui.backend.UiVcsStatus = dev.ide.ui.backend.UiVcsStatus(
+internal fun r470(i: RemoteIn): dev.ide.ui.backend.UiVcsStatus = dev.ide.ui.backend.UiVcsStatus(
     present = i.bool(),
     root = i.str(),
     branch = i.str(),
@@ -8092,13 +8105,13 @@ internal fun r469(i: RemoteIn): dev.ide.ui.backend.UiVcsStatus = dev.ide.ui.back
     ahead = i.int(),
     behind = i.int(),
     operation = i.str(),
-    staged = i.list { r456(i) },
-    unstaged = i.list { r456(i) },
-    conflicted = i.list { r456(i) },
+    staged = i.list { r457(i) },
+    unstaged = i.list { r457(i) },
+    conflicted = i.list { r457(i) },
     headSummary = i.str(),
     headShortId = i.str(),
     error = i.str(),
-    errorText = i.opt { r449(i) },
+    errorText = i.opt { r450(i) },
     remotes = i.list { i.str() },
 )
 

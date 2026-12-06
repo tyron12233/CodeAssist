@@ -470,6 +470,7 @@ private fun YouPage(
                             onOpen = { onOpenItem(cell.slug) },
                             onSetHidden = { hidden -> onSetHidden(cell, hidden) },
                             onDelete = { onDeleteListing(cell) },
+                            onNewVersion = onUpdate?.let { start -> { start(cell.slug) } },
                             modifier = cellModifier,
                         )
                     }
@@ -728,6 +729,8 @@ private fun AppCard(
     onOpen: () -> Unit,
     onSetHidden: (Boolean) -> Unit,
     onDelete: () -> Unit,
+    /** Sends a new version of this listing. Null where this build cannot publish. */
+    onNewVersion: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.colorScheme
@@ -753,6 +756,13 @@ private fun AppCard(
                         )
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (onNewVersion != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.you_new_version)) },
+                                leadingIcon = { Symbol(CaSymbols.upload, contentDescription = null, size = 20.dp) },
+                                onClick = { menuOpen = false; onNewVersion() },
+                            )
+                        }
                         if (item.status == "approved" && item.publishedVersion != null) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(Res.string.you_listing_hide)) },
@@ -836,6 +846,22 @@ private fun AppCard(
                             maxLines = 1,
                         )
                     }
+                }
+            }
+            // On the card, not only in the menu: updating a live app is the thing a publisher comes back
+            // here to do, and it used to be reachable only by starting a new publish and hoping the form
+            // guessed the listing. Left off while a version is in review (the badge above says so) and on a
+            // listing that was never accepted, whose next step is "Fix and send again" on its submission.
+            if (onNewVersion != null && live && pendingVersion == null) {
+                Spacer(Modifier.height(10.dp))
+                FilledTonalButton(
+                    onClick = onNewVersion,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.height(36.dp),
+                ) {
+                    Symbol(CaSymbols.upload, contentDescription = null, size = 16.dp)
+                    Spacer(Modifier.size(6.dp))
+                    Text(stringResource(Res.string.you_new_version), style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 }
             }
         }

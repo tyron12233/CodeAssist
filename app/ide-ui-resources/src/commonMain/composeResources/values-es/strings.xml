@@ -2145,6 +2145,16 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="submit_field_changelog">Qué cambió</string>
     <string name="submit_required_version">Indica la versión con tres números, como 1.2.0.</string>
     <string name="submit_required_screenshot">Agrega al menos una captura. Es lo que la gente mira antes de instalar algo.</string>
+    <string name="submit_too_long">Acorta la ficha: el título admite %1$d caracteres, el resumen %2$d y la descripción %3$d.</string>
+    <string name="submit_title_update">Actualizar %1$s</string>
+    <string name="submit_updating">Actualizando</string>
+    <string name="submit_update_versions_live">Publicada %1$s → %2$s</string>
+    <string name="submit_update_versions_first">Aún sin publicar → %1$s</string>
+    <string name="submit_as_new_listing">Publicar como una ficha nueva</string>
+    <string name="submit_pick_project_update">¿Qué proyecto es la nueva versión de %1$s?</string>
+    <string name="submit_changelog_hint">Qué hay de nuevo en esta versión. La gente lo ve en la ficha.</string>
+    <string name="submit_send_update">Enviar %1$s a revisión</string>
+    <string name="you_new_version">Nueva versión</string>
     <string name="submit_screenshots_unavailable">Una ficha nueva necesita al menos una captura, y aquí no se pueden elegir imágenes. Envíala desde CodeAssist en Android o en escritorio.</string>
     <string name="submit_mine_title">Tus envíos</string>
     <string name="submit_withdraw">Retirar</string>

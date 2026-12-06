@@ -2037,6 +2037,16 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="submit_field_changelog">O que mudou</string>
     <string name="submit_required_version">Informe a versão como três números, por exemplo 1.2.0.</string>
     <string name="submit_required_screenshot">Adicione pelo menos uma captura de tela. É o que as pessoas olham antes de instalar qualquer coisa.</string>
+    <string name="submit_too_long">Encurte o anúncio: o título aceita %1$d caracteres, o resumo %2$d e a descrição %3$d.</string>
+    <string name="submit_title_update">Atualizar %1$s</string>
+    <string name="submit_updating">Atualizando</string>
+    <string name="submit_update_versions_live">Publicada %1$s → %2$s</string>
+    <string name="submit_update_versions_first">Ainda não publicada → %1$s</string>
+    <string name="submit_as_new_listing">Publicar como um novo anúncio</string>
+    <string name="submit_pick_project_update">Qual projeto é a nova versão de %1$s?</string>
+    <string name="submit_changelog_hint">O que há de novo nesta versão. As pessoas veem isso no anúncio.</string>
+    <string name="submit_send_update">Enviar %1$s para revisão</string>
+    <string name="you_new_version">Nova versão</string>
     <string name="submit_screenshots_unavailable">Um novo anúncio precisa de pelo menos uma captura de tela, e não é possível escolher imagens aqui. Envie pelo CodeAssist no Android ou no desktop.</string>
     <string name="submit_mine_title">Seus envios</string>
     <string name="submit_withdraw">Retirar</string>

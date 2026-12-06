@@ -1001,6 +1001,16 @@
     <string name="submit_field_changelog">变更内容</string>
     <string name="submit_required_version">版本号请使用三段数字，如 1.2.0。</string>
     <string name="submit_required_screenshot">请至少添加一张截图。这是别人在安装之前最先看的东西。</string>
+    <string name="submit_too_long">请缩短内容：标题最多 %1$d 个字符，简介最多 %2$d 个，描述最多 %3$d 个。</string>
+    <string name="submit_title_update">更新 %1$s</string>
+    <string name="submit_updating">正在更新</string>
+    <string name="submit_update_versions_live">当前 %1$s → %2$s</string>
+    <string name="submit_update_versions_first">尚未发布 → %1$s</string>
+    <string name="submit_as_new_listing">改为发布为新项目</string>
+    <string name="submit_pick_project_update">哪个项目是 %1$s 的新版本？</string>
+    <string name="submit_changelog_hint">这个版本有什么新内容。会显示在项目页面上。</string>
+    <string name="submit_send_update">提交 %1$s 审核</string>
+    <string name="you_new_version">新版本</string>
     <string name="submit_screenshots_unavailable">新作品至少需要一张截图，但这里无法选择图片。请在 Android 或桌面版 CodeAssist 中提交。</string>
     <string name="submit_mine_title">你的提交</string>
     <string name="submit_withdraw">撤回</string>

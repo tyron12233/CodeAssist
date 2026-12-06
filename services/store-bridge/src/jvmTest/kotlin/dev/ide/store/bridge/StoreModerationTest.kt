@@ -71,6 +71,16 @@ class StoreModerationTest {
         var approvedClearIcon: Boolean? = null
         var rejected: Pair<PendingSubmission, String>? = null
         var resolved: Pair<String, Boolean>? = null
+        /** What a download of the uploads bucket writes; null fails it. */
+        var archive: ByteArray? = null
+        var downloaded: Pair<String, String>? = null
+
+        override fun downloadObject(bucket: String, storagePath: String, intoPath: String): StoreResult<Unit> {
+            downloaded = bucket to storagePath
+            val bytes = archive ?: return StoreResult.Failed("Could not read that file (HTTP 404)", 404)
+            java.io.File(intoPath).writeBytes(bytes)
+            return StoreResult.Ok(Unit)
+        }
 
         override fun moderationAvailable() = available
         override fun amIModerator() = moderator
@@ -303,5 +313,119 @@ class StoreModerationTest {
         StoreModeration(port).resolveReport("r1", actioned = true)
 
         assertEquals("r1" to true, port.resolved)
+    }
+
+    // ---- downloading a submission to read it ----
+
+    private fun zipOf(entries: Map<String, String>): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(out).use { zip ->
+            entries.forEach { (path, body) ->
+                zip.putNextEntry(java.util.zip.ZipEntry(path))
+                zip.write(body.toByteArray())
+                zip.closeEntry()
+            }
+        }
+        return out.toByteArray()
+    }
+
+    private fun sha(bytes: ByteArray) =
+        java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private val projectZip = zipOf(
+        mapOf(
+            "settings.gradle.kts" to "include(\":app\")",
+            "app/src/main/kotlin/Main.kt" to "fun main() = println(\"hi\")",
+            "app/build/outputs/apk/debug/app-debug.apk" to "not really an apk",
+        ),
+    )
+
+    private fun checkoutSetup(bytes: ByteArray = projectZip, row: PendingSubmission = submission().copy(sha256 = sha(projectZip))): Pair<FakeModeration, StoreModeration> {
+        val port = FakeModeration(queue = StoreResult.Ok(ReviewQueue(pending = listOf(row))))
+        port.archive = bytes
+        val moderation = StoreModeration(port)
+        moderation.queue()
+        return port to moderation
+    }
+
+    @Test
+    fun downloadingUnpacksThePrivateArchiveUnderAReviewNameWithoutItsBuildOutput() {
+        val (port, moderation) = checkoutSetup()
+        val root = kotlin.io.path.createTempDirectory("ca-review-root-").toFile()
+
+        val checkout = moderation.checkOut("v1", root.absolutePath) { true }
+
+        assertNull(checkout.message)
+        val dir = java.io.File(assertNotNull(checkout.rootPath))
+        assertEquals("review-my-app-ab12-1-0-1", dir.name)
+        assertTrue(java.io.File(dir, "settings.gradle.kts").isFile)
+        // The install path's extractor drops packages and build output: nothing runnable arrives.
+        assertFalse(java.io.File(dir, "app/build/outputs/apk/debug/app-debug.apk").exists())
+        // From the PRIVATE bucket, at the row's own path.
+        assertEquals("store-uploads" to "uid/my-app-ab12/1.0.1.zip", port.downloaded)
+        root.deleteRecursively()
+    }
+
+    @Test
+    fun downloadingTwiceReplacesTheReviewCopy() {
+        val (_, moderation) = checkoutSetup()
+        val root = kotlin.io.path.createTempDirectory("ca-review-root-").toFile()
+
+        val first = moderation.checkOut("v1", root.absolutePath) { true }
+        java.io.File(first.rootPath!!, "stale.txt").writeText("left over")
+        val second = moderation.checkOut("v1", root.absolutePath) { true }
+
+        assertEquals(first.rootPath, second.rootPath)
+        assertEquals(1, root.listFiles()!!.count { it.isDirectory && !it.name.startsWith(".") })
+        assertFalse(java.io.File(second.rootPath!!, "stale.txt").exists())
+        root.deleteRecursively()
+    }
+
+    @Test
+    fun anArchiveThatDoesNotMatchItsChecksumIsAFindingAndNothingIsUnpacked() {
+        val (_, moderation) = checkoutSetup(row = submission().copy(sha256 = "0".repeat(64)))
+        val root = kotlin.io.path.createTempDirectory("ca-review-root-").toFile()
+
+        val checkout = moderation.checkOut("v1", root.absolutePath) { true }
+
+        assertNull(checkout.rootPath)
+        assertTrue("checksum" in assertNotNull(checkout.message))
+        assertTrue(root.listFiles()!!.none { it.isDirectory && !it.name.startsWith(".") })
+        root.deleteRecursively()
+    }
+
+    @Test
+    fun aProjectNothingCanOpenLeavesNoFolderBehind() {
+        val (_, moderation) = checkoutSetup()
+        val root = kotlin.io.path.createTempDirectory("ca-review-root-").toFile()
+
+        val checkout = moderation.checkOut("v1", root.absolutePath) { false }
+
+        assertNull(checkout.rootPath)
+        assertTrue("reject" in assertNotNull(checkout.message))
+        assertTrue(root.listFiles()!!.none { it.isDirectory && !it.name.startsWith(".") })
+        root.deleteRecursively()
+    }
+
+    @Test
+    fun onlyAPendingSubmissionCanBeDownloaded() {
+        val row = submission(status = "approved").copy(sha256 = sha(projectZip))
+        val (port, moderation) = checkoutSetup(row = row)
+
+        val checkout = moderation.checkOut("v1", kotlin.io.path.createTempDirectory().toString()) { true }
+
+        assertNull(checkout.rootPath)
+        // An approved row's path is in the PUBLIC bucket; asking the private one for it would be wrong.
+        assertNull(port.downloaded)
+    }
+
+    @Test
+    fun aRowThisQueueNeverSawSaysReloadWithoutTouchingTheNetwork() {
+        val (port, moderation) = checkoutSetup()
+
+        val checkout = moderation.checkOut("gone", kotlin.io.path.createTempDirectory().toString()) { true }
+
+        assertTrue("Reload" in assertNotNull(checkout.message))
+        assertNull(port.downloaded)
     }
 }
