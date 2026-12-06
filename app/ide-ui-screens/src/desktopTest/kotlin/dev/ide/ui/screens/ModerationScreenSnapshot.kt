@@ -211,7 +211,7 @@ class ModerationScreenSnapshot {
 
     private fun review(name: String, s: UiPendingSubmission, tab: ReviewTab, dark: Boolean = true) {
         val backend = ModeratorBackend(UiModerationQueue(pending = listOf(s, newListing), pendingCount = 2), emptyList())
-        snapshot(name, backend, dark) {
+        snapshot(name, backend, dark) { _ ->
             SubmissionReview(
                 backend = backend, submission = s, position = 1, total = 2, working = false, notice = null,
                 onDismissNotice = {}, checkout = CheckoutState.Idle, onBack = {}, onPrevious = null, onNext = {},
@@ -263,6 +263,51 @@ class ModerationScreenSnapshot {
             RejectSheet(title = "Nimbus Weather", onDismiss = {}, onReject = {})
         }
 
+    /** A store backend for the project page's "more" sheet, as a moderator sees it for [item]. */
+    private class ModeratedItemBackend(private val item: dev.ide.ui.backend.UiModeratedItem) : StubBackend() {
+        override val store: StoreService = object : StoreService {
+            override fun moderationAvailable() = true
+            override fun isModerator() = true
+            override suspend fun moderatedItem(slug: String) = item
+        }
+    }
+
+    private val moderated = dev.ide.ui.backend.UiModeratedItem(
+        slug = "nimbus-weather-2d1c56",
+        title = "Nimbus Weather",
+        state = dev.ide.ui.backend.UiListingState.LISTED,
+        publisherHandle = "nordlys",
+        publisherName = "Nordlys Labs",
+        publisherVerified = true,
+        versions = listOf(
+            dev.ide.ui.backend.UiModeratedVersion("1.2.0", 3, current = true),
+            dev.ide.ui.backend.UiModeratedVersion("1.1.0", 2, current = false),
+            dev.ide.ui.backend.UiModeratedVersion("1.0.0", 1, current = false),
+        ),
+        openReports = listOf(dev.ide.ui.backend.UiModeratedReport("broken", "Crashes on launch on Android 14")),
+    )
+
+    @Test
+    fun renderModeratorProjectSheet() = snapshot("moderation-project-sheet.png", ModeratedItemBackend(moderated), dark = true) {
+        StoreItemActionsSheet(backend = it, itemId = moderated.slug, onReport = {}, onChanged = {}, onDismiss = {})
+    }
+
+    /** Hidden automatically after reports from three people: Restore appears, and the reports are listed. */
+    @Test
+    fun renderModeratorProjectSheetHeld() {
+        val held = moderated.copy(
+            state = dev.ide.ui.backend.UiListingState.HELD_FOR_REPORTS,
+            openReports = listOf(
+                dev.ide.ui.backend.UiModeratedReport("malware", "Asks for SMS permission and sends texts"),
+                dev.ide.ui.backend.UiModeratedReport("malware"),
+                dev.ide.ui.backend.UiModeratedReport("spam", "Same app as three others"),
+            ),
+        )
+        snapshot("moderation-project-sheet-held.png", ModeratedItemBackend(held), dark = true) {
+            StoreItemActionsSheet(backend = it, itemId = held.slug, onReport = {}, onChanged = {}, onDismiss = {})
+        }
+    }
+
     @Test
     fun renderReviewFiles() = review("moderation-review-files.png", submission, ReviewTab.Files)
 
@@ -272,12 +317,12 @@ class ModerationScreenSnapshot {
         backend: StubBackend,
         dark: Boolean,
         height: Int = 1800,
-        content: @androidx.compose.runtime.Composable () -> Unit = { ModerationScreen(backend = backend, onBack = {}) },
+        content: @androidx.compose.runtime.Composable (StubBackend) -> Unit = { b -> ModerationScreen(backend = b, onBack = {}) },
     ) {
         val scene = ImageComposeScene(width = WIDTH, height = height, density = Density(2f)) {
             CodeAssistTheme(dark = dark) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    content()
+                    content(backend)
                 }
             }
         }
