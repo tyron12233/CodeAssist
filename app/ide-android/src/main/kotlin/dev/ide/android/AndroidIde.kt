@@ -461,8 +461,10 @@ object AndroidIde {
             runCatching { name to copyAsset(context, "predexed/$name.dex.zip", File(home, "predexed/$name.dex.zip")).toPath() }.getOrNull()
         }.toMap()
         // The sink is held created while a project watches for logs: the bridge binds without auto-create, so it
-        // attaches to a running IDE and never cold-starts one.
-        val appLogChannel = AppLogChannelImpl(keepSinkAlive = dev.ide.android.applog.AppLogSinkKeepAlive(context)::set)
+        // attaches to a running IDE and never cold-starts one. Not from the plugin sandbox: the sink lives in the
+        // real IDE's process, and binding it from here would start that process.
+        val appLogChannel = if (dev.ide.android.plugins.SandboxProcess.isSandbox(context)) AppLogChannelImpl()
+        else AppLogChannelImpl(keepSinkAlive = dev.ide.android.applog.AppLogSinkKeepAlive(context)::set)
         // The legacy dex-based custom-view seam is gone (it D8-dexed the user's classes onto a DexClassLoader,
         // which Google Play's Device-and-Network-Abuse "DDL" scorer flags). Custom library AND project views are
         // now INTERPRETED by the real-view runtime's bytecode VM (see AndroidRealViewRuntime / VmViewFactory), so
