@@ -69,7 +69,7 @@ class OpenAiProvider(
             } else {
                 // Compatible gateways implement Chat Completions, not the Responses API.
                 val sse = SseRequest(
-                    url = "$base/v1/chat/completions",
+                    url = "${apiRoot(base)}/chat/completions",
                     headers = headers,
                     jsonBody = buildBody(request, cacheKey),
                     caCertificatePem = config.caCertificatePem,
@@ -82,7 +82,7 @@ class OpenAiProvider(
     override suspend fun listModels(config: ProviderConfig): List<LlmModelInfo> = runCatching {
         val base = normalizeBase(config.baseUrl) ?: DEFAULT_BASE
         val official = base == DEFAULT_BASE
-        val body = transport.get("$base/v1/models", authHeaders(config.apiKey), config.caCertificatePem)
+        val body = transport.get("${apiRoot(base)}/models", authHeaders(config.apiKey), config.caCertificatePem)
         val data = AgentJson.parseToJsonElement(body).asObj()?.get("data").asArr() ?: return@runCatching models
         // OpenAI's own list mixes in embedding, audio and image models; a gateway's list is what it serves.
         data.mapNotNull { it.asObj()?.get("id").asStr() }
@@ -273,6 +273,20 @@ class OpenAiProvider(
             ENDPOINT_SUFFIXES.firstOrNull { base.endsWith(it, ignoreCase = true) }?.let { base = base.dropLast(it.length).trimEnd('/') }
             if (base.endsWith("/v1", ignoreCase = true)) base = base.dropLast(3)
             return base.takeIf { it.isNotEmpty() }
+        }
+
+        /** A path segment naming an API version: `v1`, `v4`, `v1beta`. */
+        private val VERSION_SEGMENT = Regex("""v\d+[a-z0-9]*""", RegexOption.IGNORE_CASE)
+
+        /**
+         * Where a gateway's `/chat/completions` and `/models` live, from a [normalizeBase] result. Most gateways
+         * serve them under `/v1`, but some version differently (Zhipu's `/api/paas/v4`, Volcengine Ark's
+         * `/api/v3`, Gemini's `/v1beta/openai`): a base whose path already names a version is used as it is, and
+         * only one with no version gets `/v1`. Appending `/v1` unconditionally made Zhipu answer 404 (#1816).
+         */
+        fun apiRoot(base: String): String {
+            val path = base.substringAfter("://", base).substringAfter('/', "")
+            return if (path.split('/').any { VERSION_SEGMENT.matches(it) }) base else "$base/v1"
         }
 
         /** A local server (Ollama, LM Studio, llama.cpp) needs no key; an empty bearer is not sent at all. */
