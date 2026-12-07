@@ -17,7 +17,8 @@ internal class SearchBackend(private val ctx: BackendContext) : SearchService {
 
     override fun reindex() = ctx.services.reindex()
 
-    override suspend fun searchSymbols(query: String, limit: Int): List<SymbolHit> =
+    // Both query on-disk index segments: off the caller's dispatcher, which is the UI's for the command palette.
+    override suspend fun searchSymbols(query: String, limit: Int): List<SymbolHit> = withContext(Dispatchers.Default) {
         ctx.services.search.searchSymbols(query, limit).map {
             SymbolHit(
                 it.name,
@@ -27,11 +28,13 @@ internal class SearchBackend(private val ctx: BackendContext) : SearchService {
                 it.offset
             )
         }
+    }
 
-    override suspend fun searchMembers(query: String, limit: Int): List<SymbolHit> =
+    override suspend fun searchMembers(query: String, limit: Int): List<SymbolHit> = withContext(Dispatchers.Default) {
         ctx.services.search.searchMembers(query, limit).map {
             SymbolHit(it.name, it.owner.substringAfterLast('.'), it.kind, null, null)
         }
+    }
 
     // Walks/reads files — keep off the caller's (possibly UI) dispatcher.
     override suspend fun findInFiles(

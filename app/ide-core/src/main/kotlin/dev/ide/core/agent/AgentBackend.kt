@@ -1420,7 +1420,8 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
 
     override suspend fun mentionCandidates(query: String): List<UiAgentMention> {
         val root = ctx.servicesOrNull?.workspaceRoot ?: return emptyList()
-        val files = projectFiles(root)
+        // Walks the project: off the caller's thread, which is the chat box's on main.
+        val files = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { projectFiles(root) }
         val q = query.lowercase()
         // Name matches before path matches, then shorter paths first: the file you mean is usually the one whose
         // name you are typing.
@@ -1438,15 +1439,24 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         fileCache?.let { (at, files) -> if (now - at < FILE_CACHE_MS) return files }
         val files = ArrayList<String>()
         runCatching {
-            Files.walk(root).use { stream ->
-                val it = stream.iterator()
-                while (it.hasNext() && files.size < MAX_INDEXED_FILES) {
-                    val p = it.next()
-                    val rel = root.relativize(p).toString()
-                    if (rel.isEmpty() || rel.split('/').any { seg -> seg in SKIPPED_DIRS || seg.startsWith(".") }) continue
-                    if (Files.isRegularFile(p)) files += rel
+            // Skipped folders are not descended into: build output and .git can hold far more than the sources.
+            Files.walkFileTree(root, object : java.nio.file.SimpleFileVisitor<Path>() {
+                override fun preVisitDirectory(dir: Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
+                    if (dir == root) return java.nio.file.FileVisitResult.CONTINUE
+                    val name = dir.fileName?.toString().orEmpty()
+                    return if (name in SKIPPED_DIRS || name.startsWith(".")) java.nio.file.FileVisitResult.SKIP_SUBTREE
+                    else java.nio.file.FileVisitResult.CONTINUE
                 }
-            }
+
+                override fun visitFile(file: Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
+                    val name = file.fileName?.toString().orEmpty()
+                    if (attrs.isRegularFile && !name.startsWith(".")) files += root.relativize(file).toString()
+                    return if (files.size >= MAX_INDEXED_FILES) java.nio.file.FileVisitResult.TERMINATE
+                    else java.nio.file.FileVisitResult.CONTINUE
+                }
+
+                override fun visitFileFailed(file: Path, exc: java.io.IOException) = java.nio.file.FileVisitResult.CONTINUE
+            })
         }
         fileCache = now to files
         return files

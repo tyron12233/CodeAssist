@@ -943,7 +943,7 @@ internal class StoreBackend(
 
     override suspend fun availableUpdates(): List<dev.ide.ui.backend.UiStoreUpdate> {
         cachedUpdates?.let { (at, list) -> if (System.currentTimeMillis() - at < UPDATES_MEMO_MS) return list }
-        val installed = progressState.value.values
+        val installed = withContext(storeIo) { progressState.value.values }
             .filter { it.state == UiInstallState.INSTALLED && it.rootPath != null }
             .map { it.itemId to it.rootPath!! }
         if (installed.isEmpty()) return emptyList()

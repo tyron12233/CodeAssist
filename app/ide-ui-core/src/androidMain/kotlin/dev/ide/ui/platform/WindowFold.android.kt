@@ -41,3 +41,12 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is ContextWrapper -> baseContext.findActivity()
     else -> null
 }
+
+/**
+ * Load the window-layout library now, off the main thread. Its first use loads the device's window extensions
+ * (an OEM library), and that first use was a dialog opening: [rememberWindowFold] runs in every centered dialog,
+ * and the load held the main thread for seconds on some phones. Safe to call from any thread, more than once.
+ */
+fun warmWindowFold(context: Context) {
+    runCatching { WindowInfoTracker.getOrCreate(context.applicationContext) }
+}

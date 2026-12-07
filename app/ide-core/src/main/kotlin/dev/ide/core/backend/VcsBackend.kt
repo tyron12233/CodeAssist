@@ -141,7 +141,14 @@ internal class VcsBackend(private val ctx: BackendContext) : VcsService {
         scope.launch { reloadAccounts() }
     }
 
-    override fun supported(): Boolean = provider != null
+    /**
+     * Whether [provider] would be non-null, without building it: Home asks while it composes, and the first
+     * build creates the config folder and sets up Git, on the main thread, or waits there while this class's own
+     * startup coroutines hold the lazy's lock doing the same.
+     */
+    override fun supported(): Boolean =
+        ctx.manager?.env?.platform?.extensions?.extensions(VCS_PROVIDER_EP)?.isNotEmpty() == true ||
+            (ctx.manager?.sharedRoot ?: ctx.servicesOrNull?.workspaceRoot) != null
 
     override fun underVersionControl(): Boolean = _status.value.present
 

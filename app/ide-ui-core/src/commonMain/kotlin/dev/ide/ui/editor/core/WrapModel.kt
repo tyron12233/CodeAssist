@@ -48,6 +48,34 @@ class WrapModel {
         built = false
     }
 
+    /** How many document lines the counts cover. */
+    val lineCount: Int get() = rows.size
+
+    /**
+     * Follow an edit that moved the lines from old index [fromOldLine] on by [delta]: lines were inserted just
+     * before it (delta > 0, counted one row until estimated) or the [-delta] lines just before it were removed.
+     * Every other line keeps its count, so an Enter does not re-estimate the whole file (a scan of every
+     * character on the main thread). The tree is rebuilt by the next [ensure].
+     */
+    fun shiftLines(fromOldLine: Int, delta: Int) {
+        if (delta == 0) return
+        val n = rows.size
+        val from = fromOldLine.coerceIn(0, n)
+        val next: IntArray
+        if (delta > 0) {
+            next = IntArray(n + delta) { 1 }
+            rows.copyInto(next, 0, 0, from)
+            rows.copyInto(next, from + delta, from, n)
+        } else {
+            val cut = (-delta).coerceAtMost(from)
+            next = IntArray(n - cut)
+            rows.copyInto(next, 0, 0, from - cut)
+            rows.copyInto(next, from - cut, from, n)
+        }
+        rows = next
+        built = false
+    }
+
     /**
      * Set document [line]'s wrap-row count (clamped to >= 1). When the tree is already built for the current
      * fold, this applies an O(log n) point update to the Fenwick (and [totalRows]) instead of invalidating the

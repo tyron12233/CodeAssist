@@ -1,5 +1,6 @@
 package dev.ide.ui.components
 
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -47,8 +48,23 @@ val WinterLightColors = listOf(StarGold, AuroraTeal, AuroraViolet, Color(0xFF8FC
  */
 fun DrawScope.drawRadialGlow(colors: List<Color>, center: Offset, radius: Float) {
     if (!(radius > 0f)) return
-    drawCircle(Brush.radialGradient(colors, center, radius), radius, center)
+    // One brush per look, centred on the origin and drawn moved into place: a brush made per call is a new
+    // shader per glow per frame, and the seasonal art draws dozens of glows on every frame of the editor and
+    // the build console. A brush drawn at the same size keeps the shader it already made.
+    val brush = glowBrushes.getOrPut(GlowKey(colors, radius)) {
+        if (glowBrushes.size >= MAX_GLOW_BRUSHES) glowBrushes.clear()
+        Brush.radialGradient(colors, Offset.Zero, radius)
+    }
+    translate(center.x, center.y) { drawCircle(brush, radius, Offset.Zero) }
 }
+
+private data class GlowKey(val colors: List<Color>, val radius: Float)
+
+/** The glow brushes made so far, by look; cleared when full, since a fading glow is a new look each frame.
+ *  Drawing happens on the UI thread only, so a plain map. */
+private val glowBrushes = HashMap<GlowKey, Brush>()
+
+private const val MAX_GLOW_BRUSHES = 128
 
 /**
  * A six-armed snowflake of [radius] at [center], each arm with one pair of short branches, turned by
@@ -75,7 +91,10 @@ fun DrawScope.drawSnowflake(center: Offset, radius: Float, color: Color, rotatio
 
 /** A soft round flake: the falling snow, where the arms of [drawSnowflake] would be too small to read. */
 fun DrawScope.drawSnowDot(center: Offset, radius: Float, color: Color) {
-    drawRadialGlow(listOf(color, color.copy(alpha = color.alpha * 0.5f), color.copy(alpha = 0f)), center, radius * 1.7f)
+    // Two plain circles, a faint halo under a core, rather than a radial gradient: a gradient is a new shader per
+    // dot per frame, and the snow draws dozens of dots on every tick. At a few pixels across they look the same.
+    drawCircle(color.copy(alpha = color.alpha * 0.35f), radius * 1.7f, center)
+    drawCircle(color.copy(alpha = color.alpha * 0.8f), radius * 0.9f, center)
 }
 
 /**

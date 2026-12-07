@@ -26,6 +26,16 @@ object BackgroundThreads {
     @Volatile
     var lowerCurrentThread: () -> Unit = {}
 
+    /**
+     * True on the thread that draws the UI, where a read must not wait on the disk to be current. Installed by
+     * the host. The default, false everywhere, keeps such reads doing their I/O where they are called.
+     */
+    @Volatile
+    var isUiThread: () -> Boolean = { false }
+
+    /** [isUiThread], never throwing. */
+    fun onUiThread(): Boolean = runCatching { isUiThread() }.getOrDefault(false)
+
     /** Daemon threads named `<name>-N` that lower their own priority before running anything. */
     fun factory(name: String, numbered: Boolean = true): ThreadFactory {
         val n = AtomicInteger()
@@ -46,6 +56,16 @@ object BackgroundThreads {
         ThreadPoolExecutor(
             threads, threads, keepAliveSeconds, TimeUnit.SECONDS, LinkedBlockingQueue(), factory(name),
         ).apply { allowCoreThreadTimeOut(true) }
+
+    /**
+     * One daemon thread named exactly [name] at normal priority, idle after 30 s: for work moved off the UI
+     * thread that the user is still waiting on (a Run tap being prepared, a binder call), which a lowered thread
+     * would only delay.
+     */
+    fun prompt(name: String): ExecutorService = ThreadPoolExecutor(
+        1, 1, 30, TimeUnit.SECONDS, LinkedBlockingQueue(),
+        ThreadFactory { r -> Thread(r, name).apply { isDaemon = true } },
+    ).apply { allowCoreThreadTimeOut(true) }
 
     /** One lowered thread named exactly [name]. */
     fun single(name: String): ExecutorService = ThreadPoolExecutor(

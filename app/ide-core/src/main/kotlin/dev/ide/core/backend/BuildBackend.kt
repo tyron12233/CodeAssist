@@ -38,8 +38,9 @@ internal class BuildBackend(private val ctx: BackendContext) : BuildService {
         Log.logger("ide.run").error("listing run tasks failed", e)
         emptyList()
     }
-    override fun runTask(id: String) = beforeBuild { it.runTask(id) }
-    override fun runBuild() = beforeBuild { it.runBuild() }
+    // The UI's entry: start, never block the main thread while the run is prepared (see BuildService.startTask).
+    override fun runTask(id: String) = beforeBuild { it.startTask(id) }
+    override fun runBuild() = beforeBuild { it.startBuild() }
 
     /** Where a build waits for its project to sync first; see [beforeBuild]. */
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -52,9 +53,18 @@ internal class BuildBackend(private val ctx: BackendContext) : BuildService {
      */
     private fun beforeBuild(start: (BuildRunner) -> Unit) {
         val services = ctx.services
-        if (!services.syncsBeforeBuild()) return start(runner(services))
+        // Preferences and project settings are written in the background, and the `:build` process reads the
+        // build settings (the variant among them) from those files: a setting changed just before Run must be in
+        // them before the build starts.
+        val manager = ctx.manager
+        val flushPrefs = manager?.preferencesPending() == true
+        val flushProjectPrefs = services.projectPrefsPending()
+        val sync = services.syncsBeforeBuild()
+        if (!flushPrefs && !flushProjectPrefs && !sync) return start(runner(services))
         syncScope.launch {
-            runCatching { services.syncBeforeBuildIfNeeded() }
+            if (flushPrefs) runCatching { manager?.flushPreferences() }
+            if (flushProjectPrefs) runCatching { services.flushProjectPrefs() }
+            if (sync) runCatching { services.syncBeforeBuildIfNeeded() }
                 .onFailure { log.warn("sync before build failed; building with the model as it is", it) }
             start(runner(services))
         }

@@ -68,7 +68,8 @@ internal fun BreadcrumbBar(
         val structure = runCatching {
             state.backend.editor.breadcrumbAt(
                 active.path,
-                active.text,
+                // Built off the main thread (and shared with the analysis pass that needs it next).
+                active.session.doc.awaitText(),
                 caretOffset
             )
         }.getOrDefault(emptyList())

@@ -591,13 +591,19 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
         if (deps.isEmpty()) {
             // Reflect the persisted library state immediately (so a project opened with a missing closure
             // shows the error banner at once), then heal/refine in the background.
-            publishDependencyHealth()
-            // Heal local libraries first, so the reconcile's "any library file missing?" check doesn't see a
-            // stale local entry and re-walk the whole Maven closure on every open.
-            if (localHealStarted.compareAndSet(false, true)) depsScope.launch {
-                if (runCatching { healLocalLibraries() }.getOrDefault(false)) publishDependencyHealth()
+            // The banner state at once (it is computed in memory), and everything that touches the disk in the
+            // background: the editor screen calls this from the UI thread each time it opens, and the sidecar
+            // write and the reconcile's stat of every library file held it there.
+            _depsState.update { it.copy(unresolved = computeUnresolved(), warnings = computeWarnings()) }
+            depsScope.launch {
+                persistUnresolved()
+                // Heal local libraries first, so the reconcile's "any library file missing?" check doesn't see a
+                // stale local entry and re-walk the whole Maven closure on every open.
+                if (localHealStarted.compareAndSet(false, true)) {
+                    if (runCatching { healLocalLibraries() }.getOrDefault(false)) publishDependencyHealth()
+                }
                 startDependencyReconciliation()
-            } else startDependencyReconciliation()
+            }
             return
         }
         if (!pendingStarted.compareAndSet(false, true)) return

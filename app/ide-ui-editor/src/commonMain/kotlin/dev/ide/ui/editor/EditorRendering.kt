@@ -981,16 +981,23 @@ private fun DrawScope.wavyUnderline(
     val start = if (x1 < clipLeft) x1 + floor((clipLeft - x1) / (2 * step)) * (2 * step) else x1
     val end = min(x2, clipRight)
     if (end <= start) return
-    val path = Path().apply {
-        moveTo(start, y)
-        var x = start
-        var up = true
-        while (x < end) {
-            val nx = (x + step).coerceAtMost(end)
-            lineTo(nx, if (up) y - amplitude else y + amplitude)
-            x = nx
-            up = !up
-        }
+    // One path, refilled per squiggle: every visible error and warning is drawn on every frame of a scroll.
+    // The canvas copies the path as it records it, so refilling it after the draw is safe.
+    val path = squigglePath
+    path.reset()
+    path.moveTo(start, y)
+    var x = start
+    var up = true
+    while (x < end) {
+        val nx = (x + step).coerceAtMost(end)
+        path.lineTo(nx, if (up) y - amplitude else y + amplitude)
+        x = nx
+        up = !up
     }
-    drawPath(path, color, style = Stroke(width = 1.4f))
+    drawPath(path, color, style = SquiggleStroke)
 }
+
+/** [wavyUnderline]'s path, reused; drawing happens on the UI thread only. */
+private val squigglePath = Path()
+
+private val SquiggleStroke = Stroke(width = 1.4f)

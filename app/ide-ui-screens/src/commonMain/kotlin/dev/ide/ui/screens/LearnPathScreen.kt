@@ -1,5 +1,7 @@
 package dev.ide.ui.screens
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dev.ide.ui.backend.localized
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,7 +71,10 @@ fun LearnPathScreen(
         value = runCatching { backend.learn.catalog() }.getOrDefault(UiLearnCatalog())
     }
     val catalog = rememberLocalized(fetchedCatalog) { c, t -> c.localized(t) }
-    val progress = remember(backend, epoch) { runCatching { backend.learn.progress() }.getOrNull() }
+    // Progress walks the catalog, which is built on first use: off the main thread.
+    val progress by produceState<UiLearnProgress?>(null, backend, epoch) {
+        value = withContext(Dispatchers.Default) { runCatching { backend.learn.progress() }.getOrNull() }
+    }
     val path = catalog.paths.firstOrNull { it.id == pathId }
 
     ExpressiveScaffold(title = path?.title.orEmpty(), onBack = onBack, modifier = modifier) { innerPadding ->

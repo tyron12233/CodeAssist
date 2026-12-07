@@ -1,5 +1,7 @@
 package dev.ide.ui.editor
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -88,12 +90,32 @@ internal class FindReplaceController(private val session: EditorSession) {
             matches = emptyList(); regexError = false; lastSearch = null; selectAfterEdit = false
             return
         }
+        publish(findMatches(session.doc.text, query, options), options.regex && runCatching { Regex(query) }.isFailure)
+    }
+
+    /**
+     * [recompute] for the editor's debounced effect: building the text and searching it are whole-file work, run
+     * on a background thread after every settled edit while the bar is open. A result the buffer has moved past
+     * is dropped; the effect runs again for the newer text.
+     */
+    suspend fun recomputeInBackground() {
+        if (!open || query.isEmpty()) return recompute()
+        val doc = session.doc
+        val q = query
+        val opts = options
+        val (found, badRegex) = withContext(Dispatchers.Default) {
+            findMatches(doc.awaitText(), q, opts) to (opts.regex && runCatching { Regex(q) }.isFailure)
+        }
+        if (session.doc !== doc || query != q || options != opts) return
+        publish(found, badRegex)
+    }
+
+    private fun publish(found: List<Match>, badRegex: Boolean) {
         val search = query to options
         val select = search != lastSearch || selectAfterEdit
         lastSearch = search
         selectAfterEdit = false
-        regexError = options.regex && runCatching { Regex(query) }.isFailure
-        val found = findMatches(session.doc.text, query, options)
+        regexError = badRegex
         matches = found
         if (found.isEmpty()) {
             currentIndex = 0

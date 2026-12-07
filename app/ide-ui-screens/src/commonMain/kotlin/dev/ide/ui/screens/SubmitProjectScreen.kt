@@ -1,5 +1,6 @@
 package dev.ide.ui.screens
 
+import androidx.compose.runtime.produceState
 import dev.ide.ui.distinctKeys
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -201,7 +202,12 @@ fun SubmitProjectScreen(
     val screenshotText = stringResource(Res.string.submit_required_screenshot)
     val tooLongText = stringResource(Res.string.submit_too_long, MAX_TITLE, MAX_SUMMARY, MAX_DESCRIPTION)
 
-    val allProjects = remember { runCatching { backend.projects.projects() }.getOrDefault(emptyList()) }
+    // Listing loads every project's model from disk: in the background.
+    val allProjects by produceState(emptyList<dev.ide.ui.backend.ProjectInfo>()) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { backend.projects.projects() }.getOrDefault(emptyList())
+        }
+    }
     // The listing this submission is a new version of, once the account's listings have loaded.
     val target = published.firstOrNull { it.slug == draft.itemSlug }
     // Opened as "new version of X" (from the You screen): the project that looks like X goes first, so the

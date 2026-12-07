@@ -45,6 +45,31 @@ class AnalyticsTest {
         assertEquals(null, EventQueueCodec.decode("onlyonefield"))
     }
 
+    /** The queue file is written off the tracking thread, and what it holds still comes back the next run. */
+    @Test
+    fun queuedEventsSurviveARestart() {
+        val dir = java.nio.file.Files.createTempDirectory("analytics-queue")
+        val file = dir.resolve("queue.txt")
+        try {
+            val offline = FakeSink(accept = false)
+            val first = DefaultAnalyticsService("i", "s", device, offline, initialConsent = true, queueFile = file, batchSize = 100)
+            first.track(ev("a"))
+            first.track(ev("b"))
+            first.awaitPersisted()
+            assertEquals(2, java.nio.file.Files.readAllLines(file).size)
+            first.track(ev("c"))
+            first.close() // writes the last change
+
+            val sink = FakeSink()
+            val next = DefaultAnalyticsService("i", "s", device, sink, initialConsent = true, queueFile = file, batchSize = 100)
+            next.flush()
+            assertEquals(listOf("a", "b", "c"), sink.received.map { it.name })
+            next.close()
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
     @Test
     fun disabledServiceCollectsNothing() {
         val sink = FakeSink()

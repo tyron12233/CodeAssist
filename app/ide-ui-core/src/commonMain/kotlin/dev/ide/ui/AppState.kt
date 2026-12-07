@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -204,9 +205,31 @@ class OpenFile(
         modified = session.doc.length != savedText.length || text != savedText
     }
 
+    /**
+     * [recomputeDirty] for the editor's analysis callback, which runs on the main thread: building the buffer's
+     * text and comparing it with the saved one is O(n), and on a large file that held the main thread for seconds
+     * (`main_stall` reports). Both run on a background thread here, and the answer is dropped if the buffer or
+     * the saved baseline changed meanwhile. A clean tab is left alone: every edit marks it modified at once.
+     */
+    suspend fun recomputeDirtyInBackground() {
+        if (!modified) return
+        val doc = session.doc
+        val saved = savedText
+        if (doc.length != saved.length) return
+        val text = doc.awaitText()
+        val same = withContext(Dispatchers.Default) { text == saved }
+        if (session.doc === doc && savedText === saved) modified = !same
+    }
+
     /** Rebase the saved baseline after a successful save. The save just wrote this buffer over whatever was
      *  on disk, so any divergence from it is resolved. */
     fun onSaved(text: String) { savedText = text; modified = false; staleOnDisk = false }
+
+    /** [onSaved] for a write that ran in the background: an edit typed while it ran leaves the tab modified. */
+    fun onSavedInBackground(text: String, editedSince: Boolean) {
+        onSaved(text)
+        if (editedSince) modified = true
+    }
 
     /**
      * Bring the buffer up to [text], which something other than this editor wrote to the file (the AI agent, a
@@ -909,7 +932,8 @@ class IdeUiState(
     fun requestRun(action: () -> Unit) {
         // Save edited tabs as the run starts, whichever gate it waits on first. The build would flush them
         // anyway, but behind the tabs' backs: they stayed marked unsaved over a file that matched them.
-        val saveThenRun = { saveAllNow(); action() }
+        // The writes run off the main thread (one file on slow storage took seconds there), then the run starts.
+        val saveThenRun = { scope.launch { saveAllInBackground(); action() }; Unit }
         if (isMobilePlatform && !notifPromptResolved) { notifGate = PendingRun(saveThenRun); return }
         proceedRun(saveThenRun)
     }
@@ -1417,13 +1441,13 @@ class IdeUiState(
      */
     private fun saveThenClose(files: List<OpenFile>) {
         val closeSaved = { files.filterNot { it.modified }.forEach(::closeNow) }
-        if (!runCatching { backend.settings.settings().formatOnSave }.getOrDefault(false)) {
-            files.forEach(::writeToDisk)
-            closeSaved()
-            return
-        }
+        val format = runCatching { backend.settings.settings().formatOnSave }.getOrDefault(false)
+        // The writes run off the main thread (see writeInBackground); the tabs close once they are on disk.
         scope.launch {
-            files.forEach { reformatBuffer(it); writeToDisk(it) }
+            for (file in files) {
+                if (format) reformatBuffer(file)
+                writeInBackground(file)
+            }
             closeSaved()
         }
     }
@@ -1442,18 +1466,46 @@ class IdeUiState(
     /** Persist [file]'s buffer to disk, rebase its saved baseline, and clear the dirty flag. No-op if clean.
      *  When "Reformat on save" (Settings ▸ Code Style) is on, the buffer is reformatted first — for EVERY save
      *  path (toolbar button, Cmd/Ctrl-S, autosave), not just the editor's key handler, so it works on-device
-     *  too and for every language with a formatter (Kotlin included). Formatting is a suspend backend call, so
-     *  that path saves asynchronously; the plain path stays synchronous. */
+     *  too and for every language with a formatter (Kotlin included). The write runs off the main thread: a
+     *  save stats, sniffs and writes the file, then tells the engine, which can wait on a Kotlin analysis. */
     fun save(file: OpenFile) {
         if (file.readOnly || !file.modified) return
-        if (runCatching { backend.settings.settings().formatOnSave }.getOrDefault(false)) {
-            scope.launch {
-                reformatBuffer(file)
-                writeToDisk(file)
-            }
-        } else {
-            writeToDisk(file)
+        val format = runCatching { backend.settings.settings().formatOnSave }.getOrDefault(false)
+        scope.launch {
+            if (format) reformatBuffer(file)
+            writeInBackground(file)
         }
+    }
+
+    /** [writeToDisk] with the disk work on [ioDispatcher]. */
+    private suspend fun writeInBackground(file: OpenFile) {
+        if (file.readOnly || !file.modified) return
+        val text = file.text
+        val revision = file.session.textRevision
+        // Failure leaves the tab dirty, for the reasons given in writeToDisk. One write at a time: two saves of
+        // one file (Ctrl-S twice, or a save and a Run) must not interleave their writes.
+        val written = saveLock.withLock {
+            withContext(ioDispatcher) {
+                try {
+                    backend.editor.saveFile(file.path, text)
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+            }
+        }
+        if (written) file.onSavedInBackground(text, editedSince = file.session.textRevision != revision)
+    }
+
+    /** Held while a background save writes. */
+    private val saveLock = kotlinx.coroutines.sync.Mutex()
+
+    /** Write every modified tab, off the main thread, and return once they are on disk (or failed). */
+    suspend fun saveAll() = saveAllInBackground()
+
+    /** Every modified tab, written in the background, one after another. */
+    private suspend fun saveAllInBackground() {
+        for (file in openFiles.toList()) writeInBackground(file)
     }
 
     private fun writeToDisk(file: OpenFile) {
@@ -2046,18 +2098,22 @@ class IdeUiState(
     fun moduleSourceSets(moduleName: String): List<String> = backend.modules.moduleSourceSets(moduleName)
 
     /**
-     * Add a typed source root to [moduleName] and refresh the tree. Returns true on success. [newSetScope] is
-     * what a set the root creates contains (a new set is main code until told otherwise); null leaves the
-     * set as it is.
+     * Add a typed source root to [moduleName], then refresh the tree. [newSetScope] is what a set the root
+     * creates contains (a new set is main code until told otherwise); null leaves the set as it is. The model
+     * change runs on [ioDispatcher]: it saves the project model and drops the analyzers.
      */
     fun addSourceRoot(
         moduleName: String, sourceSetName: String, dirName: String, role: UiSourceRootRole,
         newSetScope: UiSourceSetScope? = null,
-    ): Boolean {
-        val created = backend.modules.addSourceRoot(moduleName, sourceSetName, dirName, role) != null
-        if (created && newSetScope != null) backend.modules.setSourceSetScope(moduleName, sourceSetName, newSetScope)
-        if (created) refreshTree()
-        return created
+    ) {
+        scope.launch {
+            val created = withContext(ioDispatcher) {
+                val made = backend.modules.addSourceRoot(moduleName, sourceSetName, dirName, role) != null
+                if (made && newSetScope != null) backend.modules.setSourceSetScope(moduleName, sourceSetName, newSetScope)
+                made
+            }
+            if (created) refreshTree()
+        }
     }
 
     /** Unmark a content root (model-only) and refresh the tree. Returns true on success. */

@@ -87,6 +87,9 @@ class RemoteBuildRunner(context: Context, private val services: IdeServices) : B
     private val pendingLock = Any()
     private val requestSeq = AtomicInteger()
 
+    /** The last request a Stop covered: one still being prepared when Stop came is not dispatched. */
+    private var stoppedThrough = 0
+
     /** Atomically claim [pending] iff it belongs to [requestId] — the reply-to-request pairing. Touched from
      *  the UI thread (execute/stop), binder threads (onOpened), and the watchdog, so check-then-clear must be
      *  one step; the action itself runs outside the lock (it's a binder call). */
@@ -339,11 +342,33 @@ class RemoteBuildRunner(context: Context, private val services: IdeServices) : B
     override fun runBuild() = execute { client.runBuild() }
     override fun runTask(id: String) = execute { client.runTask(id) }
 
+    /** The UI's Run tap: shows Running at once and does the rest (saving buffers, binding, opening) on
+     *  [startThread]. Saving reads and writes every open file and binding is a system call, both on main before. */
+    override fun startBuild() = startExecute { client.runBuild() }
+    override fun startTask(id: String) = startExecute { client.runTask(id) }
+
+    private fun startExecute(action: () -> Unit) {
+        val id = requestSeq.incrementAndGet()
+        showStarting()
+        try {
+            startThread.execute {
+                runCatching { services.flushOpenDocuments() }
+                dispatch(id, action)
+            }
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            dispatch(id, action)
+        }
+    }
+
     override fun stopBuild() {
-        // Drop a build still queued behind the daemon-open handshake — Stop must never let it fire later.
-        synchronized(pendingLock) { pending = null }
+        // Drop a build still queued behind the daemon-open handshake — Stop must never let it fire later, nor
+        // one still being prepared on startThread.
+        synchronized(pendingLock) {
+            pending = null
+            stoppedThrough = requestSeq.get()
+        }
         watchdog?.cancel()
-        runCatching { client.stopBuild() }
+        send { client.stopBuild() }
         // If the daemon never acknowledged this build (still in the handshake — no steps yet), no terminal
         // status will ever stream back; resolve the optimistic Running locally so Stop visibly stops and the
         // next Run isn't blocked by the run-conflict gate. A real in-flight build (steps present) terminates
@@ -358,17 +383,30 @@ class RemoteBuildRunner(context: Context, private val services: IdeServices) : B
         }
     }
 
-    override fun sendRunInput(text: String) { runCatching { client.sendRunInput(text) } }
-    override fun closeRunInput() { runCatching { client.closeRunInput() } }
+    override fun sendRunInput(text: String) = send { client.sendRunInput(text) }
+    override fun closeRunInput() = send { client.closeRunInput() }
 
-    override fun sendRunPointer(action: Int, x: Float, y: Float) { runCatching { client.sendRunPointer(action, x, y) } }
+    override fun sendRunPointer(action: Int, x: Float, y: Float) = send { client.sendRunPointer(action, x, y) }
 
-    override fun sendRunKey(action: Int, keyCode: Int, keyChar: Char) { runCatching { client.sendRunKey(action, keyCode, keyChar) } }
+    override fun sendRunKey(action: Int, keyCode: Int, keyChar: Char) = send { client.sendRunKey(action, keyCode, keyChar) }
 
-    override fun sendRunScroll(x: Float, y: Float, notches: Int) { runCatching { client.sendRunScroll(x, y, notches) } }
+    override fun sendRunScroll(x: Float, y: Float, notches: Int) = send { client.sendRunScroll(x, y, notches) }
 
-    override fun setRunSurfaceSize(widthPx: Int, heightPx: Int) { runCatching { client.setRunSurfaceSize(widthPx, heightPx) } }
-    override fun answerPermission(id: Int, decision: UiPermissionDecision) { runCatching { client.answerPermission(id, decision.ordinal) } }
+    override fun setRunSurfaceSize(widthPx: Int, heightPx: Int) = send { client.setRunSurfaceSize(widthPx, heightPx) }
+    override fun answerPermission(id: Int, decision: UiPermissionDecision) = send { client.answerPermission(id, decision.ordinal) }
+
+    /**
+     * Make a call into the daemon on [sendThread], in call order. These come from the UI thread (Stop, typing
+     * and pointer events into a running program), and a oneway call still blocks while the daemon's binder
+     * buffer is full, which a busy build or a stream of pointer moves can fill.
+     */
+    private fun send(call: () -> Unit) {
+        try {
+            sendThread.execute { runCatching(call) }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            runCatching(call)
+        }
+    }
 
     /** Fires on first connect AND on every auto-restart after a daemon death — (re)drive a pending build so a
      *  retry queued while the daemon was down isn't lost. (A method, not a constructor lambda, so it can
@@ -389,11 +427,24 @@ class RemoteBuildRunner(context: Context, private val services: IdeServices) : B
         // BuildService.runTask; the remote runner must flush here, in the process that actually holds the edits.
         runCatching { services.flushOpenDocuments() }
         val id = requestSeq.incrementAndGet()
+        showStarting()
+        dispatch(id, action)
+    }
+
+    private fun showStarting() {
         _buildState.value = BuildState(
             status = RunStatus.Running,
             log = listOf(line("Starting the build in the background build process…")),
         )
-        synchronized(pendingLock) { pending = PendingRun(id, action) }
+        noteActivity()
+    }
+
+    /** Queue [action] as request [id] and get the daemon to open the project; nothing when a Stop came first. */
+    private fun dispatch(id: Int, action: () -> Unit) {
+        synchronized(pendingLock) {
+            if (id <= stoppedThrough) return
+            pending = PendingRun(id, action)
+        }
         noteActivity()
         // Not bound yet (a low-memory device defers the bind to the first Run): binding now connects, and
         // onDaemonConnected drives the pending build.
@@ -491,6 +542,12 @@ class RemoteBuildRunner(context: Context, private val services: IdeServices) : B
         /** Set by the UI process: turns off an installed plugin the build process died in. */
         @Volatile
         var pluginCrashHandler: ((dev.ide.core.plugins.PluginCrashGuard.Blamed) -> Unit)? = null
+
+        /** Prepares Run taps (saving buffers, binding the daemon) one at a time, in tap order. */
+        private val startThread = dev.ide.core.BackgroundThreads.prompt("build-start")
+
+        /** Carries the UI's calls into the daemon, one at a time, in order (see [send]). */
+        private val sendThread = dev.ide.core.BackgroundThreads.prompt("build-daemon-send")
 
         private const val CONSOLE_CHUNK_MAX = 8192
         private const val CONSOLE_TRANSCRIPT_MAX = 1_000_000

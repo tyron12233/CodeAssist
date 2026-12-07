@@ -69,3 +69,10 @@ expect fun localYear(): Int
  * unchanged.
  */
 expect fun formatIsoDay(isoDate: String, short: Boolean = false): String
+
+/**
+ * Whether the system clipboard may be written from a background thread, and should be. True on Android, where a
+ * write is a call into the clipboard service carrying up to a few hundred KB, which held the main thread for
+ * seconds on busy phones (`main_stall` reports in the editor's Copy).
+ */
+expect val clipboardWritesOffMain: Boolean

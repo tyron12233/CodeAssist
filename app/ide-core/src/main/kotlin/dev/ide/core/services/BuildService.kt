@@ -103,6 +103,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import kotlinx.coroutines.CancellationException
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -891,21 +892,74 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
         return relative.any { it.toString().startsWith(".") }
     }
 
+    /**
+     * The token of the Run that [startTask] or [startBuild] is preparing, or 0. A Stop pressed during the
+     * preparation clears it, and [launch] and [fail] then start nothing.
+     */
+    private val preparing = AtomicLong(0)
+    private val prepareSeq = AtomicLong(0)
+
+    /** The preparation running on this thread, if any, so its own [runTask] passes the already-Running guard. */
+    private val preparingHere = ThreadLocal<Long?>()
+
+    /**
+     * [runTask] without blocking the caller, for the UI thread. Before the graph exists a Run saves the open
+     * buffers, may add the Kotlin stdlib, detects the main class and builds the task graph, which creates the
+     * signing keystore and probes the dexer. On a slow phone that held the main thread for 3 to 5 seconds per
+     * tap (3.51.2 and 3.52.0 `main_stall` reports, the most common one with our own frames). The build shows as
+     * Running at once, the work runs on [prepareThread], and Stop cancels it.
+     */
+    fun startTask(id: String) = startPrepared { runTask(id) }
+
+    /** [runBuild] without blocking the caller. Picking the default task parses sources; see [startTask]. */
+    fun startBuild() = startPrepared { runBuild() }
+
+    private fun startPrepared(work: () -> Unit) {
+        if (_buildState.value.status == RunStatus.Running) return ignoreWhileRunning()
+        val token = prepareSeq.incrementAndGet()
+        preparing.set(token)
+        _buildState.value = BuildState(
+            RunStatus.Running, "", emptyList(), listOf(logLine("Preparing the build…")), elapsedMs = 0
+        )
+        prepareThread.execute {
+            if (preparing.get() != token) return@execute // stopped before it began
+            preparingHere.set(token)
+            try {
+                work()
+            } catch (e: Throwable) {
+                Log.logger("ide.build").error("preparing the build failed", e)
+                fail("Couldn't start the build: ${e.message ?: e.javaClass.simpleName}")
+            } finally {
+                preparingHere.remove()
+                // Neither launched nor failed: leave nothing showing Running that no build will ever finish.
+                if (preparing.compareAndSet(token, 0)) fail("Couldn't start the build.")
+            }
+        }
+    }
+
+    /**
+     * False when a Stop arrived while this thread was preparing the Run: the caller starts nothing. Otherwise
+     * marks the preparation as used up, so a later Stop belongs to the build.
+     */
+    private fun claimPrepared(): Boolean {
+        val token = preparingHere.get() ?: return true
+        preparingHere.remove()
+        return preparing.compareAndSet(token, 0)
+    }
+
+    private fun ignoreWhileRunning() {
+        // Dropped, but never silently: in the remote (:build daemon) flow the UI has already shown an
+        // optimistic Running for ITS request, and a silent drop here would leave it waiting forever on
+        // deltas that never come.
+        _buildState.update {
+            it.copy(log = it.log + logLine("Run request ignored — a build is already running.", UiLogLevel.Warn))
+        }
+    }
+
     /** Run/assemble the task with [id] (from [runTasks]); streams progress into [buildState]. */
     fun runTask(id: String) {
-        if (_buildState.value.status == RunStatus.Running) {
-            // Dropped, but never silently: in the remote (:build daemon) flow the UI has already shown an
-            // optimistic Running for ITS request, and a silent drop here would leave it waiting forever on
-            // deltas that never come.
-            _buildState.update {
-                it.copy(
-                    log = it.log + logLine(
-                        "Run request ignored — a build is already running.", UiLogLevel.Warn
-                    )
-                )
-            }
-            return
-        }
+        // A Run this service is preparing shows Running already; its own call passes.
+        if (_buildState.value.status == RunStatus.Running && preparingHere.get() == null) return ignoreWhileRunning()
         ctx.flushOpenDocuments() // save unsaved editor buffers so the compiler sees the latest source
         runCatching { ctx.ensureKotlinStdlib() } // a newly-added .kt module needs the stdlib dep before it builds/runs
         // Graph construction + topological ordering run synchronously here; a misconfiguration (cyclic deps,
@@ -1341,6 +1395,7 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
      */
 
     private fun fail(message: String) {
+        if (!claimPrepared()) return // stopped while preparing: Stop already said so
         _buildState.value = BuildState(
             RunStatus.Failed,
             "",
@@ -1473,6 +1528,13 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
         }
     }
 
+    /**
+     * Held from a prepared Run's claim until its [buildJob] exists, and by [stopBuild]: the preparation runs on
+     * [prepareThread] and Stop on the UI thread, and a Stop landing between the two would cancel nothing and be
+     * overwritten by the build's Running.
+     */
+    private val startLock = Any()
+
     private fun launch(
         moduleName: String,
         graph: TaskGraph,
@@ -1480,6 +1542,21 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
         banner: String? = null,
         onComplete: ((succeeded: Boolean) -> Unit)? = null,
         onSuccess: (suspend (log: (String) -> Unit) -> Unit)? = null,
+    ): Unit = synchronized(startLock) {
+        if (!claimPrepared()) {
+            finalizeRunConsole(succeeded = false) // close the console session this run opened
+            return
+        }
+        launchClaimed(moduleName, graph, header, banner, onComplete, onSuccess)
+    }
+
+    private fun launchClaimed(
+        moduleName: String,
+        graph: TaskGraph,
+        header: String,
+        banner: String?,
+        onComplete: ((succeeded: Boolean) -> Unit)?,
+        onSuccess: (suspend (log: (String) -> Unit) -> Unit)?,
     ) {
         // A build the user asked for outranks the background dex warm: stop it so the two aren't competing for the
         // same cores, heap and dex cache. Cancellation lands between libraries, and the build's own dexing reuses
@@ -1630,7 +1707,8 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
     }
 
     /** Cancel an in-progress build/run. */
-    override fun stopBuild() {
+    override fun stopBuild(): Unit = synchronized(startLock) {
+        val wasPreparing = preparing.getAndSet(0) != 0L
         buildCtx?.canceled = true
         currentRunIo?.input?.close() // EOF a program blocked reading stdin, before we interrupt its thread
         buildJob?.cancel()
@@ -1645,7 +1723,7 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
                 status = RunStatus.Failed, stopped = true, log = it.log + logLine("Stopped.", UiLogLevel.Warn)
             ) else it
         }
-        if (wasRunning) {
+        if (wasRunning && !wasPreparing) {
             publishBuild(
                 BuildEvent.Finished(
                     module = _buildState.value.moduleName,
@@ -1970,3 +2048,10 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
     }
 }
 
+/**
+ * Where [BuildService.startTask] prepares a Run: one thread, so two taps keep their order, at normal priority,
+ * since the user is waiting on it. Shared by every engine; it exits when idle.
+ */
+private val prepareThread: java.util.concurrent.ExecutorService = java.util.concurrent.ThreadPoolExecutor(
+    1, 1, 30, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue(),
+) { r -> Thread(r, "build-prepare").apply { isDaemon = true } }.apply { allowCoreThreadTimeOut(true) }

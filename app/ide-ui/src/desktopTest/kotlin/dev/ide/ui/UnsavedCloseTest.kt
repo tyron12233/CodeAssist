@@ -20,7 +20,7 @@ class UnsavedCloseTest {
     }
 
     private fun open(backend: FakeBackend = FakeBackend(DISK.toMutableMap())): Pair<IdeUiState, FakeBackend> {
-        val state = IdeUiState(backend)
+        val state = IdeUiState(backend, mainDispatcher = kotlinx.coroutines.Dispatchers.Unconfined, ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
         runBlocking {
             state.openSuspend("/p/A.java", "A.java")
             state.openSuspend("/p/B.java", "B.java")

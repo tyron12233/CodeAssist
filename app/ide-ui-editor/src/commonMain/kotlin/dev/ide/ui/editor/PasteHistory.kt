@@ -31,6 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import dev.ide.ui.clipForClipboard
+import dev.ide.ui.platform.clipboardWritesOffMain
+import dev.ide.ui.platform.ioDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import dev.ide.ui.editor.core.ClipboardHistory
 import dev.ide.ui.generated.resources.Res
 import dev.ide.ui.generated.resources.paste_history_clear
@@ -44,20 +49,42 @@ import kotlin.math.roundToInt
 
 /** Copy or cut [text] from the editor: onto the system clipboard (capped, see [clipForClipboard]) and into the
  *  [ClipboardHistory]. */
+internal fun ClipboardManager.copyFromEditor(text: String) = copyClippedFromEditor(clipForClipboard(text))
+
+/**
+ * [copyFromEditor] for text already capped (`EditorSession.selectedTextForClipboard`). Where the platform allows
+ * ([clipboardWritesOffMain]) the write to the system clipboard runs in the background, in order; a paste made
+ * before it lands takes the copied text from here.
+ */
 @Suppress("DEPRECATION")
-internal fun ClipboardManager.copyFromEditor(text: String) {
-    val clip = clipForClipboard(text)
+internal fun ClipboardManager.copyClippedFromEditor(clip: String) {
     ClipboardHistory.record(clip)
-    setText(AnnotatedString(clip))
+    if (!clipboardWritesOffMain) {
+        setText(AnnotatedString(clip))
+        return
+    }
+    pendingClip = clip
+    clipboardScope.launch {
+        runCatching { setText(AnnotatedString(clip)) }
+        if (pendingClip === clip) pendingClip = null
+    }
 }
+
+/** The text of a clipboard write still in flight, if any. */
+@kotlin.concurrent.Volatile
+private var pendingClip: String? = null
+
+/** Clipboard writes, one at a time, in the order they were made. */
+private val clipboardScope = CoroutineScope(SupervisorJob() + ioDispatcher.limitedParallelism(1))
 
 /** The system clipboard's text for a paste, or null when it holds none. What it holds joins the history, which is
  *  how a copy made in another app gets there. */
 @Suppress("DEPRECATION")
 internal fun ClipboardManager.textForPaste(): String? =
-    // The read is a call into the system's clipboard service, which throws when that service is gone
-    // (DeadSystemException while the system restarts); a paste then does nothing instead of crashing.
-    runCatching { getText() }.getOrNull()?.text?.takeIf { it.isNotEmpty() }?.also(ClipboardHistory::record)
+    pendingClip
+        // The read is a call into the system's clipboard service, which throws when that service is gone
+        // (DeadSystemException while the system restarts); a paste then does nothing instead of crashing.
+        ?: runCatching { getText() }.getOrNull()?.text?.takeIf { it.isNotEmpty() }?.also(ClipboardHistory::record)
 
 /**
  * Paste from History, anchored under the caret line like the code-actions menu: the recent clipboard texts,

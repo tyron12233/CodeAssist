@@ -38,8 +38,13 @@ class AndroidTokenStore(context: Context) : StoreTokenStore {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val log = Log.logger("ide.store.auth")
 
+    /** The last value decrypted, with what it was decrypted from: asked from screens as they compose. */
+    @Volatile
+    private var decrypted: Pair<String, String>? = null
+
     override fun read(): String? {
         val stored = prefs.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() } ?: return null
+        decrypted?.let { (from, plain) -> if (from == stored) return plain }
         val key = secretKey() ?: return null
         return runCatching {
             val raw = Base64.decode(stored, Base64.NO_WRAP)
@@ -49,6 +54,7 @@ class AndroidTokenStore(context: Context) : StoreTokenStore {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, raw, 0, IV_BYTES))
             String(cipher.doFinal(raw, IV_BYTES, raw.size - IV_BYTES), Charsets.UTF_8)
+                .also { decrypted = stored to it }
         }.getOrElse {
             // A token that cannot be decrypted is a token that cannot be used: drop it so every later read
             // is not another failed decrypt. This is what a reinstall or a reset keystore looks like.
@@ -85,9 +91,13 @@ class AndroidTokenStore(context: Context) : StoreTokenStore {
      * the session is restored during startup, which can happen on a locked device after a reboot, and a key
      * that refuses to decrypt then would present a signed-out store for reasons the user cannot see.
      */
-    private fun secretKey(): SecretKey? = runCatching {
+    /** The key, once loaded: loading the keystore is a call into the system's keystore service. */
+    @Volatile
+    private var key: SecretKey? = null
+
+    private fun secretKey(): SecretKey? = key ?: runCatching {
         val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        (store.getKey(KEY_ALIAS, null) as? SecretKey) ?: generateKey()
+        ((store.getKey(KEY_ALIAS, null) as? SecretKey) ?: generateKey()).also { key = it }
     }.getOrElse {
         log.warn("The device keystore is unavailable (${it.javaClass.simpleName}); the sign-in stays in memory")
         null

@@ -1,5 +1,6 @@
 package dev.ide.ui.editor
 
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,7 +61,12 @@ import kotlin.math.roundToInt
 @Composable
 internal fun rememberMergeConflicts(session: EditorSession, doc: EditorDocument): List<MergeConflict> {
     var found by remember(session) { mutableStateOf(emptyList<MergeConflict>()) }
+    val scanned = remember(session) { booleanArrayOf(false) }
     LaunchedEffect(doc) {
+        // After an edit, wait out a burst of typing first: building the text cannot be cancelled once started,
+        // so starting it on every keystroke made a whole-file String per key. The first scan goes at once.
+        if (scanned[0]) delay(MERGE_SCAN_DEBOUNCE_MS)
+        scanned[0] = true
         val text = doc.awaitText()
         found = withContext(Dispatchers.Default) { findMergeConflicts(text) }
     }
@@ -159,3 +165,6 @@ private fun ConflictButton(label: String, description: String, color: Color, onC
         )
     }
 }
+
+/** How long after an edit the merge-conflict scan waits for typing to settle. */
+private const val MERGE_SCAN_DEBOUNCE_MS = 250L

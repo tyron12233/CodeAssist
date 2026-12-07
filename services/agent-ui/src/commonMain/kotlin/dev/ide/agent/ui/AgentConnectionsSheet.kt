@@ -1,5 +1,7 @@
 package dev.ide.agent.ui
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -133,7 +135,8 @@ internal fun AgentConnectionsSheet(
     val state by backend.agent.connections.collectAsState()
     var editing by remember { mutableStateOf<Pair<UiMcpServer?, Boolean>?>(null) }
     var newSkill by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { backend.agent.refreshConnections() }
+    // Re-reads the server configs and scans the skill folders: off the main thread.
+    LaunchedEffect(Unit) { withContext(Dispatchers.Default) { backend.agent.refreshConnections() } }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

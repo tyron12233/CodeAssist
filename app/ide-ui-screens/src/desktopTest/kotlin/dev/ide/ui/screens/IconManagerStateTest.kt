@@ -175,7 +175,7 @@ class IconManagerStateTest {
         body: suspend (IconManagerState, FakeIcons) -> T,
     ): T = runBlocking {
         val scope = CoroutineScope(coroutineContext + Dispatchers.Unconfined)
-        val state = IconManagerState(backend, scope, initialResDir)
+        val state = IconManagerState(backend, scope, initialResDir, work = Dispatchers.Unconfined)
         body(state, backend)
     }
 

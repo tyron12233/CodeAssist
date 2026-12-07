@@ -140,6 +140,8 @@ internal class NotificationCenter(
     private fun file(): File? = storageRoot?.let { File(it, "notifications.json") }
 
     private fun load(): List<UiNotification> {
+        // A write queued by an earlier center for this file lands first.
+        runCatching { writer.submit {}.get(5, java.util.concurrent.TimeUnit.SECONDS) }
         val f = file()?.takeIf { it.isFile } ?: return emptyList()
         val text = runCatching { f.readText() }.getOrNull()?.takeIf { it.isNotBlank() } ?: return emptyList()
         val root = dev.ide.platform.JsonReader.parseOrNull(text) ?: return emptyList()
@@ -187,7 +189,27 @@ internal class NotificationCenter(
         }
     }
 
+    /** Set while a write is queued and has not yet taken its snapshot. */
+    private val saveQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * Queue a write of the list on [writer]. Marking read and dismissing are taps on the main thread, and each
+     * rewrote the whole file there; changes made while a write waits share it.
+     */
     private fun save() {
+        if (file() == null || !saveQueued.compareAndSet(false, true)) return
+        try {
+            writer.execute {
+                saveQueued.set(false)
+                write()
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            saveQueued.set(false)
+            write()
+        }
+    }
+
+    private fun write() {
         val f = file() ?: return
         val snapshot = state.value
         runCatching {
@@ -241,6 +263,11 @@ internal class NotificationCenter(
     private companion object {
         /** Enough to be a history, small enough that the file stays trivial to read and write. */
         const val MAX_KEPT = 100
+
+        /** Writes every center's file, one at a time, so a center opened later reads what an earlier one wrote. */
+        val writer: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "notifications-io").apply { isDaemon = true }
+        }
     }
 }
 

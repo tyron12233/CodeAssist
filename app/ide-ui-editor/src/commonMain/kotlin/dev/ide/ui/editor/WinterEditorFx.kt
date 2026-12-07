@@ -1,5 +1,7 @@
 package dev.ide.ui.editor
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -68,7 +70,9 @@ internal fun EditorSnowfall(activity: Any, enabled: Boolean, background: Color, 
             cap.animateTo(1f, tween(CAP_SETTLE_MS))
         }
     }
-    if (shown.value <= 0f) return
+    // Whether it shows, not how much: reading the fade here recomposed the editor's overlay on every frame of it.
+    val visible by remember { derivedStateOf { shown.value > 0f } }
+    if (!visible) return
     val dark = background.luminance() < 0.5f
     val snow = if (dark) Color(0xFFF4F7F6) else Color(0xFFA9BDB5)
     val strength = if (dark) 0.55f else 0.5f

@@ -732,6 +732,7 @@ class EditorSession(
     }
 
     private fun replayStep(step: UndoStep, undoing: Boolean) {
+        dropRefillableOverlaysFor(step.edits.size)
         applyingUndo = true
         beginBatch() // coalesces the IME push; records nothing while applyingUndo is set
         composing = null
@@ -750,6 +751,23 @@ class EditorSession(
         }
         endBatch()
         applyingUndo = false
+    }
+
+    /**
+     * Before a step of more than [BULK_EDIT_THRESHOLD] edits (a reformat, a replace-all, undoing either), drop the
+     * overlays the analysis pass refills after any edit: semantic tokens, inlay hints, plugin decorations and
+     * inlays. Every edit shifts every overlay, so a step of E edits over N tokens cost E × N on the main thread
+     * (a 24-second stall in the field); the pass after the step brings them back. Diagnostics, folds (which carry
+     * the user's collapsed state), gutter marks and bookmarks are small and keep being shifted.
+     */
+    private fun dropRefillableOverlaysFor(edits: Int) {
+        if (edits <= BULK_EDIT_THRESHOLD) return
+        if (semanticTokens.isEmpty() && inlayHints.isEmpty() && textDecorations.isEmpty() && pluginInlays.isEmpty()) return
+        semanticTokens = emptyList()
+        inlayHints = emptyList()
+        textDecorations = emptyList()
+        pluginInlays = emptyList()
+        overlayGeneration++
     }
 
     private fun trimUndo() {
@@ -1208,6 +1226,20 @@ class EditorSession(
     fun selectedText(): String? =
         if (selection.collapsed) null else doc.substring(selection.min, selection.max)
 
+    /** [selectedText] as the clipboard takes it (see [dev.ide.ui.clipRangeForClipboard]), built without the part
+     *  the clipboard would drop. */
+    fun selectedTextForClipboard(): String? =
+        if (selection.collapsed) null
+        else dev.ide.ui.clipRangeForClipboard(selection.min, selection.max) { a, b -> doc.substring(a, b) }
+
+    /** [cutSelection], answering with [selectedTextForClipboard]. */
+    fun cutSelectionForClipboard(): String? {
+        val t = selectedTextForClipboard() ?: return null
+        replaceRange(selection.min, selection.max, "", TextRange(selection.min))
+        resyncIme()
+        return t
+    }
+
     fun cutSelection(): String? {
         val t = selectedText() ?: return null
         replaceRange(selection.min, selection.max, "", TextRange(selection.min))
@@ -1450,6 +1482,7 @@ class EditorSession(
         // but only when a region was actually composing, to avoid an unnecessary restart on a plain edit
         // (auto-close bracket, block edit) where the IME state is already coherent.
         val wasComposing = composing != null
+        dropRefillableOverlaysFor(edits.size)
         beginBatch()
         composing = null
         for (e in edits.sortedByDescending { it.start }) {
@@ -1667,6 +1700,9 @@ class EditorSession(
         else regionStart + newCursorPosition).coerceAtLeast(0)
 
     private companion object {
+        /** Edits in one step above which [dropRefillableOverlaysFor] drops the overlays the analysis refills. */
+        const val BULK_EDIT_THRESHOLD = 32
+
         /** What an auto-close inserts for one typed opener: the pairs Tab can step out of. */
         val AUTO_PAIRS = setOf("()", "[]", "{}", "\"\"", "''")
 

@@ -404,9 +404,10 @@ private fun CodeEditorContent(
      *  many open the dropdown (a "nothing found" note, or a target picker). */
     fun runNav(kind: UiNavKind) {
         backend.diagnostics.countFeature(UiFeatures.navigation(kind.name))
-        val text = editorSession.doc.text
+        val doc = editorSession.doc
         val caret = editorSession.selection.start
         scope.launch {
+            val text = doc.awaitText()
             val targets = runCatching { backend.editor.navigationTargets(path, text, caret, kind) }.getOrDefault(emptyList())
             if (targets.size == 1) {
                 navMenu = null
@@ -420,9 +421,10 @@ private fun CodeEditorContent(
     /** Open the Go-to menu (the long-press "Go to" affordance): resolve which actions APPLY at the caret and
      *  show only those. */
     fun openNavMenu() {
-        val text = editorSession.doc.text
+        val doc = editorSession.doc
         val caret = editorSession.selection.start
         scope.launch {
+            val text = doc.awaitText()
             val resolved = runCatching { backend.editor.navigationOptions(path, text, caret) }.getOrDefault(emptyList())
             // Touch has no rename shortcut, so the menu is where a renameable symbol offers it.
             val renameable = runCatching { backend.editor.prepareRename(path, text, caret) }.getOrNull()
@@ -444,8 +446,9 @@ private fun CodeEditorContent(
     fun showQuickDoc() {
         backend.diagnostics.countFeature(UiFeatures.QUICK_DOC)
         val caret = editorSession.selection.start
-        val text = editorSession.doc.text
+        val doc = editorSession.doc
         scope.launch {
+            val text = doc.awaitText()
             quickDoc = runCatching { backend.editor.quickDocAt(path, text, caret) }.getOrNull()
         }
     }
@@ -476,7 +479,8 @@ private fun CodeEditorContent(
                 return@collectLatest
             }
             val word = identifierRangeAt(editorSession.doc.chars, p.offset) ?: return@collectLatest
-            val doc = runCatching { backend.editor.quickDocAt(path, editorSession.doc.text, p.offset) }.getOrNull()
+            val text = editorSession.doc.awaitText()
+            val doc = runCatching { backend.editor.quickDocAt(path, text, p.offset) }.getOrNull()
                 ?: return@collectLatest
             hover.info = HoverInfo.Doc(doc, word.first, word.last + 1)
         }
@@ -494,16 +498,17 @@ private fun CodeEditorContent(
 
     fun startRename() {
         if (renameBusy || inlineRename != null) return
-        val text = editorSession.doc.text
+        val startDoc = editorSession.doc
         val caret = editorSession.selection.start
         scope.launch {
+            val text = startDoc.awaitText()
             val target = runCatching { backend.editor.prepareRename(path, text, caret) }.getOrNull() ?: return@launch
             renameError = null
             // In place when this file's occurrences of the symbol resolve (the same answer highlight-usages
             // draws), and the buffer has not moved on while they were found. Otherwise the prompt.
             val highlights = if (readOnly) null
             else runCatching { backend.editor.usageHighlights(path, text, caret) }.getOrNull()
-            val session = highlights?.takeIf { editorSession.doc.text == text }?.let { hs ->
+            val session = highlights?.takeIf { editorSession.doc === startDoc }?.let { hs ->
                 InlineRenameSession.startOrNull(
                     editorSession, hs.map { it.startOffset until it.endOffset }, caret, text, target.oldName, target.kind,
                 )
@@ -566,8 +571,9 @@ private fun CodeEditorContent(
             rename = null; return
         }
         renameBusy = true; renameError = null
-        val text = editorSession.doc.text
+        val renameDoc = editorSession.doc
         scope.launch {
+            val text = renameDoc.awaitText()
             val result = runCatching { backend.editor.rename(path, text, r.offset, r.newName) }
                 .getOrElse { UiRenameResult(false, it.message ?: renameFailedMsg) }
             renameBusy = false
@@ -722,11 +728,14 @@ private fun CodeEditorContent(
     // caret's line. A no-op ([compute] returns nothing) does nothing.
     suspend fun applyBufferEdits(compute: suspend (text: String) -> List<dev.ide.ui.backend.UiTextEdit>) {
         completion.dismiss()
-        val text = editorSession.doc.text
+        val doc = editorSession.doc
+        val text = doc.awaitText() // built off the main thread
         val caretBefore = editorSession.selection.start.coerceIn(0, editorSession.doc.length)
         val anchorLine = editorSession.doc.lineForOffset(caretBefore)
         val raw = runCatching { compute(text) }.getOrNull().orEmpty()
         if (raw.isEmpty()) return
+        // Edits computed for that text would land in the wrong places in a buffer typed into meanwhile.
+        if (editorSession.doc !== doc) return
         val len = editorSession.doc.length
         val edits = raw.map { e ->
             val st = e.start.coerceIn(0, len)
@@ -1002,11 +1011,11 @@ private fun CodeEditorContent(
 
                 Key.C -> {
                     // Cap the payload so a multi-MB selection can't blow the clipboard's Binder transaction.
-                    editorSession.selectedText()?.let(clipboard::copyFromEditor); return true
+                    editorSession.selectedTextForClipboard()?.let(clipboard::copyClippedFromEditor); return true
                 }
 
                 Key.X -> {
-                    editorSession.cutSelection()?.let(clipboard::copyFromEditor); return true
+                    editorSession.cutSelectionForClipboard()?.let(clipboard::copyClippedFromEditor); return true
                 }
 
                 Key.V -> {
@@ -1427,7 +1436,7 @@ private fun EditorFetchEffects(
     // recompute find matches when the query/options change or the buffer edits (debounced).
     LaunchedEffect(find.open, find.query, find.options, editorSession.textRevision) {
         if (find.open && find.query.isNotEmpty()) delay(120.milliseconds)
-        find.recompute()
+        find.recomputeInBackground()
     }
 
     // Fetch the file's declarations (debounced) for sticky headers — kept off the keystroke path.
@@ -2172,8 +2181,8 @@ private fun BoxScope.EditorDialogsLayer(
                 }
             },
             onCommand = { commands.onEditorCommand(it) },
-            onCut = { editorSession.cutSelection()?.let(clipboard::copyFromEditor) },
-            onCopy = { editorSession.selectedText()?.let(clipboard::copyFromEditor) },
+            onCut = { editorSession.cutSelectionForClipboard()?.let(clipboard::copyClippedFromEditor) },
+            onCopy = { editorSession.selectedTextForClipboard()?.let(clipboard::copyClippedFromEditor) },
             onPaste = { clipboard.textForPaste()?.let(editorSession::commitText) },
             onSelectAll = { editorSession.selectAll() },
             onPluginAction = { acts.invokeMenuAction(it.id) },

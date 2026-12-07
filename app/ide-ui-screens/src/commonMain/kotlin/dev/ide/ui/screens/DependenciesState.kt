@@ -1,5 +1,6 @@
 package dev.ide.ui.screens
 
+import kotlinx.coroutines.CoroutineDispatcher
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -109,6 +110,8 @@ internal class DependenciesPaneState(
     val backend: IdeBackend,
     val moduleName: String,
     private val scope: CoroutineScope,
+    /** Where model changes run: off the main thread. Tests pass their own. */
+    private val work: CoroutineDispatcher = Dispatchers.Default,
 ) {
     var tab: DepTab by mutableStateOf(DepTab.Declared)
         private set
@@ -206,11 +209,16 @@ internal class DependenciesPaneState(
     /** Remove the dependency the confirmation dialog is up for. */
     fun confirmRemove() {
         val coordinate = pendingRemove
-        if (coordinate != null && backend.deps.removeDependency(moduleName, coordinate)) {
-            showToast("Removed ${shortCoord(coordinate)}", error = false)
-            reload()
-        }
         pendingRemove = null
+        if (coordinate == null) return
+        // Removing rewrites the build files and the project model and drops the analyzers: off the main thread.
+        scope.launch {
+            val removed = withContext(work) { backend.deps.removeDependency(moduleName, coordinate) }
+            if (removed) {
+                showToast("Removed ${shortCoord(coordinate)}", error = false)
+                reload()
+            }
+        }
     }
 
     /**
@@ -512,9 +520,17 @@ internal sealed interface RepositoryError {
 internal class RepositoriesState(
     private val backend: IdeBackend,
     private val scope: CoroutineScope,
+    /** Where the list is read and written: off the main thread. Tests pass their own. */
+    private val work: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    var repositories: List<UiRepository> by mutableStateOf(backend.deps.repositories())
+    // Read and written in the background: the list is a file, and a change also clears the cache of failed
+    // lookups, which can be hundreds of files.
+    var repositories: List<UiRepository> by mutableStateOf(emptyList())
         private set
+
+    init {
+        scope.launch { repositories = withContext(work) { backend.deps.repositories() } }
+    }
     var name: String by mutableStateOf("")
         private set
     var url: String by mutableStateOf("")
@@ -546,12 +562,15 @@ internal class RepositoriesState(
         when (val input = parseRepositoryInput(name, url, repositories)) {
             RepositoryInput.NotAnAddress -> error = RepositoryError.NotAnAddress
             is RepositoryInput.Duplicate -> error = RepositoryError.Duplicate(input.name)
-            is RepositoryInput.Ok -> {
-                if (!backend.deps.addRepository(input.name, input.url)) {
-                    error = RepositoryError.Rejected
-                    return
+            is RepositoryInput.Ok -> scope.launch {
+                val added = withContext(work) {
+                    if (backend.deps.addRepository(input.name, input.url)) backend.deps.repositories() else null
                 }
-                repositories = backend.deps.repositories()
+                if (added == null) {
+                    error = RepositoryError.Rejected
+                    return@launch
+                }
+                repositories = added
                 name = ""
                 url = ""
                 error = null
@@ -561,11 +580,19 @@ internal class RepositoriesState(
 
     /** Add a suggested repository as it stands, leaving whatever is being typed alone. */
     fun addSuggestion(suggestion: SuggestedRepository) {
-        if (backend.deps.addRepository(suggestion.name, suggestion.url)) repositories = backend.deps.repositories()
+        scope.launch {
+            withContext(work) {
+                if (backend.deps.addRepository(suggestion.name, suggestion.url)) backend.deps.repositories() else null
+            }?.let { repositories = it }
+        }
     }
 
     fun remove(url: String) {
-        if (backend.deps.removeRepository(url)) repositories = backend.deps.repositories()
+        scope.launch {
+            withContext(work) {
+                if (backend.deps.removeRepository(url)) backend.deps.repositories() else null
+            }?.let { repositories = it }
+        }
     }
 }
 

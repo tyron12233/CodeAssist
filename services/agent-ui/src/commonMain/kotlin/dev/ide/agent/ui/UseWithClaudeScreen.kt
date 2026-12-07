@@ -1,5 +1,7 @@
 package dev.ide.agent.ui
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -85,7 +87,8 @@ internal fun UseWithClaudeScreen(backend: IdeBackend, onBack: () -> Unit) {
     // The relay reports whether an account is signed in when asked. Ask on opening, and again when a sign-in
     // started here comes back through the store's deep link.
     val auth by remember(backend) { backend.store.authState() }.collectAsState()
-    LaunchedEffect(auth) { backend.agent.refreshConnections() }
+    // Re-reads the server configs and scans the skill folders: off the main thread.
+    LaunchedEffect(auth) { withContext(Dispatchers.Default) { backend.agent.refreshConnections() } }
     ExpressiveScaffold(title = stringResource(Res.string.claude_screen_title), onBack = onBack) { padding ->
         Column(
             Modifier.fillMaxSize()

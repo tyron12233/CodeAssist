@@ -50,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -152,6 +153,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -482,7 +485,11 @@ private fun CopyButton(label: String, provide: () -> String, boxSize: Int = 28) 
         if (copied) CaIcons.check else CaIcons.copy,
         if (copied) stringResource(Res.string.buildc_copied) else stringResource(Res.string.buildc_copy, label),
         onClick = {
-            scope.launch { clipboard.setText(AnnotatedString(clipForClipboard(provide()))) }
+            // Rendering a long build's whole transcript is too slow for the main thread.
+            scope.launch {
+                val text = withContext(Dispatchers.Default) { clipForClipboard(provide()) }
+                clipboard.setText(AnnotatedString(text))
+            }
             copied = true
         },
         boxSize = boxSize,
@@ -709,9 +716,17 @@ private fun TabItem(
 @Composable
 private fun ProblemsTab(diagnostics: List<BuildDiagnosticUi>, onOpen: (BuildDiagnosticUi) -> Unit) {
     var filter by remember { mutableStateOf(ProblemFilter.All) }
-    val errors = diagnostics.count { it.severity == UiSeverity.Error }
-    val warnings = diagnostics.count { it.severity == UiSeverity.Warning }
-    val shown = remember(diagnostics, filter) { diagnostics.filter { filter.keep(it.severity) } }
+    // Counting, filtering and sorting by file walk every diagnostic, and a build can stream thousands: in the
+    // background, one pass at a time, as the log tab does.
+    val inputs by rememberUpdatedState(diagnostics to filter)
+    val view by produceState<ProblemsView?>(null) {
+        snapshotFlow { inputs }.conflate().collect { (all, f) ->
+            value = withContext(Dispatchers.Default) { problemsView(all, f) }
+        }
+    }
+    val errors = view?.errors ?: 0
+    val warnings = view?.warnings ?: 0
+    val shown = view?.shown.orEmpty()
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -739,13 +754,15 @@ private fun ProblemsTab(diagnostics: List<BuildDiagnosticUi>, onOpen: (BuildDiag
                 )
             }
         }
-        if (shown.isEmpty()) {
+        if (view == null && diagnostics.isNotEmpty()) {
+            Spacer(Modifier.weight(1f)) // the first pass is still running
+        } else if (shown.isEmpty()) {
             EmptyState(
                 if (diagnostics.isEmpty()) stringResource(Res.string.buildc_no_problems) else stringResource(Res.string.buildc_no_problems_match),
                 Modifier.weight(1f).fillMaxWidth()
             )
         } else {
-            val groups = remember(shown) { groupByFile(shown) }
+            val groups = view?.groups.orEmpty()
             // Selectable so a problem message / captured snippet can be lifted out by hand; the header's
             // Copy button grabs the whole set. Row taps still jump to file:line (tap = click, long-press /
             // drag = select).
@@ -773,6 +790,24 @@ private fun ProblemFilter.keep(s: UiSeverity): Boolean = when (this) {
     ProblemFilter.All -> true
     ProblemFilter.Errors -> s == UiSeverity.Error
     ProblemFilter.Warnings -> s == UiSeverity.Warning
+}
+
+/** The Problems tab's counts and rows for one filter. */
+private class ProblemsView(
+    val errors: Int,
+    val warnings: Int,
+    val shown: List<BuildDiagnosticUi>,
+    val groups: List<Pair<String, List<BuildDiagnosticUi>>>,
+)
+
+private fun problemsView(diagnostics: List<BuildDiagnosticUi>, filter: ProblemFilter): ProblemsView {
+    val shown = diagnostics.filter { filter.keep(it.severity) }
+    return ProblemsView(
+        errors = diagnostics.count { it.severity == UiSeverity.Error },
+        warnings = diagnostics.count { it.severity == UiSeverity.Warning },
+        shown = shown,
+        groups = groupByFile(shown),
+    )
 }
 
 /** Stable grouping: located diagnostics by file (errors-first within), then the un-located bucket last. */
@@ -882,17 +917,14 @@ private fun LogTab(log: List<BuildLogLine>, running: Boolean) {
     val collapsed = remember { mutableStateMapOf<String, Boolean>() }
 
     val q = query.trim()
-    val hiddenByVerbose = remember(log, verbose) {
-        if (verbose) 0 else log.count { it.level == UiLogLevel.Debug }
+    // Filtering and grouping walk the whole log, and a build appends to it many times a second: done on the
+    // main thread for every line, a long build's log made the console stall. One computation at a time runs in
+    // the background; lines that arrive meanwhile are taken together by the next one.
+    val inputs by rememberUpdatedState(LogTabInputs(log, level, q, verbose, grouped, collapsed.toMap()))
+    val view by produceState<LogTabView?>(null) {
+        snapshotFlow { inputs }.conflate().collect { value = withContext(Dispatchers.Default) { logTabView(it) } }
     }
-    val filtered = remember(log, level, q, verbose) {
-        log.filter {
-            (verbose || it.level != UiLogLevel.Debug) && level.keep(it.level) && (q.isEmpty() || plainMessage(it.message).contains(
-                q,
-                true
-            ) || (it.task?.contains(q, true) == true))
-        }
-    }
+    val hiddenByVerbose = view?.hidden ?: 0
 
     val wide = LocalWideConsole.current
     val levelChips: @Composable () -> Unit = {
@@ -951,30 +983,46 @@ private fun LogTab(log: List<BuildLogLine>, running: Boolean) {
             ) { levelChips() }
         }
         Box(Modifier.weight(1f).fillMaxWidth().consoleListSurface()) {
-            if (filtered.isEmpty()) {
+            val v = view
+            if (v == null) {
+                // The first pass over the log is still running.
+            } else if (!v.anyShown) {
                 Text(
                     if (log.isEmpty()) stringResource(Res.string.buildc_empty_log) else stringResource(Res.string.buildc_no_log_match),
                     color = MaterialTheme.colorScheme.outline, style = Ide.type.codeSmall,
                 )
-            } else if (grouped) {
-                val collapsedKey =
-                    collapsed.entries.filter { it.value }.map { it.key }.sorted().joinToString(",")
-                val items = remember(filtered, collapsedKey) { buildGroups(filtered, collapsed) }
-                LogList(items, running) { task -> collapsed[task] = !(collapsed[task] ?: false) }
+            } else if (v.grouped) {
+                LogList(v.items, running) { task -> collapsed[task] = !(collapsed[task] ?: false) }
             } else {
-                val items = remember(filtered) {
-                    filtered.map {
-                        LogDisplay.Line(
-                            it,
-                            showTask = true,
-                            showTime = true
-                        )
-                    }
-                }
-                LogList(items, running) {}
+                LogList(v.items, running) {}
             }
         }
     }
+}
+
+/** What the log tab shows is computed from; equal inputs show the same thing. */
+private data class LogTabInputs(
+    val log: List<BuildLogLine>,
+    val level: LogLevelFilter,
+    val query: String,
+    val verbose: Boolean,
+    val grouped: Boolean,
+    val collapsed: Map<String, Boolean>,
+)
+
+/** The log tab's rows for one [LogTabInputs], and how many DEBUG lines the quiet view leaves out. */
+private class LogTabView(val anyShown: Boolean, val grouped: Boolean, val items: List<LogDisplay>, val hidden: Int)
+
+private fun logTabView(inputs: LogTabInputs): LogTabView {
+    val q = inputs.query
+    val hidden = if (inputs.verbose) 0 else inputs.log.count { it.level == UiLogLevel.Debug }
+    val filtered = inputs.log.filter {
+        (inputs.verbose || it.level != UiLogLevel.Debug) && inputs.level.keep(it.level) &&
+            (q.isEmpty() || plainMessage(it.message).contains(q, true) || (it.task?.contains(q, true) == true))
+    }
+    val items = if (inputs.grouped) buildGroups(filtered, inputs.collapsed)
+    else filtered.map { LogDisplay.Line(it, showTask = true, showTime = true) }
+    return LogTabView(filtered.isNotEmpty(), inputs.grouped, items, hidden)
 }
 
 private enum class LogLevelFilter(val label: StringResource, val keep: (UiLogLevel) -> Boolean) {
@@ -1164,7 +1212,9 @@ private fun LogLineRow(
 @Composable
 private fun LogMessage(line: BuildLogLine, modifier: Modifier) {
     val color = logColor(line.level, line.message)
-    val message = line.message
+    // A tool can log one enormous line (a classpath, a dump); laying all of it out held the main thread. The
+    // row shows the start, and Copy still takes the whole line.
+    val message = line.message.let { if (it.length > MAX_LOG_LINE_SHOWN) it.take(MAX_LOG_LINE_SHOWN) + " …" else it }
     if (!hasTerminalControls(message)) {
         Text(message, color = color, style = Ide.type.codeSmall, modifier = modifier)
         return
@@ -1727,3 +1777,6 @@ private fun SearchField(
         }
     }
 }
+
+/** The most of one log line a row lays out. */
+private const val MAX_LOG_LINE_SHOWN = 4_000

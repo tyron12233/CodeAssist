@@ -196,6 +196,12 @@ class ProjectManager private constructor(
     private var prefsStamp: PrefsStamp? = null
     /** When [prefsStamp] was last compared with the file ([System.nanoTime]). Guarded by [prefsLock]. */
     private var prefsCheckedAt: Long = 0L
+    /** Values set in this process and not yet written, in the order set. Guarded by [prefsLock]. */
+    private val pendingPrefs = LinkedHashMap<String, String>()
+    /** One write at a time, whether [prefsIo] runs it or a caller of [flushPreferences] does. */
+    private val prefsWriteLock = Any()
+    private val prefsFlushQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val prefsRecheckQueued = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /**
      * What turns a crashing installed plugin off for the next launch, and starts without plugins after repeated
@@ -209,6 +215,7 @@ class ProjectManager private constructor(
     }
 
     init {
+        flushOnExit(this)
         Files.createDirectories(projectsRoot)
         // What an earlier delete could not remove. Off the caller's thread: this runs at app start, and a
         // large tree on shared storage takes seconds to remove.
@@ -797,18 +804,64 @@ class ProjectManager private constructor(
 
     /**
      * Persist several app-global preferences in ONE write. A caller saving a group of keys (a whole code
-     * style profile) must use this: one [setPreference] per key rewrote the file once per key on the UI thread.
+     * style profile) must use this: one [setPreference] per key rewrote the file once per key.
+     *
+     * The values are visible to [preference] at once; the file is written on [prefsIo]. Callers are on the
+     * UI thread (settings toggles, ad pacing, feature counters), and a synchronous rewrite of this file held the
+     * main thread 3 to 14 seconds on phones whose storage the index pass kept busy (3.51.2 and 3.52.0
+     * `main_stall`). [flushPreferences] writes now, for a caller that needs the file current.
      */
     fun setPreferences(values: Map<String, String>) {
         if (values.isEmpty()) return
-        synchronized(prefsLock) { writePrefs(values) }
+        val current = cachedPrefs()
+        synchronized(prefsLock) {
+            // The in-memory copy takes the new values even if the disk write later fails, so the session sees them.
+            prefsCache = Properties().apply {
+                putAll(prefsCache ?: current)
+                values.forEach { (k, v) -> setProperty(k, v) }
+            }
+            pendingPrefs.putAll(values)
+        }
+        if (prefsFlushQueued.compareAndSet(false, true)) {
+            prefsIo.execute {
+                prefsFlushQueued.set(false)
+                flushPreferences()
+            }
+        }
     }
 
-    private fun writePrefs(values: Map<String, String>) {
-        val props = Properties().apply { putAll(cachedPrefs()) }
-        values.forEach { (k, v) -> props.setProperty(k, v) }
-        // The in-memory copy takes the new values even if the disk write fails, so the session sees them.
-        prefsCache = props
+    /**
+     * Write the preferences set so far to the file now. Merged onto the file as it is on disk, since another
+     * process (the `:build` daemon) shares it and may have written since this one last read it.
+     */
+    fun flushPreferences(): Unit = synchronized(prefsWriteLock) {
+        prefsWriting = true
+        try {
+            writePendingPrefs()
+        } finally {
+            prefsWriting = false
+        }
+    }
+
+    /** True while a value set here may not be in the file yet: queued, or being written. */
+    fun preferencesPending(): Boolean = prefsWriting || synchronized(prefsLock) { pendingPrefs.isNotEmpty() }
+
+    @Volatile
+    private var prefsWriting = false
+
+    private fun writePendingPrefs() {
+        val values = synchronized(prefsLock) {
+            if (pendingPrefs.isEmpty()) return
+            LinkedHashMap(pendingPrefs).also { pendingPrefs.clear() }
+        }
+        val stamp = stampOf(prefsFile)
+        val known = synchronized(prefsLock) { prefsStamp }
+        val changedOnDisk = stamp != known
+        val base = if (changedOnDisk) loadPrefs() else synchronized(prefsLock) { Properties().apply { putAll(prefsCache ?: Properties()) } }
+        val props = Properties().apply {
+            putAll(base)
+            values.forEach { (k, v) -> setProperty(k, v) }
+        }
         runCatching {
             Files.createDirectories(prefsFile.parent)
             val tmp = prefsFile.resolveSibling("${prefsFile.fileName}.tmp")
@@ -818,7 +871,12 @@ class ProjectManager private constructor(
             } catch (_: AtomicMoveNotSupportedException) {
                 Files.move(tmp, prefsFile, StandardCopyOption.REPLACE_EXISTING)
             }
-            prefsStamp = stampOf(prefsFile)
+            val written = stampOf(prefsFile)
+            synchronized(prefsLock) {
+                prefsStamp = written
+                // What the other process wrote joins the cache, under anything set here since this write began.
+                if (changedOnDisk) prefsCache = Properties().apply { putAll(props); putAll(pendingPrefs) }
+            }
         }.onFailure { log.warn("preferences ${values.keys} could not be saved to $prefsFile", it) }
     }
 
@@ -965,13 +1023,59 @@ class ProjectManager private constructor(
      * land in the cache at once. The keymap reads two keys per command on every key press, so a stat per read
      * was dozens of syscalls and path objects per keystroke. Callers must not mutate the result.
      */
-    private fun cachedPrefs(): Properties = synchronized(prefsLock) {
-        val now = System.nanoTime()
-        prefsCache?.let { if (now - prefsCheckedAt < PREFS_RECHECK_NANOS) return it }
+    private fun cachedPrefs(): Properties {
+        var recheckHere = false
+        synchronized(prefsLock) {
+            val cached = prefsCache
+            if (cached != null) {
+                val now = System.nanoTime()
+                if (now - prefsCheckedAt < PREFS_RECHECK_NANOS) return cached
+                prefsCheckedAt = now
+                // On the UI thread the stat that notices another process's write runs on [prefsIo]: on main it
+                // took seconds when the storage was busy (3.51.2 and 3.52.0 `main_stall`). Anywhere else, the
+                // `:build` process reading a setting at build start included, it runs here, so the read is current.
+                if (dev.ide.core.BackgroundThreads.onUiThread()) {
+                    recheckPrefsInBackground()
+                    return cached
+                }
+                recheckHere = true
+            }
+        }
+        if (recheckHere) {
+            runCatching { recheckPrefs() }.onFailure { log.warn("preferences at $prefsFile could not be rechecked", it) }
+            synchronized(prefsLock) { prefsCache?.let { return it } }
+        }
+        // The first read has nothing to serve yet, so it reads the file itself (the constructor's, normally).
         val stamp = stampOf(prefsFile)
-        prefsCheckedAt = now
-        prefsCache?.takeIf { stamp == prefsStamp }?.let { return it }
-        return loadPrefs().also { prefsCache = it; prefsStamp = stamp }
+        val loaded = loadPrefs()
+        synchronized(prefsLock) {
+            prefsCache?.let { return it } // another thread got there first
+            prefsCache = loaded
+            prefsStamp = stamp
+            prefsCheckedAt = System.nanoTime()
+            return loaded
+        }
+    }
+
+    private fun recheckPrefsInBackground() {
+        if (!prefsRecheckQueued.compareAndSet(false, true)) return
+        prefsIo.execute {
+            prefsRecheckQueued.set(false)
+            runCatching { recheckPrefs() }.onFailure { log.warn("preferences at $prefsFile could not be rechecked", it) }
+        }
+    }
+
+    /** Re-read the file if another process replaced it, keeping this process's unwritten values on top. */
+    private fun recheckPrefs() = synchronized(prefsWriteLock) {
+        val known = synchronized(prefsLock) { prefsStamp }
+        val stamp = stampOf(prefsFile)
+        if (stamp == known) return@synchronized
+        val loaded = loadPrefs()
+        synchronized(prefsLock) {
+            if (prefsStamp != known) return@synchronized
+            prefsCache = Properties().apply { putAll(loaded); putAll(pendingPrefs) }
+            prefsStamp = stamp
+        }
     }
 
     private fun loadPrefs(): Properties = Properties().apply {
@@ -1173,9 +1277,16 @@ class ProjectManager private constructor(
     // --- legacy project recovery ---
 
     /** Whether any of [legacyDataDirs] holds anything: an earlier version of the app was used on this device. */
-    fun hasLegacyData(): Boolean = legacyDataDirs.any { dir ->
+    fun hasLegacyData(): Boolean = legacyDataMemo ?: legacyDataDirs.any { dir ->
         runCatching { Files.isDirectory(dir) && Files.list(dir).use { it.findAny().isPresent } }.getOrDefault(false)
-    }
+    }.also { legacyDataMemo = it }
+
+    /**
+     * [hasLegacyData], once known. Nothing in the app writes those folders, so the answer holds for the process;
+     * the host asks once off the main thread at startup, and the app's first screen then reads it from here.
+     */
+    @Volatile
+    private var legacyDataMemo: Boolean? = null
 
     /**
      * One-time recovery for users upgrading from a build that kept projects in internal app storage (before
@@ -1280,6 +1391,7 @@ class ProjectManager private constructor(
     /** Dispose application-scoped services + the app extension registry. Call on app exit, after the open
      *  project is closed. */
     fun dispose() {
+        runCatching { flushPreferences() }
         scratchEngines.values.forEach { runCatching { it.close() } }
         scratchEngines.clear()
         runCatching { env.close() }
@@ -1299,6 +1411,28 @@ class ProjectManager private constructor(
         name.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
     companion object {
+        /** Where preference writes and file rechecks run: one daemon thread at normal priority, so a write
+         *  lands within moments even while the index pass keeps the lowered threads busy. Exits when idle. */
+        private val prefsIo: java.util.concurrent.ExecutorService = java.util.concurrent.ThreadPoolExecutor(
+            1, 1, 30, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue(),
+        ) { r -> Thread(r, "prefs-io").apply { isDaemon = true } }.apply { allowCoreThreadTimeOut(true) }
+
+        /** Managers whose queued preference writes a JVM exit must not drop ([prefsIo] is a daemon thread). */
+        private val liveManagers = java.util.Collections.newSetFromMap(java.util.WeakHashMap<ProjectManager, Boolean>())
+
+        private val exitHook by lazy {
+            runCatching {
+                Runtime.getRuntime().addShutdownHook(Thread({
+                    synchronized(liveManagers) { liveManagers.toList() }.forEach { runCatching { it.flushPreferences() } }
+                }, "prefs-flush"))
+            }
+        }
+
+        private fun flushOnExit(manager: ProjectManager) {
+            exitHook
+            synchronized(liveManagers) { liveManagers.add(manager) }
+        }
+
         /** How long [cachedPrefs] trusts its copy before stat'ing the file again. */
         private const val PREFS_RECHECK_NANOS = 250_000_000L
 

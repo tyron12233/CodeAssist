@@ -123,6 +123,8 @@ class BuildDaemonService : Service() {
                     // take a while on a phone, and a silent console reads as a hung build.
                     runCatching { callback?.onLog("Build process: loading project…") }
                     runCatching {
+                        // An engine an earlier instance of this service is still closing (see onDestroy).
+                        closing?.let { runCatching { it.get(CLOSE_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS) } }
                         val mgr = manager ?: newManager().also { manager = it }
                         services?.let { old ->
                             runCatching { old.buildRunner.stopBuild() } // never close an engine mid-build
@@ -169,13 +171,15 @@ class BuildDaemonService : Service() {
         override fun runTask(id: String?) {
             id ?: return
             buildActive = true; refreshForeground() // promote before work starts, so :build is protected at once
-            services?.buildRunner?.runTask(id)
+            // startTask, not runTask: preparing the run (saving, the task graph, the main-class scan) takes seconds,
+            // and the oneway calls behind this one on the binder (Stop among them) wait until it returns.
+            services?.buildRunner?.startTask(id)
                 ?: runCatching { callback?.onLog("Build process: no project open — press Run to try again.") }
         }
 
         override fun runBuild() {
             buildActive = true; refreshForeground()
-            services?.buildRunner?.runBuild()
+            services?.buildRunner?.startBuild() // see runTask
                 ?: runCatching { callback?.onLog("Build process: no project open — press Run to try again.") }
         }
 
@@ -435,7 +439,9 @@ class BuildDaemonService : Service() {
         if (inForeground) return
         inForeground = true
         runCatching {
-            val notif = buildNotification(currentContent())
+            val content = currentContent()
+            val notif = buildNotification(content)
+            shown = content
             if (Build.VERSION.SDK_INT >= 34) {
                 startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             } else {
@@ -450,16 +456,27 @@ class BuildDaemonService : Service() {
     }
 
     /** Re-post the ongoing notification with the latest progress (foreground stays active). */
+    /**
+     * The content last shown, so an unchanged one is not posted again. The build state changes with every log
+     * line, and each post rebuilt the notification with several calls into the system on this process's main
+     * thread, which queued the service's own lifecycle messages behind them. Main thread only.
+     */
+    private var shown: NotifContent? = null
+
     private fun updateNotification() {
         if (!inForeground) return
+        val content = currentContent()
+        if (content == shown) return
         runCatching {
-            getSystemService(NotificationManager::class.java)?.notify(NOTIF_ID, buildNotification(currentContent()))
+            getSystemService(NotificationManager::class.java)?.notify(NOTIF_ID, buildNotification(content))
+            shown = content
         }
     }
 
     private fun exitForeground() {
         if (!inForeground) return
         inForeground = false
+        shown = null
         runCatching { stopForeground(Service.STOP_FOREGROUND_REMOVE) }
     }
 
@@ -564,7 +581,15 @@ class BuildDaemonService : Service() {
         PackageLaunchBridge.setConfirmForwarder(null)
         callback = null
         exitForeground()
-        runCatching { services?.close() }
+        // Closed off this process's main thread: closing an engine closes its stores and index, which took seconds
+        // there. A service started again in this process waits for it before opening (see the open handler).
+        val closingServices = services
+        services = null
+        if (closingServices != null) {
+            closing = runCatching {
+                closer.submit { runCatching { closingServices.close() } }
+            }.getOrElse { runCatching { closingServices.close() }; null }
+        }
         scope.cancel()
     }
 
@@ -585,5 +610,15 @@ class BuildDaemonService : Service() {
     private companion object {
         const val NOTIF_ID = 4711
         const val CHANNEL_ID = "build"
+
+        /** How long an open waits for the previous instance's engine to finish closing. */
+        const val CLOSE_WAIT_SECONDS = 30L
+
+        /** Closes engines, one at a time, off the main thread (see onDestroy). */
+        val closer: java.util.concurrent.ExecutorService = dev.ide.core.BackgroundThreads.prompt("build-engine-close")
+
+        /** The close in progress, if any: process-wide, since a new instance of the service may open next. */
+        @Volatile
+        var closing: java.util.concurrent.Future<*>? = null
     }
 }

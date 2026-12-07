@@ -1223,6 +1223,15 @@ class IdeServicesBackend(
         manager?.env?.activeEngine = next
         recordProjectPlugins(next)
         followFileSystem(next)
+        // Choose and create the build runner here, on the opening thread, before the UI can ask for it: the first
+        // ask creates it, and creating the separate-process one asks the system about notifications, stats the
+        // app's compiled code and binds the build service, all on the main thread when that ask was a Run tap.
+        if (!BackgroundThreads.onUiThread()) {
+            runCatching { buildRunnerFor(next) }
+            // The editor screen reads the project settings (the file tree's expanded folders) as it is built:
+            // read the file here, on the opening thread. On the main thread that first read took ~0.5 s.
+            next.warmProjectSettings()
+        }
         _projectEpoch.value = ++epochsIssued
         // Publish the project lifecycle for plugin subscribers, on the same app bus. Opened for the new engine;
         // Closed for the one being replaced (before it is disposed). Guarded so a subscriber can't break the swap.

@@ -28,7 +28,7 @@ class StoreSignInStateTest {
         private val existing: StoreAccount? = null,
         private val supported: List<StoreProvider> = listOf(StoreProvider.GITHUB),
     ) : StoreAccountService {
-        var signedOut = false
+        @Volatile var signedOut = false
         /** How long the stored-session exchange takes, standing in for the network round trip it is. */
         var restoreDelayMs = 0L
         var currentCalls = 0
@@ -154,8 +154,11 @@ class StoreSignInStateTest {
         val accounts = FakeAccounts(existing = StoreAccount("user-9"))
         val b = backend(accounts)
         b.signOut()
-        assertTrue(accounts.signedOut, "the port has to be told, not just the flow")
+        // The UI reads signed out at once; the port is told in the background (it can wait on the network).
         assertEquals(UiSignInPhase.SignedOut, b.authState().value.phase)
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!accounts.signedOut && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertTrue(accounts.signedOut, "the port has to be told, not just the flow")
         assertNull(b.authState().value.account)
     }
 }

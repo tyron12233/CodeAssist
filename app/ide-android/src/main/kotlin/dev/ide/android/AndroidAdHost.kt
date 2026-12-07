@@ -83,6 +83,12 @@ private val webViewAvailable: Boolean by lazy {
     runCatching { android.webkit.WebView.getCurrentWebViewPackage() != null }.getOrDefault(false)
 }
 
+/** Answer [webViewAvailable] now, off the main thread: asking is a call into the WebView update service, and
+ *  the first ask was otherwise an ad slot composing. */
+internal fun warmWebViewCheck() {
+    webViewAvailable
+}
+
 /** How often a native slot on screen checks whether its ad is due to be replaced. */
 private const val NATIVE_REFRESH_CHECK_MS = 15_000L
 
@@ -581,7 +587,13 @@ class AndroidAdHost(
                     modifier = Modifier.fillMaxWidth(),
                     factory = { ctx -> buildNativeAdView(ctx, mediaHeightDp(placement)) },
                     update = { view ->
-                        bindNativeAd(view, loaded, textPrimary, textSecondary, accent)
+                        // The update runs on every recomposition of this slot. Binding registers the ad's views
+                        // with the SDK again, so it is done only for a new ad or new colours.
+                        val binding = NativeBinding(loaded, textPrimary, textSecondary, accent)
+                        if (view.tag != binding) {
+                            bindNativeAd(view, loaded, textPrimary, textSecondary, accent)
+                            view.tag = binding
+                        }
                         nativeAds.bound(lease)
                     },
                 )
@@ -841,3 +853,13 @@ private fun failureDetailOf(error: LoadAdError): String = runCatching {
         if (adapters.isNotEmpty()) append(" [").append(adapters).append(']')
     }.take(200)
 }.getOrDefault("code ${error.code}")
+
+/** What a native ad view was last bound with (its tag), so an unchanged binding is not redone. */
+private data class NativeBinding(val ad: Any, val textPrimary: Int, val textSecondary: Int, val accent: Int) {
+    // The ad by identity: a new load is a new binding even when the SDK's object compares equal.
+    override fun equals(other: Any?): Boolean =
+        other is NativeBinding && ad === other.ad && textPrimary == other.textPrimary &&
+            textSecondary == other.textSecondary && accent == other.accent
+
+    override fun hashCode(): Int = System.identityHashCode(ad)
+}

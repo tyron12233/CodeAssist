@@ -62,3 +62,5 @@ actual fun formatIsoDay(isoDate: String, short: Boolean): String {
     }
     return printer.stringFromDate(date)
 }
+// UIKit's pasteboard belongs to the main thread.
+actual val clipboardWritesOffMain: Boolean = false

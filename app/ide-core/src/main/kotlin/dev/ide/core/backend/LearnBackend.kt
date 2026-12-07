@@ -142,10 +142,11 @@ internal class LearnBackend(
 
     override fun learnAvailable(): Boolean = tracks.isNotEmpty()
 
-    override suspend fun catalog(): UiLearnCatalog {
+    // The first call builds the bundled catalog and reads the downloaded one: off the caller's (UI) thread.
+    override suspend fun catalog(): UiLearnCatalog = withContext(Dispatchers.Default) {
         val c = catalogStore.catalog()
         val date = today()
-        return UiLearnCatalog(
+        UiLearnCatalog(
             // A seasonal track is listed only in its window. Its lessons stay loadable and its badge stays
             // earned; it just leaves the catalog until next season.
             tracks = c.tracks.filter { it.visibleOn(date) }.map { it.toUiTrack() },

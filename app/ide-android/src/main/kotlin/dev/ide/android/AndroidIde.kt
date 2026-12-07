@@ -72,11 +72,35 @@ object AndroidIde {
         dev.ide.core.BackgroundThreads.lowerCurrentThread = {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DEFAULT + 5)
         }
+        dev.ide.core.BackgroundThreads.isUiThread = { android.os.Looper.getMainLooper().isCurrentThread }
+    }
+
+    /** Closes a finished activity's engine, one at a time. See [closeInBackground]. */
+    private val closer = dev.ide.core.BackgroundThreads.prompt("engine-close")
+
+    @Volatile
+    private var closing: java.util.concurrent.Future<*>? = null
+
+    /**
+     * Close [session]'s engine off the calling thread. The activity's `onDestroy` used to do it on main: it
+     * flushes analytics over the network and closes the index and project stores, which took up to 14 seconds
+     * on a phone (3.51.2 and 3.52.0 `main_stall` reports). The next [bootstrap] waits for it, since a new engine
+     * opens the same files.
+     */
+    fun closeInBackground(session: Session) {
+        closing = try {
+            closer.submit { runCatching { session.backend.close() } }
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            runCatching { session.backend.close() }
+            null
+        }
     }
 
     /** Heavy (file copy + project gen + JDT init) — call off the main thread. */
     fun bootstrap(context: Context): Session {
         val startNs = System.nanoTime()
+        // A previous activity's engine may still be closing (see closeInBackground).
+        closing?.let { runCatching { it.get(CLOSE_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS) } }
 
         // Pin the process word-size BEFORE any engine is created. On a 32-bit ARM process the engine collapses
         // background index concurrency to stop provoking the 32-bit-ART torn-reference SIGSEGV (see RuntimeInfo).
@@ -333,6 +357,14 @@ object AndroidIde {
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main),
             )
         }
+
+        // What the first screen reads as it is built, read here first, off the main thread: the settings (whose
+        // classes loading during a busy startup once held main for seconds) and whether an old version left data.
+        runCatching { backend.settings.settings() }
+        runCatching { backend.projects.hasLegacyData() }
+        // The first dialog asks the window-layout library about folds; load it here instead.
+        dev.ide.ui.platform.warmWindowFold(appContext)
+        if (!sandbox) warmWebViewCheck()
 
         return Session(backend)
     }
@@ -1323,4 +1355,7 @@ object AndroidIde {
     /** The UI-port adapter; [backend] is held so the Activity can close the active engine on teardown.
      *  No engine is created until the user opens a project from the picker (the lazy-start path). */
     class Session(val backend: IdeServicesBackend)
+
+    /** How long a new [bootstrap] waits for the previous engine to finish closing before going ahead anyway. */
+    private const val CLOSE_WAIT_SECONDS = 30L
 }

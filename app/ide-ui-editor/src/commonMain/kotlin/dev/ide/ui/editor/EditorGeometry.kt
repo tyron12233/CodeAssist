@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
@@ -341,12 +342,28 @@ internal fun rememberEditorGeometry(
     // re-estimate, because that would overwrite the exact wrap heights `correctRange` recorded for the visible
     // lines. The edited line's own height is re-corrected by the next draw (it's visible); lines above the caret
     // are untouched, so the caret's row stays exact.
+    //
+    // A line added or removed by an edit is followed by splicing the counts (the listener below) and estimating
+    // only the new lines, not by re-estimating the file: that walked every character of every line on the main
+    // thread on each Enter in a wrapped file. A full estimate still runs when the width or indent changes, or when
+    // the line count moved without an edit the listener saw (the buffer replaced wholesale).
     val wrapEstimateSig = remember(session) { mutableStateOf<Any?>(null) }
+    val wrapLive = rememberUpdatedState(wordWrap && wrapWidthPx > 0)
+    DisposableEffect(session, wrapModel) {
+        val listener: (Int, Int) -> Unit = { from, delta ->
+            if (wrapLive.value && wrapModel.lineCount + delta == session.doc.lineCount) {
+                wrapModel.shiftLines(from, delta)
+                if (delta > 0) for (ln in from until from + delta) wrapModel.setRows(ln, state.estimateWrapRows(ln))
+            }
+        }
+        session.linesShiftedListeners += listener
+        onDispose { session.linesShiftedListeners -= listener }
+    }
     if (wordWrap && wrapWidthPx > 0) {
-        wrapModel.resize(session.doc.lineCount)
-        val sig = Triple(wrapWidthPx, session.doc.lineCount, wrapIndentActive)
-        if (wrapEstimateSig.value != sig) {
+        val sig = Pair(wrapWidthPx, wrapIndentActive)
+        if (wrapEstimateSig.value != sig || wrapModel.lineCount != session.doc.lineCount) {
             wrapEstimateSig.value = sig
+            wrapModel.resize(session.doc.lineCount)
             for (ln in 0 until session.doc.lineCount) wrapModel.setRows(ln, state.estimateWrapRows(ln))
         }
     }

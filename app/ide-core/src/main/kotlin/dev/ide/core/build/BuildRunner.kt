@@ -25,6 +25,13 @@ interface BuildRunner {
     fun runTasks(): List<RunTaskOption>
     fun runTask(id: String)
     fun runBuild()
+
+    /** [runTask] for a caller on the UI thread: returns at once. The default suits a runner whose [runTask]
+     *  already does (the `:build` daemon's sends a request). */
+    fun startTask(id: String) = runTask(id)
+
+    /** [runBuild] for a caller on the UI thread; see [startTask]. */
+    fun startBuild() = runBuild()
     fun stopBuild()
     fun sendRunInput(text: String)
     fun closeRunInput()
@@ -58,6 +65,8 @@ internal class InProcessBuildRunner(
     override fun runTasks(): List<RunTaskOption> = build.runTasks()
     override fun runTask(id: String) = build.runTask(id)
     override fun runBuild() = build.runBuild()
+    override fun startTask(id: String) = build.startTask(id)
+    override fun startBuild() = build.startBuild()
     override fun stopBuild() = build.stopBuild()
     override fun sendRunInput(text: String) = build.sendRunInput(text)
     override fun closeRunInput() = build.closeRunInput()

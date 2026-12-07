@@ -841,7 +841,37 @@ data class BuildState(
      * waits for a build to finish relies on; this only changes how it reads ("Stopped", not "Failed").
      */
     val stopped: Boolean = false,
-)
+) {
+    /**
+     * The data-class equality, with each list's size compared before its elements. A StateFlow compares every
+     * new state with the last, and the UI collects this one in several places on the main thread: element by
+     * element, one appended log line cost a walk of the whole log in each, the stalls seen on long builds.
+     * Lists of different sizes are never equal, so the answer is the same.
+     */
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is BuildState) return false
+        return status == other.status && moduleName == other.moduleName && elapsedMs == other.elapsedMs &&
+            stopped == other.stopped && banner == other.banner &&
+            sameList(steps, other.steps) && sameList(log, other.log) && sameList(diagnostics, other.diagnostics)
+    }
+
+    override fun hashCode(): Int {
+        var h = status.hashCode()
+        h = 31 * h + moduleName.hashCode()
+        h = 31 * h + steps.hashCode()
+        h = 31 * h + log.hashCode()
+        h = 31 * h + diagnostics.hashCode()
+        h = 31 * h + elapsedMs.hashCode()
+        h = 31 * h + (banner?.hashCode() ?: 0)
+        h = 31 * h + stopped.hashCode()
+        return h
+    }
+
+    private companion object {
+        fun sameList(a: List<*>, b: List<*>): Boolean = a === b || (a.size == b.size && a == b)
+    }
+}
 
 /**
  * One logcat-style line forwarded from a running (debug) app for the "Logcat" console tab. [level] colors it
@@ -863,7 +893,22 @@ data class AppLogUi(
     val lines: List<AppLogLineUi> = emptyList(),
     val connected: Boolean = false,
     val packageName: String? = null,
-)
+) {
+    /** The data-class equality with [lines]' sizes compared first; see [BuildState.equals]. */
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is AppLogUi) return false
+        return connected == other.connected && packageName == other.packageName &&
+            (lines === other.lines || (lines.size == other.lines.size && lines == other.lines))
+    }
+
+    override fun hashCode(): Int {
+        var h = lines.hashCode()
+        h = 31 * h + connected.hashCode()
+        h = 31 * h + (packageName?.hashCode() ?: 0)
+        return h
+    }
+}
 
 /** A running program asking permission for a guarded operation. [category] is a guard-category id
  *  (network / file_read / file_write / reflection / exec); [detail] is the concrete target (host/path/…). */

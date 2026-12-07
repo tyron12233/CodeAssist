@@ -255,12 +255,13 @@ fun StoreItemScreen(
     val shots = rememberResolvedScreenshots(backend, item)
     // The plugins this project needs that this device does not have. Read from what loaded at startup: a
     // plugin installed since only counts after the restart that loads it, which is what the hint says.
-    val missingPlugins = remember(item.id, item.requiredPlugins) {
-        if (item.requiredPlugins.isEmpty()) emptyList()
-        else {
-            val present = runCatching { backend.settings.pluginCatalog() }.getOrDefault(emptyList()).mapTo(HashSet()) { it.id }
-            item.requiredPlugins.filterNot { it in present }
+    // The catalog asks the package manager about every installed plugin: off the main thread.
+    val missingPlugins by produceState(emptyList<String>(), item.id, item.requiredPlugins) {
+        if (item.requiredPlugins.isEmpty()) return@produceState
+        val present = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { backend.settings.pluginCatalog() }.getOrDefault(emptyList()).mapTo(HashSet()) { it.id }
         }
+        value = item.requiredPlugins.filterNot { it in present }
     }
     // Named as the Get tab names them, once there is a missing one to name.
     val needsPlugin by produceState<String?>(missingPlugins.firstOrNull(), missingPlugins) {

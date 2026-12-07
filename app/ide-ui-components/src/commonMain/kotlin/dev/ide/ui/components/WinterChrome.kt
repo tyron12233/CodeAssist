@@ -1,5 +1,7 @@
 package dev.ide.ui.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -66,17 +68,25 @@ fun WinterBackdrop(modifier: Modifier = Modifier) {
             fall.floatValue += SNOW_TICK_MS.toFloat() / SNOW_CYCLE_MS
         }
     }
-    Canvas(modifier.fillMaxSize().graphicsLayer()) {
-        val t = fall.floatValue
-        // A faint aurora along the top on a dark theme, swaying with the same slow clock as the snow.
-        if (dark) drawAurora(top = 0f, height = size.height * 0.2f, phase = t * 2f, strength = 0.35f)
-        drawSnowHills(rise = 0.09f, color = hills)
-        val unit = 1.dp.toPx()
-        for (f in flakes) {
-            // Each flake falls the full height once per cycle at its own speed, from its own start, and wraps.
-            val y = ((f.start + t * f.speed) % 1f) * (size.height * 1.05f) - size.height * 0.025f
-            val x = f.x * size.width + sin((t * f.speed * 6f + f.phase) * PI.toFloat()) * f.sway * unit
-            drawSnowDot(Offset(x, y), f.radius * unit, flake)
+    // The aurora and the hills on their own layer, redrawn only when the aurora's phase moves a visible step
+    // (about once a second): drawn with the snow, its ninety gradient shaders were rebuilt on every snow tick,
+    // for as long as Home was open.
+    val auroraPhase by remember { derivedStateOf { (fall.floatValue * 2f * AURORA_STEPS).toInt() / AURORA_STEPS } }
+    androidx.compose.foundation.layout.Box(modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+            // A faint aurora along the top on a dark theme, swaying with the same slow clock as the snow.
+            if (dark) drawAurora(top = 0f, height = size.height * 0.2f, phase = auroraPhase, strength = 0.35f)
+            drawSnowHills(rise = 0.09f, color = hills)
+        }
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+            val t = fall.floatValue
+            val unit = 1.dp.toPx()
+            for (f in flakes) {
+                // Each flake falls the full height once per cycle at its own speed, from its own start, and wraps.
+                val y = ((f.start + t * f.speed) % 1f) * (size.height * 1.05f) - size.height * 0.025f
+                val x = f.x * size.width + sin((t * f.speed * 6f + f.phase) * PI.toFloat()) * f.sway * unit
+                drawSnowDot(Offset(x, y), f.radius * unit, flake)
+            }
         }
     }
 }
@@ -135,6 +145,8 @@ internal fun snowOf(r: Random, count: Int): List<Flake> = List(count) {
 }
 
 private const val BACKDROP_FLAKES = 26
+/** Aurora phase steps per radian: the backdrop's aurora moves in steps of 1/this. */
+private const val AURORA_STEPS = 20f
 private const val SNOW_TICK_MS = 80L
 /** How long a flake at speed 1 takes to cross the whole screen. */
 private const val SNOW_CYCLE_MS = 30_000L

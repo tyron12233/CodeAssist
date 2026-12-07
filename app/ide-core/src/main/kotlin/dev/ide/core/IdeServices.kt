@@ -996,6 +996,8 @@ class IdeServices private constructor(
                 }
                 try {
                     memLog.info("project open (before index): ${MemSample.now().fmt()} tier=${DeviceMemory.tier}")
+                    // Before the pass starts loading the disk: the editor asks this on the main thread.
+                    projectSync.warm()
                     // The app's prebuilt segments for the jars it ships, unpacked once per app version, so this
                     // pass finds android.jar as a cache hit instead of indexing it on the phone.
                     PrebuiltIndexSegments.ensureInstalled(indexCacheRoot)
@@ -1009,6 +1011,7 @@ class IdeServices private constructor(
             }
         } else {
             openJob = indexScope.launch(start = CoroutineStart.LAZY) {
+                projectSync.warm()
                 runIndexPass(IndexPassTrigger.OPEN)
                 memLog.info("after index build: ${MemSample.now().fmt()}")
             }
@@ -2130,14 +2133,58 @@ class IdeServices private constructor(
     /** Read a per-project generic-settings value (the store behind PROJECT-scoped settings pages). */
     fun projectPref(key: String): String? = cachedProjectSettings().getProperty(key)
 
-    /** Write a per-project generic-settings value. */
-    fun setProjectPref(key: String, value: String) = synchronized(projectSettingsLock) {
-        val props = java.util.Properties().apply { putAll(cachedProjectSettings()) }
-        props.setProperty(key, value)
-        projectSettingsCache = props
-        storeProps(projectSettingsFile, props, "CodeAssist project settings")
-        projectSettingsStamp = fileStamp(projectSettingsFile)
+    /**
+     * Write a per-project generic-settings value. Readers see it at once. From the UI thread the file is written
+     * in the background ([flushProjectPrefs] on [projectPrefsIo]): the file tree saves its expanded folders here
+     * after every expand or collapse, and a settings toggle lands here too, and rewriting the file on main held it
+     * for seconds on busy storage, as the app preferences did. A build flushes first, since the build process
+     * reads this file.
+     */
+    fun setProjectPref(key: String, value: String) {
+        synchronized(projectSettingsLock) {
+            val props = java.util.Properties().apply { putAll(cachedProjectSettings()) }
+            props.setProperty(key, value)
+            projectSettingsCache = props
+            projectPrefsDirty = true
+        }
+        if (!BackgroundThreads.onUiThread()) return flushProjectPrefs()
+        if (projectPrefsFlushQueued.compareAndSet(false, true)) {
+            try {
+                projectPrefsIo.execute {
+                    projectPrefsFlushQueued.set(false)
+                    flushProjectPrefs()
+                }
+            } catch (_: java.util.concurrent.RejectedExecutionException) {
+                projectPrefsFlushQueued.set(false)
+                flushProjectPrefs()
+            }
+        }
     }
+
+    /** True while a project setting written from the UI thread has not reached the file yet. */
+    fun projectPrefsPending(): Boolean = projectPrefsDirty
+
+    /** Write the project settings now if a change is waiting. Off the lock readers take, one writer at a time. */
+    fun flushProjectPrefs() = synchronized(projectPrefsWriteLock) {
+        val snapshot = synchronized(projectSettingsLock) {
+            if (!projectPrefsDirty) return@synchronized null
+            projectPrefsDirty = false
+            projectSettingsCache?.let { java.util.Properties().apply { putAll(it) } }
+        } ?: return@synchronized
+        storeProps(projectSettingsFile, snapshot, "CodeAssist project settings")
+        synchronized(projectSettingsLock) { projectSettingsStamp = fileStamp(projectSettingsFile) }
+    }
+
+    @Volatile
+    private var projectPrefsDirty = false
+    private val projectSettingsRecheckQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Read the project settings now, on the calling thread, so the editor screen's first reads find them. */
+    fun warmProjectSettings() {
+        runCatching { cachedProjectSettings() }
+    }
+    private val projectPrefsFlushQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val projectPrefsWriteLock = Any()
 
     /** The file's id, modification time and size: what changes when this or another process rewrites it. */
     private fun fileStamp(file: Path): List<Any?>? = runCatching {
@@ -2151,10 +2198,32 @@ class IdeServices private constructor(
      * UI thread) made those pages lag. The result is shared: callers must not mutate it.
      */
     private fun cachedProjectSettings(): java.util.Properties = synchronized(projectSettingsLock) {
+        // A page reads its keys back to back: one stat answers for all of them, as the app prefs do.
+        val now = System.nanoTime()
+        projectSettingsCache?.takeIf { now - projectSettingsCheckedAt < PROJECT_SETTINGS_RECHECK_NS }?.let { return it }
+        // A change still on its way to the file is newer than the file.
+        projectSettingsCache?.takeIf { projectPrefsDirty }?.let { return it }
+        // The UI thread never stats: it gets the cache, and the check runs in the background for the next read.
+        projectSettingsCache?.takeIf { BackgroundThreads.onUiThread() }?.let { cached ->
+            if (projectSettingsRecheckQueued.compareAndSet(false, true)) {
+                runCatching {
+                    projectPrefsIo.execute {
+                        projectSettingsRecheckQueued.set(false)
+                        synchronized(projectSettingsLock) { projectSettingsCheckedAt = 0L }
+                        cachedProjectSettings()
+                    }
+                }.onFailure { projectSettingsRecheckQueued.set(false) }
+            }
+            return cached
+        }
         val stamp = fileStamp(projectSettingsFile)
+        projectSettingsCheckedAt = now
         projectSettingsCache?.takeIf { stamp == projectSettingsStamp }?.let { return it }
         return loadProps(projectSettingsFile).also { projectSettingsCache = it; projectSettingsStamp = stamp }
     }
+
+    /** When the project settings file was last stat'ed, under [projectSettingsLock]. */
+    private var projectSettingsCheckedAt = 0L
 
     // --- active build variant (per module) -----------------------------------------------------
     // The build variant the editor analyzes against and the build/run default targets. Persisted per
@@ -2307,7 +2376,7 @@ class IdeServices private constructor(
      * The build system a compatibility-mode project is read from, as its importer names it ("Gradle", "Amper",
      * or a plugin's). A project only the marker still claims (its importer is gone) was a Gradle import.
      */
-    fun compatibilityBuildSystemName(): String = projectSync.importer()?.displayName ?: "Gradle"
+    fun compatibilityBuildSystemName(): String = projectSync.cachedImporter()?.displayName ?: "Gradle"
 
     /**
      * True when [convertToNative] can make this project native. Only a Gradle import: converting moves the
@@ -2349,10 +2418,10 @@ class IdeServices private constructor(
 
     /**
      * True when this project's importer syncs before builds ([dev.ide.model.sync.ProjectImporter.syncBeforeBuild]),
-     * so a build should go through [syncBeforeBuildIfNeeded] first. Asks the importers to detect the folder,
-     * which stats a few files; whether a sync is actually due is [syncBeforeBuildIfNeeded]'s, off the main thread.
+     * so a build should go through [syncBeforeBuildIfNeeded] first. Reads the remembered detection (see
+     * [ProjectSyncService.cachedImporter]); whether a sync is actually due is [syncBeforeBuildIfNeeded]'s, off the main thread.
      */
-    fun syncsBeforeBuild(): Boolean = runCatching { projectSync.importer()?.syncBeforeBuild == true }.getOrDefault(false)
+    fun syncsBeforeBuild(): Boolean = runCatching { projectSync.cachedImporter()?.syncBeforeBuild == true }.getOrDefault(false)
 
     /**
      * Sync the project before a build when its importer asks for that and is out of date
@@ -6392,6 +6461,8 @@ class IdeServices private constructor(
     }
 
     override fun close() {
+        // A project setting changed on the UI thread and still queued reaches the file before the engine goes.
+        runCatching { flushProjectPrefs() }
         // Stop being the app's active engine (only if a newer project hasn't already taken over).
         if (env.activeEngine === this) env.activeEngine = null
         // This project's language servers: `shutdown` + `exit`, off this thread.
@@ -6424,6 +6495,12 @@ class IdeServices private constructor(
     }
 
     companion object {
+        /** How long a read of the project settings trusts the last stat of their file. */
+        private const val PROJECT_SETTINGS_RECHECK_NS = 250_000_000L
+
+        /** Where project settings changed on the UI thread are written, one flush at a time. */
+        private val projectPrefsIo = BackgroundThreads.prompt("project-prefs-io")
+
         /** How long a module's on-disk res fingerprint is trusted without a VFS event (see [resDiskFingerprints]). */
         private const val RES_DISK_FINGERPRINT_TTL_MS = 3_000L
         /** Entries [kotlinLightClassLocation] keeps before starting over; a sweep needs one per member. */

@@ -215,14 +215,18 @@ fun PluginsScreen(
     /** The plugin the Get tab leads with, outlined: the one something the user wanted needs. */
     focusPlugin: String? = null,
 ) {
-    var plugins by remember { mutableStateOf(backend.settings.pluginCatalog()) }
+    // Read in the background (see refresh): each installed plugin is several package-manager calls, a stat and a
+    // hash, which held the main thread for seconds while the system was busy with an install.
+    var plugins by remember { mutableStateOf<List<UiPluginInfo>>(emptyList()) }
     // Read from the backend rather than tracked as "the user touched something here": it also covers a
     // plugin app installed or updated on the device since launch, and it goes away by itself when a change
     // is answered back to what is already loaded.
-    var pending by remember { mutableStateOf(backend.settings.pendingPluginChanges()) }
+    var pending by remember { mutableStateOf<List<UiPluginChange>>(emptyList()) }
     val builtIn = plugins.filter { it.builtIn }
     val installed = plugins.filterNot { it.builtIn }
-    var tab by remember { mutableStateOf(startTab ?: if (installed.isNotEmpty()) PluginsTab.Installed else PluginsTab.Get) }
+    // Until the first read, Installed; then Get instead when nothing is installed and no tab was asked for.
+    var tab by remember { mutableStateOf(startTab ?: PluginsTab.Installed) }
+    var firstRead by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
     // The plugin whose page is open, by id, so the page follows the list as it is re-read after a change.
     var detailId by remember { mutableStateOf<String?>(null) }
@@ -240,9 +244,16 @@ fun PluginsScreen(
     }
     val getPlugin: (String) -> Unit = { id -> getFocus = id; detailId = null; tab = PluginsTab.Get; query = "" }
 
-    val refresh = {
-        plugins = backend.settings.pluginCatalog()
-        pending = backend.settings.pendingPluginChanges()
+    val refresh: suspend () -> Unit = {
+        val (catalog, changes) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            backend.settings.pluginCatalog() to backend.settings.pendingPluginChanges()
+        }
+        plugins = catalog
+        pending = changes
+        if (firstRead) {
+            firstRead = false
+            if (startTab == null && catalog.none { !it.builtIn }) tab = PluginsTab.Get
+        }
         // An installed plugin is loaded, reloaded and unloaded while the app runs: bring its UI along.
         dev.ide.ui.ext.UiPluginHost.syncPlugins(backend.uiPlugins())
     }
@@ -258,7 +269,10 @@ fun PluginsScreen(
     // takes a package up off the main thread, so look again shortly after the window has its focus back.
     val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(focused) {
-        if (!focused) return@LaunchedEffect
+        if (!focused) {
+            if (firstRead) refresh() // the screen's first read, even without the focus
+            return@LaunchedEffect
+        }
         for (wait in longArrayOf(0L, 800L, 2500L)) {
             kotlinx.coroutines.delay(wait)
             refresh()

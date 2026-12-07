@@ -37,6 +37,7 @@ import dev.ide.ui.theme.CaAccent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Preference key remembering the last author entered in the Export-project dialog (not per-project). */
@@ -884,14 +885,17 @@ class CodeAssistAppState(
         }
         // A project this device has no plugin for would download and then fail to open. Its page names the
         // plugin and offers it, so a shelf's button leads there rather than straight to that failure.
-        if (item.requiredPlugins.isNotEmpty()) {
-            val present = runCatching { backend.settings.pluginCatalog() }.getOrDefault(emptyList()).mapTo(HashSet()) { it.id }
-            if (item.requiredPlugins.any { it !in present }) {
-                openStoreItem(item)
-                return
-            }
-        }
         scope.launch {
+            // The catalog asks the package manager about every installed plugin: off the main thread.
+            if (item.requiredPlugins.isNotEmpty()) {
+                val present = withContext(Dispatchers.Default) {
+                    runCatching { backend.settings.pluginCatalog() }.getOrDefault(emptyList()).mapTo(HashSet()) { it.id }
+                }
+                if (item.requiredPlugins.any { it !in present }) {
+                    openStoreItem(item)
+                    return@launch
+                }
+            }
             val result = runCatching { backend.store.install(item.id) }.getOrNull()
             // The unpacked project is on disk now, so Home has to be told to look again.
             if (result?.success == true) refreshProjects()
@@ -1498,8 +1502,9 @@ class CodeAssistAppState(
         // Claimed up front, so a session resume still running at launch cannot open a project over the tap.
         resumeSuperseded = true
         when (target) {
-            is dev.ide.ui.backend.UiNotificationTarget.Project -> {
-                val match = backend.projects.projects().firstOrNull { it.rootPath == target.rootPath }
+            is dev.ide.ui.backend.UiNotificationTarget.Project -> scope.launch {
+                // Listing loads every project's model from disk: off the main thread.
+                val match = withContext(ioDispatcher) { backend.projects.projects() }.firstOrNull { it.rootPath == target.rootPath }
                 if (match != null) openProject(match)
             }
             is dev.ide.ui.backend.UiNotificationTarget.StoreItem -> {

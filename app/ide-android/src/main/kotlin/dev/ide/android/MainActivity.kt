@@ -106,6 +106,19 @@ open class MainActivity : ComponentActivity() {
     private val splashDone = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Debug builds log every disk read or write, network call and marked slow call on the main thread
+        // (`adb logcat -s StrictMode`), so a new one is seen during development rather than in the field's
+        // main_stall reports. Logged only: nothing crashes, and release builds are untouched.
+        if (BuildConfig.DEBUG) {
+            android.os.StrictMode.setThreadPolicy(
+                android.os.StrictMode.ThreadPolicy.Builder()
+                    .detectDiskReads().detectDiskWrites().detectNetwork().detectCustomSlowCalls()
+                    .penaltyLog()
+                    // What the platform's default policy does, kept so debug behaves as release does.
+                    .penaltyDeathOnNetwork()
+                    .build(),
+            )
+        }
         // Edge-to-edge with default (auto) bar styles; the system-bar ICON appearance is then driven reactively
         // by the app theme via `PlatformSystemBars` (light icons in dark mode, dark icons in light mode) — a fixed
         // `SystemBarStyle.dark` here forced light icons even in light mode.
@@ -129,7 +142,14 @@ open class MainActivity : ComponentActivity() {
         // (see the LaunchedEffect below the ad host).
         // The plugin sandbox (this activity's subclass, in its own process) shows no ads, so it asks for no
         // ad consent either.
-        if (!inSandbox) adConsent.gather(this) { adConsentResolved.value = true }
+        // The consent SDK reads its preferences file when it is first asked (measured with StrictMode on the
+        // main thread here): it is asked on a thread of its own, and the flow starts on main once that is done.
+        if (!inSandbox) Thread({
+            val consent = adConsent
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) consent.gather(this) { adConsentResolved.value = true }
+            }
+        }, "ad-consent").apply { isDaemon = true }.start()
 
         setContent {
             var backend by remember { mutableStateOf<IdeBackend?>(null) }
@@ -589,8 +609,9 @@ open class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        // Close the *active* engine (a project switch may have swapped it), not just the initial one.
-        session?.backend?.close()
+        // Close the *active* engine (a project switch may have swapped it), not just the initial one. Off main:
+        // it flushes analytics over the network and closes the project's stores.
+        session?.let(AndroidIde::closeInBackground)
     }
 
     private fun extractStream(intent: Intent?): Uri? = when (intent?.action) {

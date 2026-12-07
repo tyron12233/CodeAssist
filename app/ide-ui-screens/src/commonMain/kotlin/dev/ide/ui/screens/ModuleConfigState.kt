@@ -1,5 +1,8 @@
 package dev.ide.ui.screens
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -46,7 +49,11 @@ private const val TOAST_MILLIS = 2600L
 
 /** Shared toast plumbing for the module-configuration panes: one toast at a time, self-dismissing. */
 @Stable
-internal abstract class ModulePaneState(protected val scope: CoroutineScope) {
+internal abstract class ModulePaneState(
+    protected val scope: CoroutineScope,
+    /** Where model changes run: off the main thread. Tests pass their own. */
+    protected val work: CoroutineDispatcher = Dispatchers.Default,
+) {
     var toast: ConfigToast? by mutableStateOf(null)
         private set
 
@@ -73,7 +80,8 @@ internal abstract class ModulePaneState(protected val scope: CoroutineScope) {
 internal class ModulesListState(
     private val backend: IdeBackend,
     scope: CoroutineScope,
-) : ModulePaneState(scope) {
+    work: CoroutineDispatcher = Dispatchers.Default,
+) : ModulePaneState(scope, work) {
     var modules: List<UiModuleRef> by mutableStateOf(backend.modules.configurableModules())
         private set
     var newModuleOpen: Boolean by mutableStateOf(false)
@@ -127,11 +135,15 @@ internal class ModulesListState(
 
     fun confirmRemove() {
         val name = pendingRemove
-        if (name != null && backend.modules.removeModule(name)) {
-            showToast(ConfigToast.Removed(name))
-            reload()
-        }
         pendingRemove = null
+        if (name == null) return
+        // Removing a module rewrites the project model and drops the analyzers: off the main thread.
+        scope.launch {
+            if (withContext(work) { backend.modules.removeModule(name) }) {
+                showToast(ConfigToast.Removed(name))
+                reload()
+            }
+        }
     }
 
     private fun reload() {
@@ -342,7 +354,8 @@ internal class ModuleSettingsState(
     private val backend: IdeBackend,
     val moduleName: String,
     scope: CoroutineScope,
-) : ModulePaneState(scope) {
+    work: CoroutineDispatcher = Dispatchers.Default,
+) : ModulePaneState(scope, work) {
     var config: UiModuleConfig? by mutableStateOf(null)
         private set
     var loading: Boolean by mutableStateOf(false)
@@ -367,18 +380,28 @@ internal class ModuleSettingsState(
 
     fun closeAddSourceRoot() { addRootOpen = false }
 
+    // Each of these saves the project model and drops the analyzers: off the main thread, then the screen reloads.
     fun addSourceRoot(module: String, sourceSet: String, dirName: String, role: UiSourceRootRole, newSetScope: UiSourceSetScope?) {
-        if (backend.modules.addSourceRoot(module, sourceSet, dirName, role) == null) return
-        if (newSetScope != null) backend.modules.setSourceSetScope(module, sourceSet, newSetScope)
-        reload()
+        scope.launch {
+            val added = withContext(work) {
+                if (backend.modules.addSourceRoot(module, sourceSet, dirName, role) == null) return@withContext false
+                if (newSetScope != null) backend.modules.setSourceSetScope(module, sourceSet, newSetScope)
+                true
+            }
+            if (added) reload()
+        }
     }
 
     fun setSourceSetScope(sourceSet: String, scope: UiSourceSetScope) {
-        if (backend.modules.setSourceSetScope(moduleName, sourceSet, scope)) reload()
+        this.scope.launch {
+            if (withContext(work) { backend.modules.setSourceSetScope(moduleName, sourceSet, scope) }) reload()
+        }
     }
 
     fun removeSourceRoot(sourceSet: String, rootPath: String) {
-        if (backend.modules.removeSourceRoot(moduleName, sourceSet, rootPath)) reload()
+        scope.launch {
+            if (withContext(work) { backend.modules.removeSourceRoot(moduleName, sourceSet, rootPath) }) reload()
+        }
     }
 
     fun applyEdit(edit: UiModuleConfigEdit) {

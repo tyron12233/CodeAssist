@@ -316,11 +316,11 @@ internal fun SelectionToolbarLayer(
             onCopy = {
                 // Cap the payload: putting a multi-MB selection on the system clipboard marshals it across a
                 // Binder transaction and throws TransactionTooLargeException (crash observed in the field).
-                session.selectedText()?.let(clipboard::copyFromEditor)
+                session.selectedTextForClipboard()?.let(clipboard::copyClippedFromEditor)
                 interaction.handlesVisible = false
             },
             onCut = {
-                session.cutSelection()?.let(clipboard::copyFromEditor)
+                session.cutSelectionForClipboard()?.let(clipboard::copyClippedFromEditor)
                 interaction.handlesVisible = false
             },
             onPaste = {
@@ -547,7 +547,8 @@ internal fun BoxScope.PluginEditorLayers(
     val ctx = remember(path, session.textRevision, visibleLines, session.selection, backend) {
         object : EditorLayerContext {
             override val path = path
-            override val text = doc.text
+            // Built only if a layer reads it: this context is remade on every keystroke and every scroll frame.
+            override val text by lazy { doc.text }
             override val visibleLines = visibleLines
             override val caretOffset = session.selection.min
             override val backend = backend

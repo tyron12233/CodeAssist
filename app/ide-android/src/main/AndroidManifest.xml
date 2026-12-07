@@ -359,6 +359,25 @@
                 android:name="com.facebook.ads.AudienceNetworkContentProvider"
                 android:authorities="${applicationId}.AudienceNetworkContentProvider"
                 tools:node="remove" />
+
+        <!-- AppLovin and Unity Ads start themselves the same way, on the main thread of every process (the build,
+             preview and sandbox processes too), before ad consent: AppLovin from its own provider, Unity from an
+             androidx.startup initializer. Unity's initialize on main shows up in the field's main-thread stall
+             reports. Both are AdMob mediation networks, and their adapters initialize them when mediation starts
+             (MainActivity defers that until launch has settled), so they still serve ads, just started later. -->
+        <provider
+                android:name="com.applovin.sdk.AppLovinInitProvider"
+                android:authorities="${applicationId}.applovininitprovider"
+                tools:node="remove" />
+        <provider
+                android:name="androidx.startup.InitializationProvider"
+                android:authorities="${applicationId}.androidx-startup"
+                android:exported="false"
+                tools:node="merge">
+            <meta-data
+                    android:name="com.unity3d.services.core.configuration.AdsSdkInitializer"
+                    tools:node="remove" />
+        </provider>
     </application>
 
 </manifest>

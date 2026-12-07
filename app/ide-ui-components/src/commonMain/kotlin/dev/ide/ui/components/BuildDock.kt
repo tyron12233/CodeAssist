@@ -1,5 +1,9 @@
 package dev.ide.ui.components
 
+import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.drawOutline
+import kotlin.math.roundToInt
 import dev.ide.ui.theme.Ide
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
@@ -210,17 +214,28 @@ fun BuildDock(
             }
         }
 
-        // Bar → half progress: drives the crossfade (nav out, console + handle in) and the corner morph.
-        val p = ((height.value - barPx) / (halfPx - barPx)).coerceIn(0f, 1f)
-        val corner = lerp(0.dp, Ca.radius.sheet, p)
-        val shape = RoundedCornerShape(topStart = corner, topEnd = corner)
+        // Bar → half progress: drives the crossfade (nav out, console + handle in) and the corner morph. Read only
+        // in layout and drawing, never in composition: the height animates every frame of a drag or settle, and
+        // reading it here recomposed the dock and the whole build console on each one.
+        val progress = { ((height.value - barPx) / (halfPx - barPx)).coerceIn(0f, 1f) }
+        val showBar by remember(barPx, halfPx) { derivedStateOf { progress() < 1f } }
+        val showConsole by remember(barPx, halfPx) { derivedStateOf { progress() > 0f } }
+        val sheetRadius = Ca.radius.sheet
+        val surface = MaterialTheme.colorScheme.surfaceContainer
         val edge = Ide.colors.glassEdgeTop
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(with(density) { height.value.toDp() })
-                .background(MaterialTheme.colorScheme.surfaceContainer, shape)
-                .drawBehind { drawLine(edge, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1f) }
+                .layout { measurable, constraints ->
+                    val h = height.value.roundToInt().coerceIn(constraints.minHeight, constraints.maxHeight)
+                    val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                    layout(placeable.width, h) { placeable.place(0, 0) }
+                }
+                .drawBehind {
+                    val corner = lerp(0.dp, sheetRadius, progress())
+                    drawOutline(RoundedCornerShape(topStart = corner, topEnd = corner).createOutline(size, layoutDirection, this), surface)
+                    drawLine(edge, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1f)
+                }
                 // A tap on the dock body must not fall through to the editor behind it.
                 .pointerInput(Unit) { detectTapGestures { } }
                 .draggable(
@@ -231,12 +246,13 @@ fun BuildDock(
         ) {
             // Collapsed face: the nav items (+ build strip/chip), fading and sinking as the dock leaves
             // the bar detent. Gone from composition at half so it can't catch taps under the console.
-            if (p < 1f) {
+            if (showBar) {
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .height(DockBarHeight)
                         .graphicsLayer {
+                            val p = progress()
                             alpha = 1f - (p * 2.5f).coerceAtMost(1f)
                             translationY = p * 18.dp.toPx()
                         },
@@ -287,12 +303,12 @@ fun BuildDock(
                 }
             }
             // Expanded face: grab handle + the console, fading in over the outgoing bar.
-            if (p > 0f) {
+            if (showConsole) {
                 Column(
                     Modifier
                         .fillMaxSize()
                         .nestedScroll(nested)
-                        .graphicsLayer { alpha = ((p - 0.35f) / 0.65f).coerceIn(0f, 1f) },
+                        .graphicsLayer { alpha = ((progress() - 0.35f) / 0.65f).coerceIn(0f, 1f) },
                 ) {
                     Box(
                         Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 4.dp),

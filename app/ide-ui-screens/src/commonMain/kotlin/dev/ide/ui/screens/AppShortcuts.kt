@@ -75,8 +75,10 @@ import dev.ide.ui.generated.resources.switcher_recent_title
 import dev.ide.ui.generated.resources.switcher_title
 import dev.ide.ui.theme.Ca
 import dev.ide.ui.theme.Ide
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -323,11 +325,15 @@ internal fun BoxScope.AppShortcutsHost(
                 }
                 id == AppCommands.BUILD -> {
                     if (!state.backend.build.supported()) return@Runner false
-                    val task = buildTaskId()
-                    if (task == null) toast = noBuildTask
-                    else {
-                        state.consoleOpen = true
-                        state.requestRun { state.backend.build.runTask(task) }
+                    // Listing the tasks scans sources for a main and can wait on the indexer's parser: off main,
+                    // as the Run picker does.
+                    scope.launch {
+                        val task = withContext(Dispatchers.Default) { buildTaskId() }
+                        if (task == null) toast = noBuildTask
+                        else {
+                            state.consoleOpen = true
+                            state.requestRun { state.backend.build.runTask(task) }
+                        }
                     }
                 }
                 id == AppCommands.STOP -> {

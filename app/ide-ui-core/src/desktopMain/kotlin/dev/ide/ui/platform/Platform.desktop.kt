@@ -31,3 +31,5 @@ actual fun formatIsoDay(isoDate: String, short: Boolean): String {
     val pattern = if (short) "MMM d" else "EEEE, MMMM d"
     return date.format(java.time.format.DateTimeFormatter.ofPattern(pattern, java.util.Locale.getDefault()))
 }
+// AWT's clipboard is quick, and a write from another thread races its event queue.
+actual val clipboardWritesOffMain: Boolean = false

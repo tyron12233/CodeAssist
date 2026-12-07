@@ -1,5 +1,6 @@
 package dev.ide.ui.screens
 
+import dev.ide.ui.backend.UiActionItem
 import dev.ide.ui.LocalBackendText
 import dev.ide.ui.platform.excludeSystemGestures
 import dev.ide.ui.backend.RunGutter
@@ -216,13 +217,14 @@ internal fun EditorCenter(
     // Bumped by the Optimize Imports menu item to reorganize the active file's imports (Ctrl/⌘-Alt-O too).
     var optimizeImportsEpoch by remember(active?.path) { mutableStateOf(0) }
     // Plugin-contributed toolbar actions (empty until a plugin registers; enablement re-evaluated per file).
-    val toolbarActions = remember(active?.path) {
-        state.backend.actions.actionsFor(
-            UiActionContext(
-                place = UiActionPlaces.MAIN_TOOLBAR,
-                activeFilePath = active?.path
-            )
-        )
+    // Evaluated in the background: each action's visibility check is plugin code.
+    val toolbarActions by produceState(emptyList<UiActionItem>(), active?.path) {
+        val path = active?.path
+        value = withContext(Dispatchers.Default) {
+            runCatching {
+                state.backend.actions.actionsFor(UiActionContext(place = UiActionPlaces.MAIN_TOOLBAR, activeFilePath = path))
+            }.getOrDefault(emptyList())
+        }
     }
     // The active build variant shown in the switcher chip. It targets the Android-app module being run
     // (derived from the run-task ids), so a non-Android project leaves it null and the chip is hidden. A
@@ -287,9 +289,12 @@ internal fun EditorCenter(
                     variantModule?.let { state.backend.build.listVariants(it) } ?: emptyList()
                 },
                 onPickVariant = { v ->
-                    variantModule?.let { state.backend.build.setActiveVariant(it, v) }
-                    variantEpoch++
-                    state.reanalyzeOpenFiles()
+                    // Switching drops the analyzers and the synthetic classes: off the main thread, then re-analyze.
+                    depsScope.launch {
+                        variantModule?.let { m -> withContext(Dispatchers.Default) { state.backend.build.setActiveVariant(m, v) } }
+                        variantEpoch++
+                        state.reanalyzeOpenFiles()
+                    }
                 },
                 onSave = { state.saveActive() },
                 hasUnsavedChanges = active?.modified == true,
@@ -757,13 +762,15 @@ private fun ZenExitButton(onExit: () -> Unit) {
  */
 @Composable
 private fun rememberViewModeContext(state: IdeUiState, active: OpenFile): ViewModeContext {
-    val text = active.text
+    // Keyed on the revision, not the text: reading the text here built the whole buffer on every keystroke, and
+    // comparing it as a key walked it again.
+    val revision = active.session.textRevision
     val caret = active.session.selection.min
-    return remember(active.path, text, caret, state.backend) {
+    return remember(active.path, revision, caret, state.backend) {
         object : ViewModeContext {
             override val backend = state.backend
             override val filePath = active.path
-            override val text = text
+            override val text by lazy { active.text }
             override val caretOffset = caret
 
             override fun replaceText(start: Int, end: Int, newText: String) {
@@ -800,7 +807,7 @@ private fun EditorDaemonEffect(
 ) {
     val scope = rememberCoroutineScope()
     val daemon = remember(active.path) { EditorEngineDaemon(scope, state.backend, active.path) }
-    daemon.onDiagnostics = { active.session.applyAnalysis(it); active.recomputeDirty() }
+    daemon.onDiagnostics = { active.session.applyAnalysis(it); scope.launch { active.recomputeDirtyInBackground() } }
     daemon.onSemanticTokens = { active.session.applySemanticTokens(it) }
     daemon.onInlayHints = { active.session.applyInlayHints(it) }
     // Inlay hints for the visible lines plus one screen either side, rather than the whole file; scrolling
@@ -820,17 +827,24 @@ private fun EditorDaemonEffect(
             daemon.viewportMoved()
         }
     }
-    daemon.onCodeFolds = { folds ->
+    daemon.onCodeFolds = codeFolds@{ folds ->
         val session = active.session
         val profile = session.language.profile
         // An indentation language with no backend folding still folds: by indentation, computed here from the
         // buffer. A backend that does answer (a language server's folding ranges) wins.
-        val regions = if (
+        if (
             folds.isEmpty() && profile.syntax == dev.ide.ui.ext.SyntaxFamily.INDENT_BLOCK &&
             state.codeFoldingEnabled && !session.doc.isLarge()
         ) {
-            dev.ide.ui.editor.core.indentBlockFolds(session.doc.chars, profile)
-        } else {
+            // A whole-file lex: on a background thread, applied only if the buffer is still the one it read.
+            val doc = session.doc
+            scope.launch {
+                val computed = withContext(Dispatchers.Default) { dev.ide.ui.editor.core.indentBlockFolds(doc.chars, profile) }
+                if (session.doc === doc) session.applyCodeFolds(computed)
+            }
+            return@codeFolds
+        }
+        val regions = run {
             folds.map {
                 FoldRegion(
                     it.startOffset,
