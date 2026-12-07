@@ -240,6 +240,8 @@
     <string name="vcs_msg_net_timeout">No answer from %1$s in time. Try again.</string>
     <string name="vcs_msg_net_connect">Could not connect to %1$s. Check your internet connection, then try again.</string>
     <string name="vcs_msg_net_tls">The secure connection to %1$s could not be established.</string>
+    <string name="vcs_msg_net_offline">This device appears to be offline. Connect to Wi-Fi or mobile data, then try again.</string>
+    <string name="vcs_msg_net_host_blocked">Could not find %1$s, although other sites can be reached. If the address is right, something on this device or network is blocking it: set Private DNS to Automatic or Off, and pause any VPN, firewall or ad-blocking app, then try again.</string>
     <string name="vcs_msg_not_a_repository">%1$s is not a Git repository</string>
     <string name="vcs_msg_open_failed">Could not open the Git repository at %1$s</string>
     <string name="vcs_msg_init_failed">Could not create a Git repository in %1$s</string>

@@ -237,6 +237,8 @@
     <string name="vcs_msg_net_timeout">%1$s 未及时响应。请重试。</string>
     <string name="vcs_msg_net_connect">无法连接到 %1$s。请检查网络连接后重试。</string>
     <string name="vcs_msg_net_tls">无法与 %1$s 建立安全连接。</string>
+    <string name="vcs_msg_net_offline">此设备似乎处于离线状态。请连接 Wi-Fi 或移动数据后重试。</string>
+    <string name="vcs_msg_net_host_blocked">找不到 %1$s，但其他网站可以访问。如果地址无误，说明此设备或网络上有内容拦截了它：请将私人 DNS 设为“自动”或“关闭”，并暂停所有 VPN、防火墙或广告拦截应用，然后重试。</string>
     <string name="vcs_msg_not_a_repository">%1$s 不是 Git 仓库</string>
     <string name="vcs_msg_open_failed">无法打开位于 %1$s 的 Git 仓库</string>
     <string name="vcs_msg_init_failed">无法在 %1$s 中创建 Git 仓库</string>

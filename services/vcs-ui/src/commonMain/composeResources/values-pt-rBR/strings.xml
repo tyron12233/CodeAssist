@@ -206,6 +206,8 @@
     <string name="vcs_msg_net_timeout">%1$s não respondeu a tempo. Tente novamente.</string>
     <string name="vcs_msg_net_connect">Não foi possível conectar a %1$s. Verifique sua conexão com a internet e tente novamente.</string>
     <string name="vcs_msg_net_tls">Não foi possível estabelecer a conexão segura com %1$s.</string>
+    <string name="vcs_msg_net_offline">Parece que este dispositivo está sem conexão. Conecte-se ao Wi-Fi ou aos dados móveis e tente novamente.</string>
+    <string name="vcs_msg_net_host_blocked">Não foi possível encontrar %1$s, embora outros sites respondam. Se o endereço estiver correto, algo neste dispositivo ou na rede está bloqueando: defina o DNS privado como Automático ou Desativado e pause qualquer VPN, firewall ou bloqueador de anúncios; depois tente novamente.</string>
     <string name="vcs_msg_not_a_repository">%1$s não é um repositório Git</string>
     <string name="vcs_msg_open_failed">Não foi possível abrir o repositório Git em %1$s</string>
     <string name="vcs_msg_init_failed">Não foi possível criar um repositório Git em %1$s</string>

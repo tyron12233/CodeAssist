@@ -237,6 +237,8 @@
     <string name="vcs_msg_net_timeout">لم يصل رد من %1$s في الوقت المحدد. أعد المحاولة.</string>
     <string name="vcs_msg_net_connect">تعذّر الاتصال بـ %1$s. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.</string>
     <string name="vcs_msg_net_tls">تعذّر إنشاء اتصال آمن بـ %1$s.</string>
+    <string name="vcs_msg_net_offline">يبدو أن هذا الجهاز غير متصل بالإنترنت. اتصل بشبكة Wi-Fi أو بيانات الجوال، ثم أعد المحاولة.</string>
+    <string name="vcs_msg_net_host_blocked">تعذّر العثور على %1$s، مع أن مواقع أخرى يمكن الوصول إليها. إذا كان العنوان صحيحًا، فهناك ما يحظره على هذا الجهاز أو الشبكة: اضبط نظام أسماء النطاقات الخاص (Private DNS) على تلقائي أو إيقاف، وأوقف مؤقتًا أي VPN أو جدار حماية أو تطبيق لحظر الإعلانات، ثم أعد المحاولة.</string>
     <string name="vcs_msg_not_a_repository">%1$s ليس مستودع Git</string>
     <string name="vcs_msg_open_failed">تعذّر فتح مستودع Git في %1$s</string>
     <string name="vcs_msg_init_failed">تعذّر إنشاء مستودع Git في %1$s</string>

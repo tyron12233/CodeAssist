@@ -110,10 +110,26 @@ class GitHubClientTest {
     fun `a dns failure reads as a connection problem, not a native error`() {
         // What Android throws for a DNS miss; the raw text is `android_getaddrinfo failed: EAI_NODATA`.
         val dns = IOException("wrapped", UnknownHostException("android_getaddrinfo failed: EAI_NODATA"))
-        val message = assertNotNull(networkFailureMessage(dns, "github.com"))
+        val message = assertNotNull(networkFailureMessage(dns, "github.com") { null })
         assertContains(message, "github.com")
         assertContains(message, "internet connection")
         assertFalse("EAI_NODATA" in message, "the platform's wording must not reach the user")
+    }
+
+    @Test
+    fun `a dns failure while other sites resolve points at whatever blocks that host`() {
+        val dns = UnknownHostException("android_getaddrinfo failed: EAI_NODATA")
+        val message = assertNotNull(networkFailureMessage(dns, "github.com") { true })
+        assertContains(message, "Could not find github.com")
+        assertContains(message, "Private DNS")
+        assertFalse("internet connection" in message, "the connection works, so it must not be blamed")
+    }
+
+    @Test
+    fun `a dns failure while nothing resolves says the device is offline`() {
+        val dns = UnknownHostException("android_getaddrinfo failed: EAI_NODATA")
+        val message = assertNotNull(networkFailureMessage(dns, "github.com") { false })
+        assertContains(message, "offline")
     }
 
     @Test
@@ -134,7 +150,11 @@ class GitHubClientTest {
     @Test
     fun `a network failure keeps its own message rather than the git prefix`() {
         val failure = IOException("transport", UnknownHostException("no address"))
-        val wrapped = failure.asVcsFailure(dev.ide.vcs.VcsText.literal("Could not push to origin"), host = "github.com")
+        val wrapped = failure.asVcsFailure(
+            dev.ide.vcs.VcsText.literal("Could not push to origin"),
+            host = "github.com",
+            probe = { null },
+        )
         assertTrue(wrapped is VcsException)
         assertContains(wrapped.message.orEmpty(), "internet connection")
     }

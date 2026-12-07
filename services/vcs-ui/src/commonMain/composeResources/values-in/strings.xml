@@ -206,6 +206,8 @@
     <string name="vcs_msg_net_timeout">Tidak ada jawaban dari %1$s tepat waktu. Coba lagi.</string>
     <string name="vcs_msg_net_connect">Tidak dapat terhubung ke %1$s. Periksa koneksi internet Anda, lalu coba lagi.</string>
     <string name="vcs_msg_net_tls">Koneksi aman ke %1$s tidak dapat dibuat.</string>
+    <string name="vcs_msg_net_offline">Perangkat ini tampaknya sedang offline. Sambungkan ke Wi-Fi atau data seluler, lalu coba lagi.</string>
+    <string name="vcs_msg_net_host_blocked">%1$s tidak ditemukan, padahal situs lain dapat dijangkau. Jika alamatnya benar, ada sesuatu di perangkat atau jaringan ini yang memblokirnya: atur DNS Pribadi ke Otomatis atau Nonaktif, dan jeda VPN, firewall, atau pemblokir iklan, lalu coba lagi.</string>
     <string name="vcs_msg_not_a_repository">%1$s bukan repositori Git</string>
     <string name="vcs_msg_open_failed">Tidak dapat membuka repositori Git di %1$s</string>
     <string name="vcs_msg_init_failed">Tidak dapat membuat repositori Git di %1$s</string>

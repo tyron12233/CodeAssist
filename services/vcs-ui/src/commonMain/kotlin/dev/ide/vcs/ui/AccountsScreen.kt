@@ -107,11 +107,19 @@ internal fun AccountsScreen(ctx: ScreenContext) {
     var reload by remember { mutableStateOf(0) }
     var addingAccount by remember { mutableStateOf(false) }
     val signedIn = accounts.isNotEmpty()
+    // Whether the screen opened without a commit name and email. Decided once, from what was saved, so the cards
+    // do not swap places while the user types into them or right after they save.
+    var identityMissingAtOpen by remember { mutableStateOf(false) }
+    var identityLoaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(reload) {
         val identity = vcs.identity()
         identityName = identity.name
         identityEmail = identity.email
+        if (!identityLoaded) {
+            identityMissingAtOpen = identity.name.isBlank() || identity.email.isBlank()
+            identityLoaded = true
+        }
         hosts = vcs.credentialHosts()
     }
     // A finished sign-in folds the form away again, and may have filled in the identity from the account.
@@ -191,7 +199,10 @@ internal fun AccountsScreen(ctx: ScreenContext) {
                         onSave = { perform { vcs.setIdentity(identityName, identityEmail) } },
                     )
                 }
-                if (signedIn) {
+                // A commit refused for want of a name and email lands here. Committing to a repository on the device
+                // needs nothing else, so the identity comes first: with the sign-in card on top, someone whose
+                // network cannot reach github.com kept pressing the one button that could not help.
+                if (signedIn || identityMissingAtOpen) {
                     identitySection()
                     signInSection()
                 } else {
