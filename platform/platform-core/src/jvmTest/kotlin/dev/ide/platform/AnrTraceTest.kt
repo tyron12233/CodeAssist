@@ -111,6 +111,29 @@ class AnrTraceTest {
     }
 
     @Test
+    fun `keeps the render thread's native stack for a main thread waiting on it`() {
+        val gpu = buildString {
+            appendLine("\"main\" prio=5 tid=1 Native")
+            appendLine("  native: #00 pc 0000000000052f2c  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+28)")
+            appendLine("  at android.graphics.HardwareRenderer.nSyncAndDrawFrame(Native method)")
+            appendLine("  at android.view.ViewRootImpl.draw(ViewRootImpl.java:4618)")
+            appendLine()
+            appendLine("\"RenderThread\" daemon prio=7 tid=14 Native")
+            for (i in 0 until 20) {
+                appendLine("  native: #%02d pc 00000000002d1e40  /system/lib64/libhwui.so (Frame$i+44) (BuildId: abc)".format(i))
+            }
+        }
+        val t = assertNotNull(AnrTrace.parse(gpu))
+        val render = assertNotNull(t.renderThread)
+        assertEquals("Native", render.state)
+        assertEquals(AnrTrace.MAX_RENDER_NATIVE_FRAMES, render.nativeFrames.size)
+        assertEquals("libhwui.so!Frame0", render.nativeFrames.first())
+        // Other threads keep the short cap.
+        assertTrue(t.main!!.nativeFrames.size <= AnrTrace.MAX_NATIVE_FRAMES)
+        assertNull(AnrTrace.parse(dump)?.renderThread, "a dump with no render thread has none")
+    }
+
+    @Test
     fun `a main thread that is not blocked on a monitor has no lock holder`() {
         val idle = """
             "main" prio=5 tid=1 Native

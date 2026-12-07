@@ -843,6 +843,7 @@ class IdeServicesBackend(
         if (!granted) {
             usage.clear()
             trail.clear()
+            onTrailChanged?.invoke(null)
         }
     }
 
@@ -857,10 +858,16 @@ class IdeServicesBackend(
     /** [trail] as the crash rows send it, for other reports (the analytics log sink's `error_logged`). */
     fun crashTrail(): String? = trail.render()
 
+    /** Told the trail after every change, so the Android host can keep it on disk for an ANR reported on the
+     *  next launch (an ANR kill runs none of our code). Called on the caller's thread: must not block. */
+    @Volatile
+    var onTrailChanged: ((String?) -> Unit)? = null
+
     override fun countFeature(feature: String) {
         if (consentCoversUsage()) {
             usage.count(feature)
             trail.note(feature)
+            onTrailChanged?.invoke(trail.render())
         }
     }
 
