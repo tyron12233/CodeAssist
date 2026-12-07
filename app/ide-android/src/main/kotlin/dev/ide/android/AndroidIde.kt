@@ -252,6 +252,10 @@ object AndroidIde {
             notificationsAllowed = {
                 NotificationManagerCompat.from(appContext).areNotificationsEnabled()
             },
+            // Until ART compiles the APK (just updated, or no room to compile), `:build` would verify ~200 MB of
+            // dex on its main thread at start: an ANR on slow phones (Play: "Executing service ...
+            // BuildDaemonService"). Build in-process until then; the next project open re-decides.
+            separateProcessAffordable = { dev.ide.android.daemon.ArtCompiledCode.compiled(appContext) },
         )
         trailSource = backend::crashTrail
         // The owned layout renderer draws through Compose; the layout services hand its output to plugins as pixels.
@@ -365,6 +369,8 @@ object AndroidIde {
         // The first dialog asks the window-layout library about folds; load it here instead.
         dev.ide.ui.platform.warmWindowFold(appContext)
         if (!sandbox) warmWebViewCheck()
+        // Whether ART has compiled the APK yet, which decides if builds and previews may start their own process.
+        dev.ide.android.daemon.ArtCompiledCode.warm(appContext)
 
         return Session(backend)
     }
@@ -449,7 +455,9 @@ object AndroidIde {
         val predexedJars = listOf("kotlin-stdlib", "applog-runtime").mapNotNull { name ->
             runCatching { name to copyAsset(context, "predexed/$name.dex.zip", File(home, "predexed/$name.dex.zip")).toPath() }.getOrNull()
         }.toMap()
-        val appLogChannel = AppLogChannelImpl()
+        // The sink is held created while a project watches for logs: the bridge binds without auto-create, so it
+        // attaches to a running IDE and never cold-starts one.
+        val appLogChannel = AppLogChannelImpl(keepSinkAlive = dev.ide.android.applog.AppLogSinkKeepAlive(context)::set)
         // The legacy dex-based custom-view seam is gone (it D8-dexed the user's classes onto a DexClassLoader,
         // which Google Play's Device-and-Network-Abuse "DDL" scorer flags). Custom library AND project views are
         // now INTERPRETED by the real-view runtime's bytecode VM (see AndroidRealViewRuntime / VmViewFactory), so
@@ -560,8 +568,11 @@ object AndroidIde {
             androidJar.toPath(),
             File(context.cacheDir, "realview"),
             Build.VERSION.SDK_INT,
+            // ...and only once ART has compiled the APK: until then starting `:preview` verifies all of its dex on
+            // that process's main thread, an ANR on slow phones (Play: "Executing service ... PreviewRenderService").
             separateProcessEnabled = {
-                managerRef.get()?.preference(separateProcessKey)?.trim() != "false"
+                managerRef.get()?.preference(separateProcessKey)?.trim() != "false" &&
+                    dev.ide.android.daemon.ArtCompiledCode.compiled(context.applicationContext)
             },
         )
         // Project data left by previous app versions (same `com.tyron.code` package, so the same external

@@ -39,7 +39,9 @@ class AppLogSinkService : Service() {
     override fun onBind(intent: Intent?): IBinder = binder
 
     override fun onUnbind(intent: Intent?): Boolean {
-        AppLogSinkRegistry.active?.onClientDisconnected()
+        // Only the bridge binds by the sink action. The IDE's own keep-alive binding (AppLogSinkKeepAlive) names
+        // the component instead, and its release is not an app disconnecting.
+        if (intent?.action == AppLogWire.SINK_ACTION) AppLogSinkRegistry.active?.onClientDisconnected()
         return false
     }
 }

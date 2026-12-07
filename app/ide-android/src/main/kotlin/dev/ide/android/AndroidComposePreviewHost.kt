@@ -301,7 +301,7 @@ class AndroidComposePreviewHost(private val backend: IdeServicesBackend) : Compo
         // binding the service is the single biggest first-open cost, so overlap it with lowering / resource
         // resolution instead of paying it serially at openSession(). Idempotent — later mounts no-op.
         LaunchedEffect(Unit) {
-            if (runCatching { backend.composePreviewIsolated() }.getOrDefault(false)) {
+            if (isolatedAndAffordable(backend, context)) {
                 runCatching { withContext(Dispatchers.IO) { remoteClient.warmUp() } }
             }
         }
@@ -331,7 +331,7 @@ class AndroidComposePreviewHost(private val backend: IdeServicesBackend) : Compo
         // pipeline (every jar opened, every resource parsed) only to throw it away when the remote one takes over.
         val eligibleOtherwise = !preview.hasParameter && preview.config.locale == null
         val remoteEligible by produceState(isolatedMemo.get()?.let { it && eligibleOtherwise }, path, preview.variantId) {
-            val isolated = runCatching { backend.composePreviewIsolated() }.getOrDefault(false)
+            val isolated = isolatedAndAffordable(backend, context)
             isolatedMemo.set(isolated)
             value = isolated && eligibleOtherwise
         }
@@ -1068,3 +1068,12 @@ private fun PreviewVariants(
         }
     }
 }
+
+/**
+ * Whether the `@Preview` renders in `:preview`: the isolation setting, and only once ART has compiled the APK. Until
+ * then starting `:preview` verifies all of its dex on that process's main thread, an ANR on slow phones (Play:
+ * "Executing service ... PreviewRenderService"), so it renders in-process. Read off the main thread.
+ */
+private suspend fun isolatedAndAffordable(backend: dev.ide.core.IdeServicesBackend, context: android.content.Context): Boolean =
+    runCatching { backend.composePreviewIsolated() }.getOrDefault(false) &&
+        withContext(Dispatchers.IO) { dev.ide.android.daemon.ArtCompiledCode.compiled(context) }
