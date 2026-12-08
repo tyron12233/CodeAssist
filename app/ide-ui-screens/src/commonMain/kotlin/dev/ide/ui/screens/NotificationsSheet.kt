@@ -37,6 +37,7 @@ import dev.ide.ui.generated.resources.notif_kind_agent
 import dev.ide.ui.generated.resources.notif_kind_learn
 import dev.ide.ui.generated.resources.notif_kind_system
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -466,21 +467,30 @@ private fun NotificationCard(
                         }
                     }
                     Spacer(Modifier.height(3.dp))
-                    Text(
-                        notification.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    notification.body?.let { body ->
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            body,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = if (expanded) Int.MAX_VALUE else BODY_LINES,
-                            overflow = TextOverflow.Ellipsis,
-                            onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
-                        )
+                    // Long-press selects, so an error message can be copied out; a tap still opens the card. One
+                    // container per card, not one around the list: a selection scrolled out of a lazy list leaves
+                    // the outer container holding a disposed selectable, which crashes (see BuildConsole).
+                    SelectionContainer {
+                        Column {
+                            Text(
+                                notification.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            notification.body?.let { body ->
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    body,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = if (expanded) Int.MAX_VALUE else BODY_LINES,
+                                    overflow = TextOverflow.Ellipsis,
+                                    onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
+                                )
+                            }
+                        }
+                    }
+                    if (notification.body != null) {
                         if (overflows || expanded) Text(
                             stringResource(if (expanded) Res.string.notif_show_less else Res.string.notif_show_more),
                             style = MaterialTheme.typography.labelLarge,

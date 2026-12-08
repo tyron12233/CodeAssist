@@ -1,5 +1,8 @@
 package dev.ide.ui.screens
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import dev.ide.ui.backend.UiLearnAccount
 import dev.ide.ui.LocalBackendText
 import dev.ide.ui.distinctKeys
 import dev.ide.ui.backend.localized
@@ -136,9 +139,19 @@ fun LearnScreen(
         value = runCatching { backend.learn.catalog() }.getOrDefault(UiLearnCatalog())
     }
     val catalog = rememberLocalized(fetchedCatalog) { c, t -> c.localized(t) }
-    val progress = remember(backend, epoch, synced) { runCatching { backend.learn.progress() }.getOrNull() }
-    val resume = rememberLocalized(remember(backend, epoch, synced) { runCatching { backend.learn.resume() }.getOrNull() }) { r, t -> r?.localized(t) }
-    val account = rememberLocalized(remember(backend, epoch, synced, signedIn) { runCatching { backend.learn.account() }.getOrNull() }) { a, t -> a?.localized(t) }
+    // Progress and the resume point walk the catalog, built on first use, and the account reads the stored
+    // sign-in from the keystore: all off the main thread.
+    val progress by produceState<UiLearnProgress?>(null, backend, epoch, synced) {
+        value = withContext(Dispatchers.Default) { runCatching { backend.learn.progress() }.getOrNull() }
+    }
+    val resumePoint by produceState<UiResumePoint?>(null, backend, epoch, synced) {
+        value = withContext(Dispatchers.Default) { runCatching { backend.learn.resume() }.getOrNull() }
+    }
+    val accountState by produceState<UiLearnAccount?>(null, backend, epoch, synced, signedIn) {
+        value = withContext(Dispatchers.Default) { runCatching { backend.learn.account() }.getOrNull() }
+    }
+    val resume = rememberLocalized(resumePoint) { r, t -> r?.localized(t) }
+    val account = rememberLocalized(accountState) { a, t -> a?.localized(t) }
     var selectedCat by remember { mutableStateOf<String?>(null) }
 
     val categories = remember(catalog) { orderedCategories(catalog.tracks) }

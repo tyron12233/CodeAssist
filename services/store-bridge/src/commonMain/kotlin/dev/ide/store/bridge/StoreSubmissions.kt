@@ -197,6 +197,7 @@ class StoreSubmissions(
                     category = it.category,
                     tags = it.tags,
                     screenshots = it.screenshots,
+                    hiddenByOwner = it.hiddenByOwner,
                 )
             }
             else -> emptyList()
@@ -208,6 +209,22 @@ class StoreSubmissions(
     /** Null when the submission is gone; otherwise the sentence the backend wrote for the publisher. */
     fun delete(itemId: String, version: String): String? =
         when (val result = submissions.deleteSubmission(itemId, version)) {
+            is StoreResult.Ok -> null
+            is StoreResult.Unavailable -> result.reason
+            is StoreResult.Failed -> result.message
+        }
+
+    /** Null when the listing is hidden (or shown again); otherwise the sentence the backend wrote. */
+    fun setHidden(itemId: String, hidden: Boolean): String? =
+        when (val result = submissions.setItemHidden(itemId, hidden)) {
+            is StoreResult.Ok -> null
+            is StoreResult.Unavailable -> result.reason
+            is StoreResult.Failed -> result.message
+        }
+
+    /** Null when the listing and its files are gone; otherwise the sentence the backend wrote. */
+    fun deleteItem(itemId: String): String? =
+        when (val result = submissions.deleteItem(itemId)) {
             is StoreResult.Ok -> null
             is StoreResult.Unavailable -> result.reason
             is StoreResult.Failed -> result.message

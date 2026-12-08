@@ -66,12 +66,17 @@ internal fun Throwable.reason(): String {
  * file system refusing a write (Android's EACCES on shared storage), and offering sign-in for it sends the user
  * after the wrong problem.
  */
-internal fun Throwable.asVcsFailure(prefix: VcsText, host: String? = null, network: Boolean = true): Exception {
+internal fun Throwable.asVcsFailure(
+    prefix: VcsText,
+    host: String? = null,
+    network: Boolean = true,
+    probe: NetworkProbe = NetworkProbe.System,
+): Exception {
     val reason = reason()
     if (network && looksLikeAuthFailure(reason)) {
         return VcsAuthException(msg(VcsMessage.AUTH_FAILED, prefix), this)
     }
-    networkFailureText(this, host)?.let { return VcsException(it, this) }
+    networkFailureText(this, host, probe)?.let { return VcsException(it, this) }
     // The reason is JGit's or the platform's own wording, so it is carried as given rather than translated.
     return VcsException(msg(VcsMessage.WITH_REASON, prefix, VcsText.literal(reason)), this)
 }
@@ -84,12 +89,23 @@ internal fun msg(message: VcsMessage, vararg args: Any): VcsText = VcsText.of(me
  * when it is something else. Android reports a DNS miss as a raw `android_getaddrinfo failed: EAI_NODATA`,
  * which tells a user nothing and hides the one thing they can do about it.
  */
-internal fun networkFailureText(failure: Throwable, host: String? = null): VcsText? {
+internal fun networkFailureText(
+    failure: Throwable,
+    host: String? = null,
+    probe: NetworkProbe = NetworkProbe.System,
+): VcsText? {
     val server: Any = host?.takeIf { it.isNotBlank() } ?: msg(VcsMessage.THE_SERVER)
     var cause: Throwable? = failure
     while (cause != null) {
         when (cause) {
-            is UnknownHostException -> return msg(VcsMessage.NET_UNREACHABLE, server)
+            // A name that does not resolve has two very different fixes, and the platform's error does not tell
+            // them apart: a phone with no connection, or a network that answers for every site but this one
+            // (Private DNS, a VPN or ad-blocking app, an IPv6-only network for a host with no IPv6 address).
+            is UnknownHostException -> return when (probe.otherHostsResolve()) {
+                true -> msg(VcsMessage.NET_HOST_BLOCKED, server)
+                false -> msg(VcsMessage.NET_OFFLINE)
+                null -> msg(VcsMessage.NET_UNREACHABLE, server)
+            }
             is SocketTimeoutException -> return msg(VcsMessage.NET_TIMEOUT, server)
             is ConnectException -> return msg(VcsMessage.NET_CONNECT, server)
             is SSLException -> return msg(VcsMessage.NET_TLS, server)
@@ -100,8 +116,54 @@ internal fun networkFailureText(failure: Throwable, host: String? = null): VcsTe
 }
 
 /** [networkFailureText] in English. */
-internal fun networkFailureMessage(failure: Throwable, host: String? = null): String? =
-    networkFailureText(failure, host)?.english
+internal fun networkFailureMessage(
+    failure: Throwable,
+    host: String? = null,
+    probe: NetworkProbe = NetworkProbe.System,
+): String? = networkFailureText(failure, host, probe)?.english
+
+/**
+ * After a host failed to resolve, whether other well-known hosts do: true when one does, false when none does,
+ * null when the check could not tell in time. Only ever asked on a failure path, which is a background thread.
+ */
+internal fun interface NetworkProbe {
+    fun otherHostsResolve(): Boolean?
+
+    companion object {
+        /** Several unrelated hosts, so one that a network happens to block does not read as "offline". */
+        private val HOSTS = listOf("google.com", "cloudflare.com", "microsoft.com")
+        private const val WAIT_MS = 3_000L
+
+        private val lookups = java.util.concurrent.Executors.newCachedThreadPool { r ->
+            Thread(r, "vcs-dns-probe").apply { isDaemon = true }
+        }
+
+        /** Resolves [HOSTS] through the platform resolver, the same one the failed call went through. */
+        val System = NetworkProbe {
+            val service = java.util.concurrent.ExecutorCompletionService<Boolean>(lookups)
+            HOSTS.forEach { name ->
+                service.submit {
+                    try {
+                        java.net.InetAddress.getAllByName(name).isNotEmpty()
+                    } catch (_: UnknownHostException) {
+                        false
+                    }
+                }
+            }
+            val deadline = java.lang.System.nanoTime() + WAIT_MS * 1_000_000
+            var failed = 0
+            repeat(HOSTS.size) {
+                val left = deadline - java.lang.System.nanoTime()
+                if (left <= 0) return@NetworkProbe null
+                val done = service.poll(left, java.util.concurrent.TimeUnit.NANOSECONDS) ?: return@NetworkProbe null
+                val resolved = runCatching { done.get() }.getOrNull() ?: return@NetworkProbe null
+                if (resolved) return@NetworkProbe true
+                failed++
+            }
+            if (failed == HOSTS.size) false else null
+        }
+    }
+}
 
 private val AUTH_MARKERS = listOf(
     "not authorized",

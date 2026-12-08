@@ -348,6 +348,12 @@ data class StorePublishedItem(
      * whole gallery with it.
      */
     val screenshots: List<String> = emptyList(),
+    /**
+     * Whether the publisher hid this listing themselves, which is what lets them show it again.
+     *
+     * A listing a moderator took down is also `unpublished`, but without this, and stays down.
+     */
+    val hiddenByOwner: Boolean = false,
 )
 
 /**
@@ -440,6 +446,25 @@ interface StoreSubmissionService {
      * counts against their item quota.
      */
     fun deleteSubmission(itemSlug: String, version: String): StoreResult<Unit> =
+        StoreResult.Unavailable("Submissions are not available in this build")
+
+    /**
+     * Hide a live listing from the store, or show one its publisher hid again.
+     *
+     * Hidden is the existing `unpublished` state: nobody else can find, open or install it, and people who
+     * already installed it keep their copy. Only a listing its owner hid can be shown again this way; one a
+     * moderator took down cannot. [StoreResult.Failed] carries a sentence to show as it is.
+     */
+    fun setItemHidden(itemSlug: String, hidden: Boolean): StoreResult<Unit> =
+        StoreResult.Unavailable("Submissions are not available in this build")
+
+    /**
+     * Delete one of this account's listings for good: every version, the files behind them, and its
+     * ratings, likes and install count. Works in any state, including one a moderator took down.
+     *
+     * The project on the device is untouched. [StoreResult.Failed] carries a sentence to show as it is.
+     */
+    fun deleteItem(itemSlug: String): StoreResult<Unit> =
         StoreResult.Unavailable("Submissions are not available in this build")
 
     /**

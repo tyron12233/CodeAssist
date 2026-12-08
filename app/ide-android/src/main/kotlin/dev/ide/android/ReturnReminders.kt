@@ -141,7 +141,7 @@ internal object ReturnReminders : ReturnNudgeHost {
             }
             edit.putLong(K_USED, now)
             enabled?.let { edit.putBoolean(K_ENABLED, it) }
-            edit.apply()
+            edit.commit()
             schedule(context, read(prefs, lastUsedAt = now, enabled = enabled))
         }.onFailure { log.warn("return reminders: recording use failed", it) }
     }
@@ -164,7 +164,7 @@ internal object ReturnReminders : ReturnNudgeHost {
                 edit.putString(K_FAILED_ROOT, projectRoot).putString(K_FAILED_NAME, projectName)
                     .putLong(K_FAILED_AT, System.currentTimeMillis())
             }
-            edit.apply()
+            edit.commit()
             // No scheduling here: the app is in use, and leaving it ([used]) schedules from what is stored now.
         }.onFailure { log.warn("return reminders: recording a build failed", it) }
     }
@@ -173,7 +173,7 @@ internal object ReturnReminders : ReturnNudgeHost {
         val context = appContext ?: return
         io.execute {
             runCatching {
-                prefs(context).edit().putString(K_OPENED_ROOT, projectRoot).putString(K_OPENED_NAME, projectName).apply()
+                prefs(context).edit().putString(K_OPENED_ROOT, projectRoot).putString(K_OPENED_NAME, projectName).commit()
             }
         }
     }
@@ -184,7 +184,7 @@ internal object ReturnReminders : ReturnNudgeHost {
             val prefs = prefs(context)
             val events = prefs.getStringSet(K_EVENTS, emptySet()).orEmpty()
             if (events.isEmpty()) return
-            prefs.edit().remove(K_EVENTS).apply()
+            prefs.edit().remove(K_EVENTS).commit()
             val holdout = prefs.getBoolean(K_HOLDOUT, false)
             for (line in events) {
                 val (phase, kind, outcome, value) = line.split('|').takeIf { it.size == 4 } ?: continue
@@ -230,7 +230,7 @@ internal object ReturnReminders : ReturnNudgeHost {
             .putString(K_SENT_OUTCOME, outcome)
             .putStringSet(K_SENT_KEYS, state.sentKeys + nudge.key)
         queueEvent(prefs, edit, "due", nudge.kind.wire, outcome, 0)
-        edit.apply()
+        edit.commit()
         log.info("return reminder ${nudge.kind.wire}: $outcome")
         schedule(context, read(prefs))
     }

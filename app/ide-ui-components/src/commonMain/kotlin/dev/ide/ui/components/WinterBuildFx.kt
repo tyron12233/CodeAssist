@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -22,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -292,24 +294,45 @@ fun StarlightProgress(progress: (() -> Float)?, modifier: Modifier = Modifier, g
             label = "starChaseHead",
         )
     } else null
-    Canvas(modifier) {
-        val slots = pumpkinSlots(size.width, size.height, gap.toPx())
-        if (slots.isEmpty()) return@Canvas
-        for ((i, cx) in slots.withIndex()) {
-            val lit = when {
-                progress != null -> (progress() * slots.size - i).coerceIn(0f, 1f)
-                chase != null -> {
-                    val head = chase.value * (slots.size + 3) - 1.5f
-                    (1f - abs(i - head) / 1.6f).coerceIn(0f, 1f)
-                }
-                else -> 0.6f
-            }
-            val c = Offset(cx, size.height / 2f)
+    // Each slot's star path and glow brush are built once per size, not per frame: the bar animates for the whole
+    // build, and a new Path and RadialGradient for every star of every frame filled the heap on low-memory phones
+    // (3.51.2 OOMs and GC-wait ANRs in drawStar/drawRadialGlow). Brightness goes through `alpha`, so the cached
+    // brushes stay valid.
+    Spacer(
+        modifier.drawWithCache {
+            val slots = pumpkinSlots(size.width, size.height, gap.toPx())
             val r = size.height * 0.55f
-            drawStar(c, r, dim)
-            if (lit > 0f) drawStar(c, r, StarColors[i % StarColors.size].copy(alpha = lit), glow = lit * 0.8f)
-        }
-    }
+            // pumpkinSlots has no slots below 2 px of height, so r > 1 here; checked anyway, because Android's
+            // RadialGradient throws on a radius of 0 (the 3.48.0 countdown crash) and Skia on desktop does not.
+            if (!(r > 0f)) return@drawWithCache onDrawBehind {}
+            val stars = slots.map { cx -> starPath(Offset(cx, size.height / 2f), r) }
+            val glows = slots.mapIndexed { i, cx ->
+                val color = StarColors[i % StarColors.size]
+                Brush.radialGradient(
+                    listOf(color.copy(alpha = 0.45f), color.copy(alpha = 0f)),
+                    Offset(cx, size.height / 2f),
+                    r * 2.2f,
+                )
+            }
+            onDrawBehind {
+                for (i in slots.indices) {
+                    val lit = when {
+                        progress != null -> (progress() * slots.size - i).coerceIn(0f, 1f)
+                        chase != null -> {
+                            val head = chase.value * (slots.size + 3) - 1.5f
+                            (1f - abs(i - head) / 1.6f).coerceIn(0f, 1f)
+                        }
+                        else -> 0.6f
+                    }
+                    drawPath(stars[i], dim)
+                    if (lit > 0f) {
+                        drawCircle(glows[i], r * 2.2f, Offset(slots[i], size.height / 2f), alpha = lit * 0.8f)
+                        drawPath(stars[i], StarColors[i % StarColors.size], alpha = lit)
+                    }
+                }
+            }
+        },
+    )
 }
 
 private val StarColors = listOf(StarGold, AuroraTeal, StarGold, AuroraViolet)

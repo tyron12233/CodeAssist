@@ -1,5 +1,7 @@
 package dev.ide.ui.screens
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import dev.ide.ui.distinctKeys
 import androidx.compose.material3.TextButton
 import dev.ide.ui.dialog.AlertDialog
@@ -439,6 +441,7 @@ private fun ControlRow(
 private fun InspectionsCard(backend: IdeBackend) {
     var inspections by remember { mutableStateOf(backend.settings.inspections()) }
     val autoOff by backend.settings.autoDisabledInspections.collectAsState()
+    val scope = rememberCoroutineScope()
     if (inspections.isEmpty()) return
     val byLang = inspections.groupBy { it.language }.toList().sortedBy { it.first }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -450,8 +453,13 @@ private fun InspectionsCard(backend: IdeBackend) {
                         autoOff = autoOff.firstOrNull { it.id == insp.id },
                         onTurnBackOn = { backend.settings.reenableInspection(insp.id) },
                     ) { enabled, severity ->
-                        backend.settings.setInspection(insp.id, enabled, severity)
-                        inspections = backend.settings.inspections()
+                        // Saving writes the profile and reconfigures the analysis engine: off the main thread.
+                        scope.launch {
+                            inspections = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                backend.settings.setInspection(insp.id, enabled, severity)
+                                backend.settings.inspections()
+                            }
+                        }
                     }
                 }
             }

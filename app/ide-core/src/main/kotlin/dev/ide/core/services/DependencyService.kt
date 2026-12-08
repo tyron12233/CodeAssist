@@ -591,13 +591,19 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
         if (deps.isEmpty()) {
             // Reflect the persisted library state immediately (so a project opened with a missing closure
             // shows the error banner at once), then heal/refine in the background.
-            publishDependencyHealth()
-            // Heal local libraries first, so the reconcile's "any library file missing?" check doesn't see a
-            // stale local entry and re-walk the whole Maven closure on every open.
-            if (localHealStarted.compareAndSet(false, true)) depsScope.launch {
-                if (runCatching { healLocalLibraries() }.getOrDefault(false)) publishDependencyHealth()
+            // The banner state at once (it is computed in memory), and everything that touches the disk in the
+            // background: the editor screen calls this from the UI thread each time it opens, and the sidecar
+            // write and the reconcile's stat of every library file held it there.
+            _depsState.update { it.copy(unresolved = computeUnresolved(), warnings = computeWarnings()) }
+            depsScope.launch {
+                persistUnresolved()
+                // Heal local libraries first, so the reconcile's "any library file missing?" check doesn't see a
+                // stale local entry and re-walk the whole Maven closure on every open.
+                if (localHealStarted.compareAndSet(false, true)) {
+                    if (runCatching { healLocalLibraries() }.getOrDefault(false)) publishDependencyHealth()
+                }
                 startDependencyReconciliation()
-            } else startDependencyReconciliation()
+            }
             return
         }
         if (!pendingStarted.compareAndSet(false, true)) return
@@ -1695,6 +1701,10 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
     ): UiAddResult {
         val module = ctx.modules().firstOrNull { it.name == moduleName }
             ?: return UiAddResult(false, "No module '$moduleName'.")
+        // A local `.jar`/`.aar` is declared by its file name, not a coordinate: only its scope can change.
+        module.dependencies.filterIsInstance<LibraryDependency>()
+            .firstOrNull { it.library.name == coordinate && parseCoordinate(it.library.name) == null }
+            ?.let { return changeLocalLibraryScope(module, it, scope) }
         val target = parseInputCoordinate(coordinate)
             ?: return UiAddResult(false, "$coordinate is not a Maven coordinate.")
         // Match on group:name: the resolved coordinate shown in the tree can be a newest-wins bump of the
@@ -1739,7 +1749,10 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
             }
             project.beginModification().apply {
                 module(module.id).removeDependency(entry)
-                module(module.id).addDependency(LibraryDependency(LibraryRef(newLibraryName), newScope, exclusions = parsedExclusions))
+                // The variant stays: an edit of a `debugImplementation` declaration must not make it shared.
+                module(module.id).addDependency(
+                    LibraryDependency(LibraryRef(newLibraryName), newScope, exclusions = parsedExclusions, variant = entry.variant),
+                )
                 commit()
             }
             persistDeclaredDependencies()
@@ -1786,19 +1799,32 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
             .flatMap { it.classesRoots.map { r -> r.path } }.toSet()
         val base = ctx.moduleRoot(module)?.parent ?: ctx.store.rootPath
         if (!Files.isDirectory(base)) return emptyList()
-        return runCatching {
-            Files.walk(base).use { s ->
-                s.filter { Files.isRegularFile(it) }
-                    .map { it.toAbsolutePath().normalize().toString() }.filter { p ->
+        // Build output, git objects and the model's own dir are never offered, so they are not walked either: a
+        // project's build/ alone can hold tens of thousands of files (observed as an ANR when this ran on main).
+        val found = sortedSetOf<String>()
+        runCatching {
+            Files.walkFileTree(base, object : java.nio.file.SimpleFileVisitor<Path>() {
+                override fun preVisitDirectory(dir: Path, attrs: java.nio.file.attribute.BasicFileAttributes) =
+                    if (dir != base && dir.fileName?.toString() in SKIPPED_LOCAL_LIBRARY_DIRS) {
+                        java.nio.file.FileVisitResult.SKIP_SUBTREE
+                    } else {
+                        java.nio.file.FileVisitResult.CONTINUE
+                    }
+
+                override fun visitFile(file: Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
+                    if (attrs.isRegularFile) {
+                        val p = file.toAbsolutePath().normalize().toString()
                         val low = p.lowercase()
-                        (low.endsWith(".jar") || (accepts && low.endsWith(".aar"))) && !p.contains("/.platform/") && !p.contains(
-                            "/build/"
-                        ) && !p.contains(
-                            "/.git/"
-                        ) && p !in declaredRoots
-                    }.sorted().distinct().collect(java.util.stream.Collectors.toList())
-            }
-        }.getOrDefault(emptyList())
+                        if ((low.endsWith(".jar") || (accepts && low.endsWith(".aar"))) && p !in declaredRoots) found += p
+                    }
+                    return java.nio.file.FileVisitResult.CONTINUE
+                }
+
+                // An unreadable dir or file is left out rather than ending the scan.
+                override fun visitFileFailed(file: Path, exc: java.io.IOException) = java.nio.file.FileVisitResult.CONTINUE
+            })
+        }
+        return found.toList()
     }
 
     /**
@@ -1807,6 +1833,27 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
      * manifest siblings) so the editor reads its classes and the Android build routes its resources. No Maven
      * resolution — a local library has no transitive closure.
      */
+    /**
+     * Moves the local library [entry] of [module] to [scope]: the same declaration (its variant and exclusions
+     * kept) in another configuration. Nothing to download or re-resolve, since the library is its own files; the
+     * commit's DependenciesChanged re-syncs the classpaths.
+     */
+    private fun changeLocalLibraryScope(module: Module, entry: LibraryDependency, scope: String): UiAddResult {
+        val newScope = parseScope(scope)
+        if (newScope == entry.scope) return UiAddResult(true, "No changes.")
+        if (newScope == DependencyScope.NATIVES && !acceptsAar(module)) return UiAddResult(
+            false, "The natives configuration packages native libraries into an APK; '${module.name}' is not an Android module.",
+        )
+        val project = ctx.projectOf(module) ?: return UiAddResult(false, "No project owns '${module.name}'.")
+        project.beginModification().apply {
+            module(module.id).removeDependency(entry)
+            module(module.id).addDependency(entry.copy(scope = newScope))
+            commit()
+        }
+        ctx.store.save()
+        return UiAddResult(true, "Moved ${entry.library.name} to ${scopeLabel(newScope)}", 1)
+    }
+
     suspend fun addLocalLibrary(moduleName: String, path: String, scope: String): UiAddResult {
         val module = ctx.modules().firstOrNull { it.name == moduleName } ?: return UiAddResult(
             false, "No module '$moduleName'."
@@ -2135,3 +2182,6 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
         depsScope.cancel()
     }
 }
+
+/** Directories [DependencyService.localLibraryCandidates] never descends into. */
+private val SKIPPED_LOCAL_LIBRARY_DIRS = setOf("build", ".git", ".platform")

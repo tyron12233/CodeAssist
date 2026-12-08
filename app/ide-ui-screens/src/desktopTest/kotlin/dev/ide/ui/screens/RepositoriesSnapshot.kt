@@ -58,7 +58,7 @@ class RepositoriesSnapshot {
     @Test
     fun `a suggestion leaves the offer once it is added`() {
         val backend = Backend()
-        val state = RepositoriesState(backend, kotlinx.coroutines.MainScope())
+        val state = RepositoriesState(backend, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), work = kotlinx.coroutines.Dispatchers.Unconfined)
         val jitpack = state.suggestions.first { it.name == "JitPack" }
         state.addSuggestion(jitpack)
         assertTrue(state.repositories.any { it.url == "https://jitpack.io" && !it.builtin })
@@ -67,7 +67,7 @@ class RepositoriesSnapshot {
 
     @Test
     fun `adding says which problem it hit`() {
-        val state = RepositoriesState(Backend(), kotlinx.coroutines.MainScope())
+        val state = RepositoriesState(Backend(), kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), work = kotlinx.coroutines.Dispatchers.Unconfined)
         state.updateUrl("not an address")
         state.add()
         assertEquals(RepositoryError.NotAnAddress, state.error)

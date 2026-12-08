@@ -60,6 +60,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -890,6 +891,17 @@ private fun RunControl(
         // tasks() runs on Dispatchers.Default: right after a project opens it scans every source file for a `main`
         // and can wait on the Kotlin parser lock the indexer holds, which froze the UI when it ran on the tap.
         val scope = rememberCoroutineScope()
+        // Detection parses the module's sources; whatever goes wrong there leaves an empty menu, never a crash
+        // (an exception here is rethrown on the main thread by the launch below).
+        suspend fun listTasks(): List<RunTaskOption> = withContext(Dispatchers.Default) {
+            try {
+                tasks()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
         fun showMenu(listed: List<RunTaskOption>) {
             items = if (selected == null || listed.any { it.id == selected.id } || !RunGutter.stillApplies(selected, listed)) {
                 listed
@@ -900,13 +912,13 @@ private fun RunControl(
         }
         val openMenu: () -> Unit = {
             keyboard?.hide(); query = ""
-            scope.launch { showMenu(withContext(Dispatchers.Default) { tasks() }) }
+            scope.launch { showMenu(listTasks()) }
         }
         // A remembered task that no longer applies would only fail ("No module 'app'"): pick from the list instead.
         val runSelected: () -> Unit = {
             keyboard?.hide()
             scope.launch {
-                val listed = withContext(Dispatchers.Default) { tasks() }
+                val listed = listTasks()
                 if (selected != null && RunGutter.stillApplies(selected, listed)) onPickTask(selected)
                 else { query = ""; showMenu(listed) }
             }
@@ -1197,8 +1209,30 @@ fun TabsStrip(
     state: LazyListState = rememberLazyListState(),
     /** Controls pinned at the strip's trailing end, after the overflow chevron (zen mode's exit). */
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    /** Whether this strip's pane is the one the user is in. With the editor split, the other panes' active
+     *  tabs are drawn quieter, so the one that takes the keys stands out. */
+    focused: Boolean = true,
+    /** The editor pane this strip belongs to: its tabs can be dragged out to another pane or a pane's edge
+     *  (see [LocalEditorTabDrag]). Null: no dragging. */
+    dragPaneId: Int? = null,
+    /** More rows for a tab's context menu after the close ones (the editor's split actions). */
+    tabMenuActions: (@Composable (OpenFile) -> List<TabMenuAction>)? = null,
 ) {
-    if (openFiles.isEmpty()) return
+    if (openFiles.isEmpty()) {
+        // An empty pane still shows its trailing controls (the layout menu), on a strip of the usual height.
+        if (trailing != null) {
+            Row(
+                Modifier.fillMaxWidth().height(40.dp).padding(vertical = 4.dp).background(Ide.colors.editorBg)
+                    .then(if (dragPaneId != null) Modifier.editorPaneStripDropArea(dragPaneId) else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.weight(1f))
+                trailing()
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+        }
+        return
+    }
 
     // The chevron only earns its place when the tabs actually spill past the strip's width.
     val overflowing = state.canScrollForward || state.canScrollBackward
@@ -1215,7 +1249,8 @@ fun TabsStrip(
             .fillMaxWidth()
             .height(40.dp)
             .padding(vertical = 4.dp)
-            .background(Ide.colors.editorBg),
+            .background(Ide.colors.editorBg)
+            .then(if (dragPaneId != null) Modifier.editorPaneStripDropArea(dragPaneId) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LazyRow(
@@ -1234,6 +1269,9 @@ fun TabsStrip(
                     modifier = Modifier.animateItem(),
                     file = file,
                     active = index == activeIndex,
+                    focusedStrip = focused,
+                    dragPaneId = dragPaneId,
+                    extraActions = tabMenuActions,
                     backend = backend,
                     canCloseOthers = openFiles.size > 1,
                     canCloseRight = index < openFiles.lastIndex,
@@ -1327,6 +1365,9 @@ private fun OpenFileMenuItem(file: OpenFile, active: Boolean, backend: IdeBacken
 private fun EditorTab(
     file: OpenFile,
     active: Boolean,
+    focusedStrip: Boolean,
+    dragPaneId: Int?,
+    extraActions: (@Composable (OpenFile) -> List<TabMenuAction>)?,
     backend: IdeBackend?,
     canCloseOthers: Boolean,
     canCloseRight: Boolean,
@@ -1346,9 +1387,14 @@ private fun EditorTab(
             Modifier
                 .fillMaxHeight()
                 .background(
-                    color = if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                    color = when {
+                        !active -> Color.Transparent
+                        focusedStrip -> MaterialTheme.colorScheme.secondaryContainer
+                        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                    },
                     shape = RoundedCornerShape(Ca.radius.md)
                 )
+                .editorTabDragSource(dragPaneId?.let { DraggedTab(file.tabId, it, file.name) }) { menuOpen = false }
                 .combinedClickable(onClick = onSelect, onLongClick = { menuOpen = true })
                 .secondaryClickable { menuOpen = true }
                 .padding(horizontal = 14.dp),
@@ -1395,9 +1441,27 @@ private fun EditorTab(
             OverflowItem(CaIcons.close, stringResource(Res.string.tab_close_all), shortcutFor = AppCommands.CLOSE_ALL_TABS) {
                 menuOpen = false; onCloseAll()
             }
+            val extra = extraActions?.invoke(file).orEmpty()
+            if (extra.isNotEmpty()) {
+                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                for (action in extra) {
+                    OverflowItem(action.icon, action.label, enabled = action.enabled, shortcutFor = action.shortcutFor) {
+                        menuOpen = false; action.onClick()
+                    }
+                }
+            }
         }
     }
 }
+
+/** One more row for a tab's context menu (see [TabsStrip]'s tabMenuActions). */
+class TabMenuAction(
+    val icon: ImageVector,
+    val label: String,
+    val shortcutFor: String? = null,
+    val enabled: Boolean = true,
+    val onClick: () -> Unit,
+)
 
 /** Leading file-type icon for a tab (and the file switcher's rows): the same glyph/badge the file tree shows,
  *  resolved from the file name ([fileIconId]). Files are always leaves, so a Folder-shaped id collapses to its

@@ -47,6 +47,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Surface
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.FilterChip
@@ -101,7 +110,20 @@ import dev.ide.ui.theme.Motion
 import dev.ide.ui.generated.resources.Res
 import dev.ide.ui.generated.resources.add
 import dev.ide.ui.generated.resources.cancel
+import dev.ide.ui.generated.resources.close
 import dev.ide.ui.generated.resources.dep_add_dependency
+import dev.ide.ui.generated.resources.dep_configuration
+import dev.ide.ui.generated.resources.dep_config_more
+import dev.ide.ui.generated.resources.dep_config_desc_implementation
+import dev.ide.ui.generated.resources.dep_config_desc_api
+import dev.ide.ui.generated.resources.dep_config_desc_compile_only
+import dev.ide.ui.generated.resources.dep_config_desc_runtime_only
+import dev.ide.ui.generated.resources.dep_config_desc_test
+import dev.ide.ui.generated.resources.dep_config_desc_natives
+import dev.ide.ui.generated.resources.dep_config_desc_desugaring
+import dev.ide.ui.generated.resources.dep_change_configuration
+import dev.ide.ui.generated.resources.dep_remove
+import dev.ide.ui.generated.resources.dep_remove_from_module
 import dev.ide.ui.generated.resources.dep_add_exact
 import dev.ide.ui.generated.resources.dep_add_infer_group
 import dev.ide.ui.generated.resources.dep_add_named
@@ -305,6 +327,7 @@ fun DependenciesPane(
             EditDependencySheet(
                 backend = backend,
                 moduleName = moduleName,
+                androidModule = state.deps?.acceptsAar == true,
                 node = node,
                 codeFont = codeFont,
                 expanded = expanded,
@@ -312,11 +335,13 @@ fun DependenciesPane(
                 onSave = { version, configuration, exclusions ->
                     state.saveEdit(node, version, configuration, exclusions)
                 },
+                onApplyConfiguration = if (node.local) ({ picked -> state.applyLocalConfiguration(node, picked) }) else null,
+                onRemove = { state.removeFromEdit(node) },
             )
         }
 
         // ---- toast ----
-        ToastHost(state.toast, Modifier.align(Alignment.BottomCenter))
+        ToastHost(state.toast, Modifier.align(Alignment.BottomCenter), onAction = state::takeToastAction)
     }
 }
 
@@ -609,9 +634,8 @@ private fun DepContent(deps: UiModuleDeps, tab: DepTab, resolvedView: DepView, c
                             onToggle = { expanded[rowKey] = !open },
                             onRemove = { onRemove(node.coordinate) }, unresolved = node.coordinate in unresolvedSet,
                             conflict = conflictFor(node),
-                            onEdit = if (node.kind == UiDepKind.Jar || node.kind == UiDepKind.Aar) {
-                                if (!node.local) ({ onEdit(node) }) else null
-                            } else null)
+                            // A local jar/aar edits too, though only its configuration (it has no version or graph).
+                            onEdit = if (node.kind == UiDepKind.Jar || node.kind == UiDepKind.Aar) ({ onEdit(node) }) else null)
                         AnimatedVisibility(open, enter = expandVertically(tween(Motion.FAST)) + fadeIn(), exit = shrinkVertically(tween(Motion.FAST)) + fadeOut()) {
                             Column {
                                 // The transitive's overflow menu excludes it from this (declared) root.
@@ -715,41 +739,60 @@ private fun DependencyRow(
     onEdit: (() -> Unit)? = null,
     onExclude: (() -> Unit)? = null,
 ) {
+    // The row is the target: tapping it edits the dependency (Material list-item behaviour), and a row with
+    // nothing to edit expands instead. Expanding an editable row is the caret's own job, with a full-size target.
     Row(
-        Modifier.fillMaxWidth().height(46.dp).clickable(enabled = expandable, onClick = onToggle)
-            .padding(start = (16 + depth * 18).dp, end = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .clickable(enabled = onEdit != null || expandable, onClick = { if (onEdit != null) onEdit() else onToggle() })
+            .padding(start = (4 + depth * 18).dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (expandable) Icon(if (expanded) CaIcons.caretDown else CaIcons.caretRight, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.outline)
-        else Spacer(Modifier.width(14.dp))
+        Box(
+            Modifier.size(ROW_LEAD_TARGET).clip(CircleShape).clickable(enabled = expandable, onClick = onToggle),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (expandable) Icon(if (expanded) CaIcons.caretDown else CaIcons.caretRight, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.outline)
+        }
         DepBadge(node)
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             DepPrimary(node, codeFont, dimmed = unresolved)
             when {
                 unresolved -> Text(stringResource(Res.string.dep_not_resolved), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 !node.compatible && node.incompatibleReason != null ->
                     Text(node.incompatibleReason!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 cycle -> Text(stringResource(Res.string.dep_cycle_shown_above), color = Ide.colors.warning, style = MaterialTheme.typography.labelSmall)
-                else -> DepSubtitle(node)
+                // The configuration in words beside what the dependency is ("local jar · compileOnly"), where it
+                // used to be a one-letter badge to decode.
+                else -> DepSubtitle(node, withScope = true)
             }
         }
         node.variant?.let { VariantBadge(it) }
-        node.scope?.takeIf { it != "platform" }?.let { ScopeBadge(it) }
         // No "excludes N" summary chip here — excluded entries show as their own rows (with an "excluded"
         // pill) when the dependency is expanded.
         if (unresolved) WithTooltip(stringResource(Res.string.dep_couldnt_resolve_tooltip)) { Icon(CaIcons.error, stringResource(Res.string.dep_unresolved), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error) }
         conflict?.let { ConflictBadge(it) }
         if (!node.compatible) Icon(CaIcons.warning, stringResource(Res.string.dep_incompatible), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
-        if (onEdit != null) IconButtonCa(CaIcons.gear, stringResource(Res.string.dep_edit_named, node.name), onClick = onEdit, boxSize = 28, iconSize = 16, tint = if (node.exclusions.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
-        if (onExclude != null) RowActionMenu(stringResource(Res.string.dep_more_actions, node.name), stringResource(Res.string.dep_exclude_named, node.name), CaIcons.close, onExclude)
-        if (onRemove != null) IconButtonCa(CaIcons.close, stringResource(Res.string.dep_remove_named, node.name), onClick = onRemove, boxSize = 28, iconSize = 16, tint = MaterialTheme.colorScheme.outline)
+        // The row's other actions behind one overflow menu, the destructive one last and in the error colour.
+        val actions = buildList {
+            if (onEdit != null) add(RowMenuItem(stringResource(if (node.local) Res.string.dep_change_configuration else Res.string.dep_edit_dependency), CaIcons.gear, onClick = onEdit))
+            if (onExclude != null) add(RowMenuItem(stringResource(Res.string.dep_exclude_named, node.name), CaIcons.close, onClick = onExclude))
+            if (onRemove != null) add(RowMenuItem(stringResource(Res.string.dep_remove), CaIcons.trash, destructive = true, onClick = onRemove))
+        }
+        if (actions.isNotEmpty()) RowMenu(stringResource(Res.string.dep_more_actions, node.name), actions)
+        else Spacer(Modifier.width(8.dp))
     }
 }
+
+/** The leading slot of a dependency row: the caret's touch target, kept on every row so badges line up. */
+private val ROW_LEAD_TARGET = 40.dp
+
+/** Where a nested row's badge starts: under its parent's, one step in. */
+private fun nestedStart(depth: Int) = (4 + 40 + 8 + depth * 18).dp
 
 @Composable
 private fun TransitiveRow(node: UiDependencyNode, codeFont: FontFamily, depth: Int, onExclude: ((UiDependencyNode) -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth().height(38.dp).padding(start = (16 + depth * 18 + 14).dp, end = 10.dp),
+        Modifier.fillMaxWidth().height(40.dp).padding(start = nestedStart(depth), end = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         DepBadge(node, small = true)
@@ -769,7 +812,7 @@ private fun UiDependencyNode.excludable(): Boolean = (kind == UiDepKind.Jar || k
 @Composable
 private fun ExcludedRow(exclusion: String, codeFont: FontFamily, onRemoveExclusion: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(38.dp).padding(start = (16 + 18 + 14).dp, end = 10.dp),
+        Modifier.fillMaxWidth().height(40.dp).padding(start = nestedStart(1), end = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(CaIcons.close, null, Modifier.size(13.dp), tint = MaterialTheme.colorScheme.outline)
@@ -780,18 +823,29 @@ private fun ExcludedRow(exclusion: String, codeFont: FontFamily, onRemoveExclusi
     }
 }
 
+/** One entry of a row's overflow menu; a [destructive] one is drawn in the error colour. */
+private class RowMenuItem(val label: String, val icon: ImageVector, val destructive: Boolean = false, val onClick: () -> Unit)
+
 /** A row's overflow (⋮) menu with a single action item (e.g. "Exclude" / "Remove exclusion"). */
 @Composable
-private fun RowActionMenu(contentDesc: String, itemLabel: String, itemIcon: ImageVector, onClick: () -> Unit) {
+private fun RowActionMenu(contentDesc: String, itemLabel: String, itemIcon: ImageVector, onClick: () -> Unit) =
+    RowMenu(contentDesc, listOf(RowMenuItem(itemLabel, itemIcon, onClick = onClick)))
+
+/** A row's overflow (⋮) menu: [items] in order, each closing the menu as it runs. */
+@Composable
+private fun RowMenu(contentDesc: String, items: List<RowMenuItem>) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButtonCa(CaIcons.ellipsis, contentDesc, onClick = { open = true }, boxSize = 28, iconSize = 16, tint = MaterialTheme.colorScheme.outline)
+        IconButtonCa(CaIcons.moreVert, contentDesc, onClick = { open = true }, boxSize = 40, iconSize = 20, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         CaDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(itemLabel, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge) },
-                leadingIcon = { Icon(itemIcon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                onClick = { open = false; onClick() },
-            )
+            items.forEach { item ->
+                val color = if (item.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                DropdownMenuItem(
+                    text = { Text(item.label, color = color, style = MaterialTheme.typography.bodyLarge) },
+                    leadingIcon = { Icon(item.icon, null, Modifier.size(16.dp), tint = if (item.destructive) color else MaterialTheme.colorScheme.onSurfaceVariant) },
+                    onClick = { open = false; item.onClick() },
+                )
+            }
         }
     }
 }
@@ -961,7 +1015,7 @@ private fun AddOptions(state: AddDependencyState) {
                 // FlowRow, not a horizontal scroller: every option stays reachable without a hidden swipe.
                 OptionLabel(stringResource(Res.string.dep_scope))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DEP_CONFIGURATIONS.forEach { s ->
+                    depConfigurations(state.androidModule, state.configuration).forEach { s ->
                         OptionChip(s, s == state.configuration) { state.selectConfiguration(s) }
                     }
                 }
@@ -1290,13 +1344,17 @@ private fun ConfirmRemoveDialog(coordinate: String?, moduleName: String?, onDism
 }
 
 /**
- * Edit one declared library: change its **version** (picked from a live repository list, or typed),
- * its **scope**, and its transitive **exclusions**, applied in one re-resolve. Prefilled with the
- * current values; the version list streams in from the repositories (newest-first) with an
- * "update available" hint when a newer release exists. Saves via [onSave] (`version`, `scope`, exclusions).
+ * Edit one declared library: its **version** (typed, or picked from the repository's published versions), its
+ * **configuration**, and its transitive **exclusions**, applied in one re-resolve; a local jar/aar has only the
+ * configuration. On a phone it is a Material full-screen dialog (close, title and Save in the top bar, the form
+ * below), since it is a form with several parts; on a wide screen the same form is a dialog card.
+ *
+ * Save is enabled once something differs from the declaration. A Maven dependency saves through [onSave]; a
+ * local one through [onApplyConfiguration], which offers Undo afterwards.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EditDependencySheet(
+internal fun EditDependencySheet(
     backend: IdeBackend,
     moduleName: String,
     node: UiDependencyNode,
@@ -1304,71 +1362,257 @@ private fun EditDependencySheet(
     expanded: Boolean,
     onDismiss: () -> Unit,
     onSave: (version: String, scope: String, exclusions: List<String>) -> Unit,
+    androidModule: Boolean = false,
+    /** Saves a local library, whose only setting is its configuration. */
+    onApplyConfiguration: ((String) -> Unit)? = null,
+    /** "Remove from module" at the foot of the form; null leaves it out. */
+    onRemove: (() -> Unit)? = null,
 ) {
     val state = rememberEditDependencyState(backend, moduleName, node)
+    val save = {
+        if (onApplyConfiguration != null) onApplyConfiguration(state.configuration)
+        else onSave(state.trimmedVersion, state.configuration, state.parsedExclusions)
+    }
 
-    val card: @Composable () -> Unit = {
+    if (!expanded) {
+        Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            EditDependencyFullScreen(state, node, codeFont, androidModule, onDismiss, save, onRemove)
+        }
+        return
+    }
+
+    DropdownOverlay(visible = true, onDismiss = onDismiss, topPadding = 80.dp) {
         BoxWithConstraints {
-            // Cap the card at the room the host gives it (screen minus the dropdown's top inset on desktop,
-            // the sheet's height on phone) so a tall body scrolls instead of overflowing on a small screen.
+            // Capped at the room the host gives it, so a tall form scrolls instead of overflowing.
             val maxCardHeight = maxHeight
             Column(
-                Modifier.padding(horizontal = if (expanded) 12.dp else 0.dp).widthIn(max = 540.dp).fillMaxWidth()
-                    .then(if (expanded) Modifier.background(Ide.colors.glassThick, RoundedCornerShape(Ca.radius.xl)).border(1.dp, Ide.colors.glassEdge, RoundedCornerShape(Ca.radius.xl)) else Modifier)
+                Modifier.padding(horizontal = 12.dp).widthIn(max = 560.dp).fillMaxWidth()
+                    .background(Ide.colors.glassThick, RoundedCornerShape(Ca.radius.xl)).border(1.dp, Ide.colors.glassEdge, RoundedCornerShape(Ca.radius.xl))
                     .heightIn(max = maxCardHeight)
-                    .padding(if (expanded) 20.dp else 4.dp),
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
             ) {
-                // Fixed header.
-                Text(stringResource(Res.string.dep_edit_dependency), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(4.dp))
-                Text(shortCoord(node.coordinate), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall.copy(fontFamily = codeFont))
-
-                // Scrollable body — takes the space left between the header and the pinned buttons.
+                Text(stringResource(Res.string.dep_edit_dependency), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    // ---- version ----
-                    SheetSection(stringResource(Res.string.dep_section_version))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f)) { SheetField(state.versionText, stringResource(Res.string.dep_version_hint), codeFont, leading = CaIcons.pkg, onChange = state::updateVersion) }
-                        if (state.loadingVersions) CircularProgressIndicator(Modifier.size(16.dp), color = MaterialTheme.colorScheme.outline, strokeWidth = 2.dp)
-                        else state.newest?.let { newest -> if (state.updateAvailable) UpdateHintChip(newest) { state.updateVersion(newest) } }
-                    }
-                    VersionList(state.versions, selected = state.versionText, loading = state.loadingVersions, codeFont = codeFont, onSelect = state::updateVersion)
-
-                    // ---- downloaded (cached) versions ----
-                    if (state.showDownloaded) {
-                        SheetSection(stringResource(Res.string.dep_section_downloaded))
-                        Text(stringResource(Res.string.dep_downloaded_help), color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelSmall)
-                        DownloadedList(state.cached, activeVersion = node.version, codeFont = codeFont, onDelete = state::deleteCached)
-                    }
-
-                    // ---- scope ----
-                    SheetSection(stringResource(Res.string.dep_section_scope))
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        DEP_CONFIGURATIONS.forEach { s -> ScopeChip(s, s == state.configuration) { state.selectConfiguration(s) } }
-                    }
-
-                    // ---- exclusions ----
-                    SheetSection(stringResource(Res.string.dep_section_exclusions))
-                    Text(stringResource(Res.string.dep_exclusions_help),
-                        color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelSmall)
-                    Spacer(Modifier.height(8.dp))
-                    SheetField(state.exclusionsText, stringResource(Res.string.dep_exclusions_hint), codeFont, leading = CaIcons.close, singleLine = false, onChange = state::updateExclusions)
+                    EditDependencyForm(state, node, codeFont, androidModule, onRemove)
                 }
-
-                // Pinned action row — always visible, never scrolled off a small screen.
                 Spacer(Modifier.height(16.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Spacer(Modifier.weight(1f))
-                    DialogButton(stringResource(Res.string.cancel), destructive = false, onClick = onDismiss)
-                    DialogButton(stringResource(Res.string.save), destructive = false, onClick = {
-                        onSave(state.trimmedVersion, state.configuration, state.parsedExclusions)
-                    })
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+                    Button(onClick = save, enabled = state.changed) { Text(stringResource(Res.string.save)) }
                 }
             }
         }
     }
-    if (expanded) DropdownOverlay(visible = true, onDismiss = onDismiss, topPadding = 80.dp) { card() }
-    else BottomSheet(visible = true, onDismiss = onDismiss, heightFraction = 0.9f) { Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { card() } }
+}
+
+/**
+ * The phone layout of [EditDependencySheet]: Material's full-screen dialog, with close, the title and Save in
+ * the top bar and the form below. Apart from the `Dialog` that hosts it so a snapshot can draw it without
+ * opening a window of its own.
+ */
+@Composable
+internal fun EditDependencyFullScreen(
+    state: EditDependencyState,
+    node: UiDependencyNode,
+    codeFont: FontFamily,
+    androidModule: Boolean,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+    onRemove: (() -> Unit)?,
+) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().height(64.dp).padding(start = 4.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButtonCa(CaIcons.close, stringResource(Res.string.close), onClick = onDismiss, boxSize = 48, iconSize = 22, tint = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(Res.string.dep_edit_dependency), color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 4.dp))
+                TextButton(onClick = onSave, enabled = state.changed) {
+                    Text(stringResource(Res.string.save), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+                EditDependencyForm(state, node, codeFont, androidModule, onRemove)
+            }
+        }
+    }
+}
+
+/**
+ * The edit form shared by the full-screen and dialog layouts: what is being edited, then its version, its
+ * configuration and its exclusions as labelled fields, the downloaded copies only when there are some, and
+ * "Remove from module" last.
+ */
+@Composable
+private fun EditDependencyForm(
+    state: EditDependencyState,
+    node: UiDependencyNode,
+    codeFont: FontFamily,
+    androidModule: Boolean,
+    onRemove: (() -> Unit)?,
+) {
+    // What is being edited, as its row shows it.
+    Row(Modifier.padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        DepBadge(node)
+        Column(Modifier.weight(1f)) {
+            Text(node.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontFamily = codeFont),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (node.local) depSubtitle(node).orEmpty() else node.group,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+
+    // A local jar/aar is its own files: no version to pick and no transitive graph to exclude from.
+    if (!node.local) {
+        SheetSection(stringResource(Res.string.dep_section_version))
+        VersionField(state, codeFont)
+    }
+
+    SheetSection(stringResource(Res.string.dep_configuration))
+    ConfigurationChoices(selected = state.configuration, androidModule = androidModule, onSelect = state::selectConfiguration, collapseRare = false)
+
+    if (!node.local) {
+        SheetSection(stringResource(Res.string.dep_section_exclusions))
+        OutlinedTextField(
+            value = state.exclusionsText,
+            onValueChange = state::updateExclusions,
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = codeFont),
+            placeholder = { Text(stringResource(Res.string.dep_exclusions_hint), style = MaterialTheme.typography.bodyMedium) },
+            supportingText = { Text(stringResource(Res.string.dep_exclusions_help)) },
+        )
+        // Storage housekeeping, not part of the declaration: only worth a section when there is something to delete.
+        if (state.showDownloaded && state.cached.isNotEmpty()) {
+            SheetSection(stringResource(Res.string.dep_section_downloaded))
+            Text(stringResource(Res.string.dep_downloaded_help), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            DownloadedList(state.cached, activeVersion = node.version, codeFont = codeFont, onDelete = state::deleteCached)
+        }
+    }
+
+    if (onRemove != null) {
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        TextButton(onClick = onRemove, contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            Icon(CaIcons.trash, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(Res.string.dep_remove_from_module), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/**
+ * The version as a Material outlined field: type one, or open the menu of published versions (newest first,
+ * the current one checked). A newer release than the declared one shows as a chip under the field.
+ */
+@Composable
+private fun VersionField(state: EditDependencyState, codeFont: FontFamily) {
+    var open by remember { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val fieldWidth = maxWidth
+        OutlinedTextField(
+            value = state.versionText,
+            onValueChange = state::updateVersion,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = codeFont),
+            placeholder = { Text(stringResource(Res.string.dep_version_hint)) },
+            trailingIcon = {
+                if (state.loadingVersions) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.outline, strokeWidth = 2.dp)
+                else if (state.versions.isNotEmpty()) IconButtonCa(
+                    if (open) CaIcons.chevronUp else CaIcons.chevronDown, stringResource(Res.string.dep_section_version),
+                    onClick = { open = !open }, boxSize = 40, iconSize = 20, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            supportingText = when {
+                state.loadingVersions -> ({ Text(stringResource(Res.string.dep_loading_versions)) })
+                state.versions.isEmpty() -> ({ Text(stringResource(Res.string.dep_versions_load_failed)) })
+                else -> null
+            },
+        )
+        // As wide as the field it belongs to, as Material's exposed dropdown is.
+        CaDropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(fieldWidth)) {
+            state.versions.forEach { v ->
+                val current = v == state.versionText
+                DropdownMenuItem(
+                    text = { Text(v, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = codeFont), color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) },
+                    trailingIcon = if (current) ({ Icon(CaIcons.check, stringResource(Res.string.dep_selected), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary) }) else null,
+                    onClick = { state.updateVersion(v); open = false },
+                )
+            }
+        }
+    }
+    state.newest?.let { newest -> if (state.updateAvailable && state.versionText != newest) {
+        Spacer(Modifier.height(8.dp))
+        UpdateHintChip(newest) { state.updateVersion(newest) }
+    } }
+}
+
+/** A configuration's one-line explanation, or null for one the IDE does not describe (a plugin's own). */
+@Composable
+private fun configurationDescription(configuration: String): String? = when (configuration) {
+    "implementation" -> stringResource(Res.string.dep_config_desc_implementation)
+    "api" -> stringResource(Res.string.dep_config_desc_api)
+    "compileOnly" -> stringResource(Res.string.dep_config_desc_compile_only)
+    "runtimeOnly" -> stringResource(Res.string.dep_config_desc_runtime_only)
+    "testImplementation" -> stringResource(Res.string.dep_config_desc_test)
+    "natives" -> stringResource(Res.string.dep_config_desc_natives)
+    DESUGARING_CONFIGURATION -> stringResource(Res.string.dep_config_desc_desugaring)
+    else -> null
+}
+
+/** The configurations nearly every dependency uses, shown first; the rest wait behind "More configurations". */
+private val COMMON_CONFIGURATIONS = listOf("implementation", "api", "compileOnly", "runtimeOnly")
+
+/**
+ * The configuration as a Material radio list: one choice among options that each need a word of explanation,
+ * the Gradle name as written and what it means beneath it. The whole row is the target, and the group reads as
+ * one to a screen reader. The rarer ones fold under "More configurations", open from the start when the current
+ * one is among them.
+ */
+@Composable
+private fun ConfigurationChoices(selected: String, androidModule: Boolean, onSelect: (String) -> Unit, collapseRare: Boolean = true) {
+    val all = depConfigurations(androidModule, selected).let { if (selected in it) it else it + selected }
+    val more = all.filter { it !in COMMON_CONFIGURATIONS }
+    var showMore by remember { mutableStateOf(!collapseRare || selected in more) }
+    Column(Modifier.fillMaxWidth().selectableGroup()) {
+        all.filter { it in COMMON_CONFIGURATIONS || showMore }.forEach { configuration ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(Ca.radius.control))
+                    .selectable(selected = configuration == selected, role = Role.RadioButton, onClick = { onSelect(configuration) })
+                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                RadioButton(selected = configuration == selected, onClick = null)
+                Column(Modifier.weight(1f)) {
+                    Text(configuration, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
+                    configurationDescription(configuration)?.let {
+                        Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+        if (more.isNotEmpty() && !showMore) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(Ca.radius.control)).clickable { showMore = true }
+                    .padding(vertical = 12.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.size(20.dp).padding(start = 2.dp), contentAlignment = Alignment.Center) {
+                    Icon(CaIcons.chevronDown, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(Res.string.dep_config_more), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                    Text(more.joinToString(", "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
 }
 
 /** A small section header inside the edit sheet. */
@@ -1379,23 +1623,6 @@ private fun SheetSection(label: String) {
     Spacer(Modifier.height(6.dp))
 }
 
-/** A boxed text field with a leading icon, matching the sheet's other inputs. */
-@Composable
-private fun SheetField(value: String, hint: String, codeFont: FontFamily, leading: ImageVector, singleLine: Boolean = true, onChange: (String) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(Ca.radius.control))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Ca.radius.control)).padding(horizontal = 12.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(leading, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.outline)
-        Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text(hint, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicTextField(value, onChange, singleLine = singleLine,
-                textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface, fontFamily = codeFont),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), modifier = Modifier.fillMaxWidth())
-        }
-    }
-}
 
 /** The "↑ newest X" affordance shown when a newer release than the current version is published. */
 @Composable
@@ -1411,36 +1638,6 @@ private fun UpdateHintChip(newest: String, onClick: () -> Unit) {
     }
 }
 
-/** The scrollable list of published versions (newest-first); the current selection carries a check. */
-@Composable
-private fun VersionList(versions: List<String>, selected: String, loading: Boolean, codeFont: FontFamily, onSelect: (String) -> Unit) {
-    Spacer(Modifier.height(8.dp))
-    when {
-        loading -> Text(stringResource(Res.string.dep_loading_versions), color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(vertical = 6.dp))
-        versions.isEmpty() -> Text(stringResource(Res.string.dep_versions_load_failed), color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(vertical = 6.dp))
-        else -> Column(
-            Modifier.fillMaxWidth().heightIn(max = 188.dp).verticalScroll(rememberScrollState())
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(Ca.radius.control))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Ca.radius.control)),
-        ) {
-            versions.forEach { v ->
-                val isSel = v == selected
-                Row(
-                    Modifier.fillMaxWidth().height(34.dp).clickable(remember(v) { MutableInteractionSource() }, null) { onSelect(v) }
-                        .background(if (isSel) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(v, color = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = codeFont), fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (isSel) Icon(CaIcons.check, stringResource(Res.string.dep_selected), Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
-                }
-            }
-        }
-    }
-}
-
 /**
  * The versions of an artifact already downloaded to the shared cache, each with its size on disk and a
  * delete button. The version currently in use is highlighted and can't be deleted from here (a build needs
@@ -1453,10 +1650,14 @@ private fun DownloadedList(cached: List<UiCachedVersion>, activeVersion: String,
         Text(stringResource(Res.string.dep_downloaded_empty), color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(vertical = 6.dp))
         return
     }
+    // Clipped to its own shape before anything is drawn, so the in-use row's highlight follows the rounded
+    // corners instead of painting square past them.
     Column(
-        Modifier.fillMaxWidth().heightIn(max = 176.dp).verticalScroll(rememberScrollState())
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(Ca.radius.control))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Ca.radius.control)),
+        Modifier.fillMaxWidth().heightIn(max = 176.dp)
+            .clip(RoundedCornerShape(Ca.radius.control))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Ca.radius.control))
+            .verticalScroll(rememberScrollState()),
     ) {
         cached.forEach { cv ->
             val active = cv.version == activeVersion
@@ -1507,7 +1708,7 @@ private fun DialogButton(label: String, destructive: Boolean, onClick: () -> Uni
 }
 
 @Composable
-private fun ToastHost(toast: ToastMsg?, modifier: Modifier) {
+private fun ToastHost(toast: ToastMsg?, modifier: Modifier, onAction: () -> Unit = {}) {
     Box(modifier.fillMaxWidth().padding(bottom = 28.dp), contentAlignment = Alignment.Center) {
         AnimatedVisibility(
             visible = toast != null,
@@ -1522,6 +1723,11 @@ private fun ToastHost(toast: ToastMsg?, modifier: Modifier) {
             ) {
                 Icon(if (t?.error == true) CaIcons.warning else CaIcons.check, null, Modifier.size(16.dp), tint = if (t?.error == true) MaterialTheme.colorScheme.error else Ide.colors.run)
                 Text(t?.text ?: "", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                t?.actionLabel?.let { label ->
+                    TextButton(onClick = onAction, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
+                        Text(label, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
     }
@@ -1556,16 +1762,6 @@ private fun SegItem(icon: ImageVector, label: String, active: Boolean, compact: 
     }
 }
 
-@Composable
-private fun ScopeChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh, tween(Motion.FAST), label = "scopeBg")
-    Box(
-        Modifier.background(bg, RoundedCornerShape(Ca.radius.pill)).clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        Text(label, color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-    }
-}
 
 @Composable
 private fun DepBadge(node: UiDependencyNode, small: Boolean = false) {
@@ -1767,8 +1963,10 @@ private fun DepPrimary(node: UiDependencyNode, codeFont: FontFamily, dimmed: Boo
 }
 
 @Composable
-private fun DepSubtitle(node: UiDependencyNode) {
-    depSubtitle(node)?.let { Text(it, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+private fun DepSubtitle(node: UiDependencyNode, withScope: Boolean = false) {
+    val scope = node.scope?.takeIf { withScope && it != "platform" }
+    val text = listOfNotNull(depSubtitle(node), scope).joinToString(" · ").ifEmpty { null }
+    text?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 /** The dimmed subtitle text: a localized kind descriptor, the Maven group, or null. */

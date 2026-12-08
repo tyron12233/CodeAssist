@@ -222,7 +222,7 @@ class SupabaseSubmissionService(
             "?publisher_id=eq.$uid" +
             // The listing's own text comes back too: an update form that cannot show what the listing says
             // is a form that asks for it to be typed again.
-            "&select=slug,title,status,icon_path,summary,description,category,tags,screenshots," +
+            "&select=slug,title,status,owner_hidden_at,icon_path,summary,description,category,tags,screenshots," +
             "store_item_versions!store_items_latest_version_id_fkey(version)" +
             "&order=updated_at.desc"
         val rows = when (val r = rest("GET", path, null, token)) {
@@ -256,6 +256,7 @@ class SupabaseSubmissionService(
                     category = JsonReader.str(row, "category").orEmpty(),
                     tags = JsonReader.strings(row, "tags"),
                     screenshots = JsonReader.strings(row, "screenshots"),
+                    hiddenByOwner = JsonReader.str(row, "owner_hidden_at") != null,
                 )
             },
         )
@@ -308,6 +309,39 @@ class SupabaseSubmissionService(
                     StoreResult.Ok(Unit)
                 }
             }
+            is StoreResult.Unavailable -> StoreResult.Unavailable(r.reason)
+            is StoreResult.Failed -> StoreResult.Failed(r.message, r.status)
+        }
+    }
+
+    /** Hide or show a listing, through `store_set_item_hidden`, which checks the owner and who hid it. */
+    override fun setItemHidden(itemSlug: String, hidden: Boolean): StoreResult<Unit> {
+        if (!configured) return StoreResult.Unavailable("Submissions are not configured in this build")
+        val token = accounts.bearer() ?: return StoreResult.Failed("Sign in first")
+        val body = """{"p_slug":${q(itemSlug)},"p_hidden":$hidden}"""
+        return when (val r = rest("POST", "/rest/v1/rpc/store_set_item_hidden", body, token)) {
+            is StoreResult.Ok -> {
+                val json = JsonReader.parseOrNull(r.value)
+                if (JsonReader.bool(json, "ok")) StoreResult.Ok(Unit)
+                else StoreResult.Failed(JsonReader.str(json, "message") ?: "Could not change that listing")
+            }
+            is StoreResult.Unavailable -> StoreResult.Unavailable(r.reason)
+            is StoreResult.Failed -> StoreResult.Failed(r.message, r.status)
+        }
+    }
+
+    /**
+     * Delete a listing through the `store-delete-item` edge function.
+     *
+     * Not a database call like the rest: the published zip and media live in buckets only the service role
+     * may write, so the function removes them (and the private uploads) before it deletes the row.
+     */
+    override fun deleteItem(itemSlug: String): StoreResult<Unit> {
+        if (!configured) return StoreResult.Unavailable("Submissions are not configured in this build")
+        val token = accounts.bearer() ?: return StoreResult.Failed("Sign in first")
+        val body = """{"slug":${q(itemSlug)}}"""
+        return when (val r = rest("POST", "/functions/v1/store-delete-item", body, token)) {
+            is StoreResult.Ok -> StoreResult.Ok(Unit)
             is StoreResult.Unavailable -> StoreResult.Unavailable(r.reason)
             is StoreResult.Failed -> StoreResult.Failed(r.message, r.status)
         }
@@ -665,6 +699,7 @@ class SupabaseSubmissionService(
         if (msg.contains("store_items_slug_key") || (msg.contains("duplicate key") && msg.contains("slug"))) {
             return "You already have a project with that name — rename it or publish a new version instead"
         }
+        checkViolation(msg)?.let { return it }
         return msg.removePrefix("store: ")
     }
 
@@ -676,6 +711,37 @@ class SupabaseSubmissionService(
 
     companion object {
         private const val TAG = "StoreSubmit"
+
+        /**
+         * A listing column's check constraint as a sentence, or null for any other message.
+         *
+         * The form enforces the same limits, but an older client (or one that drifts from the table) still
+         * reaches the row, and `new row for relation "store_items" violates check constraint
+         * "store_items_summary_check"` reached a user verbatim. The limits are the ones in
+         * `20260901000100_store_core.sql` and the listing-patch shape in `20260914000100`.
+         */
+        internal fun checkViolation(msg: String): String? {
+            if (!msg.contains("check constraint")) return null
+            return when {
+                msg.contains("store_items_title_check") ->
+                    "The title must be between 1 and $MAX_TITLE characters"
+                msg.contains("store_items_summary_check") ->
+                    "The summary must be between 1 and $MAX_SUMMARY characters"
+                msg.contains("store_items_description_check") ->
+                    "The description must be at most $MAX_DESCRIPTION characters"
+                msg.contains("store_items_tags_check") -> "A listing can have at most 10 tags"
+                msg.contains("store_items_highlights_check") -> "A listing can have at most 8 highlights"
+                msg.contains("store_versions_listing_patch_shape") ->
+                    "The listing is too long: the title can be $MAX_TITLE characters, the summary " +
+                        "$MAX_SUMMARY and the description $MAX_DESCRIPTION, with at most 10 tags"
+                else -> null
+            }
+        }
+
+        /** `store_items` column limits, mirrored by the submit form. */
+        const val MAX_TITLE = 70
+        const val MAX_SUMMARY = 160
+        const val MAX_DESCRIPTION = 8000
 
         /**
          * The listing text this submission proposes, as the `listing_patch` column, or null.

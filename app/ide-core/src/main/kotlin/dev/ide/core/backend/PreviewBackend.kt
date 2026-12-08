@@ -55,15 +55,19 @@ internal class PreviewBackend(private val ctx: BackendContext) : PreviewService 
             runCatching { ctx.services.isLiveLiteralEdit(Paths.get(path), text) }.getOrDefault(false)
         }
 
+    // These three are called from the editor's resource pane in a LaunchedEffect, i.e. on the main thread. The
+    // first one builds the module's resource repository (walks the res dirs of every AAR and output dir): one
+    // such build held main for 26 s on a 3.51.2 phone. They take the background lane like the layout ones.
     override suspend fun drawablePreview(path: String, text: String): UiDrawable? =
-        ctx.services.drawablePreview(Paths.get(path), text)?.let(DrawableMapping::toUi)
+        ctx.background("drawablePreview") { ctx.services.drawablePreview(Paths.get(path), text) }
+            ?.let(DrawableMapping::toUi)
 
     override suspend fun colorResources(path: String, text: String): List<UiColorEntry> =
-        ctx.services.colorResources(Paths.get(path), text)
+        ctx.background("colorResources") { ctx.services.colorResources(Paths.get(path), text) }
             .map { UiColorEntry(it.name, it.rawValue, it.argb) }
 
     override suspend fun resourceImageBytes(path: String): ByteArray? =
-        ctx.services.resourceBytes(Paths.get(path))
+        ctx.background("resourceImageBytes") { ctx.services.resourceBytes(Paths.get(path)) }
 
     private fun toUiPreview(p: PreviewInfo): UiComposePreview {
         val c = p.config

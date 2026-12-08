@@ -31,6 +31,9 @@ import dev.ide.model.event.ProjectSettingsChanged
 import dev.ide.model.event.SourceSetsChanged
 import dev.ide.vfs.VirtualFile
 
+/** A module's class output dir, relative to the module dir, when nothing set one. */
+internal const val DEFAULT_MODULE_OUTPUT = "build/classes"
+
 /**
  * Workspace-level structural edit: add/remove [Project]s. Changes are staged here and only become
  * visible when [commit] installs a new snapshot atomically and publishes [ProjectAdded]/[ProjectRemoved].
@@ -172,7 +175,7 @@ internal class ModuleBuilder(
     private var dirRelPathField: String = dirRelPath
     private var languageLevelField: LanguageLevel = initial?.languageLevel ?: LanguageLevel.JAVA_17
     private var sdkField: SdkRef? = initial?.sdk?.let { SdkRef(it) }
-    private var outputRelPathField: String = initial?.outputRelPath ?: "build/classes"
+    private var outputRelPathField: String = initial?.outputRelPath ?: DEFAULT_MODULE_OUTPUT
     private val deps = ArrayList<OrderEntry>(initial?.dependencies ?: emptyList())
     private val sourceSets = ArrayList<SourceSetData>(initial?.sourceSets ?: emptyList())
     private val facets = LinkedHashMap<String, FacetData>().apply { initial?.facets?.forEach { put(it.tomlTable, it) } }

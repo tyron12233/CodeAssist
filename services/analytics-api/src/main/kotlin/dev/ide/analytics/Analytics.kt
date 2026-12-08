@@ -146,10 +146,25 @@ object Events {
     // that file this session or `again`), `proc` (`cold` = the preview process wasn't running yet, or `warm`) and
     // `renderer` (`remote` or `inprocess`).
     const val PREVIEW_OPEN_PERF = "preview_open_perf"
+    // Plugins. `plugin` is the plugin's id when it is one of ours (its app is signed with the IDE's own key, or it
+    // is built in), else `other`: a third-party plugin's name never leaves the device.
+    // How long each plugin's `register` took at startup (`plugin`, `duration_ms`), once per launch.
+    const val PLUGIN_LOAD_PERF = "plugin_load_perf"
+    // A plugin's language server: `plugin`, `server` (named only for our installed plugins, else `other`), `phase`
+    // `start` (`start_ms`, the handshake), `live` (`peak_rss_mb`, the process's peak memory so far, taken when the app
+    // leaves the screen) or `end` (`ok`: shut down cleanly, not a crash).
+    const val LSP_PERF = "lsp_perf"
+    // A plugin's own numbers ([dev.ide.plugin.PluginMetrics]), summarised per window: `plugin`, `metric` (its unit
+    // in the name, `_ms` or `_mb`), `t_*` tags, `count`, `mean`, `p50`, `p95`, `max`.
+    const val PLUGIN_PERF = "plugin_perf"
 
     // usage: how often each feature is used, counted on the device and sent as one row per feature (`feature`,
     // `count`) when telemetry is flushed. Only once the user agreed to the wording that names it; ids per [Features].
     const val FEATURE_USED = "feature_used"
+    // Which plugins a device has, at most once a day: one row per installed plugin (`plugin` as above, `version`
+    // for ours, `enabled`, `loaded`, `suspended` after crashing), or one `plugin=none` row when there are none.
+    // Usage, so only once the user agreed to the wording that names it.
+    const val PLUGIN_INVENTORY = "plugin_inventory"
 
     // crash / stability
     const val APP_CRASH = "app_crash"       // uncaught exception (fatal path)
@@ -170,7 +185,7 @@ object Events {
     /** The category an event name belongs to: PERFORMANCE unless it is a stability, usage or ad event. */
     fun categoryOf(name: String): EventCategory = when {
         name == APP_CRASH || name == ERROR_LOGGED || name == APP_ANR || name == MAIN_STALL -> EventCategory.CRASH
-        name == FEATURE_USED || name == RETURN_REMINDER -> EventCategory.USAGE
+        name == FEATURE_USED || name == RETURN_REMINDER || name == PLUGIN_INVENTORY -> EventCategory.USAGE
         name.startsWith("ad_") || name.startsWith("ads_") -> EventCategory.ADS
         else -> EventCategory.PERFORMANCE
     }

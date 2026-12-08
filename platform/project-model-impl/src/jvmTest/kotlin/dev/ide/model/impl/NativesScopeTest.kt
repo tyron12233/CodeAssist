@@ -97,7 +97,11 @@ class NativesScopeTest {
         assertEquals(DependencyScope.NATIVES, DependencyScope.valueOf("NATIVES"))
         assertEquals(DependencyScope.NATIVES, DependencyScope.byId("natives"))
         assertTrue(DependencyScope.NATIVES.offClasspath)
-        for (scope in DependencyScope.entries - DependencyScope.NATIVES) {
+        // The desugaring runtime is the other scope on no classpath (AGP's `coreLibraryDesugaring`).
+        assertEquals(DependencyScope.CORE_LIBRARY_DESUGARING, DependencyScope.valueOf("CORE_LIBRARY_DESUGARING"))
+        assertEquals(DependencyScope.CORE_LIBRARY_DESUGARING, DependencyScope.byId("coreLibraryDesugaring"))
+        assertTrue(DependencyScope.CORE_LIBRARY_DESUGARING.offClasspath)
+        for (scope in DependencyScope.entries - DependencyScope.NATIVES - DependencyScope.CORE_LIBRARY_DESUGARING) {
             assertTrue(!scope.offClasspath, "$scope is a standard classpath phase")
         }
     }

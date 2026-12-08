@@ -29,7 +29,7 @@ class SaveActionTest {
 
     private fun openA(): Pair<IdeUiState, FakeBackend> {
         val backend = FakeBackend(mutableMapOf("/p/A.java" to "class A {}"))
-        val state = IdeUiState(backend)
+        val state = IdeUiState(backend, mainDispatcher = kotlinx.coroutines.Dispatchers.Unconfined, ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
         runBlocking { state.openSuspend("/p/A.java", "A.java") } // open reads off-thread; await it in the test
         return state to backend
     }
@@ -56,7 +56,7 @@ class SaveActionTest {
             override fun saveFile(path: String, text: String): Unit =
                 throw java.nio.file.AccessDeniedException(path)
         }
-        val state = IdeUiState(backend)
+        val state = IdeUiState(backend, mainDispatcher = kotlinx.coroutines.Dispatchers.Unconfined, ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
         runBlocking { state.openSuspend("/p/A.java", "A.java") }
         val file = state.active!!
         file.session.commitText("x")

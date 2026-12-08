@@ -11,7 +11,7 @@ Cadangkan proyek Anda ke file .zip sekarang, file sumber Anda tetap aman, dan An
     <string name="help_improve_codeassist">Bantu tingkatkan CodeAssist</string>
     <string name="help_improve_codeassist_content"><![CDATA[Bagikan data penggunaan dan performa anonim agar kami dapat melihat apa yang lambat, apa yang gagal, dan fitur mana yang paling diandalkan, serta memperbaiki hal yang benar.
 
-Kami mengumpulkan: versi aplikasi dan model perangkat Anda, berapa lama waktu build, pengindeksan, penyelesaian kode, dan pratinjau, keberhasilan/kegagalan build, laporan kerusakan yang dibersihkan, seberapa sering setiap fitur digunakan (misalnya berapa kali pratinjau tata letak atau Cari Penggunaan dibuka), serta kapan iklan ditampilkan atau ditutup dan perubahan pengaturan iklan Anda.
+Kami mengumpulkan: versi aplikasi dan model perangkat Anda, berapa lama waktu build, pengindeksan, penyelesaian kode, dan pratinjau, keberhasilan/kegagalan build, laporan kerusakan yang dibersihkan, seberapa sering setiap fitur digunakan (misalnya berapa kali pratinjau tata letak atau Cari Penggunaan dibuka), plugin CodeAssist yang Anda pasang dan kinerjanya (plugin pengembang lain hanya dihitung, tanpa nama), serta kapan iklan ditampilkan atau ditutup dan perubahan pengaturan iklan Anda.
 
 Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik, atau apa pun yang mengidentifikasi Anda. Anda dapat mengubah ini kapan saja di bagian Lainnya saat proyek terbuka.]]></string>
     <string name="learn_more">Pelajari lebih lanjut</string>
@@ -191,6 +191,16 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="tab_close_to_the_right">Tutup ke Kanan</string>
     <string name="tab_close_to_the_left">Tutup ke Kiri</string>
     <string name="tab_close_all">Tutup Semua</string>
+    <string name="split_right">Bagi ke Kanan</string>
+    <string name="split_down">Bagi ke Bawah</string>
+    <string name="split_move_to_other_pane">Pindah ke Panel Lain</string>
+    <string name="split_unsplit">Batalkan Pembagian</string>
+    <string name="split_layout">Tata letak editor</string>
+    <string name="split_preset_single">Satu panel</string>
+    <string name="split_preset_two_columns">Dua kolom</string>
+    <string name="split_preset_two_rows">Dua baris</string>
+    <string name="split_preset_three_columns">Tiga kolom</string>
+    <string name="split_preset_grid">Kisi</string>
     <string name="filetree_open_in_file_manager">Buka di pengelola file</string>
     <string name="filetree_import_files">Impor file</string>
     <string name="filetree_change_view">Ubah tampilan</string>
@@ -986,6 +996,20 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="dep_edit_dependency">Edit dependensi</string>
     <string name="dep_section_version">Versi</string>
     <string name="dep_section_scope">Cakupan</string>
+    <string name="dep_configuration">Konfigurasi</string>
+    <string name="dep_config_more">Konfigurasi lainnya</string>
+    <string name="dep_config_desc_implementation">Dipakai saat kompilasi dan dikemas di aplikasi</string>
+    <string name="dep_config_desc_api">Seperti implementation, dan terlihat oleh modul yang bergantung pada modul ini</string>
+    <string name="dep_config_desc_compile_only">Tersedia saat kompilasi, tidak dikemas</string>
+    <string name="dep_config_desc_runtime_only">Dikemas, tetapi kode Anda tidak bisa merujuknya</string>
+    <string name="dep_config_desc_test">Hanya untuk pengujian modul ini</string>
+    <string name="dep_config_desc_natives">Library native (.so) yang diekstrak ke APK</string>
+    <string name="dep_config_desc_desugaring">Runtime untuk desugaring library inti</string>
+    <string name="dep_change_configuration">Ubah konfigurasi</string>
+    <string name="dep_remove">Hapus</string>
+    <string name="dep_remove_from_module">Hapus dari modul</string>
+    <string name="dep_moved_to">%1$s dipindahkan ke %2$s</string>
+    <string name="dep_undo">Urungkan</string>
     <string name="dep_section_exclusions">Pengecualian</string>
     <string name="dep_exclusions_help">Entri group:name transitif yang akan dihapus (kedua sisi boleh *), dipisahkan koma/spasi.</string>
     <string name="dep_exclusions_hint">mis. com.google.guava:guava, org.json:*</string>
@@ -1903,6 +1927,16 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="submit_field_changelog">Apa yang berubah</string>
     <string name="submit_required_version">Tulis versi sebagai tiga angka, seperti 1.2.0.</string>
     <string name="submit_required_screenshot">Tambahkan minimal satu tangkapan layar. Inilah yang dilihat orang sebelum memasang apa pun.</string>
+    <string name="submit_too_long">Persingkat listing: judul maksimal %1$d karakter, ringkasan %2$d, dan deskripsi %3$d.</string>
+    <string name="submit_title_update">Perbarui %1$s</string>
+    <string name="submit_updating">Memperbarui</string>
+    <string name="submit_update_versions_live">Aktif %1$s → %2$s</string>
+    <string name="submit_update_versions_first">Belum dipublikasikan → %1$s</string>
+    <string name="submit_as_new_listing">Publikasikan sebagai listing baru</string>
+    <string name="submit_pick_project_update">Proyek mana yang menjadi versi baru %1$s?</string>
+    <string name="submit_changelog_hint">Apa yang baru di versi ini. Orang melihatnya di listing.</string>
+    <string name="submit_send_update">Kirim %1$s untuk ditinjau</string>
+    <string name="you_new_version">Versi baru</string>
     <string name="submit_screenshots_unavailable">Listing baru memerlukan minimal satu tangkapan layar, dan gambar tidak dapat dipilih di sini. Kirim dari CodeAssist di Android atau desktop.</string>
     <string name="submit_mine_title">Kiriman Anda</string>
     <string name="submit_withdraw">Tarik kembali</string>
@@ -1946,6 +1980,14 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="you_delete">Hapus</string>
     <string name="you_delete_title">Hapus kiriman ini?</string>
     <string name="you_delete_body">%1$s %2$s dan file yang diunggahnya dihapus dari toko. Proyek yang hanya memiliki kiriman ini akan ikut terhapus.</string>
+    <string name="you_listing_more">Opsi lainnya untuk %1$s</string>
+    <string name="you_listing_hide">Sembunyikan dari toko</string>
+    <string name="you_listing_show">Tampilkan di toko</string>
+    <string name="you_listing_delete">Hapus dari toko</string>
+    <string name="you_status_listing_hidden">Disembunyikan</string>
+    <string name="you_delete_listing_title">Hapus %1$s?</string>
+    <string name="you_delete_listing_body">Semua versi %1$s, file yang diunggah, rating, dan suka dihapus dari toko secara permanen. Orang yang sudah memasangnya tetap menyimpan salinannya, dan proyek di perangkat ini tetap ada. Untuk menurunkannya sementara saja, gunakan Sembunyikan dari toko. Ketik nama proyek untuk konfirmasi.</string>
+    <string name="you_delete_listing_name">Nama proyek</string>
     <string name="you_status_listing_pending">Menunggu tinjauan</string>
     <string name="you_status_listing_rejected">Tidak diterima</string>
     <string name="you_status_listing_unpublished">Tidak diterbitkan</string>
@@ -2034,7 +2076,7 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="guide_step_notified_title">Anda tetap diberi tahu</string>
     <string name="guide_step_notified_body">Disetujui atau tidak, keputusannya tiba sebagai notifikasi, bahkan saat aplikasi ditutup.</string>
     <string name="guide_limits_title">Batasan</string>
-    <string name="guide_limits_body">5 MB per arsip, hingga 2000 file. Sepuluh proyek diterbitkan per akun, dan tiga kiriman menunggu tinjauan sekaligus.</string>
+    <string name="guide_limits_body">10 MB per arsip, hingga 2000 file. Sepuluh proyek diterbitkan per akun, dan tiga kiriman menunggu tinjauan sekaligus.</string>
     <string name="guide_own_title">Yang tetap milik Anda</string>
     <string name="guide_own_body">Proyek Anda tetap milik Anda. Anda dapat menarik kiriman selagi masih menunggu, dan meminta proyek yang sudah terbit untuk diturunkan.</string>
     <string name="notify_launch_saved">Anda akan diberi tahu saat proyek tiba.</string>

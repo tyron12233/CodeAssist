@@ -1,5 +1,6 @@
 package dev.ide.ui.screens
 
+import dev.ide.ui.backend.UiActionItem
 import dev.ide.ui.LocalBackendText
 import dev.ide.ui.platform.excludeSystemGestures
 import dev.ide.ui.backend.RunGutter
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import dev.ide.ui.EditorViewMode
 import dev.ide.ui.IdeUiState
 import dev.ide.ui.OpenFile
+import dev.ide.ui.EditorPane
 import dev.ide.ui.actions.dispatchAction
 import dev.ide.ui.backend.IndexUiStatus
 import dev.ide.ui.backend.UiActionContext
@@ -215,13 +217,14 @@ internal fun EditorCenter(
     // Bumped by the Optimize Imports menu item to reorganize the active file's imports (Ctrl/⌘-Alt-O too).
     var optimizeImportsEpoch by remember(active?.path) { mutableStateOf(0) }
     // Plugin-contributed toolbar actions (empty until a plugin registers; enablement re-evaluated per file).
-    val toolbarActions = remember(active?.path) {
-        state.backend.actions.actionsFor(
-            UiActionContext(
-                place = UiActionPlaces.MAIN_TOOLBAR,
-                activeFilePath = active?.path
-            )
-        )
+    // Evaluated in the background: each action's visibility check is plugin code.
+    val toolbarActions by produceState(emptyList<UiActionItem>(), active?.path) {
+        val path = active?.path
+        value = withContext(Dispatchers.Default) {
+            runCatching {
+                state.backend.actions.actionsFor(UiActionContext(place = UiActionPlaces.MAIN_TOOLBAR, activeFilePath = path))
+            }.getOrDefault(emptyList())
+        }
     }
     // The active build variant shown in the switcher chip. It targets the Android-app module being run
     // (derived from the run-task ids), so a non-Android project leaves it null and the chip is hidden. A
@@ -286,9 +289,12 @@ internal fun EditorCenter(
                     variantModule?.let { state.backend.build.listVariants(it) } ?: emptyList()
                 },
                 onPickVariant = { v ->
-                    variantModule?.let { state.backend.build.setActiveVariant(it, v) }
-                    variantEpoch++
-                    state.reanalyzeOpenFiles()
+                    // Switching drops the analyzers and the synthetic classes: off the main thread, then re-analyze.
+                    depsScope.launch {
+                        variantModule?.let { m -> withContext(Dispatchers.Default) { state.backend.build.setActiveVariant(m, v) } }
+                        variantEpoch++
+                        state.reanalyzeOpenFiles()
+                    }
                 },
                 onSave = { state.saveActive() },
                 hasUnsavedChanges = active?.modified == true,
@@ -439,28 +445,64 @@ internal fun EditorCenter(
                     // so it shows on open even with no file open, and even when the offending module (typically a `di/`
                     // one) is never opened at all.
                     ToolchainWarningBanner(toolchain, compact)
+                    // One editor pane: its tab strip, breadcrumb and editor. The wide layout draws one per pane of
+                    // [IdeUiState.panes]; a phone draws one for the focused pane, with every open file in its strip.
+                    val paneBody: @Composable ColumnScope.(EditorPane?) -> Unit = { pane ->
+                    // [pane] null: the phone, which shows every open file in one strip and the focused pane's file.
+                    val panes = state.panes
+                    val focusedPane = pane == null || pane === panes.focused
+                    val active: OpenFile? = if (pane == null) state.active else panes.activeFile(pane)
+                    val stripTabs = if (pane == null) state.openFiles else panes.filesOf(pane)
+                    // A file shown in two panes is edited through one of them at a time; the other draws its own
+                    // parked caret (see EditorPanes).
+                    val passiveSelection: (() -> TextRange)? =
+                        if (pane == null || active == null || panes.isPrimaryView(pane, active.tabId)) null
+                        else ({ active.session.parkedSelections[pane.id] ?: TextRange(0) })
+                    // One daemon per file, in the first pane that shows it, however many panes do.
+                    val runsDaemon = pane == null || active == null || panes.daemonPane(active.tabId) === pane
+                    var daemonHasPreview by remember(active?.path) { mutableStateOf(false) }
+                    val hasPreviewHere = if (runsDaemon) daemonHasPreview else active?.session?.previewMarkers?.isNotEmpty() == true
+                    if (focusedPane) androidx.compose.runtime.SideEffect { hasPreview = hasPreviewHere }
+                    val paneFindEpoch = paneEpoch(findEpoch, focusedPane)
+                    val paneFormatEpoch = paneEpoch(formatEpoch, focusedPane)
+                    val paneOptimizeImportsEpoch = paneEpoch(optimizeImportsEpoch, focusedPane)
+                    val paneFocusEpoch = paneEpoch(state.editorFocusEpoch, focusedPane)
                     TabsStrip(
-                        openFiles = state.openFiles,
-                        activeIndex = state.activeIndex,
-                        onSelect = { state.selectTab(it) },
-                        onClose = { state.close(it) },
-                        onCloseOthers = { state.closeOthers(it) },
-                        onCloseToRight = { state.closeToRight(it) },
-                        onCloseToLeft = { state.closeToLeft(it) },
-                        onCloseAll = { state.closeAll() },
+                        openFiles = stripTabs,
+                        activeIndex = stripTabs.indexOf(active),
+                        onSelect = { i ->
+                            val f = stripTabs.getOrNull(i)
+                            if (f != null) { if (pane == null) state.selectTab(state.openFiles.indexOf(f)) else state.selectTab(pane, f) }
+                        },
+                        // A phone's strip is every open file, so its close actions close files outright.
+                        onClose = { if (pane == null) state.closeFiles(listOf(it)) else state.close(it, pane) },
+                        onCloseOthers = { keep ->
+                            if (pane == null) state.closeFiles(state.openFiles.filter { it !== keep }) else state.closeOthers(keep, pane)
+                        },
+                        onCloseToRight = { f ->
+                            if (pane == null) state.closeFiles(stripTabs.drop(stripTabs.indexOf(f) + 1)) else state.closeToRight(f, pane)
+                        },
+                        onCloseToLeft = { f ->
+                            if (pane == null) state.closeFiles(stripTabs.take(stripTabs.indexOf(f).coerceAtLeast(0))) else state.closeToLeft(f, pane)
+                        },
+                        onCloseAll = { if (pane == null) state.closeAll() else state.closeAllIn(pane) },
                         backend = state.backend,
-                        trailing = if (state.zenMode) ({
+                        focused = focusedPane || !panes.isSplit,
+                        dragPaneId = pane?.id,
+                        tabMenuActions = pane?.let { p -> { f -> splitTabActions(state, p, f) } },
+                        trailing = if (state.zenMode && focusedPane) ({
                             // The breadcrumb row went with the rest of the chrome; its view switch stays, so a tab
                             // can still change between code, blocks and preview.
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (active != null) ActiveViewModeToggle(state, active, hasPreview)
+                                if (active != null) ActiveViewModeToggle(state, active, hasPreviewHere)
+                                if (pane != null) PaneLayoutMenu(state, pane)
                                 ZenExitButton { state.setZen(false) }
                             }
-                        }) else null,
+                        }) else pane?.let { p -> { PaneLayoutMenu(state, p) } },
                     )
                     if (active != null) {
-                        EditorDaemonEffect(state, active, indexStatus) { hasPreview = it }
-                        ChromeSlide(!state.zenMode) { BreadcrumbBar(state, active, hasPreview) }
+                        if (runsDaemon) EditorDaemonEffect(state, active, indexStatus) { daemonHasPreview = it }
+                        ChromeSlide(!state.zenMode) { BreadcrumbBar(state, active, hasPreviewHere) }
                         // The code editor and the preview, each as a Modifier-parameterized slot, so the single-pane modes
                         // and the Split layout can place the SAME surfaces without duplicating their (long) wiring.
                         // The editor is covered when an app-level overlay sits on top of it: the command palette or a
@@ -479,10 +521,14 @@ internal fun EditorCenter(
                                 onSave = { state.save(active) },
                                 onNavigate = { p, o -> state.openAt(p, o) },
                                 onRenamed = { newPath -> state.reloadAfterRename(active.path, newPath) },
-                                findEpoch = findEpoch,
-                                formatEpoch = formatEpoch,
-                                optimizeImportsEpoch = optimizeImportsEpoch,
-                                focusEpoch = state.editorFocusEpoch,
+                                findEpoch = paneFindEpoch,
+                                formatEpoch = paneFormatEpoch,
+                                optimizeImportsEpoch = paneOptimizeImportsEpoch,
+                                focusEpoch = paneFocusEpoch,
+                                passiveSelection = passiveSelection,
+                                // Only the pane the user is in takes the keys when a file opens.
+                                focusOnOpen = focusedPane,
+                                onFocused = { if (pane != null && panes.focused !== pane) panes.focus(pane) },
                                 fontScale = state.editorFontScale,
                                 onFontScaleChange = { state.editorFontScale = it },
                                 completionAutoPopup = state.completionAutoPopup,
@@ -613,7 +659,10 @@ internal fun EditorCenter(
                         when (active.viewMode) {
                             // Guard: only render blocks while the `blocks` plugin is enabled; otherwise fall through to
                             // the code surface (the toggle omits Blocks when disabled, so this is defence-in-depth).
-                            EditorViewMode.Blocks -> if (state.blocksEnabled && state.blocksFit(active.session.doc.chars.length)) BlockEditor(
+                            // The Blocks model is the file's (its edit target, its selection), so a second view of
+                            // the file shows the code instead of a second Blocks editor fighting over it.
+                            EditorViewMode.Blocks -> if (state.blocksEnabled && passiveSelection == null &&
+                                state.blocksFit(active.session.doc.chars.length)) BlockEditor(
                                 path = active.path,
                                 session = active.session,
                                 backend = state.backend,
@@ -657,6 +706,12 @@ internal fun EditorCenter(
                             recentFiles = recent,
                             onOpenRecent = { state.open(it.path, it.name) },
                         )
+                    }
+                    }
+                    if (compact) {
+                        Column(Modifier.weight(1f).fillMaxWidth()) { paneBody(null) }
+                    } else {
+                        EditorPaneArea(state, Modifier.weight(1f).fillMaxWidth()) { pane -> paneBody(pane) }
                     }
                 }
             }
@@ -707,13 +762,15 @@ private fun ZenExitButton(onExit: () -> Unit) {
  */
 @Composable
 private fun rememberViewModeContext(state: IdeUiState, active: OpenFile): ViewModeContext {
-    val text = active.text
+    // Keyed on the revision, not the text: reading the text here built the whole buffer on every keystroke, and
+    // comparing it as a key walked it again.
+    val revision = active.session.textRevision
     val caret = active.session.selection.min
-    return remember(active.path, text, caret, state.backend) {
+    return remember(active.path, revision, caret, state.backend) {
         object : ViewModeContext {
             override val backend = state.backend
             override val filePath = active.path
-            override val text = text
+            override val text by lazy { active.text }
             override val caretOffset = caret
 
             override fun replaceText(start: Int, end: Int, newText: String) {
@@ -750,7 +807,7 @@ private fun EditorDaemonEffect(
 ) {
     val scope = rememberCoroutineScope()
     val daemon = remember(active.path) { EditorEngineDaemon(scope, state.backend, active.path) }
-    daemon.onDiagnostics = { active.session.applyAnalysis(it); active.recomputeDirty() }
+    daemon.onDiagnostics = { active.session.applyAnalysis(it); scope.launch { active.recomputeDirtyInBackground() } }
     daemon.onSemanticTokens = { active.session.applySemanticTokens(it) }
     daemon.onInlayHints = { active.session.applyInlayHints(it) }
     // Inlay hints for the visible lines plus one screen either side, rather than the whole file; scrolling
@@ -770,17 +827,24 @@ private fun EditorDaemonEffect(
             daemon.viewportMoved()
         }
     }
-    daemon.onCodeFolds = { folds ->
+    daemon.onCodeFolds = codeFolds@{ folds ->
         val session = active.session
         val profile = session.language.profile
         // An indentation language with no backend folding still folds: by indentation, computed here from the
         // buffer. A backend that does answer (a language server's folding ranges) wins.
-        val regions = if (
+        if (
             folds.isEmpty() && profile.syntax == dev.ide.ui.ext.SyntaxFamily.INDENT_BLOCK &&
             state.codeFoldingEnabled && !session.doc.isLarge()
         ) {
-            dev.ide.ui.editor.core.indentBlockFolds(session.doc.chars, profile)
-        } else {
+            // A whole-file lex: on a background thread, applied only if the buffer is still the one it read.
+            val doc = session.doc
+            scope.launch {
+                val computed = withContext(Dispatchers.Default) { dev.ide.ui.editor.core.indentBlockFolds(doc.chars, profile) }
+                if (session.doc === doc) session.applyCodeFolds(computed)
+            }
+            return@codeFolds
+        }
+        val regions = run {
             folds.map {
                 FoldRegion(
                     it.startOffset,

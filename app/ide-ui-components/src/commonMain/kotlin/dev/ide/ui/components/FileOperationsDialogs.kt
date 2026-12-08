@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -253,7 +254,10 @@ private fun DirectoryBrowserPanel(
         if (parent != null && isUnder(parent, rootPath)) parent else rootPath
     }
     var cur by remember(nodes) { mutableStateOf(start) }
-    val entries = remember(cur) { listDir(cur) }
+    // A folder listing stats each entry: in the background.
+    val entries by produceState(emptyList<UiDirEntry>(), cur) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { listDir(cur) }
+    }
 
     // Can't land inside a moved/copied folder, or move everything back into the folder it is already in. A name
     // that is taken here is no block: the transfer asks what to do with it.

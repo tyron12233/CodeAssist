@@ -63,6 +63,8 @@ internal class IconManagerState(
     initialResDir: String? = null,
     /** The section to open on: the one the user was in, when they come back from the app-icon studio. */
     initialTab: IconTab? = null,
+    /** Where file work runs: off the main thread. Tests pass their own. */
+    private val work: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) {
 
     // --- sections ---
@@ -442,8 +444,11 @@ internal class IconManagerState(
     fun deleteSelected(onDone: () -> Unit = {}) {
         val selected = selection as? IconSelection.FromProject ?: return
         scope.launch {
-            val failed = selected.icon.configurations.filterNot { config ->
-                runCatching { backend.files.deletePath(config.path) }.getOrDefault(false)
+            // Deleting walks and removes files, then tells the engine: off the main thread.
+            val failed = kotlinx.coroutines.withContext(work) {
+                selected.icon.configurations.filterNot { config ->
+                    runCatching { backend.files.deletePath(config.path) }.getOrDefault(false)
+                }
             }
             clearSelection()
             refreshSection()
@@ -687,7 +692,7 @@ internal class IconManagerState(
         if (importing) return
         importing = true
         scope.launch {
-            val text = runCatching { backend.files.readFile(path) }.getOrNull()
+            val text = kotlinx.coroutines.withContext(work) { runCatching { backend.files.readFile(path) }.getOrNull() }
             if (text.isNullOrBlank()) {
                 importing = false
                 message = "Could not read that file"

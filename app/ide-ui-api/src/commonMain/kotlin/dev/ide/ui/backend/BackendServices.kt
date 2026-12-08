@@ -1330,6 +1330,23 @@ interface StoreService {
     suspend fun deleteSubmission(itemId: String, version: String): String? =
         "Publishing is not available in this build"
 
+    /**
+     * Hide one of your live listings from the store, or show one you hid again.
+     *
+     * Returns null when it worked, or a sentence to show as it is (for example that a moderator took the
+     * listing down, so it cannot be put back from here).
+     */
+    suspend fun setListingHidden(itemId: String, hidden: Boolean): String? =
+        "Publishing is not available in this build"
+
+    /**
+     * Delete one of your listings for good, with every version and the files behind them.
+     *
+     * Returns null when it went, or a sentence to show as it is. The project on the device is untouched.
+     */
+    suspend fun deleteListing(itemId: String): String? =
+        "Publishing is not available in this build"
+
     // ---- your own profile ----
 
     /**
@@ -1649,6 +1666,20 @@ interface StoreService {
      * reach them.
      */
     suspend fun submissionImageFile(storagePath: String): String? = null
+
+    /** Whether [checkOutSubmission] works on this host. False hides the moderator's Download button. */
+    fun canCheckOutSubmissions(): Boolean = false
+
+    /**
+     * Download a PENDING submission and unpack it into the workspace as `review-{slug}-{version}`, so a
+     * moderator can open and read the project before deciding.
+     *
+     * Verified against its recorded sha256 and unpacked through the same extractor an install uses (which
+     * drops executables and build output). It is never built or run from here: opening it and building are
+     * separate steps the moderator takes. It does not count an install.
+     */
+    suspend fun checkOutSubmission(versionId: String): UiSubmissionCheckout =
+        UiSubmissionCheckout(message = "Moderation is not available in this build")
 
     companion object {
         /** A store that advertises nothing — the default for backends that wire no catalog. */

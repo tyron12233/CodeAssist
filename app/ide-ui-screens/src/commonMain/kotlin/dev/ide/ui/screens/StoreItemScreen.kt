@@ -255,12 +255,13 @@ fun StoreItemScreen(
     val shots = rememberResolvedScreenshots(backend, item)
     // The plugins this project needs that this device does not have. Read from what loaded at startup: a
     // plugin installed since only counts after the restart that loads it, which is what the hint says.
-    val missingPlugins = remember(item.id, item.requiredPlugins) {
-        if (item.requiredPlugins.isEmpty()) emptyList()
-        else {
-            val present = runCatching { backend.settings.pluginCatalog() }.getOrDefault(emptyList()).mapTo(HashSet()) { it.id }
-            item.requiredPlugins.filterNot { it in present }
+    // The catalog asks the package manager about every installed plugin: off the main thread.
+    val missingPlugins by produceState(emptyList<String>(), item.id, item.requiredPlugins) {
+        if (item.requiredPlugins.isEmpty()) return@produceState
+        val present = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { backend.settings.pluginCatalog() }.getOrDefault(emptyList()).mapTo(HashSet()) { it.id }
         }
+        value = item.requiredPlugins.filterNot { it in present }
     }
     // Named as the Get tab names them, once there is a missing one to name.
     val needsPlugin by produceState<String?>(missingPlugins.firstOrNull(), missingPlugins) {
@@ -474,6 +475,46 @@ fun StoreItemScreen(
         }
     }
 }
+
+/**
+ * The listing page as it will read once a submission is approved, for the moderator deciding on it.
+ *
+ * The same hero, CTA, What's new, screenshots, About, tags and spec table [StoreItemScreen] draws, from the
+ * same private composables, so the preview cannot drift from the real page. What it leaves out is what has
+ * side effects or does not exist yet: install state and updates, reviews and ratings, translation, the
+ * more-sheet and the ad. The CTA is drawn but does nothing.
+ *
+ * [backend] is expected to resolve the submission's private image paths (see `submissionPreviewBackend`),
+ * and [shots] are the already-resolved screenshot files from [rememberListingShots].
+ */
+internal fun LazyListScope.storeListingPreview(
+    backend: IdeBackend,
+    item: UiStoreItem,
+    shots: List<String>,
+    now: Long,
+    onOpenShot: (Int) -> Unit,
+) {
+    item("pv_hero") {
+        val icon = rememberItemIcon(backend, item)
+        val first = shots.firstOrNull { !hasSamplePreview(it) }
+        DetailHero(
+            backend, item, tonalPair(item.id.hashCode()), onOpenPublisher = null,
+            backdrop = when {
+                icon != null -> icon
+                first != null -> { m: Modifier -> ShotImage(backend, first, ContentScale.Crop, m) }
+                else -> null
+            },
+        )
+    }
+    item("pv_cta") { InstallRow(item = item, state = InstallState.Idle, onRate = null, onPrimary = {}) }
+    item("pv_hint") { InstallHint(item, null) }
+    overview(backend, item, shots, whatsNew(item, emptyList(), null), now, onOpenShot)
+}
+
+/** [item]'s screenshots as local files, in order: the resolver [StoreItemScreen] itself uses. */
+@Composable
+internal fun rememberListingShots(backend: IdeBackend, item: UiStoreItem): List<String> =
+    rememberResolvedScreenshots(backend, item)
 
 /** Which tabs the detail screen offers, given what this item actually carries. */
 private enum class StoreTab { Overview, Readme, Reviews, Changelog }

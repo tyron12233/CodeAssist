@@ -37,13 +37,17 @@ internal class AndroidFileOps(private val activity: ComponentActivity) {
         Thread({
             val built = dev.ide.ui.backend.FileActions.isBuiltApk(path) &&
                 dev.ide.android.support.BuiltApks.isRecorded(File(path).toPath())
+            // The content URI resolves the path's canonical form, a stat on external storage: here, not on main.
+            val uri = if (built) {
+                runCatching { FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", File(path)) }
+            } else null
             activity.runOnUiThread {
                 if (!built) {
                     Toast.makeText(activity, "CodeAssist installs only APKs its own build made. Run the app to build it.", Toast.LENGTH_LONG).show()
                     return@runOnUiThread
                 }
                 runCatching {
-                    val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", File(path))
+                    val uri = checkNotNull(uri).getOrThrow()
                     val intent = Intent(Intent.ACTION_VIEW).apply {
                         setDataAndType(uri, "application/vnd.android.package-archive")
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

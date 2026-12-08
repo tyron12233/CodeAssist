@@ -319,9 +319,13 @@ fun EditorScreen(
             building = buildState.status == RunStatus.Running,
             onDismiss = { onCloseProjectConfirmChange(false) },
             onConfirm = {
-                state.saveAllNow()
                 onCloseProjectConfirmChange(false)
-                onCloseProject()
+                // The writes run off the main thread (StrictMode caught them on it); the project closes once
+                // they are on disk.
+                scope.launch {
+                    state.saveAll()
+                    onCloseProject()
+                }
             },
         )
         // The app-wide keyboard commands (tabs, go-to, tool windows, run) and the Ctrl+Tab switcher.

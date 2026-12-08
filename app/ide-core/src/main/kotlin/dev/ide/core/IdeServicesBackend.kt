@@ -847,6 +847,9 @@ class IdeServicesBackend(
     /** Where the user has just been, for a crash whose stack cannot say; holds only what [usage] may count. */
     private val trail = dev.ide.core.perf.FeatureTrail()
 
+    /** [trail] as the crash rows send it, for other reports (the analytics log sink's `error_logged`). */
+    fun crashTrail(): String? = trail.render()
+
     override fun countFeature(feature: String) {
         if (consentCoversUsage()) {
             usage.count(feature)
@@ -856,6 +859,73 @@ class IdeServicesBackend(
 
     override fun track(event: String, props: Map<String, String>) {
         analytics.track(dev.ide.analytics.AnalyticsEvent(event, dev.ide.analytics.Events.categoryOf(event), props))
+    }
+
+    // --- plugin telemetry ---
+
+    /** Whether [pluginId] is installed (not built in) and its app is signed with the IDE's own key. */
+    private fun installedOfficial(pluginId: String): Boolean {
+        val m = manager ?: return false
+        val installed = m.env.installedPlugins.firstOrNull { it.manifest.id == pluginId } ?: return false
+        val packages = m.applicationContainer.getServiceOrNull(PLUGIN_PACKAGES) ?: return false
+        return packages.facts(installed.origin.label)?.signedLikeIde == true
+    }
+
+    /** How [pluginId] is named in analytics; see [dev.ide.core.plugins.PluginTelemetry.name]. */
+    private fun pluginName(pluginId: String): String {
+        val env = manager?.env ?: return dev.ide.core.plugins.PluginTelemetry.OTHER
+        val installed = env.installedPlugins.any { it.manifest.id == pluginId }
+        val builtIn = !installed && env.pluginCatalog.all.any { it.id == pluginId }
+        return dev.ide.core.plugins.PluginTelemetry.name(pluginId, installed, installed && installedOfficial(pluginId), builtIn)
+    }
+
+    private fun trackServer(st: dev.ide.core.lsp.LanguageServerBridge.ServerStats) {
+        val props = LinkedHashMap<String, String>()
+        props["plugin"] = pluginName(st.plugin)
+        props["server"] = dev.ide.core.plugins.PluginTelemetry.serverName(st.server, installedOfficial(st.plugin))
+        props["phase"] = st.phase
+        st.ok?.let { props["ok"] = it.toString() }
+        st.startMs?.let { props["start_ms"] = it.toString() }
+        st.peakRssMb?.let { props["peak_rss_mb"] = it.toString() }
+        track(dev.ide.analytics.Events.LSP_PERF, props)
+    }
+
+    /**
+     * Once per launch, after the plugins loaded (discovery runs when the [ProjectManager] is built): each plugin's
+     * load time (performance), the daily inventory of which plugins this device has (usage, only under a consent
+     * that covers usage), and from now on the plugins' own numbers and their language servers. Rows go only to
+     * users who opted in; [track] drops them otherwise.
+     */
+    fun reportPluginTelemetry() {
+        val m = manager ?: return
+        val env = m.env
+        env.pluginMetrics.sink = { plugin, props ->
+            track(dev.ide.analytics.Events.PLUGIN_PERF, props + ("plugin" to pluginName(plugin)))
+        }
+        env.languageServers.onServerStats = ::trackServer
+        if (analyticsConsent() != true) return
+        val installed = env.installedPlugins
+        val loadTimes = env.pluginLoadTimesMs
+        for (p in installed) {
+            val ms = loadTimes[p.manifest.id] ?: continue
+            track(
+                dev.ide.analytics.Events.PLUGIN_LOAD_PERF,
+                mapOf("plugin" to pluginName(p.manifest.id), "duration_ms" to ms.toString()),
+            )
+        }
+        val today = java.time.LocalDate.now().toString()
+        if (!dev.ide.core.plugins.PluginTelemetry.inventoryDue(consentCoversUsage(), m.preference(PLUGIN_INVENTORY_DAY_PREF), today)) return
+        m.setPreference(PLUGIN_INVENTORY_DAY_PREF, today)
+        val disabled = m.disabledPlugins()
+        val suspended = m.pluginCrashGuard.crashSuspended().keys
+        val rows = dev.ide.core.plugins.PluginTelemetry.inventory(installed.map { p ->
+            val id = p.manifest.id
+            dev.ide.core.plugins.PluginTelemetry.Installed(
+                id = id, version = p.manifest.version, official = installedOfficial(id),
+                enabled = id !in disabled, loaded = env.isPluginRunning(id), suspended = id in suspended,
+            )
+        })
+        rows.forEach { track(dev.ide.analytics.Events.PLUGIN_INVENTORY, it) }
     }
 
     // --- critical-error dialog ---
@@ -1101,6 +1171,9 @@ class IdeServicesBackend(
             runCatching { frames.flushAll() }
             runCatching { frameCpu.flushAll() }
             runCatching { usage.flushAll() }
+            runCatching { manager?.env?.pluginMetrics?.flushAll() }
+            // Running language servers' memory now: on Android the process usually dies without a clean end.
+            runCatching { manager?.env?.languageServers?.liveStats()?.forEach(::trackServer) }
             runCatching { analytics.flush() }
         }
     }
@@ -1113,6 +1186,7 @@ class IdeServicesBackend(
         runCatching { frames.flushAll() }
         runCatching { frameCpu.flushAll() }
         runCatching { usage.flushAll() }
+        runCatching { manager?.env?.pluginMetrics?.flushAll() }
         runCatching { analytics.flush() }
         runCatching { analytics.close() }
         // The version-control backend holds an open repository handle and its own refresh coroutine.
@@ -1130,6 +1204,9 @@ class IdeServicesBackend(
         const val ANALYTICS_CONSENT_PREF = "analytics.consent"
         const val ANALYTICS_SCOPE_PREF = "analytics.consent.scope"
         const val ANALYTICS_SCOPE_USAGE = "usage"
+        /** The day [reportPluginTelemetry] last sent the plugin inventory, so it goes at most once a day. */
+        const val PLUGIN_INVENTORY_DAY_PREF = "analytics.plugins.day"
+
         /** How long a build killed under it waits for the OS's reason before its result is sent (the runner polls ~3s for it). */
         const val DEATH_CAUSE_WAIT_MS = 4_000L
         /** The notification route that opens Settings > Plugins on its Installed tab. */
@@ -1146,6 +1223,15 @@ class IdeServicesBackend(
         manager?.env?.activeEngine = next
         recordProjectPlugins(next)
         followFileSystem(next)
+        // Choose and create the build runner here, on the opening thread, before the UI can ask for it: the first
+        // ask creates it, and creating the separate-process one asks the system about notifications, stats the
+        // app's compiled code and binds the build service, all on the main thread when that ask was a Run tap.
+        if (!BackgroundThreads.onUiThread()) {
+            runCatching { buildRunnerFor(next) }
+            // The editor screen reads the project settings (the file tree's expanded folders) as it is built:
+            // read the file here, on the opening thread. On the main thread that first read took ~0.5 s.
+            next.warmProjectSettings()
+        }
         _projectEpoch.value = ++epochsIssued
         // Publish the project lifecycle for plugin subscribers, on the same app bus. Opened for the new engine;
         // Closed for the one being replaced (before it is disposed). Guarded so a subscriber can't break the swap.

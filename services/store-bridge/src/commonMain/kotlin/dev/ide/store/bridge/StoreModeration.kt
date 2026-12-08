@@ -3,6 +3,9 @@ package dev.ide.store.bridge
 import dev.ide.store.PendingSubmission
 import dev.ide.store.StoreModerationService
 import dev.ide.store.StoreResult
+import dev.ide.store.impl.platform.StoreFs
+import dev.ide.store.impl.platform.joinPath
+import dev.ide.store.impl.platform.sha256Hex
 import dev.ide.ui.backend.UiListingEdit
 import dev.ide.ui.backend.UiListingState
 import dev.ide.ui.backend.UiModeratedItem
@@ -28,7 +31,10 @@ import dev.ide.ui.backend.UiSubmissionSubmitter
  * UI hands back an id; resolving that id to the row it came from is this class's job, and a stale id is a
  * "reload the queue" message rather than a null nobody can interpret.
  */
-class StoreModeration(private val moderation: StoreModerationService) {
+class StoreModeration(
+    private val moderation: StoreModerationService,
+    private val extractor: dev.ide.store.impl.PayloadExtractor = dev.ide.store.impl.PayloadExtractor(),
+) {
 
     fun available(): Boolean = moderation.moderationAvailable()
 
@@ -157,6 +163,64 @@ class StoreModeration(private val moderation: StoreModerationService) {
     /** Fetch a private submission image to [intoPath]. The caller owns the cache path and its naming. */
     fun downloadSubmissionImage(storagePath: String, intoPath: String): Boolean =
         moderation.downloadObject("store-uploads", storagePath, intoPath) is StoreResult.Ok
+
+    /**
+     * Put a pending submission on disk as a project a moderator can open and read.
+     *
+     * Fetched from the private uploads bucket with the moderator's session, checked against the sha256 the
+     * row recorded (the download itself does not check), and unpacked through the install path's
+     * [dev.ide.store.impl.PayloadExtractor] — so the same zip-slip, size and shape checks gate an archive
+     * nobody has vetted yet, and executables and build output are dropped exactly as an install drops them.
+     *
+     * It deliberately stops there. Nothing is built or run: a one-tap download-build-run chain is what Play's
+     * DDL scorer rejected in versionCode 94 (13d41a0ce). Opening it and choosing to build are the moderator's
+     * own later steps, the same separation an ordinary store install has.
+     *
+     * The directory is `review-{slug}-{version}` and is REPLACED by a second download (deleted through the
+     * extractor's own [dev.ide.store.impl.PayloadExtractor.safeName], which folds the version's dots, so the
+     * delete matches the directory that is really there). It does not count an install: that counter ranks
+     * the trending chart. Failures come back as sentences, because they are review findings.
+     */
+    fun checkOut(versionId: String, projectsRoot: String, adopt: (String) -> Boolean): Checkout {
+        val submission = knownLock.withLock { known[versionId] } ?: return Checkout(message = STALE)
+        if (submission.status != "pending") {
+            return Checkout(message = "Only a submission waiting for review can be downloaded here.")
+        }
+        val archive = StoreFs.tempPath("ca-review-", ".zip")
+        try {
+            when (val got = moderation.downloadObject("store-uploads", submission.storagePath, archive)) {
+                is StoreResult.Ok -> Unit
+                is StoreResult.Unavailable -> return Checkout(message = got.reason)
+                is StoreResult.Failed -> return Checkout(message = got.message)
+            }
+            val expected = submission.sha256?.lowercase()
+            if (expected != null) {
+                val bytes = StoreFs.readBytes(archive)
+                    ?: return Checkout(message = "The downloaded archive could not be read")
+                if (sha256Hex(bytes) != expected) {
+                    return Checkout(message = "The archive does not match the checksum it was submitted with. That alone is a reason to reject.")
+                }
+            }
+            val name = "review-${submission.listing.slug}-${submission.version}"
+            val existing = joinPath(projectsRoot, dev.ide.store.impl.PayloadExtractor.safeName(name))
+            if (StoreFs.exists(existing)) StoreFs.deleteRecursively(existing)
+            val dir = when (val extracted = extractor.extract(archive, projectsRoot, name)) {
+                is StoreResult.Ok -> extracted.value
+                is StoreResult.Unavailable -> return Checkout(message = extracted.reason)
+                is StoreResult.Failed -> return Checkout(message = extracted.message)
+            }
+            if (!adopt(dir)) {
+                StoreFs.deleteRecursively(dir)
+                return Checkout(message = "That archive is not a project CodeAssist can open, which is worth rejecting for.")
+            }
+            return Checkout(rootPath = dir)
+        } finally {
+            StoreFs.delete(archive)
+        }
+    }
+
+    /** Where a review copy landed, or why there is none. Exactly one is set. */
+    data class Checkout(val rootPath: String? = null, val message: String? = null)
 
     private fun <T> message(result: StoreResult<T>): String? = when (result) {
         is StoreResult.Ok -> null

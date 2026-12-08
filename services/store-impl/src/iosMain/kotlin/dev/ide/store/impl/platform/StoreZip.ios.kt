@@ -28,7 +28,7 @@ import platform.zlib.z_stream
  *
  * The decompressor is the system zlib (`platform.zlib`), which iOS ships and Kotlin/Native already binds.
  *
- * The whole file is read into memory once. A store payload is capped at 5 MB by the bucket it came from,
+ * The whole file is read into memory once. A store payload is capped at 10 MB by the bucket it came from,
  * and the extractor's own ceilings cap what comes out of it, so this trades a bounded allocation for not
  * having to write a seeking reader.
  */

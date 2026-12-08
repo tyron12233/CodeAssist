@@ -20,6 +20,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import dev.ide.ui.backend.UiAgentSessionSummary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +52,14 @@ import org.jetbrains.compose.resources.stringResource
 /** The saved conversations for this project, newest first: tap one to resume it, or delete it. */
 @Composable
 internal fun AgentHistorySheet(backend: IdeBackend, onClose: () -> Unit) {
-    var sessions by remember { mutableStateOf(backend.agent.sessions()) }
+    // Listing reads and parses every saved conversation: in the background.
+    val scope = rememberCoroutineScope()
+    var loaded by remember { mutableStateOf(false) }
+    var sessions by remember { mutableStateOf<List<UiAgentSessionSummary>>(emptyList()) }
+    LaunchedEffect(backend) {
+        sessions = withContext(Dispatchers.Default) { backend.agent.sessions() }
+        loaded = true
+    }
     val current = backend.agent.chatState.value.sessionId
     CenteredDialog(visible = true, onDismiss = onClose) {
         Column(
@@ -71,7 +84,7 @@ internal fun AgentHistorySheet(backend: IdeBackend, onClose: () -> Unit) {
                 )
                 IconButtonCa(CaIcons.close, stringResource(Res.string.chat_close), onClose, iconSize = 16, boxSize = 30)
             }
-            if (sessions.isEmpty()) {
+            if (loaded && sessions.isEmpty()) {
                 Text(
                     stringResource(Res.string.chat_history_empty),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -90,6 +103,7 @@ internal fun AgentHistorySheet(backend: IdeBackend, onClose: () -> Unit) {
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(Ca.radius.md)).background(container)
                             .clickable {
+                                // On this thread: resuming resets the agent's session state, which only it touches.
                                 backend.agent.resumeSession(session.id)
                                 onClose()
                             }
@@ -115,7 +129,7 @@ internal fun AgentHistorySheet(backend: IdeBackend, onClose: () -> Unit) {
                             stringResource(Res.string.chat_delete),
                             {
                                 backend.agent.deleteSession(session.id)
-                                sessions = backend.agent.sessions()
+                                scope.launch { sessions = withContext(Dispatchers.Default) { backend.agent.sessions() } }
                             },
                             iconSize = 14,
                             boxSize = 30,

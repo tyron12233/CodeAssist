@@ -367,6 +367,13 @@ class IosStoreService(
     override suspend fun myPublishedItems(): List<dev.ide.ui.backend.UiPublishedItem> =
         withContext(storeIo) { submissionState.myItems() }
 
+    /** Hiding and deleting a listing are account actions, so they work here even though publishing does not. */
+    override suspend fun setListingHidden(itemId: String, hidden: Boolean): String? =
+        withContext(storeIo) { submissionState.setHidden(itemId, hidden) }
+
+    override suspend fun deleteListing(itemId: String): String? =
+        withContext(storeIo) { submissionState.deleteItem(itemId) }
+
     override suspend fun publisherProfile(handle: String): UiPublisherProfile? = withContext(storeIo) {
         when (val result = reviewService.publisherProfile(handle)) {
             is dev.ide.store.StoreResult.Ok -> result.value?.let { p ->

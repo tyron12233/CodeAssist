@@ -35,6 +35,31 @@ import java.util.concurrent.ConcurrentHashMap
 class LanguageServerBridge internal constructor(private val env: ApplicationEnvironment) : AutoCloseable {
 
     private val loggers = ConcurrentHashMap<String, Logger>()
+    /** The plugin that contributed each definition, by definition id. */
+    private val pluginOf = ConcurrentHashMap<String, String>()
+
+    /**
+     * A language server session's numbers for the performance report (see [onServerStats]), at one of three
+     * [phase]s: `start` (the handshake finished: [startMs]), `live` (a reading while it runs: [peakRssMb], taken when
+     * the app leaves the screen, since Android usually kills the process without a clean end) and `end` ([ok]).
+     */
+    data class ServerStats(
+        val plugin: String,
+        val server: String,
+        val phase: String,
+        val startMs: Long? = null,
+        val peakRssMb: Long? = null,
+        val ok: Boolean? = null,
+    )
+
+    /** A `live` reading of every running session; see [ServerStats]. */
+    fun liveStats(): List<ServerStats> = sessions.liveSessions().mapNotNull { s ->
+        val plugin = pluginOf[s.definition.id] ?: return@mapNotNull null
+        ServerStats(plugin, s.definition.id, "live", peakRssMb = s.peakRssMb() ?: return@mapNotNull null)
+    }
+
+    /** Told of every session as it ends. The backend sets it to report `lsp_perf`; null reports nothing. */
+    @Volatile var onServerStats: ((ServerStats) -> Unit)? = null
     private val log = Log.logger("lsp")
 
     private val diagnosticsFlow = MutableSharedFlow<Set<Path>>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -79,6 +104,16 @@ class LanguageServerBridge internal constructor(private val env: ApplicationEnvi
             loggers[definition.id] ?: Log.logger("lsp:${definition.id}")
 
         override val clientVersion: String get() = env.hostVersion ?: "dev"
+
+        override fun sessionStats(definition: LanguageServerDefinition, startMs: Long?, peakRssMb: Long?, ok: Boolean) {
+            val plugin = pluginOf[definition.id] ?: return
+            runCatching { onServerStats?.invoke(ServerStats(plugin, definition.id, "end", startMs, peakRssMb, ok)) }
+        }
+
+        override fun sessionStarted(definition: LanguageServerDefinition, startMs: Long) {
+            val plugin = pluginOf[definition.id] ?: return
+            runCatching { onServerStats?.invoke(ServerStats(plugin, definition.id, "start", startMs = startMs)) }
+        }
     })
 
     private val supports = ArrayList<LspLanguageSupport>()
@@ -127,6 +162,7 @@ class LanguageServerBridge internal constructor(private val env: ApplicationEnvi
                 continue
             }
             loggers[definition.id] = Log.logger("lsp:${definition.id}", contribution.plugin.value)
+            pluginOf[definition.id] = contribution.plugin.value
             val support = LspLanguageSupport(definition, sessions)
             // A plugin that also registers a backend of its own for these languages keeps it: the server then
             // answers only what the engine asks the providers for.

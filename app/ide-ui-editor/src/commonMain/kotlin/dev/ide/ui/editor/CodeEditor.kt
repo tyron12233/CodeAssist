@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -194,6 +195,18 @@ fun CodeEditor(
      * TOP of that overlay, so they're torn down while obscured — even when the overlay doesn't steal focus.
      */
     obscured: Boolean = false,
+    /**
+     * Non-null makes this a passive view of [session]: with the editor split, another pane shows the same file
+     * and edits it, so the session's caret is that pane's. This view draws this selection (its own caret,
+     * parked) instead, and leaves the session's hooks, focus, IME and scroll anchor to the editing view. It
+     * becomes the editing view when its pane takes the focus, which the host does before the tap lands.
+     * A function, read when drawing (and not a `TextRange`, an inline class that would mangle this method's name).
+     */
+    passiveSelection: (() -> TextRange)? = null,
+    /** Take the keyboard focus when a file opens here. Off for a pane the user is not in. */
+    focusOnOpen: Boolean = true,
+    /** This editor took the keyboard focus (a tap, Tab, a shortcut): the host focuses its pane. */
+    onFocused: () -> Unit = {},
 ) {
     // Source code is intrinsically left-to-right: the gutter sits at the left edge and lines flow right. On an
     // RTL system locale Compose flips `LocalLayoutDirection`, which would mirror the text shaping + popup
@@ -229,6 +242,9 @@ fun CodeEditor(
             obscured,
             onEditorAction,
             onOtherFileEdits,
+            passiveSelection,
+            focusOnOpen,
+            onFocused,
         )
     }
 }
@@ -265,7 +281,11 @@ private fun CodeEditorContent(
     onEditorAction: suspend (actionId: String, selStart: Int, selEnd: Int) -> Unit = { _, _, _ -> },
     /** Applies a code action's edits to files other than this one; see [rememberEditorActionsController]. */
     onOtherFileEdits: suspend (Map<String, List<UiTextEdit>>) -> Unit = { },
+    passiveSelection: (() -> TextRange)? = null,
+    focusOnOpen: Boolean = true,
+    onFocused: () -> Unit = {},
 ) {
+    val passive = passiveSelection != null
     val colors = Ca.colors
     val editorColors = Ide.editorColors
     val scope = rememberCoroutineScope()
@@ -285,11 +305,12 @@ private fun CodeEditorContent(
     // ---- state holders: text metrics + render cache, viewport geometry, and per-tab interaction state ----
     val renderState =
         rememberEditorRenderState(session, measurer, density, colors, editorColors, typography, zoom, fontLigatures)
-    val geometry = rememberEditorGeometry(session, renderState, editorIme, wordWrap, wrapIndent)
+    val geometry = rememberEditorGeometry(session, renderState, editorIme, wordWrap, wrapIndent, passive)
     geometry.gutterScrolls = scrollGutter
     // Publish the visible lines for viewport-first work. Read in a snapshot flow, not in composition, so a
     // scroll frame does not recompose the editor.
-    LaunchedEffect(session, geometry) {
+    LaunchedEffect(session, geometry, passive) {
+        if (passive) return@LaunchedEffect // the editing view's viewport is the one that counts
         snapshotFlow { geometry.visibleLineRange() }.collect { session.viewportLines = it }
     }
     val interaction = rememberEditorInteraction(session, geometry, wordWrap)
@@ -383,9 +404,10 @@ private fun CodeEditorContent(
      *  many open the dropdown (a "nothing found" note, or a target picker). */
     fun runNav(kind: UiNavKind) {
         backend.diagnostics.countFeature(UiFeatures.navigation(kind.name))
-        val text = editorSession.doc.text
+        val doc = editorSession.doc
         val caret = editorSession.selection.start
         scope.launch {
+            val text = doc.awaitText()
             val targets = runCatching { backend.editor.navigationTargets(path, text, caret, kind) }.getOrDefault(emptyList())
             if (targets.size == 1) {
                 navMenu = null
@@ -399,9 +421,10 @@ private fun CodeEditorContent(
     /** Open the Go-to menu (the long-press "Go to" affordance): resolve which actions APPLY at the caret and
      *  show only those. */
     fun openNavMenu() {
-        val text = editorSession.doc.text
+        val doc = editorSession.doc
         val caret = editorSession.selection.start
         scope.launch {
+            val text = doc.awaitText()
             val resolved = runCatching { backend.editor.navigationOptions(path, text, caret) }.getOrDefault(emptyList())
             // Touch has no rename shortcut, so the menu is where a renameable symbol offers it.
             val renameable = runCatching { backend.editor.prepareRename(path, text, caret) }.getOrNull()
@@ -423,8 +446,9 @@ private fun CodeEditorContent(
     fun showQuickDoc() {
         backend.diagnostics.countFeature(UiFeatures.QUICK_DOC)
         val caret = editorSession.selection.start
-        val text = editorSession.doc.text
+        val doc = editorSession.doc
         scope.launch {
+            val text = doc.awaitText()
             quickDoc = runCatching { backend.editor.quickDocAt(path, text, caret) }.getOrNull()
         }
     }
@@ -455,7 +479,8 @@ private fun CodeEditorContent(
                 return@collectLatest
             }
             val word = identifierRangeAt(editorSession.doc.chars, p.offset) ?: return@collectLatest
-            val doc = runCatching { backend.editor.quickDocAt(path, editorSession.doc.text, p.offset) }.getOrNull()
+            val text = editorSession.doc.awaitText()
+            val doc = runCatching { backend.editor.quickDocAt(path, text, p.offset) }.getOrNull()
                 ?: return@collectLatest
             hover.info = HoverInfo.Doc(doc, word.first, word.last + 1)
         }
@@ -473,16 +498,17 @@ private fun CodeEditorContent(
 
     fun startRename() {
         if (renameBusy || inlineRename != null) return
-        val text = editorSession.doc.text
+        val startDoc = editorSession.doc
         val caret = editorSession.selection.start
         scope.launch {
+            val text = startDoc.awaitText()
             val target = runCatching { backend.editor.prepareRename(path, text, caret) }.getOrNull() ?: return@launch
             renameError = null
             // In place when this file's occurrences of the symbol resolve (the same answer highlight-usages
             // draws), and the buffer has not moved on while they were found. Otherwise the prompt.
             val highlights = if (readOnly) null
             else runCatching { backend.editor.usageHighlights(path, text, caret) }.getOrNull()
-            val session = highlights?.takeIf { editorSession.doc.text == text }?.let { hs ->
+            val session = highlights?.takeIf { editorSession.doc === startDoc }?.let { hs ->
                 InlineRenameSession.startOrNull(
                     editorSession, hs.map { it.startOffset until it.endOffset }, caret, text, target.oldName, target.kind,
                 )
@@ -545,8 +571,9 @@ private fun CodeEditorContent(
             rename = null; return
         }
         renameBusy = true; renameError = null
-        val text = editorSession.doc.text
+        val renameDoc = editorSession.doc
         scope.launch {
+            val text = renameDoc.awaitText()
             val result = runCatching { backend.editor.rename(path, text, r.offset, r.newName) }
                 .getOrElse { UiRenameResult(false, it.message ?: renameFailedMsg) }
             renameBusy = false
@@ -701,11 +728,14 @@ private fun CodeEditorContent(
     // caret's line. A no-op ([compute] returns nothing) does nothing.
     suspend fun applyBufferEdits(compute: suspend (text: String) -> List<dev.ide.ui.backend.UiTextEdit>) {
         completion.dismiss()
-        val text = editorSession.doc.text
+        val doc = editorSession.doc
+        val text = doc.awaitText() // built off the main thread
         val caretBefore = editorSession.selection.start.coerceIn(0, editorSession.doc.length)
         val anchorLine = editorSession.doc.lineForOffset(caretBefore)
         val raw = runCatching { compute(text) }.getOrNull().orEmpty()
         if (raw.isEmpty()) return
+        // Edits computed for that text would land in the wrong places in a buffer typed into meanwhile.
+        if (editorSession.doc !== doc) return
         val len = editorSession.doc.length
         val edits = raw.map { e ->
             val st = e.start.coerceIn(0, len)
@@ -726,8 +756,15 @@ private fun CodeEditorContent(
     suspend fun runOptimizeImports() = applyBufferEdits { text -> backend.editor.optimizeImports(path, text) }
 
     // keep the per-line render cache aligned with line splices (a render concern, owned by this surface)
-    SideEffect {
-        editorSession.onLinesShifted = { from, delta -> renderState.renderCache.shiftKeys(from, delta) }
+    // Every view of the buffer keeps its own render cache, so each listens (a split pane can show this file too).
+    val liveRenderState = rememberUpdatedState(renderState)
+    DisposableEffect(editorSession) {
+        val listener: (Int, Int) -> Unit = { from, delta -> liveRenderState.value.renderCache.shiftKeys(from, delta) }
+        editorSession.linesShiftedListeners += listener
+        onDispose { editorSession.linesShiftedListeners -= listener }
+    }
+    // The input hooks belong to the view that edits; a passive one must not take them from it.
+    if (!passive) SideEffect {
         // Active template session re-anchors its tab stops on each edit (typing inside a placeholder).
         editorSession.onSnippetEdit = { span ->
             snippet?.onEdit(span)
@@ -773,6 +810,7 @@ private fun CodeEditorContent(
         val rev = editorSession.textRevision
         if (rev == lastSeenRev) return@LaunchedEffect // mount / no real edit since the last handled one
         lastSeenRev = rev
+        if (passive) return@LaunchedEffect // the edit was typed in another pane; its completion is there
         interaction.handlesVisible = false // typing puts the touch chrome away (Android convention)
         completion.selected = 0
         // This revision is accept()'s own edit; swallow it once so the popup stays closed until the next keystroke.
@@ -839,7 +877,7 @@ private fun CodeEditorContent(
     val mountFocusEpoch = remember { focusEpoch }
     LaunchedEffect(focusEpoch) { if (focusEpoch > mountFocusEpoch) runCatching { focus.requestFocus() } }
 
-    EditorFetchEffects(path, editorSession, backend, geometry, find, focus, largeFile)
+    EditorFetchEffects(path, editorSession, backend, geometry, find, focus, largeFile, focusOnOpen && !passive)
 
     // ---- per-line diagnostic segments (recomputed per edit — O(diagnostics), they are few) ----
     // Keyed on the document *instance* (an edit swaps it; a caret move doesn't), so the key compare is O(1).
@@ -874,7 +912,7 @@ private fun CodeEditorContent(
             conflictIncoming = colors.info,
         )
     }
-    val bracketPair = remember(doc, editorSession.selection) {
+    val bracketPair = if (passive) null else remember(doc, editorSession.selection) {
         matchingBracket(doc.chars, editorSession.selection.start)
     }
 
@@ -973,11 +1011,11 @@ private fun CodeEditorContent(
 
                 Key.C -> {
                     // Cap the payload so a multi-MB selection can't blow the clipboard's Binder transaction.
-                    editorSession.selectedText()?.let(clipboard::copyFromEditor); return true
+                    editorSession.selectedTextForClipboard()?.let(clipboard::copyClippedFromEditor); return true
                 }
 
                 Key.X -> {
-                    editorSession.cutSelection()?.let(clipboard::copyFromEditor); return true
+                    editorSession.cutSelectionForClipboard()?.let(clipboard::copyClippedFromEditor); return true
                 }
 
                 Key.V -> {
@@ -1260,6 +1298,7 @@ private fun CodeEditorContent(
             .then(if (readOnly) Modifier else Modifier.undoSwipe(editorSession, undoFeedback)),
     ) {
         EditorCanvasLayer(
+            passiveSelection = passiveSelection,
             editorSession = editorSession,
             path = path,
             geometry = geometry,
@@ -1291,7 +1330,7 @@ private fun CodeEditorContent(
             drawColors = drawColors,
             handleColor = colors.accent,
             season = season,
-            onFocusedChange = { isFocused = it },
+            onFocusedChange = { isFocused = it; if (it) onFocused() },
             onDismissQuickDoc = { quickDoc = null },
             onPreviewKey = ::onPreviewKey,
             onPreImeKey = ::onPreImeKey,
@@ -1392,11 +1431,12 @@ private fun EditorFetchEffects(
     find: FindReplaceController,
     focus: FocusRequester,
     largeFile: Boolean,
+    focusOnOpen: Boolean,
 ) {
     // recompute find matches when the query/options change or the buffer edits (debounced).
     LaunchedEffect(find.open, find.query, find.options, editorSession.textRevision) {
         if (find.open && find.query.isNotEmpty()) delay(120.milliseconds)
-        find.recompute()
+        find.recomputeInBackground()
     }
 
     // Fetch the file's declarations (debounced) for sticky headers — kept off the keystroke path.
@@ -1418,7 +1458,7 @@ private fun EditorFetchEffects(
         )
     }
 
-    LaunchedEffect(path) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(path) { if (focusOnOpen) runCatching { focus.requestFocus() } }
 }
 
 /**
@@ -1830,6 +1870,7 @@ private fun BoxScope.EditorOverlayLayers(
 @NonSkippableComposable
 @Composable
 private fun EditorCanvasLayer(
+    passiveSelection: (() -> TextRange)?,
     editorSession: EditorSession,
     path: String,
     geometry: EditorGeometry,
@@ -1971,6 +2012,7 @@ private fun EditorCanvasLayer(
                     handleColor = handleColor,
                     animatedSelection = animatedSel,
                     season = season,
+                    selectionOverride = passiveSelection?.invoke(),
                 )
             },
     )
@@ -2139,8 +2181,8 @@ private fun BoxScope.EditorDialogsLayer(
                 }
             },
             onCommand = { commands.onEditorCommand(it) },
-            onCut = { editorSession.cutSelection()?.let(clipboard::copyFromEditor) },
-            onCopy = { editorSession.selectedText()?.let(clipboard::copyFromEditor) },
+            onCut = { editorSession.cutSelectionForClipboard()?.let(clipboard::copyClippedFromEditor) },
+            onCopy = { editorSession.selectedTextForClipboard()?.let(clipboard::copyClippedFromEditor) },
             onPaste = { clipboard.textForPaste()?.let(editorSession::commitText) },
             onSelectAll = { editorSession.selectAll() },
             onPluginAction = { acts.invokeMenuAction(it.id) },

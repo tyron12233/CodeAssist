@@ -59,6 +59,16 @@ class LspSession(
 
         /** The handshake finished; [waited] are the files something asked about while it was still starting. */
         fun ready(session: LspSession, waited: Set<Path>) {}
+
+        /**
+         * Once per session, as it ends: how long the handshake took ([startMs], null when it never finished), the
+         * server process's peak memory ([peakRssMb], null when the process is not visible from here or is already
+         * gone), and whether the session ended cleanly ([ok]: shut down by the IDE, not a crash or a failed start).
+         */
+        fun stats(session: LspSession, startMs: Long?, peakRssMb: Long?, ok: Boolean) {}
+
+        /** The handshake finished after [startMs]: reported at once, since a session often never ends cleanly. */
+        fun started(session: LspSession, startMs: Long) {}
     }
 
     enum class State { NEW, STARTING, READY, UNAVAILABLE, FAILED, CLOSED }
@@ -79,6 +89,31 @@ class LspSession(
     private val ready = CountDownLatch(1)
     @Volatile private var rpc: JsonRpcConnection? = null
     @Volatile private var server: LanguageServerConnection? = null
+    @Volatile private var startedAtNs = 0L
+    /** How long the handshake took, once it finished. */
+    @Volatile var startMs: Long? = null
+        private set
+    private val statsReported = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Reports [Events.stats] the first time the session ends, however it ends. */
+    private fun reportStats(ok: Boolean) {
+        if (!statsReported.compareAndSet(false, true)) return
+        runCatching { events.stats(this, startMs, peakRssMb(), ok) }
+    }
+
+    /**
+     * The server process's peak resident memory (`VmHWM` in `/proc/<pid>/status`), in MB. Null where there is
+     * no such file (not Linux, no pid, the process already exited).
+     */
+    fun peakRssMb(): Long? {
+        val pid = server?.pid?.takeIf { it > 0 } ?: return null
+        return runCatching {
+            java.io.File("/proc/$pid/status").useLines { lines ->
+                lines.firstOrNull { it.startsWith("VmHWM:") }
+                    ?.removePrefix("VmHWM:")?.trim()?.substringBefore(' ')?.toLongOrNull()?.let { it / 1024 }
+            }
+        }.getOrNull()
+    }
 
     // ---------------------------------------------------------------------------------------------- lifecycle
 
@@ -88,6 +123,7 @@ class LspSession(
             if (state != State.NEW) return
             state = State.STARTING
         }
+        startedAtNs = System.nanoTime()
         try {
             // Throwable, not Exception: a plugin's start can fail with a LinkageError (a missing native library, a
             // class from a newer SPI), and anything escaping here would leave the session STARTING forever.
@@ -119,6 +155,11 @@ class LspSession(
             }
             val nowReady = synchronized(this) {
                 if (state == State.STARTING) { state = State.READY; true } else false
+            }
+            if (nowReady) {
+                val ms = (System.nanoTime() - startedAtNs) / 1_000_000
+                startMs = ms
+                runCatching { events.started(this, ms) }
             }
             if (nowReady && configurationStale) { configurationStale = false; sendConfiguration(jsonRpc) }
             val info = result?.obj("serverInfo")
@@ -196,6 +237,8 @@ class LspSession(
             r
         }
         ready.countDown()
+        // Before `exit`: the process has to still exist for its peak memory to be read.
+        reportStats(ok = true)
         val connection = rpc
         if (wasReady && connection != null && !connection.isClosed) {
             runCatching { connection.request("shutdown", null).future.get(SHUTDOWN_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
@@ -216,6 +259,7 @@ class LspSession(
             failureReason = reason
         }
         if (newState == State.UNAVAILABLE) log.info("$name: $reason") else log.warn("$name: $reason", cause)
+        if (newState == State.FAILED) reportStats(ok = false)
         rpc?.close()
         server?.close()
     }
@@ -232,6 +276,7 @@ class LspSession(
         ready.countDown()
         if (!wasLive) return
         log.warn("$name exited unexpectedly", failure)
+        reportStats(ok = false)
         server?.close()
         diagnosticsLock.withLock { diagnosticsArrived.signalAll() }
         events.exited(this, failure)

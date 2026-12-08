@@ -296,7 +296,7 @@ fun ColorSchemeScreen(
         pasting = false
         // An empty box means "use whatever is on the clipboard" — pasting into a field on a phone is the
         // fiddly step, and the scheme is usually already there from another device's Copy.
-        val text = json.ifBlank { clipboard.getText()?.text.orEmpty() }
+        val text = json.ifBlank { runCatching { clipboard.getText() }.getOrNull()?.text.orEmpty() }
         notice = state.import(text)?.let { SchemeNotice.Imported(it) } ?: SchemeNotice.ImportFailed
     }
 

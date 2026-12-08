@@ -89,9 +89,27 @@ class EditorCustomizationStore(
 
     // --- io ---
 
-    private fun read(file: Path): CustomizationSet = runCatching {
-        if (!Files.exists(file)) CustomizationSet.EMPTY else CustomizationCodec.decode(file.readText())
-    }.getOrDefault(CustomizationSet.EMPTY)
+    /**
+     * Each file as last decoded, with the stamp it had. The symbol bar is read as the editor screen is built and
+     * completion asks for macros as the user types, both on the main thread: a stat answers them instead of a
+     * read and a decode of the file each time.
+     */
+    private val decoded = java.util.concurrent.ConcurrentHashMap<Path, Pair<List<Any?>?, CustomizationSet>>()
+
+    private fun stampOf(file: Path): List<Any?>? = runCatching {
+        val a = Files.readAttributes(file, java.nio.file.attribute.BasicFileAttributes::class.java)
+        listOf(a.lastModifiedTime().toMillis(), a.size(), a.fileKey())
+    }.getOrNull()
+
+    private fun read(file: Path): CustomizationSet {
+        val stamp = stampOf(file)
+        decoded[file]?.let { (at, set) -> if (at == stamp) return set }
+        val set = runCatching {
+            if (stamp == null) CustomizationSet.EMPTY else CustomizationCodec.decode(file.readText())
+        }.getOrDefault(CustomizationSet.EMPTY)
+        decoded[file] = stamp to set
+        return set
+    }
 
     private fun write(file: Path, set: CustomizationSet) {
         runCatching {
@@ -104,6 +122,7 @@ class EditorCustomizationStore(
                 // Some filesystems (and some ART builds) don't support ATOMIC_MOVE — fall back to a plain replace.
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING)
             }
+            decoded[file] = stampOf(file) to set
         }
     }
 }

@@ -72,7 +72,7 @@ class ProjectPackagerTest {
      *
      * Without `.platform/workspace.json` the installed copy is a folder the picker cannot list; with
      * `.platform/caches` it carries the submitter's index — megabytes of it, holding absolute paths from
-     * their device — against a 5 MB budget.
+     * their device — against a 10 MB budget.
      */
     /**
      * The submitter's RESOLVED-DEPENDENCY state must never travel. `libraries.json` and `sdks.json` name
@@ -102,6 +102,26 @@ class ProjectPackagerTest {
         assertTrue(packed.zipEntries.none { it.startsWith(".platform/libs/") }, "exploded AARs were packaged: ${packed.zipEntries}")
         // The model itself still travels, or the install is a folder rather than a project.
         assertTrue(".platform/workspace.json" in packed.zipEntries, "the model must travel")
+    }
+
+    /** Published store zips carried agent chats with API keys in them, and every saved version of every file. */
+    @Test
+    fun doesNotPackageAgentChatsLocalHistoryOrTrash() {
+        val root = project()
+        fun write(path: String) = File(root, path).apply { parentFile.mkdirs(); writeText("AIza-secret") }
+        write(".platform/agent/sessions/s1.json")
+        write(".platform/agent/MEMORY.md")
+        write(".platform/local-history/0a1b/1794936230181.txt")
+        write(".platform/trash/Old.kt")
+        write("app/google-services (1).json")
+        write("app/src/main/kotlin/agent/Agent.kt")
+        val packed = pack(root)
+        for (prefix in listOf(".platform/agent/", ".platform/local-history/", ".platform/trash/")) {
+            assertTrue(packed.zipEntries.none { it.startsWith(prefix) }, "$prefix was packaged: ${packed.zipEntries}")
+            assertContains(packed.excluded, prefix)
+        }
+        assertFalse("app/google-services (1).json" in packed.zipEntries, "a renamed google-services.json was packaged")
+        assertTrue("app/src/main/kotlin/agent/Agent.kt" in packed.zipEntries, "a source package named `agent` must travel")
     }
 
     /** The bundled debug keystore uses `.ks`, which sat outside the `.jks`/`.keystore` suffix list. */

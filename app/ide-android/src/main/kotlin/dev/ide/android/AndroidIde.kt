@@ -57,6 +57,10 @@ private const val ANR_FRAMES_CHARS = 4_000
  * desktop runs, surfaced through the same `IdeServicesBackend`.
  */
 object AndroidIde {
+    /** The backend's screen trail, once there is a backend: the analytics log sink is built before it. */
+    @Volatile
+    private var trailSource: (() -> String?)? = null
+
 
     /**
      * How [dev.ide.core.BackgroundThreads] lower themselves here: nice 5, a third of a normal thread's CPU share
@@ -68,11 +72,35 @@ object AndroidIde {
         dev.ide.core.BackgroundThreads.lowerCurrentThread = {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DEFAULT + 5)
         }
+        dev.ide.core.BackgroundThreads.isUiThread = { android.os.Looper.getMainLooper().isCurrentThread }
+    }
+
+    /** Closes a finished activity's engine, one at a time. See [closeInBackground]. */
+    private val closer = dev.ide.core.BackgroundThreads.prompt("engine-close")
+
+    @Volatile
+    private var closing: java.util.concurrent.Future<*>? = null
+
+    /**
+     * Close [session]'s engine off the calling thread. The activity's `onDestroy` used to do it on main: it
+     * flushes analytics over the network and closes the index and project stores, which took up to 14 seconds
+     * on a phone (3.51.2 and 3.52.0 `main_stall` reports). The next [bootstrap] waits for it, since a new engine
+     * opens the same files.
+     */
+    fun closeInBackground(session: Session) {
+        closing = try {
+            closer.submit { runCatching { session.backend.close() } }
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            runCatching { session.backend.close() }
+            null
+        }
     }
 
     /** Heavy (file copy + project gen + JDT init) — call off the main thread. */
     fun bootstrap(context: Context): Session {
         val startNs = System.nanoTime()
+        // A previous activity's engine may still be closing (see closeInBackground).
+        closing?.let { runCatching { it.get(CLOSE_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS) } }
 
         // Pin the process word-size BEFORE any engine is created. On a 32-bit ARM process the engine collapses
         // background index concurrency to stop provoking the 32-bit-ART torn-reference SIGSEGV (see RuntimeInfo).
@@ -135,8 +163,13 @@ object AndroidIde {
         // reason as analytics: it is built from transport config the manager knows nothing about. An empty
         // URL or key leaves it unconfigured and the store falls back to the bundled catalog.
         manager.applicationContainer.registerServiceIfAbsent(STORE_CATALOG_SOURCE) { buildStoreSource() }
-        // 3.51.0 kept a Wireless debugging (adb) pairing key in the app's files; that install route is gone.
+        // 3.51.0 kept a Wireless debugging (adb) pairing key in the app's files and a notification channel for
+        // pairing; that install route is gone, so both go too.
         java.io.File(appContext.filesDir, "adb").takeIf { it.exists() }?.let { runCatching { it.deleteRecursively() } }
+        runCatching {
+            appContext.getSystemService(android.app.NotificationManager::class.java)
+                ?.deleteNotificationChannel("wireless_debugging")
+        }
         // Sign-in and submissions. Built here too, and held so MainActivity can hand the OAuth deep link
         // straight to the instance the engine is using rather than a second one with no session in it.
         // OS notifications for the in-app center. Registered before the backend builds the center, which
@@ -220,6 +253,7 @@ object AndroidIde {
                 NotificationManagerCompat.from(appContext).areNotificationsEnabled()
             },
         )
+        trailSource = backend::crashTrail
         // The owned layout renderer draws through Compose; the layout services hand its output to plugins as pixels.
         val layoutFonts = androidx.compose.ui.text.font.createFontFamilyResolver(appContext)
         backend.ownedLayoutRasterizer = dev.ide.core.backend.OwnedLayoutRasterizer { r, w, h ->
@@ -313,6 +347,8 @@ object AndroidIde {
                 mapOf("duration_ms" to ((System.nanoTime() - startNs) / 1_000_000).toString())
             )
         }
+        // Plugins: their load times, the daily inventory, and from now on their own numbers and language servers.
+        if (!sandbox) runCatching { backend.reportPluginTelemetry() }
 
         // The agent outlives the screen (a long turn, the Claude link): keep the process alive and say so.
         if (!sandbox) {
@@ -321,6 +357,14 @@ object AndroidIde {
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main),
             )
         }
+
+        // What the first screen reads as it is built, read here first, off the main thread: the settings (whose
+        // classes loading during a busy startup once held main for seconds) and whether an old version left data.
+        runCatching { backend.settings.settings() }
+        runCatching { backend.projects.hasLegacyData() }
+        // The first dialog asks the window-layout library about folds; load it here instead.
+        dev.ide.ui.platform.warmWindowFold(appContext)
+        if (!sandbox) warmWebViewCheck()
 
         return Session(backend)
     }
@@ -1066,7 +1110,7 @@ object AndroidIde {
         )
         // Bridge the logging facade to analytics: caught ERROR logs become scrubbed `error_logged` events
         // (no messages/paths). No-ops while the service is disabled, and starts working on consent.
-        addSink(AnalyticsLogSink(service, ignore = { dev.ide.core.PluginSandbox.isRelayed(it) }))
+        addSink(AnalyticsLogSink(service, ignore = { dev.ide.core.PluginSandbox.isRelayed(it) }, trail = { trailSource?.invoke() }))
         return service
     }
 
@@ -1311,4 +1355,7 @@ object AndroidIde {
     /** The UI-port adapter; [backend] is held so the Activity can close the active engine on teardown.
      *  No engine is created until the user opens a project from the picker (the lazy-start path). */
     class Session(val backend: IdeServicesBackend)
+
+    /** How long a new [bootstrap] waits for the previous engine to finish closing before going ahead anyway. */
+    private const val CLOSE_WAIT_SECONDS = 30L
 }

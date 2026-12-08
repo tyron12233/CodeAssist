@@ -48,8 +48,9 @@ internal fun KotlinResolver.bindCallableReferenceReturn(
     ref: KtCallableReferenceExpression,
     bindings: MutableMap<String, TypeRef>
 ): Boolean {
-    val r = service.functionalShape(pt)?.returnType as? KotlinType ?: return false
-    if (r.isTypeParameter) callableReferenceResultType(ref)?.let { bindFunctionalResult(r, it, bindings) }
+    val shape = service.functionalShape(pt) ?: return false
+    val r = shape.returnType as? KotlinType ?: return false
+    if (r.isTypeParameter) callableReferenceResultType(ref, shape)?.let { bindFunctionalResult(r, it, bindings) }
     return true
 }
 

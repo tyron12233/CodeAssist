@@ -15,6 +15,15 @@ class LiteralTweakTest {
 
     private fun TweakableLiteral.text(marked: String): String = marked.replace("|", "").substring(start, end)
 
+    /** A minified file's one huge line is not walked or scanned, wherever the caret sits on it. */
+    @Test
+    fun aLineOverTheLimitHasNoChip() {
+        val long = "val x = 16 + " + "a".repeat(MAX_TWEAK_LINE_COLS)
+        assertNull(tweakableLiteralAt(long, 9))
+        assertNull(tweakableLiteralAt(long, long.length))
+        assertIs<TweakableLiteral.Number>(tweakableLiteralAt("short\n" + "val x = 16", 15))
+    }
+
     @Test
     fun integerBeforeAUnit() {
         val src = "Modifier.padding(1|6.dp)"

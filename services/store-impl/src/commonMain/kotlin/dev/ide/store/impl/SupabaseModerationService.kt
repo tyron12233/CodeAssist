@@ -325,7 +325,7 @@ class SupabaseModerationService(
         val r = http.request(
             method = "GET",
             url = "$base/storage/v1/object/public/$PAYLOADS/$publicPath",
-            // One byte is all the proof needed, and a 5 MB archive is not worth downloading for it.
+            // One byte is all the proof needed, and a 10 MB archive is not worth downloading for it.
             headers = mapOf("Range" to "bytes=0-0"),
         )
         r.error?.let { return StoreResult.Unavailable(it) }

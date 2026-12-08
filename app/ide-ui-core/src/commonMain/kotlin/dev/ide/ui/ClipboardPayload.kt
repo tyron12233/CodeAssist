@@ -18,3 +18,14 @@ fun clipForClipboard(text: String): String {
     return "[... $dropped earlier characters truncated to fit the clipboard ...]\n" +
         text.substring(text.length - MAX_CLIPBOARD_CHARS)
 }
+
+/**
+ * [clipForClipboard] of the text from [start] to [end], reading only the part that is kept: a Select All over a
+ * large file otherwise builds the whole document as one string, on the main thread, only to keep its tail.
+ */
+fun clipRangeForClipboard(start: Int, end: Int, substring: (Int, Int) -> String): String {
+    if (end - start <= MAX_CLIPBOARD_CHARS) return substring(start, end)
+    val dropped = end - start - MAX_CLIPBOARD_CHARS
+    return "[... $dropped earlier characters truncated to fit the clipboard ...]\n" +
+        substring(end - MAX_CLIPBOARD_CHARS, end)
+}

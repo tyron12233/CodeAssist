@@ -44,15 +44,13 @@ class PreviewRenderClient(context: Context) {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             val d = IPreviewRenderer.Stub.asInterface(service)
             runCatching { service?.linkToDeath(deathRecipient, 0) }
-            runCatching { d.registerStageCallback(stageCallback) }
-            synchronized(lock) { daemon = d; lock.notifyAll() }
-            log.info(
-                "ui(pid=${Process.myPid()}): connected to :preview(pid=${
-                    runCatching { d.pid() }.getOrDefault(
-                        -1
-                    )
-                })"
-            )
+            // Registering is a call into :preview, and this callback runs on the main thread: done on a thread
+            // of its own. Renders wait on the lock until the session is published, after the registration.
+            Thread({
+                runCatching { d.registerStageCallback(stageCallback) }
+                synchronized(lock) { daemon = d; lock.notifyAll() }
+                log.info("ui(pid=${Process.myPid()}): connected to :preview")
+            }, "preview-connect").apply { isDaemon = true }.start()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {

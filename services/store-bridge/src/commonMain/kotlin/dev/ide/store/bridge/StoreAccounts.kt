@@ -1,5 +1,6 @@
 package dev.ide.store.bridge
 
+import kotlinx.coroutines.sync.withLock
 import dev.ide.ui.backend.UiSignInPhase
 import kotlinx.coroutines.launch
 import dev.ide.ui.backend.UiStoreAccount
@@ -37,6 +38,16 @@ class StoreAccounts(
     private val scope: kotlinx.coroutines.CoroutineScope =
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + storeIo),
 ) {
+
+    /**
+     * How many times the user has signed out. A restore or a sign-in that began before the latest sign-out does
+     * not publish its result, since it would put back the account the user just left.
+     */
+    @kotlin.concurrent.Volatile
+    private var signOuts = 0
+
+    /** Restoring, completing a sign-in and signing out, one at a time, in the order they were asked for. */
+    private val sessionLane = kotlinx.coroutines.sync.Mutex()
 
     /**
      * The providers the backend allows, once it has been asked.
@@ -78,13 +89,20 @@ class StoreAccounts(
         // started here and lands in the flow when it answers rather than holding up construction — which
         // runs during app startup, where a slow or unreachable network would be a visible stall.
         // [hasStoredSession] is the cheap half: nothing is launched for a user who never signed in.
-        if (accounts.hasStoredSession()) scope.launch {
-            accounts.current()?.let {
-                // Signed in is published before [adopt] runs, because adopting is two network calls and a
-                // store that reads as signed out for the length of them is worse than one whose name
-                // arrives a moment after the session does.
-                authStateFlow.value = UiStoreAuthState(UiSignInPhase.SignedIn, it.toUi())
-                authStateFlow.value = UiStoreAuthState(UiSignInPhase.SignedIn, adopt(it).toUi())
+        if (accounts.hasStoredSession()) {
+            val generation = signOuts
+            scope.launch {
+                sessionLane.withLock {
+                    accounts.current()?.let {
+                        // Signed in is published before [adopt] runs, because adopting is two network calls and a
+                        // store that reads as signed out for the length of them is worse than one whose name
+                        // arrives a moment after the session does. Neither once the user has signed out since.
+                        if (signOuts != generation) return@withLock
+                        authStateFlow.value = UiStoreAuthState(UiSignInPhase.SignedIn, it.toUi())
+                        val adopted = adopt(it).toUi()
+                        if (signOuts == generation) authStateFlow.value = UiStoreAuthState(UiSignInPhase.SignedIn, adopted)
+                    }
+                }
             }
         }
     }
@@ -113,20 +131,26 @@ class StoreAccounts(
         // This class's own scope rather than a caller-supplied one: the redirect is delivered by the host
         // (an Android activity, an iOS URL handler), which has no scope to hand over, and the exchange is
         // a blocking network call that must not run on whichever thread delivered the link.
+        val generation = signOuts
         scope.launch {
-            val next = when (val result = accounts.complete(redirect)) {
-                is dev.ide.store.StoreResult.Ok -> {
-                    // Same order as the restore above: report the sign-in, then fill in what adopting learns.
-                    authStateFlow.value = UiStoreAuthState(UiSignInPhase.SignedIn, result.value.toUi())
-                    UiStoreAuthState(UiSignInPhase.SignedIn, adopt(result.value).toUi())
-                }
-                is dev.ide.store.StoreResult.Unavailable ->
-                    UiStoreAuthState(UiSignInPhase.Failed, message = result.reason)
-                is dev.ide.store.StoreResult.Failed ->
-                    UiStoreAuthState(UiSignInPhase.Failed, message = result.message)
-            }
-            authStateFlow.value = next
+            sessionLane.withLock { finishSignIn(redirect, generation) }
         }
+    }
+
+    private fun finishSignIn(redirect: String, generation: Int) {
+        val next = when (val result = accounts.complete(redirect)) {
+            is dev.ide.store.StoreResult.Ok -> {
+                // Same order as the restore above: report the sign-in, then fill in what adopting learns.
+                if (signOuts != generation) return
+                authStateFlow.value = UiStoreAuthState(UiSignInPhase.SignedIn, result.value.toUi())
+                UiStoreAuthState(UiSignInPhase.SignedIn, adopt(result.value).toUi())
+            }
+            is dev.ide.store.StoreResult.Unavailable ->
+                UiStoreAuthState(UiSignInPhase.Failed, message = result.reason)
+            is dev.ide.store.StoreResult.Failed ->
+                UiStoreAuthState(UiSignInPhase.Failed, message = result.message)
+        }
+        if (signOuts == generation) authStateFlow.value = next
     }
 
     /**
@@ -139,10 +163,17 @@ class StoreAccounts(
     private fun adopt(account: dev.ide.store.StoreAccount): dev.ide.store.StoreAccount =
         runCatching { onSignedIn(account) }.getOrDefault(account)
 
+    /**
+     * Signed out at once as far as the UI can tell; the rest runs on [scope]. Forgetting the session waits for a
+     * token refresh that may be on the network, and the server-side revoke is a request: both were on the main
+     * thread, from the Sign out button.
+     */
     fun signOut() {
-        accounts.signOut()
+        signOuts++
         authStateFlow.value = UiStoreAuthState()
+        scope.launch { sessionLane.withLock { runCatching { accounts.signOut() } } }
     }
+
 
     /** Delete the account (a network call: off the main thread). Null on success, else a message to show. */
     fun deleteAccount(): String? = when (val r = accounts.deleteAccount()) {

@@ -7,6 +7,7 @@ import dev.ide.vcs.ForgePullRequest
 import dev.ide.vcs.ForgeRepo
 import dev.ide.vcs.VcsAccount
 import dev.ide.vcs.VcsAuthException
+import dev.ide.vcs.VcsAuthor
 import dev.ide.vcs.VcsException
 import dev.ide.vcs.VcsMessage
 import dev.ide.vcs.VcsText
@@ -17,6 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -98,6 +100,20 @@ class GitHubClient(
             email = json.str("email").orEmpty(),
             avatarUrl = json.str("avatar_url").orEmpty(),
         )
+    }
+
+    /**
+     * The name and email commits made as the account behind [token] should carry, or null on a GitHub Enterprise
+     * server, whose private address differs per server.
+     *
+     * The email is GitHub's private no-reply address, never the account's public one: GitHub links a commit
+     * signed with it to the account, and it is the address a push is allowed to carry when the account has
+     * "Block command line pushes that expose my email" on.
+     */
+    fun commitIdentity(token: String): VcsAuthor? {
+        if (host != DEFAULT_API_HOST) return null
+        val json = getForJson("$apiBase/user", token) as? JsonObject ?: return null
+        return commitIdentityOf(json)
     }
 
     // ---- repositories --------------------------------------------------------------------------
@@ -270,6 +286,9 @@ class GitHubClient(
         const val DEFAULT_API_BASE: String = "https://api.github.com"
         const val DEFAULT_WEB_BASE: String = "https://github.com"
 
+        /** [host] for github.com itself. */
+        const val DEFAULT_API_HOST: String = "api.github.com"
+
         /**
          * The OAuth App client id this build signs in with, or empty to offer only token sign-in. A client id
          * is public by design (every distributed client carries one), and the device grant uses no secret.
@@ -360,6 +379,18 @@ class GitHubClient(
                 runCatching { decode(name) to JsonPrimitive(decode(value)) }.getOrNull()
             }
             return if (fields.isEmpty()) null else JsonObject(fields.toMap())
+        }
+
+        /**
+         * [commitIdentity] from a `/user` body: the profile name (the login when there is none) and the
+         * `<id>+<login>@users.noreply.github.com` address, the form GitHub gives every account made since July 2017
+         * (older ones get it once they turn private email off and on again).
+         */
+        internal fun commitIdentityOf(user: JsonObject): VcsAuthor? {
+            val login = user.str("login")?.takeIf { it.isNotBlank() } ?: return null
+            val id = (user["id"] as? JsonPrimitive)?.longOrNull ?: return null
+            val name = user.str("name")?.trim()?.takeIf { it.isNotEmpty() } ?: login
+            return VcsAuthor(name, "$id+$login@users.noreply.github.com")
         }
 
         private fun decode(value: String): String = URLDecoder.decode(value, "UTF-8")

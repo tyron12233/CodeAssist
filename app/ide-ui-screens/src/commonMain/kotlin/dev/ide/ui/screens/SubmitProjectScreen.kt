@@ -1,8 +1,13 @@
 package dev.ide.ui.screens
 
+import androidx.compose.runtime.produceState
 import dev.ide.ui.distinctKeys
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -81,6 +86,15 @@ import dev.ide.ui.generated.resources.submit_packaging
 import dev.ide.ui.generated.resources.submit_pick_project
 import dev.ide.ui.generated.resources.submit_required
 import dev.ide.ui.generated.resources.submit_required_screenshot
+import dev.ide.ui.generated.resources.submit_too_long
+import dev.ide.ui.generated.resources.submit_title_update
+import dev.ide.ui.generated.resources.submit_updating
+import dev.ide.ui.generated.resources.submit_update_versions_live
+import dev.ide.ui.generated.resources.submit_update_versions_first
+import dev.ide.ui.generated.resources.submit_as_new_listing
+import dev.ide.ui.generated.resources.submit_pick_project_update
+import dev.ide.ui.generated.resources.submit_changelog_hint
+import dev.ide.ui.generated.resources.submit_send_update
 import dev.ide.ui.generated.resources.submit_required_version
 import dev.ide.ui.generated.resources.submit_review_note
 import dev.ide.ui.generated.resources.submit_screenshots
@@ -94,9 +108,7 @@ import dev.ide.ui.generated.resources.submit_target
 import dev.ide.ui.generated.resources.submit_target_new
 import dev.ide.ui.generated.resources.submit_target_update
 import dev.ide.ui.generated.resources.submit_title
-import dev.ide.ui.generated.resources.submit_update_live
 import dev.ide.ui.generated.resources.submit_update_note
-import dev.ide.ui.generated.resources.submit_update_unreviewed
 import dev.ide.ui.generated.resources.submit_warn_english
 import dev.ide.ui.generated.resources.submit_warn_spam
 import dev.ide.ui.generated.resources.submit_warn_summary
@@ -188,8 +200,23 @@ fun SubmitProjectScreen(
     val requiredText = stringResource(Res.string.submit_required)
     val versionText = stringResource(Res.string.submit_required_version)
     val screenshotText = stringResource(Res.string.submit_required_screenshot)
+    val tooLongText = stringResource(Res.string.submit_too_long, MAX_TITLE, MAX_SUMMARY, MAX_DESCRIPTION)
 
-    val projects = remember { runCatching { backend.projects.projects() }.getOrDefault(emptyList()) }
+    // Listing loads every project's model from disk: in the background.
+    val allProjects by produceState(emptyList<dev.ide.ui.backend.ProjectInfo>()) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { backend.projects.projects() }.getOrDefault(emptyList())
+        }
+    }
+    // The listing this submission is a new version of, once the account's listings have loaded.
+    val target = published.firstOrNull { it.slug == draft.itemSlug }
+    // Opened as "new version of X" (from the You screen): the project that looks like X goes first, so the
+    // pick is usually the top row rather than a search through every project on the device.
+    val updateTitle = target?.title ?: published.firstOrNull { it.slug == initialItemSlug }?.title
+    val projects = remember(allProjects, updateTitle) {
+        if (updateTitle == null) allProjects
+        else allProjects.sortedByDescending { it.name.equals(updateTitle, ignoreCase = true) }
+    }
     val notifications = rememberNotificationPermissionController()
 
     /**
@@ -305,11 +332,19 @@ fun SubmitProjectScreen(
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            DetailTopBar(title = stringResource(Res.string.submit_title), isSaved = false, onBack = onBack)
+            DetailTopBar(
+                title = target?.let { stringResource(Res.string.submit_title_update, it.title) }
+                    ?: stringResource(Res.string.submit_title),
+                isSaved = false,
+                onBack = onBack,
+            )
             LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize().padding(horizontal = 20.dp)) { distinctKeys {
                 if (chosen == null) {
                     item("pick") {
-                        Eyebrow(stringResource(Res.string.submit_pick_project))
+                        Eyebrow(
+                            updateTitle?.let { stringResource(Res.string.submit_pick_project_update, it) }
+                                ?: stringResource(Res.string.submit_pick_project),
+                        )
                         Spacer(Modifier.height(10.dp))
                     }
                     if (projects.isEmpty()) {
@@ -339,7 +374,34 @@ fun SubmitProjectScreen(
                 if (packaged != null) {
                     // Offered only when there is something to update. A first-time publisher sees the form
                     // it always was.
-                    if (published.isNotEmpty()) {
+                    if (target != null) {
+                        // An update says so in its own card, versions and all, rather than as one
+                        // highlighted chip in a row of look-alikes: tapping the wrong chip published a
+                        // duplicate listing, and the rest of the form looks the same either way.
+                        item("target") {
+                            Spacer(Modifier.height(18.dp))
+                            UpdateTargetCard(
+                                title = target.title,
+                                versions = target.publishedVersion
+                                    ?.let { stringResource(Res.string.submit_update_versions_live, it, draft.version.trim()) }
+                                    ?: stringResource(Res.string.submit_update_versions_first, draft.version.trim()),
+                                onNewListing = {
+                                    // Back to a fresh listing: the version restarts and the title returns to
+                                    // the project's, since the item's was only borrowed. The summary and
+                                    // description stay: they were written about this project either way.
+                                    draft = draft.copy(
+                                        itemSlug = null,
+                                        title = chosen?.name.orEmpty(),
+                                        version = "1.0.0",
+                                        changelog = null,
+                                        listingEdits = false,
+                                    )
+                                },
+                            )
+                        }
+                    } else if (published.isNotEmpty()) {
+                        // Offered only when there is something to update. A first-time publisher sees the
+                        // form it always was.
                         item("target") {
                             Spacer(Modifier.height(22.dp))
                             Eyebrow(stringResource(Res.string.submit_target))
@@ -350,37 +412,16 @@ fun SubmitProjectScreen(
                             ) {
                                 PillChip(
                                     label = stringResource(Res.string.submit_target_new),
-                                    selected = draft.itemSlug == null,
-                                    onClick = {
-                                        // Back to a fresh listing: the version restarts and the title
-                                        // returns to the project's, since the item's was only borrowed.
-                                        // The summary and description stay: they were written about this
-                                        // project either way, and clearing them would be the third time
-                                        // this form asked for the same paragraph.
-                                        draft = draft.copy(
-                                            itemSlug = null,
-                                            title = chosen?.name.orEmpty(),
-                                            version = "1.0.0",
-                                            changelog = null,
-                                            listingEdits = false,
-                                        )
-                                    },
+                                    selected = true,
+                                    onClick = {},
                                 )
                                 published.forEach { listing ->
                                     PillChip(
                                         label = stringResource(Res.string.submit_target_update, listing.title),
-                                        selected = draft.itemSlug == listing.slug,
+                                        selected = false,
                                         onClick = { applyTarget(listing) },
                                     )
                                 }
-                            }
-                            published.firstOrNull { it.slug == draft.itemSlug }?.let { listing ->
-                                Spacer(Modifier.height(8.dp))
-                                Body(
-                                    listing.publishedVersion
-                                        ?.let { stringResource(Res.string.submit_update_live, it) }
-                                        ?: stringResource(Res.string.submit_update_unreviewed),
-                                )
                             }
                         }
                     }
@@ -397,10 +438,10 @@ fun SubmitProjectScreen(
                         }
                         ReviewerChecklist()
                         Spacer(Modifier.height(16.dp))
-                        Field(stringResource(Res.string.submit_field_title), draft.title) {
+                        Field(stringResource(Res.string.submit_field_title), draft.title, maxLength = MAX_TITLE) {
                             draft = draft.copy(title = it)
                         }
-                        Field(stringResource(Res.string.submit_field_summary), draft.summary) {
+                        Field(stringResource(Res.string.submit_field_summary), draft.summary, maxLength = MAX_SUMMARY) {
                             draft = draft.copy(summary = it)
                         }
                         if (isWeakSummary(draft.title, draft.summary)) {
@@ -410,6 +451,7 @@ fun SubmitProjectScreen(
                             stringResource(Res.string.submit_field_description),
                             draft.description,
                             lines = 4,
+                            maxLength = MAX_DESCRIPTION,
                         ) { draft = draft.copy(description = it) }
                         DescriptionMarkdown(
                             text = draft.description,
@@ -433,6 +475,7 @@ fun SubmitProjectScreen(
                                 stringResource(Res.string.submit_field_changelog),
                                 draft.changelog.orEmpty(),
                                 lines = 3,
+                                hint = stringResource(Res.string.submit_changelog_hint),
                             ) { draft = draft.copy(changelog = it) }
                         }
                         Field(stringResource(Res.string.submit_field_tags), tagsText) { raw ->
@@ -544,7 +587,12 @@ fun SubmitProjectScreen(
                         val versionOk = VERSION_FORMAT.matches(draft.version.trim())
                         val fieldsDone = draft.title.isNotBlank() && draft.summary.isNotBlank() &&
                             draft.description.isNotBlank() && draft.category.isNotBlank()
-                        val complete = versionOk && fieldsDone && !needsScreenshot
+                        // The table's own limits (store_items' check constraints), so a long summary is
+                        // answered here and not by a raw "violates check constraint" from the server.
+                        val lengthsOk = draft.title.trim().length <= MAX_TITLE &&
+                            draft.summary.trim().length <= MAX_SUMMARY &&
+                            draft.description.trim().length <= MAX_DESCRIPTION
+                        val complete = versionOk && fieldsDone && lengthsOk && !needsScreenshot
                         formError?.let {
                             Text(
                                 it,
@@ -556,6 +604,8 @@ fun SubmitProjectScreen(
                         PrimaryActionButton(
                             label = if (sending) {
                                 stringResource(Res.string.submit_sending)
+                            } else if (target != null) {
+                                stringResource(Res.string.submit_send_update, "v" + draft.version.trim())
                             } else {
                                 stringResource(Res.string.submit_send)
                             },
@@ -565,6 +615,7 @@ fun SubmitProjectScreen(
                                     formError = when {
                                         !versionOk -> versionText
                                         !fieldsDone -> requiredText
+                                        !lengthsOk -> tooLongText
                                         else -> screenshotText
                                     }
                                 } else if (!sending) {
@@ -749,16 +800,69 @@ private fun ReviewWarningsDialog(issues: List<ListingIssue>, onFix: () -> Unit, 
 }
 
 @Composable
-private fun Field(label: String, value: String, lines: Int = 1, onChange: (String) -> Unit) {
+private fun Field(
+    label: String,
+    value: String,
+    lines: Int = 1,
+    maxLength: Int? = null,
+    /** A line under the field saying what it is for. The character count takes its place near the limit. */
+    hint: String? = null,
+    onChange: (String) -> Unit,
+) {
+    // Typing is never cut off (a pasted paragraph would lose its end silently); the count appears as the
+    // field nears the limit and turns to an error past it, and Send refuses until it fits.
+    val length = value.trim().length
+    val over = maxLength != null && length > maxLength
+    val showCount = maxLength != null && length >= maxLength * 3 / 4
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         singleLine = lines == 1,
         minLines = lines,
+        isError = over,
+        supportingText = when {
+            showCount -> ({ Text("$length / $maxLength") })
+            hint != null -> ({ Text(hint) })
+            else -> null
+        },
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
     )
 }
+
+/**
+ * What this submission updates: the listing's name, the version move ("Live 1.1.0 → 1.2.0"), and the way
+ * out to publishing a separate listing instead.
+ */
+@Composable
+private fun UpdateTargetCard(title: String, versions: String, onNewListing: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(24.dp), color = c.primaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 18.dp, end = 10.dp, top = 16.dp, bottom = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(c.onPrimaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Symbol(CaSymbols.update, contentDescription = null, size = 22.dp, tint = c.primaryContainer)
+                }
+                Column(Modifier.weight(1f)) {
+                    Eyebrow(stringResource(Res.string.submit_updating), color = c.onPrimaryContainer.copy(alpha = 0.8f))
+                    Text(title, style = MaterialTheme.typography.titleLarge, color = c.onPrimaryContainer, maxLines = 2)
+                    Text(versions, style = MaterialTheme.typography.labelLarge, color = c.onPrimaryContainer)
+                }
+            }
+            TextButton(onClick = onNewListing, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(Res.string.submit_as_new_listing), color = c.onPrimaryContainer)
+            }
+        }
+    }
+}
+
+/** `store_items` column limits (`20260901000100_store_core.sql`); the server refuses anything longer. */
+private const val MAX_TITLE = 70
+private const val MAX_SUMMARY = 160
+private const val MAX_DESCRIPTION = 8000
 
 @Composable
 private fun Body(text: String, modifier: Modifier = Modifier) = Text(

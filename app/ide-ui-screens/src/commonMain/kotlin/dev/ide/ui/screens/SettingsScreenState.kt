@@ -35,6 +35,8 @@ internal class SettingsScreenState(
     private val backend: IdeBackend,
     private val ads: AdController?,
     private val scope: CoroutineScope,
+    /** Where a change is stored: off the main thread. Tests pass their own. */
+    private val work: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) {
     /**
      * Each control's value, keyed `pageId.controlKey`. Controls read and write this for instant feedback;
@@ -91,8 +93,13 @@ internal class SettingsScreenState(
         } else if (ads != null && pageId == PRIVACY_PAGE_ID && key == SHOW_INTERSTITIALS_KEY) {
             ads.updateInterstitialsEnabled(encoded.toBooleanStrictOrNull() ?: true)
         } else {
-            backend.settings.setSetting(pageId, key, encoded)
-            onSettingsChanged()
+            // Storing a setting runs what reacts to it: a plugin page's own handler (the AI page starts or stops
+            // its file server), the launcher icon swap (package-manager calls), the engine's reaction. Off the
+            // main thread; the control already shows the new value.
+            scope.launch {
+                kotlinx.coroutines.withContext(work) { backend.settings.setSetting(pageId, key, encoded) }
+                onSettingsChanged()
+            }
         }
     }
 

@@ -33,12 +33,14 @@ class PluginPackageWatcher(
 
     private val appContext = context.applicationContext
 
-    /** One at a time, off the main thread: taking a plugin up loads its code. */
+    /** Every broadcast is handled here, one at a time, in arrival order: taking a plugin up loads its code. */
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "plugin-packages").apply { isDaemon = true } }
 
     private val receiver = object : BroadcastReceiver() {
+        // On the main thread, for every app installed or updated on the device: asking the package manager
+        // whether one is a plugin, and reading its manifest, wait on a busy system during a run of Play updates.
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent != null) runCatching { handle(intent) }
+            if (intent != null) runCatching { worker.execute { runCatching { handle(intent) } } }
         }
     }
 
@@ -69,7 +71,7 @@ class PluginPackageWatcher(
             if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
             // The package is gone, so it cannot be asked whether it was a plugin app. Whether it was one is
             // what the record already knows: a package it did not have is not a change to it.
-            worker.execute { runCatching { manager.pluginPackageRemoved(pkg) }.onFailure { log.warn("could not take up the removal of $pkg", it) } }
+            runCatching { manager.pluginPackageRemoved(pkg) }.onFailure { log.warn("could not take up the removal of $pkg", it) }
             log.debug("package removed: $pkg")
             return
         }
@@ -78,10 +80,8 @@ class PluginPackageWatcher(
         val candidate = source.candidate(pkg) ?: return
         val discovered = candidate as? DiscoveredPlugin
         discovered?.let { runCatching { onPluginInstalled(it.manifest.id) } }
-        worker.execute {
-            runCatching { manager.pluginPackageInstalled(pkg, discovered, nameOf(candidate)) }
-                .onFailure { log.warn("could not take up the install of $pkg", it) }
-        }
+        runCatching { manager.pluginPackageInstalled(pkg, discovered, nameOf(candidate)) }
+            .onFailure { log.warn("could not take up the install of $pkg", it) }
         log.info("plugin app installed or updated: $pkg")
     }
 

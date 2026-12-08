@@ -152,11 +152,14 @@ internal class ModuleService(private val ctx: EngineContext) : ModuleSources {
     }
 
     /** Persist [edit] (language level + facet values) to [moduleName] through a model transaction + save. */
-    fun updateModuleConfig(moduleName: String, edit: UiModuleConfigEdit): UiConfigResult {
+    suspend fun updateModuleConfig(moduleName: String, edit: UiModuleConfigEdit): UiConfigResult {
         val module = ctx.modules().firstOrNull { it.name == moduleName }
             ?: return UiConfigResult(false, "No module '$moduleName'.")
-        val result = model.updateModuleConfig(moduleName, edit)
+        var result = model.updateModuleConfig(moduleName, edit)
         if (!result.success) return result
+        // On every save, not just the one that switches it on: a module that had the flag before the runtime was
+        // a dependency (an older project) gets it the next time its settings are saved.
+        ensureDesugaringRuntime(moduleName)?.let { result = result.copy(message = result.message + it) }
         // The Run main-class override is a project PREFERENCE, independent of the model transaction above;
         // a non-null value sets it, blank clears it back to auto-detect.
         edit.mainClass?.let { ctx.setMainClassOverride(module, it) }
@@ -164,6 +167,22 @@ internal class ModuleService(private val ctx: EngineContext) : ModuleSources {
         ctx.invalidateSyntheticClasses() // an Android facet change can move the R package
         ctx.resyncIndex()
         return result
+    }
+
+    /**
+     * When [moduleName] has core-library desugaring on but declares no runtime to desugar against, declares the
+     * default one in its `coreLibraryDesugaring` dependencies, as switching it on in a Gradle build means adding
+     * that line too. A module that already declares one (a flavour such as `desugar_jdk_libs_nio`) keeps it.
+     * Returns a note for the result message when the declaration failed (offline), else null: the flag stays on
+     * and the dependency banner offers the retry, as for any other unresolved dependency.
+     */
+    private suspend fun ensureDesugaringRuntime(moduleName: String): String? {
+        val module = ctx.modules().firstOrNull { it.name == moduleName } ?: return null
+        if (module.facets.get(AndroidFacet.KEY)?.coreLibraryDesugaringEnabled != true) return null
+        if (module.dependencies.any { it.scope == DependencyScope.CORE_LIBRARY_DESUGARING }) return null
+        val coordinate = dev.ide.android.support.AndroidFeatureDependencies.DESUGAR_JDK_LIBS
+        val r = ctx.dependencies.addDependency(moduleName, coordinate, DependencyScope.CORE_LIBRARY_DESUGARING.id)
+        return if (r.success) null else " (couldn't add $coordinate: ${r.message})"
     }
 
     /** The Android `buildFeatures` of [moduleName] as toggle descriptors, or null for a non-Android module.

@@ -34,6 +34,9 @@ import platform.darwin.DISPATCH_TIME_FOREVER
  * Timeouts are the session's own (`timeoutIntervalForRequest` for the response, and per-request for the
  * connection), which is as close as URLSession gets to the connect/read split `HttpURLConnection` has.
  */
+/** Ceiling on one whole transfer (see the session's resource timeout): a 10 MB archive at 128 kbit/s, with room. */
+private const val WHOLE_TRANSFER_SECONDS = 15 * 60.0
+
 @OptIn(ExperimentalForeignApi::class)
 internal actual class StoreHttp actual constructor(
     private val connectTimeoutMs: Int,
@@ -42,8 +45,11 @@ internal actual class StoreHttp actual constructor(
 
     private val session: NSURLSession = NSURLSession.sessionWithConfiguration(
         NSURLSessionConfiguration.ephemeralSessionConfiguration().apply {
+            // The read timeout bounds a STALL (no bytes for that long), as HttpURLConnection's does on the other
+            // hosts. The resource timeout bounds the WHOLE transfer, which HttpURLConnection has no counterpart
+            // for: tied to the read timeout it failed a 10 MB store archive on any link under ~4 Mbit/s.
             setTimeoutIntervalForRequest(readTimeoutMs / 1000.0)
-            setTimeoutIntervalForResource(readTimeoutMs / 1000.0)
+            setTimeoutIntervalForResource(maxOf(readTimeoutMs / 1000.0, WHOLE_TRANSFER_SECONDS))
             // The store's own cache is on disk and content-addressed; a second, opaque one underneath it
             // would only make a stale feed harder to explain.
             setURLCache(null)

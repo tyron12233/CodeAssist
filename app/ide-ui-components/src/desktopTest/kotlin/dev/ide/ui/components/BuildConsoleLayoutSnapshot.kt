@@ -56,6 +56,28 @@ class BuildConsoleLayoutSnapshot {
         }
     }
 
+    @Test
+    fun renderAnsiLog() {
+        val e = "\u001b"
+        val t = ":app:runTool"
+        val ansi = state.copy(
+            banner = null,
+            diagnostics = emptyList(),
+            log = listOf(
+                BuildLogLine("> Task :app:generateConfig", task = ":app:generateConfig"),
+                BuildLogLine("$e[1;34minfo$e[0m  generating $e[1m12$e[0m sources", task = ":app:generateConfig"),
+                BuildLogLine("> Task $t", task = t),
+                BuildLogLine("Resolving  10%\rResolving  60%\rResolving $e[32m100%$e[0m", task = t),
+                BuildLogLine("$e[33mwarning:$e[0m 'oldApi' is deprecated", task = t),
+                BuildLogLine("$e[31merror:$e[0m schema v3 not found, falling back to $e[4mv2$e[0m", task = t),
+                BuildLogLine("$e[32mBUILD SUCCESSFUL$e[0m in $e[1m4s$e[0m", task = t),
+            ),
+        )
+        render("build-console-ansi.png", 640, 360) {
+            BuildConsole(ansi, IndexUiStatus(), {}, {}, {}, Modifier.fillMaxSize(), wide = true)
+        }
+    }
+
     @OptIn(ExperimentalComposeUiApi::class)
     private fun render(name: String, wDp: Int, hDp: Int, content: @androidx.compose.runtime.Composable () -> Unit) {
         val scene = ImageComposeScene(width = wDp * 2, height = hDp * 2, density = Density(2f)) {

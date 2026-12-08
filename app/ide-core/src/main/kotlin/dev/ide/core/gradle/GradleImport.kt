@@ -142,6 +142,9 @@ object GradleImport {
         val applicationId: String? = null,
         /** `android.nonTransitiveRClass` from `gradle.properties`; null when unset (AGP 8's default: on). */
         val nonTransitiveRClass: Boolean? = null,
+        /** `compileOptions { isCoreLibraryDesugaringEnabled = true }` (Groovy: `coreLibraryDesugaringEnabled true`).
+         *  The runtime itself arrives as an ordinary `coreLibraryDesugaring(...)` dependency. */
+        val coreLibraryDesugaring: Boolean = false,
     )
 
     /** gmazzo's Kotlin `BuildConfig` object: where it goes and its constants (Kotlin type, name, Kotlin expression). */
@@ -423,6 +426,7 @@ object GradleImport {
         val viewBinding = androidTexts.any {
             GradleScript.blockBody(it, "buildFeatures")?.let { bf -> Regex("""viewBinding\s*=?\s*true""").containsMatchIn(bf) } ?: false
         }
+        val coreLibraryDesugaring = androidTexts.any { CORE_LIBRARY_DESUGARING_RE.containsMatchIn(it) }
         val parcelize = plugins.any { "parcelize" in it }
         val serialization = plugins.any { "serialization" in it }
         val buildConfigFeature = androidTexts.firstNotNullOfOrNull {
@@ -475,6 +479,7 @@ object GradleImport {
             versionName = defaultConfig?.let { firstGroup(it, """versionName\s*=?\s*['"]([^'"]+)['"]""") },
             applicationId = defaultConfig?.let { firstGroup(it, """applicationId\s*=?\s*['"]([\w.]+)['"]""") },
             nonTransitiveRClass = vars["android.nonTransitiveRClass"]?.trim()?.toBooleanStrictOrNull(),
+            coreLibraryDesugaring = coreLibraryDesugaring,
             manifestPlaceholders = placeholders,
             isKotlin = isKotlin,
             isCompose = isCompose,
@@ -771,7 +776,14 @@ object GradleImport {
         // paired with a task that unpacks them into `jniLibs`. The model has that as a real scope, so the
         // declarations import instead of being dropped along with the custom configuration.
         "natives" to DependencyScope.NATIVES,
+        // AGP's configuration for the desugaring runtime (`desugar_jdk_libs`), which L8 compiles into the APK. A
+        // scope of its own, so the runtime never lands on the compile or dex classpath.
+        "coreLibraryDesugaring" to DependencyScope.CORE_LIBRARY_DESUGARING,
     )
+
+    /** `isCoreLibraryDesugaringEnabled = true` (Kotlin DSL), `coreLibraryDesugaringEnabled true` or `= true`
+     *  (Groovy), inside `compileOptions { }` or dotted onto it. */
+    private val CORE_LIBRARY_DESUGARING_RE = Regex("""\b(?:is)?[cC]oreLibraryDesugaringEnabled\s*(?:=\s*)?\(?\s*true\b""")
 
     /** A `group:name[:version[:classifier]]` coordinate. The classifier segment is what addresses a module's
      *  secondary artifacts (`gdx-platform:1.14.2:natives-arm64-v8a`), which for some modules is all they

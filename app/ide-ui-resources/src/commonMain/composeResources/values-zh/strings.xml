@@ -11,7 +11,7 @@
     <string name="help_improve_codeassist">帮助我们改进 CodeAssist</string>
     <string name="help_improve_codeassist_content"><![CDATA[共享匿名使用与性能数据，帮助我们了解哪里卡顿、哪里出错、大家最常用哪些功能，并针对性改进。
 
-我们会收集以下信息：您的应用版本和设备型号、构建、索引、代码补全和预览所需时间、构建成功/失败情况、已清理的崩溃报告、各功能的使用次数（例如布局预览或“查找用法”被打开的次数），以及广告的展示与关闭情况和您的广告设置变更。
+我们会收集以下信息：您的应用版本和设备型号、构建、索引、代码补全和预览所需时间、构建成功/失败情况、已清理的崩溃报告、各功能的使用次数（例如布局预览或“查找用法”被打开的次数）、您安装了哪些 CodeAssist 插件及其运行表现（其他开发者的插件只计数，不记录名称），以及广告的展示与关闭情况和您的广告设置变更。
 
 我们不会收集代码、文件名、项目名、您输入的内容以及任何个人身份信息。您可以在项目打开时随时在 “更多” 选项中更改此设置。]]></string>
     <string name="learn_more">了解更多</string>
@@ -296,6 +296,16 @@
     <string name="tab_close_to_the_right">收拢到右侧</string>
     <string name="tab_close_to_the_left">收拢到左侧</string>
     <string name="tab_close_all">全部关闭</string>
+    <string name="split_right">向右拆分</string>
+    <string name="split_down">向下拆分</string>
+    <string name="split_move_to_other_pane">移到另一个窗格</string>
+    <string name="split_unsplit">取消拆分</string>
+    <string name="split_layout">编辑器布局</string>
+    <string name="split_preset_single">单个窗格</string>
+    <string name="split_preset_two_columns">两列</string>
+    <string name="split_preset_two_rows">两行</string>
+    <string name="split_preset_three_columns">三列</string>
+    <string name="split_preset_grid">网格</string>
     <string name="tab_open_files">打开的文件</string>
 
     <!-- filetree (FileNavigator) — reuses existing `modules` plural -->
@@ -991,6 +1001,16 @@
     <string name="submit_field_changelog">变更内容</string>
     <string name="submit_required_version">版本号请使用三段数字，如 1.2.0。</string>
     <string name="submit_required_screenshot">请至少添加一张截图。这是别人在安装之前最先看的东西。</string>
+    <string name="submit_too_long">请缩短内容：标题最多 %1$d 个字符，简介最多 %2$d 个，描述最多 %3$d 个。</string>
+    <string name="submit_title_update">更新 %1$s</string>
+    <string name="submit_updating">正在更新</string>
+    <string name="submit_update_versions_live">当前 %1$s → %2$s</string>
+    <string name="submit_update_versions_first">尚未发布 → %1$s</string>
+    <string name="submit_as_new_listing">改为发布为新项目</string>
+    <string name="submit_pick_project_update">哪个项目是 %1$s 的新版本？</string>
+    <string name="submit_changelog_hint">这个版本有什么新内容。会显示在项目页面上。</string>
+    <string name="submit_send_update">提交 %1$s 审核</string>
+    <string name="you_new_version">新版本</string>
     <string name="submit_screenshots_unavailable">新作品至少需要一张截图，但这里无法选择图片。请在 Android 或桌面版 CodeAssist 中提交。</string>
     <string name="submit_mine_title">你的提交</string>
     <string name="submit_withdraw">撤回</string>
@@ -1034,6 +1054,14 @@
     <string name="you_delete">删除</string>
     <string name="you_delete_title">删除这份提交？</string>
     <string name="you_delete_body">%1$s %2$s 及其上传的文件将从商店中移除。若项目仅有这一份提交，项目也会随之删除。</string>
+    <string name="you_listing_more">%1$s 的更多选项</string>
+    <string name="you_listing_hide">从商店隐藏</string>
+    <string name="you_listing_show">在商店中显示</string>
+    <string name="you_listing_delete">从商店删除</string>
+    <string name="you_status_listing_hidden">已隐藏</string>
+    <string name="you_delete_listing_title">删除 %1$s？</string>
+    <string name="you_delete_listing_body">%1$s 的所有版本、上传的文件、评分和点赞都将从商店永久删除。已安装的用户会保留其副本，此设备上的项目也会保留。如果只想暂时下架，请使用“从商店隐藏”。输入项目名称以确认。</string>
+    <string name="you_delete_listing_name">项目名称</string>
     <string name="you_status_listing_pending">等待审核</string>
     <string name="you_status_listing_rejected">未通过</string>
     <string name="you_status_listing_unpublished">已下架</string>
@@ -1152,7 +1180,7 @@
     <string name="guide_step_notified_title">无论结果如何都会通知你</string>
     <string name="guide_step_notified_body">批准与否，决定都会以通知的形式送达，即使应用已关闭。</string>
     <string name="guide_limits_title">限制说明</string>
-    <string name="guide_limits_body">每个压缩包 5 MB，最多 2000 个文件。每个账号可发布十个项目，同时最多三份提交等待审核。</string>
+    <string name="guide_limits_body">每个压缩包 10 MB，最多 2000 个文件。每个账号可发布十个项目，同时最多三份提交等待审核。</string>
     <string name="guide_own_title">你的权益</string>
     <string name="guide_own_body">项目始终属于你。提交等待审核期间可以撤回，已发布的也可以申请下架。</string>
     <string name="notify_launch_saved">项目上架时会通知你。</string>
@@ -1831,6 +1859,20 @@
     <string name="dep_edit_dependency">编辑依赖</string>
     <string name="dep_section_version">版本</string>
     <string name="dep_section_scope">作用域</string>
+    <string name="dep_configuration">配置</string>
+    <string name="dep_config_more">更多配置</string>
+    <string name="dep_config_desc_implementation">参与编译并打包进应用</string>
+    <string name="dep_config_desc_api">同 implementation，且对依赖此模块的模块可见</string>
+    <string name="dep_config_desc_compile_only">仅在编译时可用，不打包</string>
+    <string name="dep_config_desc_runtime_only">会打包，但代码无法引用它</string>
+    <string name="dep_config_desc_test">仅用于此模块的测试</string>
+    <string name="dep_config_desc_natives">解压到 APK 中的原生库 (.so)</string>
+    <string name="dep_config_desc_desugaring">核心库脱糖的运行时</string>
+    <string name="dep_change_configuration">更改配置</string>
+    <string name="dep_remove">移除</string>
+    <string name="dep_remove_from_module">从模块中移除</string>
+    <string name="dep_moved_to">已将 %1$s 移至 %2$s</string>
+    <string name="dep_undo">撤销</string>
     <string name="dep_section_exclusions">排除项</string>
     <string name="dep_section_downloaded">已下载</string>
     <string name="dep_downloaded_help">版本仍缓存在磁盘上。删除不再使用的版本以释放空间；构建需要时会重新下载。</string>

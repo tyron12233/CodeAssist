@@ -170,6 +170,8 @@ object CaIcons {
         circle(5.5f, 7f, 1.1f, true), circle(5.5f, 12f, 1.1f, true), circle(5.5f, 17f, 1.1f, true),
     )
     val ellipsis = build("ellipsis", circle(5.5f, 12f, 1.4f, true), circle(12f, 12f, 1.4f, true), circle(18.5f, 12f, 1.4f, true))
+    /** Material's overflow ("more") glyph, the three dots stacked: a list row's menu of further actions. */
+    val moreVert = build("more-vert", circle(12f, 5.5f, 1.5f, true), circle(12f, 12f, 1.5f, true), circle(12f, 18.5f, 1.5f, true))
     val error = build("error", circle(12f, 12f, 8.5f), s("M9 9l6 6M15 9l-6 6"))
     val warning = build("warning", s("M12 4.5l8.5 14.5h-17z"), s("M12 10v4.5"), circle(12f, 17f, 0.6f, true))
     val info = build("info", circle(12f, 12f, 8.5f), s("M12 11v5.5"), circle(12f, 8f, 0.7f, true))
@@ -199,6 +201,14 @@ object CaIcons {
     val split = build("split", roundRect(3.5f, 5f, 17f, 14f, 3f), s("M12 5v14"))
     /** A window with a pane along its foot: a tool window docked below the editor. */
     val panelBottom = build("panel-bottom", roundRect(3.5f, 5f, 17f, 14f, 3f), s("M3.5 14h17"))
+    /** A window divided across: the editor split into a pane above and one below. */
+    val splitDown = build("split-down", roundRect(3.5f, 5f, 17f, 14f, 3f), s("M3.5 12h17"))
+    /** A window in three columns: three editor panes side by side. */
+    val splitThree = build("split-three", roundRect(3.5f, 5f, 17f, 14f, 3f), s("M9.2 5v14M14.8 5v14"))
+    /** A window in quarters: a 2x2 grid of editor panes. */
+    val splitGrid = build("split-grid", roundRect(3.5f, 5f, 17f, 14f, 3f), s("M12 5v14M3.5 12h17"))
+    /** A plain window: the editor as one pane. */
+    val splitNone = build("split-none", roundRect(3.5f, 5f, 17f, 14f, 3f))
     val layers = build("layers", s("M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"))
     val code = build("code", s("M9 8l-4 4 4 4M15 8l4 4-4 4"))
     val eye = build("eye", s("M2.5 12s3.4-6.3 9.5-6.3S21.5 12 21.5 12 18.1 18.3 12 18.3 2.5 12 2.5 12z"), circle(12f, 12f, 2.7f))

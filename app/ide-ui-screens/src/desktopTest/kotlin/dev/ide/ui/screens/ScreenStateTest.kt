@@ -87,7 +87,7 @@ class ScreenStateTest {
     @Test
     fun dependencyPaneLoadsOnceAndReloadsAfterAChange() = runTest {
         val backend = DepsBackend()
-        val state = DependenciesPaneState(backend, "app", newScope())
+        val state = DependenciesPaneState(backend, "app", newScope(), work = kotlinx.coroutines.Dispatchers.Unconfined)
         runCurrent()
         assertEquals(1, backend.loads)
         assertEquals(backend.moduleDeps, state.deps)
@@ -106,7 +106,7 @@ class ScreenStateTest {
     @Test
     fun excludingATransitiveAppendsItToTheRootExclusions() = runTest {
         val backend = DepsBackend()
-        val state = DependenciesPaneState(backend, "app", newScope())
+        val state = DependenciesPaneState(backend, "app", newScope(), work = kotlinx.coroutines.Dispatchers.Unconfined)
         runCurrent()
 
         state.excludeTransitive(node("com.example:lib:1.0", listOf("org.old:old")), node("org.bad:bad:2.0"))
@@ -122,7 +122,7 @@ class ScreenStateTest {
     fun aFailedExclusionToastsTheReasonAndDoesNotReload() = runTest {
         val backend = DepsBackend()
         backend.addResult = UiAddResult(false, "Not declared here")
-        val state = DependenciesPaneState(backend, "app", newScope())
+        val state = DependenciesPaneState(backend, "app", newScope(), work = kotlinx.coroutines.Dispatchers.Unconfined)
         runCurrent()
         val loadsBefore = backend.loads
 
@@ -135,7 +135,7 @@ class ScreenStateTest {
     @Test
     fun addingADependencyClosesTheFlowAndReReadsTheModule() = runTest {
         val backend = DepsBackend()
-        val state = DependenciesPaneState(backend, "app", newScope())
+        val state = DependenciesPaneState(backend, "app", newScope(), work = kotlinx.coroutines.Dispatchers.Unconfined)
         runCurrent()
         state.openAdd()
         assertTrue(state.addOpen)
@@ -173,7 +173,7 @@ class ScreenStateTest {
                 return UiAddResult(true, "Added")
             }
         }
-        val pane = DependenciesPaneState(backend, "app", newScope())
+        val pane = DependenciesPaneState(backend, "app", newScope(), work = kotlinx.coroutines.Dispatchers.Unconfined)
         val state = AddDependencyState(pane, FileActions.None, newScope())
         advanceUntilIdle()
         assertTrue(backend.searches.isEmpty()) // the empty query never hits the network
@@ -266,7 +266,7 @@ class ScreenStateTest {
                 return true
             }
         }
-        val state = ModulesListState(backend, newScope())
+        val state = ModulesListState(backend, newScope(), work = kotlinx.coroutines.Dispatchers.Unconfined)
         state.askRemove("app")
         state.confirmRemove()
         runCurrent()

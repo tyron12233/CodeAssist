@@ -131,7 +131,9 @@ object AgentForeground {
     fun attach(context: Context, agent: AgentService, scope: CoroutineScope) {
         this.agent = agent
         val app = context.applicationContext
-        scope.launch(Dispatchers.Main) {
+        // Off main: the chat state changes with every streamed token, and each new step rebuilds and posts the
+        // notification, a handful of calls into the system.
+        scope.launch(Dispatchers.Default) {
             combine(agent.chatState, agent.mcpRelay) { chat, relay -> contentFor(chat, relay) }
                 .distinctUntilChanged()
                 .collect { next -> apply(app, next) }

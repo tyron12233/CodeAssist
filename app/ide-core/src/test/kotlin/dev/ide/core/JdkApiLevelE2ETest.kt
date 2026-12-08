@@ -39,7 +39,7 @@ class JdkApiLevelE2ETest {
         while (System.currentTimeMillis() < deadline && !s.indexService.status.ready) Thread.sleep(50)
 
         fun messages(level: String): List<String> {
-            assertTrue(s.moduleService.updateModuleConfig("app", UiModuleConfigEdit(languageLevel = level)).success)
+            assertTrue(kotlinx.coroutines.runBlocking { s.moduleService.updateModuleConfig("app", UiModuleConfigEdit(languageLevel = level)) }.success)
             return runBlocking {
                 backend.editor.analyze(javaFile.toString(), java).map { it.message } +
                     backend.editor.analyze(kotlinFile.toString(), kotlin).map { it.message }

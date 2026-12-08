@@ -34,3 +34,4 @@ actual fun formatIsoDay(isoDate: String, short: Boolean): String {
     val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, if (short) "MMMd" else "EEEEMMMMd")
     return date.format(java.time.format.DateTimeFormatter.ofPattern(pattern, locale))
 }
+actual val clipboardWritesOffMain: Boolean = true

@@ -55,7 +55,9 @@ internal class OpenTabDiagnosticsSweep(
                 continue
             }
             if (analyzed.isNotEmpty()) delay(gapBetweenTabs)
-            val text = file.session.doc.text
+            // Built off the main thread, where this sweep runs; the check below compares documents, not texts.
+            val doc = file.session.doc
+            val text = doc.awaitText()
             val result = try {
                 backend.editor.updateDocument(file.path, text)
                 backend.editor.analyze(file.path, text)
@@ -67,7 +69,7 @@ internal class OpenTabDiagnosticsSweep(
             if (result == null) continue // unstamped, so the next sweep retries it
             // Drop a result the buffer has moved past: the user switched to this tab and typed while the
             // pass ran, and the daemon's own pass owns it now.
-            if (file.session.doc.text == text) file.session.applyAnalysis(result)
+            if (file.session.doc === doc) file.session.applyAnalysis(result)
             stamped[file.tabId] = generation
             analyzed += file.path
         }

@@ -89,9 +89,16 @@ internal class OverlayBinner {
             return // nothing this reads has changed (a caret move, an unrelated recomposition)
         }
         val styleCache = styles.takeIf { editorColors == schemeColors } ?: SemanticStyleCache(editorColors)
-        val perLine = sameTarget && d !== doc && dirty != null && decos.isEmpty() && decorations.isNullOrEmpty()
+        // An edit re-bins only the edited lines, with or without a plugin's decorations. With them, every keystroke
+        // used to re-bin the whole file's semantic tokens (tens of thousands in a big file) on the main thread;
+        // decorations are few, so they are re-binned whole and merged into the edited lines. Lines outside the
+        // edit keep their spans: an edit moves neither tokens nor decorations within the lines it did not touch.
+        val sameDecorations = decos === decorations || (decos.isEmpty() && decorations.isNullOrEmpty())
+        val perLine = sameTarget && d !== doc && dirty != null && (sameDecorations || decorationsShiftedWith(decos))
         if (perLine) {
-            rebinLines(dirty!!, d, t, h, p, styleCache, sink)
+            val decoSpans = if (decos.isEmpty()) emptyMap() else perLineDecorationSpans(decos, d, colors)
+            rebinLines(dirty!!, d, t, h, p, styleCache, sink, decoSpans)
+            if (decos.isNotEmpty() || decoByLine.isNotEmpty()) decoByLine = perLineDecorationSegs(decos, d, colors)
         } else {
             val semantic = perLineSemanticSpans(t, d, styleCache)
             sink.setSemanticSpans(mergeSpanLayers(semantic, perLineDecorationSpans(decos, d, colors)))
@@ -111,6 +118,14 @@ internal class OverlayBinner {
         styles = styleCache
     }
 
+    /**
+     * True when [decos] is the previous list after a live shift (same decorations, new offsets) rather than a
+     * plugin pass's fresh one: a shift keeps the count, and a fresh pass bumps the overlay generation anyway,
+     * which already sends [syncInto] down the whole-file path.
+     */
+    private fun decorationsShiftedWith(decos: List<UiTextDecoration>): Boolean =
+        decorations?.size == decos.size
+
     private fun rebinLines(
         lines: IntRange,
         d: EditorDocument,
@@ -119,13 +134,14 @@ internal class OverlayBinner {
         p: List<UiInlayHint>,
         styleCache: SemanticStyleCache,
         sink: OverlaySink,
+        decoSpans: Map<Int, List<SemSpan>> = emptyMap(),
     ) {
         if (lines.isEmpty()) return
         val from = lines.first
         val to = lines.last + 1
         // An overlay that was empty before and after has nothing on these lines to add or clear.
-        if (t.isNotEmpty() || !tokens.isNullOrEmpty()) {
-            val spans = semanticSpansInLines(t, d, styleCache, from, to)
+        if (t.isNotEmpty() || !tokens.isNullOrEmpty() || decoSpans.isNotEmpty() || !decorations.isNullOrEmpty()) {
+            val spans = mergeSpanLayers(semanticSpansInLines(t, d, styleCache, from, to), decoSpans)
             for (line in lines) sink.setSemanticLine(line, spans[line] ?: emptyList())
         }
         if (h.isNotEmpty() || p.isNotEmpty() || !hints.isNullOrEmpty() || !pluginHints.isNullOrEmpty()) {

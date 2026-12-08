@@ -1,5 +1,6 @@
 package dev.ide.ui.actions
 
+import kotlinx.coroutines.withContext
 import dev.ide.ui.IdeUiState
 import dev.ide.ui.backend.UiActionContext
 import dev.ide.ui.backend.UiActionEffect
@@ -79,7 +80,9 @@ suspend fun IdeUiState.applyWorkspaceEdits(edits: Map<String, List<UiTextEdit>>)
             // would edit whichever buffer was active before.
             openSuspend(open.path, open.name)
             applyEdits(fileEdits)
-        } else {
+        } else withContext(dev.ide.ui.platform.ioDispatcher) {
+            // A file with no tab is read, patched and written on an I/O thread: a refactor or a language server's
+            // edit can touch many files, and each write also tells the engine (which can invalidate analysis).
             val original = runCatching { backend.files.readFile(path) }.getOrNull()
             if (original == null) {
                 // A file that is not there and only gains text is a file the action creates (a quick fix's
@@ -90,7 +93,7 @@ suspend fun IdeUiState.applyWorkspaceEdits(edits: Map<String, List<UiTextEdit>>)
                         backend.files.createFile(path.substringBeforeLast('/'), path.substringAfterLast('/'), patch("", fileEdits))
                     }
                 }
-                continue
+                return@withContext
             }
             // Same reasoning as the read above, and as IdeUiState.writeToDisk: an unwritable file must not
             // take the process down mid-refactor. The backend has already logged the reason for the user;

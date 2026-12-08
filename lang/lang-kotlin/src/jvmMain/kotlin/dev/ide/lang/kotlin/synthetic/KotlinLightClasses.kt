@@ -24,7 +24,8 @@ import dev.ide.vfs.VirtualFile
  * module list, so a consumer can skip all work on a reference check. Rendered classes carry no method bodies, so
  * an edit inside a function body changes nothing a consumer sees.
  *
- * Thread-safe: every call runs under one lock. Inside a call, the parsing and the rendering of several files are
+ * Thread-safe: every call that reads runs under one lock, and the ones that only forget (invalidate, rescan,
+ * clear) queue their request for it. Inside a call, the parsing and the rendering of several files are
  * spread over a few worker threads ([inParallel]): each is a function of one file's text (and the module's class
  * names, fixed by then), and after a wide edit (a rename across the project) or on the first Java lookup of a
  * session there are hundreds of them, one after another, before Java code can resolve anything.
@@ -66,6 +67,7 @@ class KotlinLightClasses {
         roots: List<VirtualFile>,
         bufferText: (String) -> String?,
     ): List<SyntheticClass> = synchronized(lock) {
+        applyPending()
         val rootPaths = roots.map { it.path }
         val state = modules[moduleKey]?.takeIf { it.roots == rootPaths }
             ?: ModuleState(rootPaths).also { modules[moduleKey] = it }
@@ -166,27 +168,54 @@ class KotlinLightClasses {
     /** The path of the Kotlin file whose light classes include [fqn] (nested classes too), among the files
      *  rendered so far. */
     fun fileDeclaring(fqn: String): String? = synchronized(lock) {
+        applyPending()
         fun declares(c: SyntheticClass): Boolean = c.fqName == fqn || c.nestedClasses.any(::declares)
         entries.entries.firstOrNull { (_, e) -> e.classes.any(::declares) }?.key
     }
 
+    /*
+     * invalidate, rescan and clear take no lock: they are called from file events, some on the UI thread (a save,
+     * a file created), while [classesFor] can hold the lock for seconds reading and parsing a module's sources.
+     * They record what to forget, and the next call that takes the lock applies it first, so what that call sees
+     * is what it would have seen had they waited.
+     */
+    private val pendingInvalidations = java.util.concurrent.ConcurrentLinkedQueue<String>()
+
+    @Volatile
+    private var rescanPending = false
+
+    @Volatile
+    private var clearPending = false
+
+    /** Apply the requests made since the last call. Caller holds [lock]. */
+    private fun applyPending() {
+        if (clearPending) {
+            clearPending = false
+            pendingInvalidations.clear()
+            entries.clear()
+            modules.clear()
+        }
+        if (rescanPending) {
+            rescanPending = false
+            modules.values.forEach { it.files = null }
+        }
+        while (true) entries.remove(pendingInvalidations.poll() ?: break)
+    }
+
     /** [path]'s content changed on disk (a save, an outside write): read it again on the next [classesFor]. */
     fun invalidate(path: String) {
-        synchronized(lock) { entries.remove(path) }
+        pendingInvalidations.add(path)
     }
 
     /** Files may have been added or removed: list every module's source roots again on its next [classesFor].
      *  Entries of files that are still there are kept. */
     fun rescan() {
-        synchronized(lock) { modules.values.forEach { it.files = null } }
+        rescanPending = true
     }
 
     /** Forget everything (memory pressure, a full re-index). */
     fun clear() {
-        synchronized(lock) {
-            entries.clear()
-            modules.clear()
-        }
+        clearPending = true
     }
 
     private fun parse(vf: VirtualFile, text: String): SourceFile? {

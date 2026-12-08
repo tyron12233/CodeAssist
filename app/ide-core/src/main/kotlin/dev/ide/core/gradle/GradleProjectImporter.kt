@@ -279,6 +279,7 @@ class GradleProjectImporter : ProjectImporter {
         // AGP 8 made non-transitive R the default; a project that still wants transitive R says so in
         // gradle.properties (`android.nonTransitiveRClass=false`).
         nonTransitiveRClass = spec.nonTransitiveRClass ?: true,
+        coreLibraryDesugaringEnabled = spec.coreLibraryDesugaring,
         isApplication = spec.kind == GradleImport.Kind.ANDROID_APP,
         flavorDimensions = spec.flavorDimensions,
         // AGP always has `debug` and `release`: a `buildTypes { }` naming only `release` configures that one and

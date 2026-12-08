@@ -11,7 +11,7 @@
     <string name="help_improve_codeassist">المساعدة في تحسين CodeAssist</string>
     <string name="help_improve_codeassist_content"><![CDATA[شارِك بيانات الاستخدام والأداء مجهولة الهوية حتى نتمكن من معرفة ما هو بطيء وما يفشل وما الميزات التي يعتمد عليها الناس، وإصلاح الأشياء الصحيحة.
 
-نجمع: إصدار التطبيق ونموذج الجهاز، والوقت الذي تستغرقه عمليات البناء والفهرسة وإكمال الكود والمعاينات، ونجاح/فشل البناء، وتقارير العطل المنظفة، وعدد مرات استخدام كل ميزة (مثلًا كم مرة فُتحت معاينة التخطيط أو البحث عن الاستخدامات)، ومتى تُعرض الإعلانات أو تُغلق والتغييرات على إعدادات الإعلانات لديك.
+نجمع: إصدار التطبيق ونموذج الجهاز، والوقت الذي تستغرقه عمليات البناء والفهرسة وإكمال الكود والمعاينات، ونجاح/فشل البناء، وتقارير العطل المنظفة، وعدد مرات استخدام كل ميزة (مثلًا كم مرة فُتحت معاينة التخطيط أو البحث عن الاستخدامات)، وإضافات CodeAssist المثبتة لديك وأداؤها (تُحسب إضافات المطورين الآخرين دون ذكر أسمائها)، ومتى تُعرض الإعلانات أو تُغلق والتغييرات على إعدادات الإعلانات لديك.
 
 لا نجمع مطلقًا الكود أو أسماء الملفات أو المشاريع الخاصة بك، أو ما تكتبه، أو أي شيء يحدد هويتك. يمكنك تغيير هذا في أي وقت تحت "المزيد" أثناء فتح المشروع.]]></string>
     <string name="learn_more">معرفة المزيد</string>
@@ -342,6 +342,16 @@
     <string name="tab_close_to_the_right">إغلاق ما على اليمين</string>
     <string name="tab_close_to_the_left">إغلاق ما على اليسار</string>
     <string name="tab_close_all">إغلاق الكل</string>
+    <string name="split_right">تقسيم إلى اليمين</string>
+    <string name="split_down">تقسيم إلى الأسفل</string>
+    <string name="split_move_to_other_pane">نقل إلى اللوحة الأخرى</string>
+    <string name="split_unsplit">إلغاء التقسيم</string>
+    <string name="split_layout">تخطيط المحرر</string>
+    <string name="split_preset_single">لوحة واحدة</string>
+    <string name="split_preset_two_columns">عمودان</string>
+    <string name="split_preset_two_rows">صفّان</string>
+    <string name="split_preset_three_columns">ثلاثة أعمدة</string>
+    <string name="split_preset_grid">شبكة</string>
     <string name="tab_open_files">الملفات المفتوحة</string>
 
     <!-- filetree (FileNavigator) — reuses existing `modules` plural -->
@@ -1074,6 +1084,16 @@
     <string name="submit_field_changelog">ما الذي تغيّر</string>
     <string name="submit_required_version">اكتب الإصدار في ثلاثة أرقام، مثل 1.2.0.</string>
     <string name="submit_required_screenshot">أضف لقطة شاشة واحدة على الأقل. هذا ما ينظر إليه الناس قبل أن يثبّتوا أي شيء.</string>
+    <string name="submit_too_long">اختصر بيانات المشروع: العنوان حتى %1$d حرفًا، والملخص حتى %2$d، والوصف حتى %3$d.</string>
+    <string name="submit_title_update">تحديث %1$s</string>
+    <string name="submit_updating">جارٍ التحديث</string>
+    <string name="submit_update_versions_live">المنشور %1$s ← %2$s</string>
+    <string name="submit_update_versions_first">لم يُنشر بعد ← %1$s</string>
+    <string name="submit_as_new_listing">انشره كمشروع جديد بدلًا من ذلك</string>
+    <string name="submit_pick_project_update">أي مشروع هو الإصدار الجديد من %1$s؟</string>
+    <string name="submit_changelog_hint">ما الجديد في هذا الإصدار. يراه الناس في صفحة المشروع.</string>
+    <string name="submit_send_update">أرسل %1$s للمراجعة</string>
+    <string name="you_new_version">إصدار جديد</string>
     <string name="submit_screenshots_unavailable">تحتاج القائمة الجديدة إلى لقطة شاشة واحدة على الأقل، ولا يمكن اختيار الصور هنا. أرسلها من CodeAssist على أندرويد أو سطح المكتب.</string>
     <string name="submit_mine_title">إرسالاتك</string>
     <string name="submit_withdraw">سحب</string>
@@ -1117,6 +1137,14 @@
     <string name="you_delete">حذف</string>
     <string name="you_delete_title">حذف هذا الإرسال؟</string>
     <string name="you_delete_body">ستُزال %1$s %2$s والملفات التي رفعها من المتجر. والمشروع الذي كان هذا إرساله الوحيد يُزال معه.</string>
+    <string name="you_listing_more">المزيد لـ %1$s</string>
+    <string name="you_listing_hide">إخفاء من المتجر</string>
+    <string name="you_listing_show">إظهار في المتجر</string>
+    <string name="you_listing_delete">حذف من المتجر</string>
+    <string name="you_status_listing_hidden">مخفي</string>
+    <string name="you_delete_listing_title">حذف %1$s؟</string>
+    <string name="you_delete_listing_body">ستُحذف كل إصدارات %1$s وملفاتها المرفوعة وتقييماتها وإعجاباتها من المتجر نهائيًا. يحتفظ من ثبّتها بنسختهم، ويبقى المشروع على هذا الجهاز. لإزالته مؤقتًا فقط، استخدم «إخفاء من المتجر». اكتب اسم المشروع للتأكيد.</string>
+    <string name="you_delete_listing_name">اسم المشروع</string>
     <string name="you_status_listing_pending">في انتظار المراجعة</string>
     <string name="you_status_listing_rejected">غير مقبول</string>
     <string name="you_status_listing_unpublished">غير منشور</string>
@@ -1238,7 +1266,7 @@
     <string name="guide_step_notified_title">تُعلَم بالنتيجة في الحالتين</string>
     <string name="guide_step_notified_body">قُبل أو لم يُقبل، يصلك القرار في صورة إشعار، حتى لو كان التطبيق مغلقًا.</string>
     <string name="guide_limits_title">الحدود</string>
-    <string name="guide_limits_body">‏5 ميغابايت لكل أرشيف، وحتى 2000 ملف. عشرة مشاريع منشورة لكل حساب، وثلاثة إرسالات تنتظر المراجعة في الوقت نفسه.</string>
+    <string name="guide_limits_body">‏10 ميغابايت لكل أرشيف، وحتى 2000 ملف. عشرة مشاريع منشورة لكل حساب، وثلاثة إرسالات تنتظر المراجعة في الوقت نفسه.</string>
     <string name="guide_own_title">ما يبقى لك</string>
     <string name="guide_own_body">يظل مشروعك ملكك. يمكنك سحب إرسال ما دام قيد الانتظار، وطلب إزالة مشروع منشور.</string>
     <string name="notify_launch_saved">سنُعلمك عند وصول المشاريع.</string>
@@ -1988,6 +2016,20 @@
     <string name="dep_edit_dependency">تحرير التبعية</string>
     <string name="dep_section_version">الإصدار</string>
     <string name="dep_section_scope">النطاق</string>
+    <string name="dep_configuration">الإعداد</string>
+    <string name="dep_config_more">إعدادات أخرى</string>
+    <string name="dep_config_desc_implementation">تُستخدم عند الترجمة وتُضمَّن في التطبيق</string>
+    <string name="dep_config_desc_api">مثل implementation، ومرئية للوحدات التي تعتمد على هذه الوحدة</string>
+    <string name="dep_config_desc_compile_only">متاحة عند الترجمة فقط، ولا تُضمَّن</string>
+    <string name="dep_config_desc_runtime_only">تُضمَّن، لكن لا يمكن لشيفرتك الإشارة إليها</string>
+    <string name="dep_config_desc_test">لاختبارات هذه الوحدة فقط</string>
+    <string name="dep_config_desc_natives">مكتبات أصلية (.so) تُفك في ملف APK</string>
+    <string name="dep_config_desc_desugaring">بيئة التشغيل لتبسيط المكتبات الأساسية (desugaring)</string>
+    <string name="dep_change_configuration">تغيير الإعداد</string>
+    <string name="dep_remove">إزالة</string>
+    <string name="dep_remove_from_module">إزالة من الوحدة</string>
+    <string name="dep_moved_to">نُقلت %1$s إلى %2$s</string>
+    <string name="dep_undo">تراجع</string>
     <string name="dep_section_exclusions">الاستبعادات</string>
     <string name="dep_section_downloaded">المنزّلة</string>
     <string name="dep_downloaded_help">إصدارات ما زالت مخزّنة على القرص. احذف ما لم تعد تستخدمه لتحرير مساحة؛ وستُنزَّل من جديد إن احتاجها بناء.</string>

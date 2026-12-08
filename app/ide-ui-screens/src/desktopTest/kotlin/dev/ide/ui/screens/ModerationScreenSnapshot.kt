@@ -48,8 +48,11 @@ class ModerationScreenSnapshot {
             UiSubmissionFile("settings.gradle.kts", 214),
             UiSubmissionFile("app/src/main/kotlin/Main.kt", 1_882),
             UiSubmissionFile("app/src/main/res/values/strings.xml", 640),
+            UiSubmissionFile(".platform/agent/sessions/2026-12-01.json", 18_204),
+            UiSubmissionFile("app/libs/weather-sdk.jar", 402_118),
         ),
         changelog = "Offline caching, and a fix for the crash on rotate.",
+        submittedAtMs = System.currentTimeMillis() - 3 * 86_400_000L,
         screenshotPaths = listOf("uid/nimbus/1.2.0-shots/shot-0.png", "uid/nimbus/1.2.0-shots/shot-1.png"),
         iconPath = "uid/nimbus/1.2.0-icon/icon.png",
         edits = listOf(
@@ -66,12 +69,14 @@ class ModerationScreenSnapshot {
             slug = "nimbus-weather-2d1c56",
             title = "Nimbus Weather",
             summary = "A weather app",
-            description = "Forecasts, with a widget.",
+            description = "Forecasts, with a widget.\n\n- Hourly and 10-day views\n- Works offline once loaded\n- Material You colours",
             category = "compose",
             language = "Kotlin",
             tags = listOf("weather"),
             status = "approved",
             installs = 30,
+            iconPath = "nimbus/icon.png",
+            screenshots = listOf("nimbus/1.1.0/shot-0.png"),
         ),
     )
 
@@ -113,6 +118,25 @@ class ModerationScreenSnapshot {
         ),
     )
 
+    /** A new listing whose version ships no screenshots or icon, so the preview falls back to the listing's. */
+    private val newListing = submission.copy(
+        versionId = "v-3",
+        version = "1.0.0",
+        edits = emptyList(),
+        screenshotPaths = emptyList(),
+        iconPath = null,
+        files = submission.files.take(3),
+        listing = submission.listing.copy(
+            slug = "pocket-ledger-77aa00",
+            title = "Pocket Ledger",
+            summary = "Track spending by category, offline",
+            status = "pending",
+            installs = 0,
+            iconPath = null,
+            screenshots = listOf("pocket/shot-0.png"),
+        ),
+    )
+
     /** A backend that moderates, so the snapshots draw the page the accounts that reach it actually see. */
     private class ModeratorBackend(
         private val queue: UiModerationQueue,
@@ -128,7 +152,10 @@ class ModerationScreenSnapshot {
             override suspend fun openReports() = reports
             // Submitted screenshots are in the private bucket, so they resolve through this and not
             // through the anonymous media cache. Stubbing both halves is what makes them render at all.
-            override suspend fun submissionImageFile(storagePath: String) = "/cache/$storagePath"
+            override suspend fun submissionImageFile(storagePath: String) = "/cache/private/$storagePath"
+            // The preview's fallbacks (the live listing's own screenshots and icon) are public.
+            override suspend fun screenshotFile(storagePath: String) = "/cache/public/$storagePath"
+            override fun canCheckOutSubmissions() = true
         }
 
         override suspend fun imageBytes(path: String): ByteArray = image
@@ -139,9 +166,9 @@ class ModerationScreenSnapshot {
         "moderation-queue-dark.png",
         ModeratorBackend(
             UiModerationQueue(
-                pending = listOf(submission, fromBannedPublisher),
+                pending = listOf(submission, fromBannedPublisher, newListing),
                 recent = listOf(decided),
-                pendingCount = 2,
+                pendingCount = 3,
             ),
             reports,
         ),
@@ -182,12 +209,120 @@ class ModerationScreenSnapshot {
         dark = true,
     )
 
+    private fun review(name: String, s: UiPendingSubmission, tab: ReviewTab, dark: Boolean = true) {
+        val backend = ModeratorBackend(UiModerationQueue(pending = listOf(s, newListing), pendingCount = 2), emptyList())
+        snapshot(name, backend, dark) { _ ->
+            SubmissionReview(
+                backend = backend, submission = s, position = 1, total = 2, working = false, notice = null,
+                onDismissNotice = {}, checkout = CheckoutState.Idle, onBack = {}, onPrevious = null, onNext = {},
+                onApprove = { _, _ -> }, onReject = {}, onDownload = {}, onOpenProject = {}, onOpenPublisher = {},
+                startTab = tab,
+            )
+        }
+    }
+
+    @Test
+    fun renderReviewStorePage() = review("moderation-review-store.png", submission, ReviewTab.Store)
+
+    @Test
+    fun renderReviewStorePageLight() = review("moderation-review-store-light.png", submission, ReviewTab.Store, dark = false)
+
+    /** No screenshots or icon of its own: the page must fall back to the listing's PUBLIC ones. */
+    @Test
+    fun renderReviewNewListingFallbacks() = review("moderation-review-new.png", newListing, ReviewTab.Store)
+
+    @Test
+    fun renderReviewDetails() = review("moderation-review-details.png", submission, ReviewTab.Details)
+
+    /** The whole Details page of an update, tall enough to reach the before/after of its listing edits. */
+    @Test
+    fun renderUpdateDetailsFull() {
+        val backend = ModeratorBackend(UiModerationQueue(pending = listOf(submission), pendingCount = 1), emptyList())
+        snapshot("moderation-update-details-full.png", backend, dark = true, height = 3400) {
+            SubmissionReview(
+                backend = backend, submission = submission, position = 1, total = 1, working = false, notice = null,
+                onDismissNotice = {}, checkout = CheckoutState.Idle, onBack = {}, onPrevious = null, onNext = null,
+                onApprove = { _, _ -> }, onReject = {}, onDownload = {}, onOpenProject = {}, onOpenPublisher = {},
+                startTab = ReviewTab.Details,
+            )
+        }
+    }
+
+    /** Approving an update that ships no icon while the listing has one: the sheet asks keep or clear. */
+    @Test
+    fun renderUpdateApproveSheet() {
+        val noIcon = submission.copy(iconPath = null)
+        snapshot("moderation-update-approve.png", ModeratorBackend(UiModerationQueue(), emptyList()), dark = true) {
+            ApproveSheet(submission = noIcon, title = "Nimbus Weather", onDismiss = {}, onApprove = { _, _ -> })
+        }
+    }
+
+    @Test
+    fun renderRejectSheet() =
+        snapshot("moderation-reject.png", ModeratorBackend(UiModerationQueue(), emptyList()), dark = true) {
+            RejectSheet(title = "Nimbus Weather", onDismiss = {}, onReject = {})
+        }
+
+    /** A store backend for the project page's "more" sheet, as a moderator sees it for [item]. */
+    private class ModeratedItemBackend(private val item: dev.ide.ui.backend.UiModeratedItem) : StubBackend() {
+        override val store: StoreService = object : StoreService {
+            override fun moderationAvailable() = true
+            override fun isModerator() = true
+            override suspend fun moderatedItem(slug: String) = item
+        }
+    }
+
+    private val moderated = dev.ide.ui.backend.UiModeratedItem(
+        slug = "nimbus-weather-2d1c56",
+        title = "Nimbus Weather",
+        state = dev.ide.ui.backend.UiListingState.LISTED,
+        publisherHandle = "nordlys",
+        publisherName = "Nordlys Labs",
+        publisherVerified = true,
+        versions = listOf(
+            dev.ide.ui.backend.UiModeratedVersion("1.2.0", 3, current = true),
+            dev.ide.ui.backend.UiModeratedVersion("1.1.0", 2, current = false),
+            dev.ide.ui.backend.UiModeratedVersion("1.0.0", 1, current = false),
+        ),
+        openReports = listOf(dev.ide.ui.backend.UiModeratedReport("broken", "Crashes on launch on Android 14")),
+    )
+
+    @Test
+    fun renderModeratorProjectSheet() = snapshot("moderation-project-sheet.png", ModeratedItemBackend(moderated), dark = true) {
+        StoreItemActionsSheet(backend = it, itemId = moderated.slug, onReport = {}, onChanged = {}, onDismiss = {})
+    }
+
+    /** Hidden automatically after reports from three people: Restore appears, and the reports are listed. */
+    @Test
+    fun renderModeratorProjectSheetHeld() {
+        val held = moderated.copy(
+            state = dev.ide.ui.backend.UiListingState.HELD_FOR_REPORTS,
+            openReports = listOf(
+                dev.ide.ui.backend.UiModeratedReport("malware", "Asks for SMS permission and sends texts"),
+                dev.ide.ui.backend.UiModeratedReport("malware"),
+                dev.ide.ui.backend.UiModeratedReport("spam", "Same app as three others"),
+            ),
+        )
+        snapshot("moderation-project-sheet-held.png", ModeratedItemBackend(held), dark = true) {
+            StoreItemActionsSheet(backend = it, itemId = held.slug, onReport = {}, onChanged = {}, onDismiss = {})
+        }
+    }
+
+    @Test
+    fun renderReviewFiles() = review("moderation-review-files.png", submission, ReviewTab.Files)
+
     @OptIn(ExperimentalComposeUiApi::class)
-    private fun snapshot(name: String, backend: StubBackend, dark: Boolean, height: Int = 1800) {
+    private fun snapshot(
+        name: String,
+        backend: StubBackend,
+        dark: Boolean,
+        height: Int = 1800,
+        content: @androidx.compose.runtime.Composable (StubBackend) -> Unit = { b -> ModerationScreen(backend = b, onBack = {}) },
+    ) {
         val scene = ImageComposeScene(width = WIDTH, height = height, density = Density(2f)) {
             CodeAssistTheme(dark = dark) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    ModerationScreen(backend = backend, onBack = {})
+                    content(backend)
                 }
             }
         }

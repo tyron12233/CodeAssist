@@ -74,8 +74,7 @@ object VcsUiPlugin : UiPlugin {
     private fun contributeTabDecorations(scope: UiContributionScope) {
         scope.tabDecoration(
             TabDecorationContribution("vcs.tab.conflict", order = 40) { tab ->
-                val paths = changedPaths(tab) { it.conflicted }
-                if (tab.path in paths) {
+                if (changeOf(tab)?.conflicted == true) {
                     TabDecoration(IconTint.Error, stringResource(Res.string.vcs_tab_conflict), TabDotStyle.Outlined)
                 } else {
                     null
@@ -84,14 +83,14 @@ object VcsUiPlugin : UiPlugin {
         )
         scope.tabDecoration(
             TabDecorationContribution("vcs.tab.changed", order = 200) { tab ->
-                val untracked = changedPaths(tab) { it.status == UiVcsChange.STATUS_UNTRACKED }
-                val changed = changedPaths(tab) { it.status != UiVcsChange.STATUS_UNTRACKED && !it.conflicted }
-                when (tab.path) {
-                    in untracked -> TabDecoration(
+                val change = changeOf(tab)
+                when {
+                    change == null -> null
+                    change.status == UiVcsChange.STATUS_UNTRACKED -> TabDecoration(
                         IconTint.Fixed(Ide.colors.gitUntracked), stringResource(Res.string.vcs_tab_untracked), TabDotStyle.Outlined,
                     )
 
-                    in changed -> TabDecoration(
+                    !change.conflicted -> TabDecoration(
                         IconTint.Fixed(Ide.colors.gitModified), stringResource(Res.string.vcs_tab_changed), TabDotStyle.Outlined,
                     )
 
@@ -102,25 +101,26 @@ object VcsUiPlugin : UiPlugin {
     }
 
     /**
-     * The absolute paths of the working-copy changes matching [select].
+     * The working-copy change of [tab]'s file, or null when it has none.
      *
-     * Changes are reported relative to the working-copy root, which can sit above the project root, so they
-     * are joined onto that root rather than compared as they arrive. Recomputed only when the status changes,
-     * not on every recomposition of the tab strip.
+     * Changes are reported relative to the working-copy root, which can sit above the project root, so the tab's
+     * path is made relative to that root and looked up, rather than every change being joined onto the root:
+     * that built a set of every change's absolute path, three times per tab on every status change, on the main
+     * thread (thousands of strings per tab in a tree with many untracked files). Recomputed only when the status
+     * or the tab changes.
      */
     @Composable
-    private fun changedPaths(
-        tab: TabDecorationContext,
-        select: (UiVcsChange) -> Boolean,
-    ): Set<String> {
+    private fun changeOf(tab: TabDecorationContext): UiVcsChange? {
         val status by tab.backend.vcs.status.collectAsState()
-        return remember(status) {
-            if (!status.present || status.root.isEmpty()) {
-                emptySet()
+        return remember(status, tab.path) {
+            val prefix = status.root.trimEnd('/') + "/"
+            if (!status.present || status.root.isEmpty() || !tab.path.startsWith(prefix)) {
+                null
             } else {
-                (status.staged + status.unstaged + status.conflicted)
-                    .filter(select)
-                    .mapTo(mutableSetOf()) { "${status.root}/${it.path}" }
+                val relative = tab.path.substring(prefix.length)
+                status.conflicted.firstOrNull { it.path == relative }
+                    ?: status.staged.firstOrNull { it.path == relative }
+                    ?: status.unstaged.firstOrNull { it.path == relative }
             }
         }
     }

@@ -482,6 +482,8 @@ private fun AppRoute(
             onBack = app::navigateBack,
             onOpenItem = app::openStoreItemById,
             onOpenPublisher = app::openPublisher,
+            // A downloaded review copy opens like an installed project: the picker rescans, then it opens.
+            onOpenProject = { path -> app.refreshProjects(); app.openInstalledProject(path) },
         )
 
         Screen.PublishingGuide -> PublishingGuideScreen(

@@ -11,7 +11,7 @@
     <string name="help_improve_codeassist">Помочь улучшить CodeAssist</string>
     <string name="help_improve_codeassist_content"><![CDATA[Делитесь анонимными данными об использовании и производительности, чтобы мы видели задержки, сбои и то, какими функциями пользуются чаще всего, и исправляли нужные вещи.
 
-Мы собираем: версию приложения и модель устройства, время сборки, индексации, автодополнения кода и предпросмотра, статус сборки, очищенные отчеты о сбоях, как часто используется каждая функция (например, сколько раз открывали предпросмотр макета или поиск использований), а также когда реклама показывается или закрывается и изменения ваших настроек рекламы.
+Мы собираем: версию приложения и модель устройства, время сборки, индексации, автодополнения кода и предпросмотра, статус сборки, очищенные отчеты о сбоях, как часто используется каждая функция (например, сколько раз открывали предпросмотр макета или поиск использований), какие плагины CodeAssist у вас установлены и как они работают (плагины других разработчиков учитываются без названия), а также когда реклама показывается или закрывается и изменения ваших настроек рекламы.
 
 Мы никогда не собираем ваш код, имена файлов или проектов, то, что вы вводите, или что-либо, что идентифицирует вас. Вы можете изменить это в любое время в разделе «Еще» при открытом проекте.]]></string>
     <string name="learn_more">Подробнее</string>
@@ -167,6 +167,16 @@
     <string name="tab_close_to_the_right">Закрыть справа</string>
     <string name="tab_close_to_the_left">Закрыть слева</string>
     <string name="tab_close_all">Закрыть все</string>
+    <string name="split_right">Разделить вправо</string>
+    <string name="split_down">Разделить вниз</string>
+    <string name="split_move_to_other_pane">Переместить в другую панель</string>
+    <string name="split_unsplit">Убрать разделение</string>
+    <string name="split_layout">Раскладка редактора</string>
+    <string name="split_preset_single">Одна панель</string>
+    <string name="split_preset_two_columns">Две колонки</string>
+    <string name="split_preset_two_rows">Две строки</string>
+    <string name="split_preset_three_columns">Три колонки</string>
+    <string name="split_preset_grid">Сетка</string>
     <string name="filetree_open_in_file_manager">Открыть в файловом менеджере</string>
     <string name="filetree_import_files">Импортировать файлы</string>
     <string name="filetree_change_view">Изменить вид</string>
@@ -995,6 +1005,20 @@
     <string name="dep_edit_dependency">Изменить зависимость</string>
     <string name="dep_section_version">Версия</string>
     <string name="dep_section_scope">Область</string>
+    <string name="dep_configuration">Конфигурация</string>
+    <string name="dep_config_more">Другие конфигурации</string>
+    <string name="dep_config_desc_implementation">Используется при компиляции и упаковывается в приложение</string>
+    <string name="dep_config_desc_api">Как implementation, и видна модулям, которые зависят от этого</string>
+    <string name="dep_config_desc_compile_only">Доступна при компиляции, не упаковывается</string>
+    <string name="dep_config_desc_runtime_only">Упаковывается, но код не может на неё ссылаться</string>
+    <string name="dep_config_desc_test">Только для тестов этого модуля</string>
+    <string name="dep_config_desc_natives">Нативные библиотеки (.so), распаковываемые в APK</string>
+    <string name="dep_config_desc_desugaring">Среда выполнения для desugaring базовых библиотек</string>
+    <string name="dep_change_configuration">Изменить конфигурацию</string>
+    <string name="dep_remove">Удалить</string>
+    <string name="dep_remove_from_module">Удалить из модуля</string>
+    <string name="dep_moved_to">%1$s перемещена в %2$s</string>
+    <string name="dep_undo">Отменить</string>
     <string name="dep_section_exclusions">Исключения</string>
     <string name="dep_exclusions_help">Транзитивные записи group:name для удаления (с любой стороны можно использовать *), через запятую или пробел.</string>
     <string name="dep_exclusions_hint">например com.google.guava:guava, org.json:*</string>
@@ -2025,6 +2049,16 @@
     <string name="submit_field_changelog">Что изменилось</string>
     <string name="submit_required_version">Укажите версию тремя числами, например 1.2.0.</string>
     <string name="submit_required_screenshot">Добавьте хотя бы один скриншот. На него смотрят перед установкой.</string>
+    <string name="submit_too_long">Сократите описание проекта: название — до %1$d символов, краткое описание — до %2$d, описание — до %3$d.</string>
+    <string name="submit_title_update">Обновить %1$s</string>
+    <string name="submit_updating">Обновление</string>
+    <string name="submit_update_versions_live">Сейчас %1$s → %2$s</string>
+    <string name="submit_update_versions_first">Ещё не опубликовано → %1$s</string>
+    <string name="submit_as_new_listing">Опубликовать как новый проект</string>
+    <string name="submit_pick_project_update">Какой проект — новая версия %1$s?</string>
+    <string name="submit_changelog_hint">Что нового в этой версии. Это видно на странице проекта.</string>
+    <string name="submit_send_update">Отправить %1$s на проверку</string>
+    <string name="you_new_version">Новая версия</string>
     <string name="submit_screenshots_unavailable">Новой странице нужен хотя бы один скриншот, а здесь нельзя выбрать изображения. Отправьте заявку из CodeAssist на Android или компьютере.</string>
     <string name="submit_mine_title">Ваши заявки</string>
     <string name="submit_withdraw">Отозвать</string>
@@ -2068,6 +2102,14 @@
     <string name="you_delete">Удалить</string>
     <string name="you_delete_title">Удалить эту заявку?</string>
     <string name="you_delete_body">%1$s %2$s и загруженные файлы будут удалены из магазина. Проект, у которого это была единственная заявка, удалится вместе с ней.</string>
+    <string name="you_listing_more">Ещё для %1$s</string>
+    <string name="you_listing_hide">Скрыть из магазина</string>
+    <string name="you_listing_show">Показать в магазине</string>
+    <string name="you_listing_delete">Удалить из магазина</string>
+    <string name="you_status_listing_hidden">Скрыт</string>
+    <string name="you_delete_listing_title">Удалить %1$s?</string>
+    <string name="you_delete_listing_body">Все версии %1$s, загруженные файлы, оценки и лайки будут навсегда удалены из магазина. У тех, кто уже установил проект, останется их копия, а проект на этом устройстве сохранится. Чтобы убрать его только на время, выберите «Скрыть из магазина». Введите название проекта для подтверждения.</string>
+    <string name="you_delete_listing_name">Название проекта</string>
     <string name="you_status_listing_pending">Ожидает проверки</string>
     <string name="you_status_listing_rejected">Не принято</string>
     <string name="you_status_listing_unpublished">Снято с публикации</string>
@@ -2156,7 +2198,7 @@
     <string name="guide_step_notified_title">Вам сообщат в любом случае</string>
     <string name="guide_step_notified_body">Одобрен проект или нет, решение придёт уведомлением, даже если приложение закрыто.</string>
     <string name="guide_limits_title">Ограничения</string>
-    <string name="guide_limits_body">5 МБ на архив, до 2000 файлов. Десять опубликованных проектов на аккаунт и не более трёх заявок на проверке одновременно.</string>
+    <string name="guide_limits_body">10 МБ на архив, до 2000 файлов. Десять опубликованных проектов на аккаунт и не более трёх заявок на проверке одновременно.</string>
     <string name="guide_own_title">Что остаётся за вами</string>
     <string name="guide_own_body">Проект остаётся вашим. Вы можете отозвать заявку, пока она на проверке, и попросить снять опубликованный проект.</string>
     <string name="notify_launch_saved">Вам сообщат, когда появятся проекты.</string>

@@ -55,7 +55,11 @@ class BuildDaemonClient(
     /** The connected daemon's pid, kept past its death so the death can be looked up. */
     @Volatile
     private var daemonPid: Int = -1
+    @Volatile
     private var onReady: ((IBuildDaemon) -> Unit)? = null
+
+    /** Where a new connection's calls into the daemon go, in connection order. */
+    private val connectThread = dev.ide.core.BackgroundThreads.prompt("build-daemon-connect")
 
     private val deathRecipient = object : IBinder.DeathRecipient {
         override fun binderDied() {
@@ -98,16 +102,22 @@ class BuildDaemonClient(
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             val d = IBuildDaemon.Stub.asInterface(service)
             daemon = d
-            runCatching { service?.linkToDeath(deathRecipient, 0) }
-            runCatching { d.registerCallback(callback) }
-            daemonPid = runCatching { d.pid() }.getOrDefault(-1)
-            log.info(
-                "ui(pid=${Process.myPid()}): connected to daemon(pid=$daemonPid) — " +
-                    "separate process = ${daemonPid != Process.myPid()}",
-            )
-            onReady?.invoke(d)
-            onReady = null
-            onConnected()
+            // The rest are calls into :build, and this callback arrives on the main thread. registerCallback
+            // and pid wait for the daemon, which may still be starting or deep in a garbage collection, and
+            // onConnected sends the open of a queued build.
+            connectThread.execute {
+                runCatching { service?.linkToDeath(deathRecipient, 0) }
+                runCatching { d.registerCallback(callback) }
+                daemonPid = runCatching { d.pid() }.getOrDefault(-1)
+                log.info(
+                    "ui(pid=${Process.myPid()}): connected to daemon(pid=$daemonPid) — " +
+                        "separate process = ${daemonPid != Process.myPid()}",
+                )
+                val ready = onReady
+                onReady = null
+                ready?.invoke(d)
+                onConnected()
+            }
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {

@@ -45,6 +45,31 @@ class AnalyticsTest {
         assertEquals(null, EventQueueCodec.decode("onlyonefield"))
     }
 
+    /** The queue file is written off the tracking thread, and what it holds still comes back the next run. */
+    @Test
+    fun queuedEventsSurviveARestart() {
+        val dir = java.nio.file.Files.createTempDirectory("analytics-queue")
+        val file = dir.resolve("queue.txt")
+        try {
+            val offline = FakeSink(accept = false)
+            val first = DefaultAnalyticsService("i", "s", device, offline, initialConsent = true, queueFile = file, batchSize = 100)
+            first.track(ev("a"))
+            first.track(ev("b"))
+            first.awaitPersisted()
+            assertEquals(2, java.nio.file.Files.readAllLines(file).size)
+            first.track(ev("c"))
+            first.close() // writes the last change
+
+            val sink = FakeSink()
+            val next = DefaultAnalyticsService("i", "s", device, sink, initialConsent = true, queueFile = file, batchSize = 100)
+            next.flush()
+            assertEquals(listOf("a", "b", "c"), sink.received.map { it.name })
+            next.close()
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
     @Test
     fun disabledServiceCollectsNothing() {
         val sink = FakeSink()
@@ -143,7 +168,7 @@ class AnalyticsTest {
     fun analyticsLogSinkForwardsErrorsScrubbedAndThrottled() {
         val sink = FakeSink()
         val svc = DefaultAnalyticsService("i", "s", device, sink, initialConsent = true, batchSize = 100)
-        val logSink = AnalyticsLogSink(svc, throttleMs = 60_000)
+        val logSink = AnalyticsLogSink(svc, throttleMs = 60_000, trail = { "screen_editor>tool_build" })
         val boom = IllegalStateException("/Users/bob/secret.kt blew up")
         fun rec(level: dev.ide.platform.log.LogLevel) =
             dev.ide.platform.log.LogRecord(level, "engine", "boom", boom, 0L, "t")
@@ -158,6 +183,7 @@ class AnalyticsTest {
         assertEquals(Events.ERROR_LOGGED, e.name)
         assertEquals(EventCategory.CRASH, e.category)
         assertFalse(e.props.values.joinToString(" ").contains("/Users/"), "no paths forwarded")
+        assertEquals("screen_editor>tool_build", e.props["trail"])
         svc.close()
     }
 

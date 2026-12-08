@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -204,9 +205,31 @@ class OpenFile(
         modified = session.doc.length != savedText.length || text != savedText
     }
 
+    /**
+     * [recomputeDirty] for the editor's analysis callback, which runs on the main thread: building the buffer's
+     * text and comparing it with the saved one is O(n), and on a large file that held the main thread for seconds
+     * (`main_stall` reports). Both run on a background thread here, and the answer is dropped if the buffer or
+     * the saved baseline changed meanwhile. A clean tab is left alone: every edit marks it modified at once.
+     */
+    suspend fun recomputeDirtyInBackground() {
+        if (!modified) return
+        val doc = session.doc
+        val saved = savedText
+        if (doc.length != saved.length) return
+        val text = doc.awaitText()
+        val same = withContext(Dispatchers.Default) { text == saved }
+        if (session.doc === doc && savedText === saved) modified = !same
+    }
+
     /** Rebase the saved baseline after a successful save. The save just wrote this buffer over whatever was
      *  on disk, so any divergence from it is resolved. */
     fun onSaved(text: String) { savedText = text; modified = false; staleOnDisk = false }
+
+    /** [onSaved] for a write that ran in the background: an edit typed while it ran leaves the tab modified. */
+    fun onSavedInBackground(text: String, editedSince: Boolean) {
+        onSaved(text)
+        if (editedSince) modified = true
+    }
 
     /**
      * Bring the buffer up to [text], which something other than this editor wrote to the file (the AI agent, a
@@ -298,8 +321,23 @@ class IdeUiState(
      */
     val treeExpanded: SnapshotStateMap<String, Boolean> = mutableStateMapOf()
 
+    /** The open files: one per file, however many editor panes show it. Strip order lives in each pane. */
     val openFiles = mutableStateListOf<OpenFile>()
-    var activeIndex by mutableIntStateOf(-1)
+
+    /** The editor split into panes, each with its own tabs; see [EditorPanes]. */
+    val panes = EditorPanes(openFiles)
+
+    /**
+     * The focused pane's active file, as an index into [openFiles] (-1 with none). Kept as the one "active tab"
+     * the rest of the IDE reads, so the editor's commands, the daemon and plugins act on the file the user is in.
+     * Setting it shows that file the way [EditorPanes.reveal] does.
+     */
+    var activeIndex: Int
+        get() = panes.focused.activeTabId?.let { id -> openFiles.indexOfFirst { it.tabId == id } } ?: -1
+        set(value) {
+            val file = openFiles.getOrNull(value)
+            if (file != null) panes.reveal(file) else panes.focused.activeTabId = null
+        }
 
     /**
      * Scope for this state's own async work — chiefly reading a tapped file off the main thread (see [open]).
@@ -425,6 +463,36 @@ class IdeUiState(
     private suspend fun restoreAndPersistTabs() {
         ensureTreeLoaded() // build the real file tree off the main thread before it's shown / walked
         restoreTabs()
+        restorePaneLayout()
+        coroutineScope {
+            launch { persistPaneLayout() }
+            persistTabs()
+        }
+    }
+
+    /** The preference this project's editor split is kept under; null while no project is open. */
+    private fun paneLayoutKey(): String? =
+        runCatching { backend.project.rootPath }.getOrNull()?.takeIf { it.isNotEmpty() }
+            ?.let { "editor.panes." + it.hashCode().toUInt().toString(16) }
+
+    /** Put the reopened tabs back into the panes they were in last time with this project. */
+    private fun restorePaneLayout() {
+        val key = paneLayoutKey() ?: return
+        val saved = runCatching { backend.settings.preference(key) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return
+        panes.restore(saved) { path -> openFiles.firstOrNull { it.path == path } }
+    }
+
+    // Persist the split (debounced, like the tabs): which tabs each pane holds, and the dividers. `drop(1)` skips
+    // the just-restored state.
+    private suspend fun persistPaneLayout() {
+        snapshotFlow { panes.encode { !it.readOnly } }.drop(1).collectLatest { text ->
+            delay(600.milliseconds)
+            val key = paneLayoutKey() ?: return@collectLatest
+            runCatching { backend.settings.setPreference(key, text) }
+        }
+    }
+
+    private suspend fun persistTabs() {
         snapshotFlow {
             // Re-emit when the tab set, the active tab, OR any tab's caret / scroll / view mode changes, so the
             // persisted session records where the user is, not only which files are open.
@@ -764,10 +832,40 @@ class IdeUiState(
 
     /** Activate the tab [delta] places along the strip from the active one, wrapping at the ends. */
     fun cycleTab(delta: Int) {
-        if (openFiles.isEmpty()) return
-        val n = openFiles.size
-        selectTab(((activeIndex.coerceAtLeast(0) + delta) % n + n) % n)
+        val ids = panes.focused.tabIds
+        if (ids.isEmpty()) return
+        val n = ids.size
+        val at = ids.indexOf(panes.focused.activeTabId).coerceAtLeast(0)
+        val next = ids[((at + delta) % n + n) % n]
+        selectTab(openFiles.indexOfFirst { it.tabId == next })
     }
+
+    /** The focused pane's tabs, in strip order (Go to tab N counts these). */
+    val focusedTabs: List<OpenFile> get() = panes.filesOf(panes.focused)
+
+    /** A tab picked in [pane]'s own strip: show it there, as the user's choice Back returns from. */
+    fun selectTab(pane: EditorPane, file: OpenFile) {
+        if (panes.focused === pane && pane.activeTabId == file.tabId) return
+        recordPlace()
+        panes.show(file, pane)
+    }
+
+    // ---- editor splits ----
+
+    /** Split [pane] (the focused one by default) toward [edge], the new pane showing its active file too. */
+    fun splitPane(edge: PaneEdge, pane: EditorPane = panes.focused, file: OpenFile? = panes.activeFile(pane)) {
+        panes.split(pane, edge, file ?: return)
+    }
+
+    /** Move [file]'s tab out of [from] into the next pane, or split one off to the right when there is none. */
+    fun moveToOtherPane(file: OpenFile, from: EditorPane = panes.paneFor(file)) {
+        val to = panes.nextPane(from)
+        if (to == null) panes.split(from, PaneEdge.Right, file, from = from) else panes.moveTab(file, from, to)
+    }
+
+    /** Move the focus to the next (or previous) editor pane. */
+    fun focusNextPane(delta: Int = 1) { panes.nextPane(panes.focused, delta)?.let(panes::focus) }
+
 
     /** Reopen the most recently closed tab that is not open again already. False when there is none. */
     fun reopenClosedTab(): Boolean {
@@ -834,7 +932,8 @@ class IdeUiState(
     fun requestRun(action: () -> Unit) {
         // Save edited tabs as the run starts, whichever gate it waits on first. The build would flush them
         // anyway, but behind the tabs' backs: they stayed marked unsaved over a file that matched them.
-        val saveThenRun = { saveAllNow(); action() }
+        // The writes run off the main thread (one file on slow storage took seconds there), then the run starts.
+        val saveThenRun = { scope.launch { saveAllInBackground(); action() }; Unit }
         if (isMobilePlatform && !notifPromptResolved) { notifGate = PendingRun(saveThenRun); return }
         proceedRun(saveThenRun)
     }
@@ -1155,9 +1254,9 @@ class IdeUiState(
 
     /** Focus the already-open tab for [path] if there is one; returns true when it existed. */
     private fun focusOpenTab(path: String): Boolean {
-        val existing = openFiles.indexOfFirst { it.path == path }
-        if (existing >= 0) { activeIndex = existing; return true }
-        return false
+        val existing = openFiles.firstOrNull { it.path == path } ?: return false
+        panes.reveal(existing)
+        return true
     }
 
     /** Open [path] and move the caret to [offset] (go-to-symbol). A `library://…` path routes through
@@ -1255,27 +1354,47 @@ class IdeUiState(
         }
     }
 
-    /** Close [file]'s tab (the tab's close button, Ctrl/Cmd-W, the switcher). Unsaved edits ask first. */
-    fun close(file: OpenFile) = requestClose(listOf(file))
+    /** Close [file]'s tab (the tab's close button, Ctrl/Cmd-W, the switcher), in [pane] (where the user is
+     *  by default). Unsaved edits ask first, unless another pane still shows the file. */
+    fun close(file: OpenFile, pane: EditorPane = panes.paneFor(file)) = closeInPane(pane, listOf(file))
 
-    /** Close every tab except [keep] (tab context menu). Iterates a copy, so mutating [openFiles] is safe. */
-    fun closeOthers(keep: OpenFile) = requestClose(openFiles.filter { it !== keep })
+    /** Close every tab of [pane] except [keep] (tab context menu). */
+    fun closeOthers(keep: OpenFile, pane: EditorPane = panes.paneFor(keep)) =
+        closeInPane(pane, panes.filesOf(pane).filter { it !== keep })
 
-    /** Close all open tabs. */
+    /** Close every open file, in every pane. */
     fun closeAll() = requestClose(openFiles.toList())
 
-    /** Close the tabs positioned after [file] in the strip. `drop`/`take` copy, so the loop can mutate safely. */
-    fun closeToRight(file: OpenFile) {
-        val i = openFiles.indexOf(file)
+    /** Close [files] outright, whichever panes show them (a phone's strip, which lists every open file). */
+    fun closeFiles(files: List<OpenFile>) = requestClose(files)
+
+    /** Close all of [pane]'s tabs (its strip's Close All). */
+    fun closeAllIn(pane: EditorPane) = closeInPane(pane, panes.filesOf(pane))
+
+    /** Close the tabs after [file] in its pane's strip. */
+    fun closeToRight(file: OpenFile, pane: EditorPane = panes.paneFor(file)) {
+        val tabs = panes.filesOf(pane)
+        val i = tabs.indexOf(file)
         if (i < 0) return
-        requestClose(openFiles.drop(i + 1))
+        closeInPane(pane, tabs.drop(i + 1))
     }
 
-    /** Close the tabs positioned before [file] in the strip. */
-    fun closeToLeft(file: OpenFile) {
-        val i = openFiles.indexOf(file)
+    /** Close the tabs before [file] in its pane's strip. */
+    fun closeToLeft(file: OpenFile, pane: EditorPane = panes.paneFor(file)) {
+        val tabs = panes.filesOf(pane)
+        val i = tabs.indexOf(file)
         if (i <= 0) return
-        requestClose(openFiles.take(i))
+        closeInPane(pane, tabs.take(i))
+    }
+
+    /**
+     * Close [tabs] in [pane]. A file another pane also shows just leaves this pane: it stays open, edits and all,
+     * so nothing asks. The rest close for real, through the unsaved-edits gate.
+     */
+    private fun closeInPane(pane: EditorPane, tabs: List<OpenFile>) {
+        val (elsewhere, last) = tabs.partition { f -> panes.panesShowing(f.tabId).any { it !== pane } }
+        elsewhere.forEach { panes.removeFromPane(pane, it.tabId) }
+        requestClose(last)
     }
 
     // ---- unsaved-close gate: closing a tab with unsaved edits asks before the edits are lost ----
@@ -1322,13 +1441,13 @@ class IdeUiState(
      */
     private fun saveThenClose(files: List<OpenFile>) {
         val closeSaved = { files.filterNot { it.modified }.forEach(::closeNow) }
-        if (!runCatching { backend.settings.settings().formatOnSave }.getOrDefault(false)) {
-            files.forEach(::writeToDisk)
-            closeSaved()
-            return
-        }
+        val format = runCatching { backend.settings.settings().formatOnSave }.getOrDefault(false)
+        // The writes run off the main thread (see writeInBackground); the tabs close once they are on disk.
         scope.launch {
-            files.forEach { reformatBuffer(it); writeToDisk(it) }
+            for (file in files) {
+                if (format) reformatBuffer(file)
+                writeInBackground(file)
+            }
             closeSaved()
         }
     }
@@ -1337,8 +1456,8 @@ class IdeUiState(
     private fun closeNow(file: OpenFile) {
         val idx = openFiles.indexOf(file)
         if (idx < 0) return
+        panes.documentClosed(file.tabId)
         openFiles.removeAt(idx)
-        activeIndex = activeIndex.coerceAtMost(openFiles.lastIndex)
         closedTabs.addLast(file.path to file.name)
         while (closedTabs.size > CLOSED_TAB_LIMIT) closedTabs.removeFirst()
         backend.editor.onFileClosed(file.path)
@@ -1347,18 +1466,46 @@ class IdeUiState(
     /** Persist [file]'s buffer to disk, rebase its saved baseline, and clear the dirty flag. No-op if clean.
      *  When "Reformat on save" (Settings ▸ Code Style) is on, the buffer is reformatted first — for EVERY save
      *  path (toolbar button, Cmd/Ctrl-S, autosave), not just the editor's key handler, so it works on-device
-     *  too and for every language with a formatter (Kotlin included). Formatting is a suspend backend call, so
-     *  that path saves asynchronously; the plain path stays synchronous. */
+     *  too and for every language with a formatter (Kotlin included). The write runs off the main thread: a
+     *  save stats, sniffs and writes the file, then tells the engine, which can wait on a Kotlin analysis. */
     fun save(file: OpenFile) {
         if (file.readOnly || !file.modified) return
-        if (runCatching { backend.settings.settings().formatOnSave }.getOrDefault(false)) {
-            scope.launch {
-                reformatBuffer(file)
-                writeToDisk(file)
-            }
-        } else {
-            writeToDisk(file)
+        val format = runCatching { backend.settings.settings().formatOnSave }.getOrDefault(false)
+        scope.launch {
+            if (format) reformatBuffer(file)
+            writeInBackground(file)
         }
+    }
+
+    /** [writeToDisk] with the disk work on [ioDispatcher]. */
+    private suspend fun writeInBackground(file: OpenFile) {
+        if (file.readOnly || !file.modified) return
+        val text = file.text
+        val revision = file.session.textRevision
+        // Failure leaves the tab dirty, for the reasons given in writeToDisk. One write at a time: two saves of
+        // one file (Ctrl-S twice, or a save and a Run) must not interleave their writes.
+        val written = saveLock.withLock {
+            withContext(ioDispatcher) {
+                try {
+                    backend.editor.saveFile(file.path, text)
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+            }
+        }
+        if (written) file.onSavedInBackground(text, editedSince = file.session.textRevision != revision)
+    }
+
+    /** Held while a background save writes. */
+    private val saveLock = kotlinx.coroutines.sync.Mutex()
+
+    /** Write every modified tab, off the main thread, and return once they are on disk (or failed). */
+    suspend fun saveAll() = saveAllInBackground()
+
+    /** Every modified tab, written in the background, one after another. */
+    private suspend fun saveAllInBackground() {
+        for (file in openFiles.toList()) writeInBackground(file)
     }
 
     private fun writeToDisk(file: OpenFile) {
@@ -1905,12 +2052,14 @@ class IdeUiState(
         val seen = HashSet<String>()
         val duplicates = openFiles.indices.filter { !seen.add(openFiles[it].path) }
         if (duplicates.isEmpty()) return
-        val activePath = openFiles.getOrNull(activeIndex)?.path
-        // Remove from the end so the lower indices stay valid as the list shrinks.
+        // Every pane showing a dropped duplicate shows the tab that kept its path instead (the active one
+        // included), then the duplicates go. Remove from the end so the lower indices stay valid as it shrinks.
+        for (i in duplicates) {
+            val dropped = openFiles[i]
+            val kept = openFiles.first { it.path == dropped.path }
+            panes.replaceTab(dropped.tabId, kept.tabId)
+        }
         duplicates.asReversed().forEach { openFiles.removeAt(it) }
-        // The active tab may have been one of the removed duplicates; follow its path to the tab that kept it.
-        activeIndex = openFiles.indexOfFirst { it.path == activePath }
-            .takeIf { it >= 0 } ?: activeIndex.coerceIn(0, openFiles.lastIndex.coerceAtLeast(0))
     }
 
     /** Re-read clean (unmodified) tabs whose disk content changed — e.g. references rewritten by a rename. */
@@ -1949,18 +2098,22 @@ class IdeUiState(
     fun moduleSourceSets(moduleName: String): List<String> = backend.modules.moduleSourceSets(moduleName)
 
     /**
-     * Add a typed source root to [moduleName] and refresh the tree. Returns true on success. [newSetScope] is
-     * what a set the root creates contains (a new set is main code until told otherwise); null leaves the
-     * set as it is.
+     * Add a typed source root to [moduleName], then refresh the tree. [newSetScope] is what a set the root
+     * creates contains (a new set is main code until told otherwise); null leaves the set as it is. The model
+     * change runs on [ioDispatcher]: it saves the project model and drops the analyzers.
      */
     fun addSourceRoot(
         moduleName: String, sourceSetName: String, dirName: String, role: UiSourceRootRole,
         newSetScope: UiSourceSetScope? = null,
-    ): Boolean {
-        val created = backend.modules.addSourceRoot(moduleName, sourceSetName, dirName, role) != null
-        if (created && newSetScope != null) backend.modules.setSourceSetScope(moduleName, sourceSetName, newSetScope)
-        if (created) refreshTree()
-        return created
+    ) {
+        scope.launch {
+            val created = withContext(ioDispatcher) {
+                val made = backend.modules.addSourceRoot(moduleName, sourceSetName, dirName, role) != null
+                if (made && newSetScope != null) backend.modules.setSourceSetScope(moduleName, sourceSetName, newSetScope)
+                made
+            }
+            if (created) refreshTree()
+        }
     }
 
     /** Unmark a content root (model-only) and refresh the tree. Returns true on success. */

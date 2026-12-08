@@ -1,5 +1,7 @@
 package dev.ide.ui.components
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import dev.ide.ui.itemsKeyed
 import dev.ide.ui.theme.Ide
 import androidx.compose.material3.MaterialTheme
@@ -184,11 +186,15 @@ fun CommandPalette(
     // which makes them searchable by name instead of reachable only through the caret popup.
     var pluginCommands by remember { mutableStateOf<List<UiActionItem>>(emptyList()) }
     LaunchedEffect(editorTarget?.path, caret) {
-        val palette = runCatching { backend.actions.actionsFor(contextFor(UiActionPlaces.COMMAND_PALETTE)) }
-            .getOrDefault(emptyList())
-        val editor = if (editorTarget == null) emptyList() else
-            runCatching { backend.actions.actionsFor(contextFor(UiActionPlaces.EDITOR)) }
-                .getOrDefault(emptyList())
+        // Each action's visibility check is plugin code, and some read the whole file: off the main thread.
+        val paletteContext = contextFor(UiActionPlaces.COMMAND_PALETTE)
+        val editorContext = if (editorTarget == null) null else contextFor(UiActionPlaces.EDITOR)
+        val (palette, editor) = withContext(Dispatchers.Default) {
+            val p = runCatching { backend.actions.actionsFor(paletteContext) }.getOrDefault(emptyList())
+            val e = if (editorContext == null) emptyList() else
+                runCatching { backend.actions.actionsFor(editorContext) }.getOrDefault(emptyList())
+            p to e
+        }
         // A command placed in BOTH places must be listed once.
         pluginCommands = (palette + editor).distinctBy { it.id }
     }
@@ -214,6 +220,8 @@ fun CommandPalette(
     LaunchedEffect(query, filter) {
         val q = query.trim()
         if (q.length >= 2) {
+            // Typing restarts this effect: wait out a burst of keys before querying the index for each.
+            kotlinx.coroutines.delay(SEARCH_DEBOUNCE_MS)
             symbols = if (filter.wantsSymbols) runCatching { backend.search.searchSymbols(q, 20) }.getOrDefault(emptyList()) else emptyList()
             members = if (filter.wantsMembers) runCatching { backend.search.searchMembers(q, 20) }.getOrDefault(emptyList()) else emptyList()
         } else { symbols = emptyList(); members = emptyList() }
@@ -557,3 +565,6 @@ class PaletteEditorTarget(
     val selectionStart: Int,
     val selectionEnd: Int,
 )
+
+/** How long the palette waits after a keystroke before searching the index. */
+private const val SEARCH_DEBOUNCE_MS = 120L

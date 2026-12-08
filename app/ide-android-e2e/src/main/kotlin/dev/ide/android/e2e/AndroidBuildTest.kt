@@ -81,6 +81,8 @@ class AndroidBuildTest : E2eTest() {
      * (accepted here), or, when no dialog shows up because the package is already in place, by its arrival.
      */
     private fun installThroughSystemInstaller(pkg: String) {
+        // `pm list packages ""` lists every package, which would read as installed on the first poll.
+        assertTrue("the project has no package name to wait for", pkg.isNotBlank())
         val installer = By.pkg(Pattern.compile(".*packageinstaller.*")).text(Pattern.compile("(?i)install"))
         fun installed() = "package:$pkg" in shell("pm list packages $pkg")
         // Either the build hands the APK to the installer (or installs it itself), or it fails: then report why

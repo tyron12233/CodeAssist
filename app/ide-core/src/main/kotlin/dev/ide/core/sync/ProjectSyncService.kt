@@ -39,33 +39,81 @@ internal data class ProjectSyncOutcome(
 internal class ProjectSyncService(private val ctx: EngineContext) {
 
 
-    /** The importer that claims this workspace, or null for a native project. */
+    /**
+     * The importer that claims this workspace, or null for a native project. Asks every importer to detect the
+     * workspace on disk each call: sync and conversion want that. A reader on the UI thread uses
+     * [cachedImporter].
+     */
     fun importer(): ProjectImporter? = importerFor(ctx.platform.extensions, ctx.workspaceRoot)
 
     /** The recorded owner of this workspace (present for an imported project, including legacy Gradle ones). */
     fun marker(): ExternalProjectMarker.Info? = ExternalProjectMarker.read(ctx.workspaceRoot)
 
-    /**
-     * True when the build files own the model, so the IDE's own model is a projection of them.
-     *
-     * Remembered for [EXTERNAL_TTL_NS], or until the marker is written or cleared: answering it asks every
-     * importer to detect the workspace and reads the marker, all on disk, and the UI reads it on the main thread
-     * through `IdeBackend.project` on every recomposition (one such stat was on main in a 3.41.0 ANR).
-     */
-    fun isExternal(): Boolean {
-        val generation = ExternalProjectMarker.generation
-        val now = System.nanoTime()
-        externalMemo?.let { if (it.generation == generation && now - it.at < EXTERNAL_TTL_NS) return it.value }
-        val importer = importer()
-        val value = if (importer == null) marker() != null else importer.ownership == ModelOwnership.EXTERNAL
-        externalMemo = ExternalMemo(generation, now, value)
-        return value
+    /** [importer] as last detected, for a caller that may be on the UI thread. See [detected]. */
+    fun cachedImporter(): ProjectImporter? = detected().importer
+
+    /** True when the build files own the model, so the IDE's own model is a projection of them. See [detected]. */
+    fun isExternal(): Boolean = detected().external
+
+    /** Detect the workspace now, off the UI thread, so the editor's first reads find the answer remembered. */
+    fun warm() {
+        runCatching { detected() }.onFailure { log.warn("detecting the project's build system failed", it) }
     }
 
-    private class ExternalMemo(val generation: Long, val at: Long, val value: Boolean)
+    /**
+     * The last detection: which importer claims the workspace, and whether its build files own the model.
+     *
+     * Detecting stats several files per importer and reads the marker, and the UI asks on the main thread
+     * through `IdeBackend.project` on every recomposition. On a phone whose storage the open index pass keeps
+     * busy, one detection on main took 10 to 15 seconds (3.51.2 and 3.52.0 `main_stall` reports). So a caller
+     * computes it only the first time, or after the marker is written or cleared; [warm] does that at project
+     * open, and a sync does it after writing the marker. An answer older than [DETECT_TTL_NS] is still returned,
+     * and a refresh starts in the background, so a build file created or deleted outside a sync shows within a
+     * moment without anyone waiting on the disk. The UI thread never detects once there is an answer: after a
+     * marker change it, too, gets the last answer while the refresh runs.
+     */
+    private fun detected(): Detected {
+        val generation = ExternalProjectMarker.generation
+        val last = memo
+        if (last != null && last.generation == generation) {
+            if (System.nanoTime() - last.at >= DETECT_TTL_NS) refreshInBackground()
+            return last
+        }
+        if (last != null && dev.ide.core.BackgroundThreads.onUiThread()) {
+            refreshInBackground()
+            return last
+        }
+        return detect(generation)
+    }
+
+    private fun detect(generation: Long): Detected {
+        val importer = importer()
+        val external = if (importer == null) marker() != null else importer.ownership == ModelOwnership.EXTERNAL
+        return Detected(generation, System.nanoTime(), importer, external).also { memo = it }
+    }
+
+    private fun refreshInBackground() {
+        if (!refreshing.compareAndSet(false, true)) return
+        try {
+            detectThread.execute {
+                try {
+                    runCatching { detect(ExternalProjectMarker.generation) }
+                        .onFailure { log.warn("refreshing the project's build system failed", it) }
+                } finally {
+                    refreshing.set(false)
+                }
+            }
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            refreshing.set(false)
+        }
+    }
+
+    private class Detected(val generation: Long, val at: Long, val importer: ProjectImporter?, val external: Boolean)
 
     @Volatile
-    private var externalMemo: ExternalMemo? = null
+    private var memo: Detected? = null
+
+    private val refreshing = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** The build-file writer for this project's importer, or null when declarations can't be written back. */
     fun writer(): BuildFileWriter? {
@@ -115,6 +163,8 @@ internal class ProjectSyncService(private val ctx: EngineContext) {
         SyncSnapshot.write(ctx.workspaceRoot, importer.id.value, contributed)
         ExternalRepositories.merge(ctx.workspaceRoot, model.repositories)
         record(importer, outcome.messages)
+        // The marker just changed: detect again here, off the UI thread, so its next read finds the answer.
+        runCatching { detect(ExternalProjectMarker.generation) }
 
         return ProjectSyncOutcome(
             ok = true,
@@ -188,8 +238,11 @@ internal class ProjectSyncService(private val ctx: EngineContext) {
     companion object {
         private val log = Log.logger("ide.sync")
 
-        /** How long [isExternal] trusts its last answer when no marker write says otherwise. */
-        private const val EXTERNAL_TTL_NS = 3_000_000_000L
+        /** How old a remembered detection gets before a read starts a background refresh of it. */
+        private const val DETECT_TTL_NS = 3_000_000_000L
+
+        /** Where those refreshes run: one lowered thread, shared by every open workspace. */
+        private val detectThread = dev.ide.core.BackgroundThreads.single("project-detect")
 
         /**
          * The importer claiming [root], highest [dev.ide.model.sync.Detection.confidence] first. Static so the

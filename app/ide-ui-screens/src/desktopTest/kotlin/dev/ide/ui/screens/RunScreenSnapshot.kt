@@ -126,6 +126,37 @@ class RunScreenSnapshot {
         kotlin.test.assertTrue(ms < 3_000, "rendering a megabyte transcript took $ms ms")
     }
 
+    /** A program that colors its output with ANSI escapes, redraws a progress bar with `\r`, and fails on stderr. */
+    private fun ansiTranscript(): List<ConsoleChunk> {
+        val e = "\u001b"
+        val out = StringBuilder()
+        out.append("$e[1;32m✔$e[0m Loaded $e[1m3$e[0m config files\n")
+        for (pct in listOf(0, 25, 50, 75, 100)) {
+            val bar = "#".repeat(pct / 5).padEnd(20)
+            out.append("\r$e[36mDownloading$e[0m [$e[32m$bar$e[0m] ${pct.toString().padStart(3)}%")
+        }
+        out.append("\n")
+        out.append("Spinner: |\b/\b-\b\\\b$e[32mdone$e[0m\n")
+        out.append("$e[1mbold$e[0m $e[3mitalic$e[0m $e[4munderline$e[0m $e[9mstrike$e[0m $e[2mdim$e[0m $e[7m inverse $e[0m\n")
+        out.append((0..7).joinToString("") { "$e[${30 + it}m●" } + " " + (0..7).joinToString("") { "$e[${90 + it}m●" } + "$e[0m\n")
+        out.append((0..7).joinToString("") { "$e[${40 + it}m  " } + "$e[0m " + (0..7).joinToString("") { "$e[${100 + it}m  " } + "$e[0m\n")
+        out.append((16..231 step 6).joinToString("") { "$e[38;5;${it}m█" } + "$e[0m\n")
+        out.append((0 until 36).joinToString("") { i -> val r = 255 - i * 7; val b = i * 7; "$e[38;2;$r;80;${b}m█" } + "$e[0m\n")
+        out.append("$e[33mWARN$e[0m  cache dir missing, using $e[4m/tmp/app$e[0m\n")
+        return listOf(
+            ConsoleChunk(out.toString(), ConsoleChunkKind.OUTPUT),
+            ConsoleChunk("Exception in thread \"main\" java.lang.IllegalStateException: config 'db.url' missing\n\tat com.example.MainKt.main(Main.kt:12)\n", ConsoleChunkKind.ERROR),
+            ConsoleChunk("\nProcess finished with exit code 1\n", ConsoleChunkKind.SYSTEM),
+        )
+    }
+
+    @Test
+    fun renderAnsiColors() {
+        val rc = RunConsoleUi(id = 7, moduleName = "app", mainClass = "com.example.MainKt", phase = RunPhase.Finished, exitCode = 1, transcript = ansiTranscript())
+        snapshot("run-ansi-dark.png", 824, 1000, FakeBackend(rc, BuildState(status = RunStatus.Succeeded)))
+        snapshot("run-ansi-light.png", 824, 1000, FakeBackend(rc, BuildState(status = RunStatus.Succeeded)), dark = false)
+    }
+
     /** A result record as the IDE's test runner prints it (see TestOutput). */
     private fun record(event: String, cls: String = "", method: String = "", ms: Long = 0, message: String = "") =
         "${TestOutput.MARK}$event ${cls.length}:$cls ${method.length}:$method $ms ${message.length}:$message\n"

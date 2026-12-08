@@ -11,7 +11,7 @@ Haga una copia de seguridad de sus proyectos en un archivo .zip ahora, sus archi
     <string name="help_improve_codeassist">Ayuda a mejorar CodeAssist</string>
     <string name="help_improve_codeassist_content"><![CDATA[Comparta datos anónimos de uso y rendimiento para que podamos ver qué es lento, qué está fallando y qué funciones usa la gente, y solucionar las cosas correctas.
 
-Recopilamos: la versión de su aplicación y el modelo de su dispositivo, cuánto tiempo toman las compilaciones, la indexación, la finalización del código y las vistas previas, el éxito o fracaso de la compilación, los informes de fallos limpios, con qué frecuencia se usa cada función (por ejemplo, cuántas veces se abrió la vista previa del diseño o Buscar usos), y cuándo se muestran o cierran los anuncios y los cambios en su configuración de anuncios.
+Recopilamos: la versión de su aplicación y el modelo de su dispositivo, cuánto tiempo toman las compilaciones, la indexación, la finalización del código y las vistas previas, el éxito o fracaso de la compilación, los informes de fallos limpios, con qué frecuencia se usa cada función (por ejemplo, cuántas veces se abrió la vista previa del diseño o Buscar usos), qué complementos de CodeAssist tiene instalados y cómo funcionan (los de otros desarrolladores se cuentan, sin su nombre), y cuándo se muestran o cierran los anuncios y los cambios en su configuración de anuncios.
 
 Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o cualquier cosa que lo identifique. Puede cambiar esto en cualquier momento en Más mientras un proyecto está abierto.]]></string>
     <string name="learn_more">Más información</string>
@@ -206,6 +206,16 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="tab_close_to_the_right">Cerrar a la derecha</string>
     <string name="tab_close_to_the_left">Cerrar a la izquierda</string>
     <string name="tab_close_all">Cerrar todas</string>
+    <string name="split_right">Dividir a la derecha</string>
+    <string name="split_down">Dividir hacia abajo</string>
+    <string name="split_move_to_other_pane">Mover al otro panel</string>
+    <string name="split_unsplit">Quitar división</string>
+    <string name="split_layout">Diseño del editor</string>
+    <string name="split_preset_single">Un panel</string>
+    <string name="split_preset_two_columns">Dos columnas</string>
+    <string name="split_preset_two_rows">Dos filas</string>
+    <string name="split_preset_three_columns">Tres columnas</string>
+    <string name="split_preset_grid">Cuadrícula</string>
 
     <!-- File tree -->
     <string name="filetree_open_in_file_manager">Abrir en el administrador de archivos</string>
@@ -1082,6 +1092,20 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="dep_edit_dependency">Editar dependencia</string>
     <string name="dep_section_version">Versión</string>
     <string name="dep_section_scope">Ámbito</string>
+    <string name="dep_configuration">Configuración</string>
+    <string name="dep_config_more">Más configuraciones</string>
+    <string name="dep_config_desc_implementation">Se compila con ella y se empaqueta en la app</string>
+    <string name="dep_config_desc_api">Como implementation, y visible para los módulos que dependen de este</string>
+    <string name="dep_config_desc_compile_only">Disponible al compilar, no se empaqueta</string>
+    <string name="dep_config_desc_runtime_only">Se empaqueta, pero tu código no puede referenciarla</string>
+    <string name="dep_config_desc_test">Solo para las pruebas de este módulo</string>
+    <string name="dep_config_desc_natives">Bibliotecas nativas (.so) extraídas en el APK</string>
+    <string name="dep_config_desc_desugaring">Runtime para el desugaring de bibliotecas principales</string>
+    <string name="dep_change_configuration">Cambiar configuración</string>
+    <string name="dep_remove">Quitar</string>
+    <string name="dep_remove_from_module">Quitar del módulo</string>
+    <string name="dep_moved_to">%1$s movida a %2$s</string>
+    <string name="dep_undo">Deshacer</string>
     <string name="dep_section_exclusions">Exclusiones</string>
     <string name="dep_exclusions_help">Entradas transitivas group:name que se deben descartar (cualquiera de los lados puede ser *), separadas por comas o espacios.</string>
     <string name="dep_exclusions_hint">p. ej. com.google.guava:guava, org.json:*</string>
@@ -2121,6 +2145,16 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="submit_field_changelog">Qué cambió</string>
     <string name="submit_required_version">Indica la versión con tres números, como 1.2.0.</string>
     <string name="submit_required_screenshot">Agrega al menos una captura. Es lo que la gente mira antes de instalar algo.</string>
+    <string name="submit_too_long">Acorta la ficha: el título admite %1$d caracteres, el resumen %2$d y la descripción %3$d.</string>
+    <string name="submit_title_update">Actualizar %1$s</string>
+    <string name="submit_updating">Actualizando</string>
+    <string name="submit_update_versions_live">Publicada %1$s → %2$s</string>
+    <string name="submit_update_versions_first">Aún sin publicar → %1$s</string>
+    <string name="submit_as_new_listing">Publicar como una ficha nueva</string>
+    <string name="submit_pick_project_update">¿Qué proyecto es la nueva versión de %1$s?</string>
+    <string name="submit_changelog_hint">Qué hay de nuevo en esta versión. La gente lo ve en la ficha.</string>
+    <string name="submit_send_update">Enviar %1$s a revisión</string>
+    <string name="you_new_version">Nueva versión</string>
     <string name="submit_screenshots_unavailable">Una ficha nueva necesita al menos una captura, y aquí no se pueden elegir imágenes. Envíala desde CodeAssist en Android o en escritorio.</string>
     <string name="submit_mine_title">Tus envíos</string>
     <string name="submit_withdraw">Retirar</string>
@@ -2164,6 +2198,14 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="you_delete">Eliminar</string>
     <string name="you_delete_title">¿Eliminar este envío?</string>
     <string name="you_delete_body">%1$s %2$s y los archivos que subió se eliminan de la tienda. Un proyecto cuyo único envío era este se elimina con él.</string>
+    <string name="you_listing_more">Más opciones de %1$s</string>
+    <string name="you_listing_hide">Ocultar de la tienda</string>
+    <string name="you_listing_show">Mostrar en la tienda</string>
+    <string name="you_listing_delete">Eliminar de la tienda</string>
+    <string name="you_status_listing_hidden">Oculto</string>
+    <string name="you_delete_listing_title">¿Eliminar %1$s?</string>
+    <string name="you_delete_listing_body">Todas las versiones de %1$s, sus archivos subidos, valoraciones y me gusta se eliminan de la tienda para siempre. Quienes lo instalaron conservan su copia y el proyecto de este dispositivo se mantiene. Para retirarlo solo por un tiempo, usa Ocultar de la tienda. Escribe el nombre del proyecto para confirmar.</string>
+    <string name="you_delete_listing_name">Nombre del proyecto</string>
     <string name="you_status_listing_pending">Pendiente de revisión</string>
     <string name="you_status_listing_rejected">No aceptado</string>
     <string name="you_status_listing_unpublished">Sin publicar</string>
@@ -2252,7 +2294,7 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="guide_step_notified_title">Se te avisa en cualquier caso</string>
     <string name="guide_step_notified_body">Aprobado o no, la decisión llega como notificación, aunque la app esté cerrada.</string>
     <string name="guide_limits_title">Los límites</string>
-    <string name="guide_limits_body">5 MB por archivo, hasta 2000 archivos. Diez proyectos publicados por cuenta y tres envíos pendientes de revisión a la vez.</string>
+    <string name="guide_limits_body">10 MB por archivo, hasta 2000 archivos. Diez proyectos publicados por cuenta y tres envíos pendientes de revisión a la vez.</string>
     <string name="guide_own_title">Lo que conservas</string>
     <string name="guide_own_body">Tu proyecto sigue siendo tuyo. Puedes retirar un envío mientras está pendiente y pedir que se retire uno publicado.</string>
     <string name="notify_launch_saved">Se te avisará cuando lleguen proyectos.</string>

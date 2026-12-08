@@ -99,6 +99,142 @@ class DependenciesScreenSnapshot {
         }
     }
 
+    private val localJar = UiDependencyNode(
+        coordinate = "billing-sdk.jar", group = "", name = "billing-sdk.jar", version = "", kind = UiDepKind.Jar,
+        declared = true, scope = "compileOnly", local = true,
+    )
+    private val localAar = UiDependencyNode(
+        coordinate = "charts-release.aar", group = "", name = "charts-release.aar", version = "", kind = UiDepKind.Aar,
+        declared = true, scope = "implementation", local = true,
+    )
+
+    private inner class LocalBackend : StubBackend() {
+        override suspend fun moduleDependencies(moduleName: String): UiModuleDeps = moduleDeps.copy(
+            declared = listOf(okhttp, localJar, localAar, junit),
+            nodes = listOf(okhttp, okio, localJar, localAar, junit),
+            conflicts = emptyList(),
+        )
+    }
+
+    /** Local jar/aar rows carry the edit gear, like a Maven dependency's. */
+    @Test
+    fun renderLocalLibraries() {
+        // A real phone viewport (411 x 890 dp).
+        snapshot("dependencies-local.png", 822, 1780, LocalBackend())
+    }
+
+    private inner class CachedBackend : StubBackend() {
+        override suspend fun moduleDependencies(moduleName: String): UiModuleDeps = moduleDeps
+        override suspend fun availableVersions(moduleName: String, coordinate: String): List<String> =
+            listOf("4.12.0", "4.11.0", "4.10.0", "5.0.0-alpha.14")
+        override suspend fun cachedVersions(group: String, name: String): List<dev.ide.ui.backend.UiCachedVersion> = listOf(
+            dev.ide.ui.backend.UiCachedVersion("4.12.0", 812_000), dev.ide.ui.backend.UiCachedVersion("4.11.0", 790_000),
+        )
+    }
+
+    /** The full-screen editor with the version menu open, and the downloaded copies (the in-use one highlighted
+     *  inside the list's rounded corners). */
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun renderEditMavenWithVersionMenu() {
+        val node = UiDependencyNode(
+            coordinate = "com.squareup.okhttp3:okhttp:4.12.0", group = "com.squareup.okhttp3", name = "okhttp", version = "4.12.0",
+            kind = UiDepKind.Jar, declared = true, scope = "implementation",
+        )
+        val scene = ImageComposeScene(width = 822, height = 1780, density = Density(2f)) {
+            CodeAssistTheme(dark = true) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    EditDependencyFullScreen(
+                        rememberEditDependencyState(CachedBackend(), "app", node), node, FontFamily.Monospace,
+                        androidModule = true, onDismiss = {}, onSave = {}, onRemove = {},
+                    )
+                }
+            }
+        }
+        try {
+            var t = 0L
+            scene.render(); repeat(20) { t += 16_000_000L; scene.render(t) }
+            File("$OUT_DIR/dependencies-edit-maven-cached.png").writeBytes(scene.render(t + 300_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            // The version field's dropdown arrow, in pixels at density 2.
+            val at = androidx.compose.ui.geometry.Offset(742f, 353f)
+            scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press, at)
+            scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, at)
+            repeat(30) { t += 16_000_000L; scene.render(t) }
+            File("$OUT_DIR/dependencies-edit-version-menu.png").writeBytes(scene.render(t + 300_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        } finally {
+            scene.close()
+        }
+    }
+
+    /** A row's overflow menu, opened by tapping its ⋮: the edit action, then Remove in the error colour. */
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun renderRowMenu() {
+        val scene = ImageComposeScene(width = 822, height = 1000, density = Density(2f)) {
+            CodeAssistTheme(dark = true) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { DependenciesPane(LocalBackend(), "app") }
+            }
+        }
+        try {
+            scene.render(); scene.render(50_000_000L); scene.render(150_000_000L); scene.render(300_000_000L)
+            // billing-sdk.jar's ⋮ (second row), in pixels at density 2.
+            val at = androidx.compose.ui.geometry.Offset(774f, 290f)
+            scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press, at)
+            scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, at)
+            var t = 300_000_000L
+            repeat(30) { t += 16_000_000L; scene.render(t) }
+            val png = scene.render(t + 300_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes
+            File("$OUT_DIR/dependencies-row-menu.png").apply { parentFile?.mkdirs() }.writeBytes(png)
+        } finally {
+            scene.close()
+        }
+    }
+
+    /** A local library's edit sheet: the configuration alone (no versions, no exclusions). */
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun renderEditLocalLibrary() {
+        val okhttpNode = UiDependencyNode(
+            coordinate = "com.squareup.okhttp3:okhttp:4.12.0", group = "com.squareup.okhttp3", name = "okhttp", version = "4.12.0",
+            kind = UiDepKind.Jar, declared = true, scope = "implementation",
+        )
+        val shots = listOf(
+            Shot("dependencies-edit-local-phone.png", false, 822, 1780, localJar, local = true),
+            Shot("dependencies-edit-local-landscape.png", false, 1780, 822, localJar, local = true),
+            Shot("dependencies-edit-local-wide.png", true, 1400, 1100, localJar, local = true),
+            Shot("dependencies-edit-maven-phone.png", false, 822, 1780, okhttpNode, local = false),
+        )
+        for ((name, expanded, w, h, editNode, local) in shots) {
+            val scene = ImageComposeScene(width = w, height = h, density = Density(2f)) {
+                CodeAssistTheme(dark = true) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        // The phone layout without the Dialog that hosts it in the app: a Dialog opens a layer of its
+                        // own that outlives the scene and swallows later tests' pointer events.
+                        if (expanded) EditDependencySheet(
+                            backend = FakeBackend(), moduleName = "app", node = editNode, codeFont = FontFamily.Monospace,
+                            expanded = true, onDismiss = {}, onSave = { _, _, _ -> }, androidModule = true,
+                            onApplyConfiguration = if (local) ({ _ -> }) else null, onRemove = {},
+                        ) else EditDependencyFullScreen(
+                            rememberEditDependencyState(FakeBackend(), "app", editNode), editNode, FontFamily.Monospace,
+                            androidModule = true, onDismiss = {}, onSave = {}, onRemove = {},
+                        )
+                    }
+                }
+            }
+            try {
+                scene.render()
+                var t = 0L
+                repeat(30) { t += 16_000_000L; scene.render(t) }
+                val png = scene.render(t + 400_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes
+                File("$OUT_DIR/$name").apply { parentFile?.mkdirs() }.writeBytes(png)
+            } finally {
+                scene.close()
+            }
+        }
+    }
+
+    private data class Shot(val name: String, val expanded: Boolean, val w: Int, val h: Int, val node: UiDependencyNode, val local: Boolean)
+
     @OptIn(ExperimentalComposeUiApi::class)
     private fun snapshot(name: String, w: Int, h: Int, backend: IdeBackend) {
         val scene = ImageComposeScene(width = w, height = h, density = Density(2f)) {

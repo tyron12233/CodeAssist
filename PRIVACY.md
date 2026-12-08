@@ -67,6 +67,7 @@ If you turn it on, the app sends:
 - **App and device information:** app version and build number, Android API level, device model and manufacturer, CPU architecture, and device language.
 - **Performance measurements:** how long startup, indexing, builds, code completion, code analysis, and previews take, often as aggregated summaries.
 - **Feature usage:** how many times each feature is used (for example the preview, quick fixes, the AI assistant, or Git commits), counted on the device and sent as one total per feature. Only fixed feature names are sent, never what you typed or which file you were in.
+- **Plugins:** which CodeAssist plugins are installed, their versions, and whether each is turned on and running (at most once a day), plus how long plugins take to load, how fast and how large their language servers and compilers are. Plugins we publish are named; any other developer's plugin is counted only as "other", never by name.
 - **Build outcomes:** whether a build or run succeeded or failed, and how long it took.
 - **Ad events:** when a full-screen ad is shown or skipped and when you change ad settings. These describe how often ads appear, not what they were, and are not shared with ad networks.
 - **Crash and error reports:** the exception type and the app's own stack frames. Messages, file paths, and code are removed before the report is created.

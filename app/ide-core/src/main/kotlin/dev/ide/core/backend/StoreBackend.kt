@@ -599,6 +599,14 @@ internal class StoreBackend(
      */
     private fun listingKey(rootPath: String) = "store.project.listing.$rootPath"
 
+    /** Blank out what this device remembers about [slug]: blank reads back as absent everywhere it is read. */
+    private fun forgetListing(slug: String) {
+        val manager = ctx.manager ?: return
+        val stale = manager.preferenceKeys("store.project.listing.").filter { manager.preference(it) == slug } +
+            manager.preferenceKeys("store.submission.seen.$slug.")
+        manager.setPreferences(stale.associateWith { "" })
+    }
+
     // ---- your own profile ----
 
     override suspend fun myProfile(): dev.ide.ui.backend.UiMyProfile? = withContext(storeIo) {
@@ -704,6 +712,22 @@ internal class StoreBackend(
         }
     }
 
+    override suspend fun setListingHidden(itemId: String, hidden: Boolean): String? =
+        withContext(storeIo) { submissionState.setHidden(itemId, hidden) }
+
+    /**
+     * Delete a listing for good.
+     *
+     * What this device remembers about it goes too: the projects that were published as it (so publishing
+     * one again starts a new listing instead of offering an update to a slug that no longer exists) and the
+     * review states last seen for its versions.
+     */
+    override suspend fun deleteListing(itemId: String): String? = withContext(storeIo) {
+        submissionState.deleteItem(itemId).also { error ->
+            if (error == null) forgetListing(itemId)
+        }
+    }
+
     // ---- moderation ----
     //
     // Delegated like the rest: [StoreModeration] depends on the moderation port alone, so which proposed
@@ -765,6 +789,24 @@ internal class StoreBackend(
 
     override suspend fun submissionImageFile(storagePath: String): String? =
         media.submissionImage(storagePath)
+
+    override fun canCheckOutSubmissions(): Boolean = moderationState.available() && ctx.manager?.projectsRoot != null
+
+    /**
+     * A pending submission as a project in the workspace (see [StoreModeration.checkOut]). Adopted without
+     * opening, and never built: opening is the UI's move once the moderator asks for it.
+     */
+    override suspend fun checkOutSubmission(versionId: String): dev.ide.ui.backend.UiSubmissionCheckout =
+        withContext(storeIo) {
+            val manager = ctx.manager
+            val root = manager?.projectsRoot?.toFile()?.absolutePath
+                ?: return@withContext dev.ide.ui.backend.UiSubmissionCheckout(message = "There is no projects folder to unpack into")
+            val result = moderationState.checkOut(versionId, root) { dir ->
+                // Paths.get, not Path.of: the latter is API 34 and this ships in an APK whose floor is 26.
+                manager?.adoptProjectInPlace(java.nio.file.Paths.get(dir)) == true
+            }
+            dev.ide.ui.backend.UiSubmissionCheckout(result.rootPath, result.message)
+        }
 
     /**
      * The bundled catalog keyed by the id a remote row would use, for the overlay.
@@ -901,7 +943,7 @@ internal class StoreBackend(
 
     override suspend fun availableUpdates(): List<dev.ide.ui.backend.UiStoreUpdate> {
         cachedUpdates?.let { (at, list) -> if (System.currentTimeMillis() - at < UPDATES_MEMO_MS) return list }
-        val installed = progressState.value.values
+        val installed = withContext(storeIo) { progressState.value.values }
             .filter { it.state == UiInstallState.INSTALLED && it.rootPath != null }
             .map { it.itemId to it.rootPath!! }
         if (installed.isEmpty()) return emptyList()

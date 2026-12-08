@@ -70,6 +70,24 @@ object AndroidLibraries {
         )
 
     /**
+     * The core-library desugaring runtime [module] declares in its `coreLibraryDesugaring` dependencies (see
+     * [DependencyScope.CORE_LIBRARY_DESUGARING]), or null when it declares none, it has not resolved, or it
+     * declares more than one ([desugarJars] then says which).
+     */
+    fun desugarLib(module: Module, variant: Set<String>? = null): dev.ide.android.support.tools.DesugarLib? =
+        dev.ide.android.support.tools.DesugarLib.fromJars(desugarJars(module, variant))
+
+    /**
+     * The jars of [module]'s OWN `coreLibraryDesugaring` declarations: not its library modules', which may desugar
+     * against another version for their own sake (AGP, too, takes the app's), since L8 must get one runtime and the
+     * configuration made for it.
+     */
+    fun desugarJars(module: Module, variant: Set<String>? = null): List<Path> =
+        module.classpath(DependencyScope.CORE_LIBRARY_DESUGARING, transitive = false, variant = variant).entries
+            .filter { it.kind == ClasspathEntryKind.LIBRARY }
+            .map { Paths.get(it.root.path) }
+
+    /**
      * The libraries an instrumented test APK adds to the app it tests: the test-scoped ones the app does not
      * already ship. The test APK's code is loaded into the app's own process, ahead of the app's, so a second
      * copy of a library the app has (another version, say) would shadow the app's; AGP leaves those out too.

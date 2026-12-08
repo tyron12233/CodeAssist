@@ -406,6 +406,8 @@ data class UiPublishedItem(
     val tags: List<String> = emptyList(),
     /** The screenshots the listing shows, as paths in the public media bucket. */
     val screenshots: List<String> = emptyList(),
+    /** The publisher hid it from the store themselves, so they can show it again. */
+    val hiddenByOwner: Boolean = false,
 )
 
 /**
@@ -508,6 +510,9 @@ data class UiPendingSubmission(
     val submitter: UiSubmissionSubmitter? = null,
     val listing: UiSubmissionListing,
 )
+
+/** Where a review copy of a submission landed ([rootPath], a project), or why there is none. Exactly one is set. */
+data class UiSubmissionCheckout(val rootPath: String? = null, val message: String? = null)
 
 /** What is waiting, and the last few decisions. */
 data class UiModerationQueue(

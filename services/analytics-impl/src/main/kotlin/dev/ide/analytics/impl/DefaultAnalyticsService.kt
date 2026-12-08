@@ -15,8 +15,11 @@ import java.nio.file.StandardCopyOption
  *
  *  - **Consent-gated.** [track] and [flush] no-op unless [enabled]; flipping [enabled] to false discards the
  *    buffer (and rewrites the on-disk queue empty) so revoking consent leaves nothing pending.
- *  - **Durable.** Each enqueue/drain rewrites [queueFile] (NDJSON-ish, see [EventQueueCodec]) atomically, so
- *    events survive an app kill or an offline stretch and ship on the next run. Loaded on construction.
+ *  - **Durable.** After each enqueue/drain [queueFile] (NDJSON-ish, see [EventQueueCodec]) is rewritten
+ *    atomically, so events survive an app kill or an offline stretch and ship on the next run. Loaded on
+ *    construction. The rewrite runs on its own thread, never the caller's: [track] is called from the UI thread
+ *    (ad callbacks, preview timings), and rewriting up to [maxBuffer] events there per event took seconds on a
+ *    phone whose storage was busy. Changes made while a rewrite waits share the next one.
  *  - **Bounded.** The buffer is capped at [maxBuffer]; once full the oldest events are dropped (analytics is
  *    never allowed to grow without limit). A drop is silent — losing telemetry must never affect the IDE.
  *  - **Batched.** Events flush when the buffer reaches [batchSize] or every [flushIntervalMs]; a failed send
@@ -73,6 +76,13 @@ class DefaultAnalyticsService(
 
     private val worker = Thread({ runLoop() }, "analytics-flush").apply { isDaemon = true }
 
+    /** Set while a rewrite of [queueFile] is queued and has not yet read the buffer. */
+    private val persistQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    private val persistThread = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "analytics-queue").apply { isDaemon = true }
+    }
+
     init {
         // Restore anything that didn't ship last run (best-effort; a corrupt buffer is dropped, not fatal).
         queueFile?.let { f ->
@@ -82,6 +92,9 @@ class DefaultAnalyticsService(
                 }
             }
         }
+        // Consent was revoked, and the process may have ended before that rewrite landed: what is still on disk
+        // is not to be sent, now or after consent is given again.
+        if (!initialConsent && buffer.isNotEmpty()) synchronized(lock) { buffer.clear(); persistLocked() }
         worker.start()
     }
 
@@ -139,6 +152,14 @@ class DefaultAnalyticsService(
         closed = true
         wake()
         runCatching { worker.join(2_000) }
+        // The last change to the buffer reaches the disk before the service is let go.
+        runCatching { persistThread.submit { writeQueue() }.get(2, java.util.concurrent.TimeUnit.SECONDS) }
+        persistThread.shutdown()
+    }
+
+    /** Wait until every change made so far is on disk. For tests. */
+    internal fun awaitPersisted() {
+        persistThread.submit {}.get()
     }
 
     private fun wake() = synchronized(wakeMonitor) { wakeMonitor.notifyAll() }
@@ -151,13 +172,25 @@ class DefaultAnalyticsService(
         }
     }
 
-    /** Rewrite the queue file from the current buffer. Caller holds [lock]. Atomic via a temp + move. */
+    /** Queue a rewrite of the queue file from the buffer (see the class doc). Caller holds [lock]. */
     private fun persistLocked() {
+        if (queueFile == null || !persistQueued.compareAndSet(false, true)) return
+        try {
+            persistThread.execute { writeQueue() }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            persistQueued.set(false) // closed: close() wrote the last state
+        }
+    }
+
+    /** Rewrite the queue file from the current buffer, atomically via a temp + move. On [persistThread]. */
+    private fun writeQueue() {
         val f = queueFile ?: return
+        persistQueued.set(false) // a change after this point queues another rewrite
+        val events = synchronized(lock) { buffer.toList() }
         runCatching {
             Files.createDirectories(f.parent)
             val tmp = f.resolveSibling(f.fileName.toString() + ".tmp")
-            Files.write(tmp, buffer.map { EventQueueCodec.encode(it) })
+            Files.write(tmp, events.map { EventQueueCodec.encode(it) })
             Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING)
         }
     }

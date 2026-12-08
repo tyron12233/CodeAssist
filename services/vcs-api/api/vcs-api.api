@@ -520,6 +520,8 @@ dev/ide/vcs/VcsMessage
 	field static MERGE_FAILED Ldev/ide/vcs/VcsMessage;
 	field static MERGE_INCOMPLETE Ldev/ide/vcs/VcsMessage;
 	field static NET_CONNECT Ldev/ide/vcs/VcsMessage;
+	field static NET_HOST_BLOCKED Ldev/ide/vcs/VcsMessage;
+	field static NET_OFFLINE Ldev/ide/vcs/VcsMessage;
 	field static NET_TIMEOUT Ldev/ide/vcs/VcsMessage;
 	field static NET_TLS Ldev/ide/vcs/VcsMessage;
 	field static NET_UNREACHABLE Ldev/ide/vcs/VcsMessage;

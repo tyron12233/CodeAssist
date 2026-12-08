@@ -41,6 +41,8 @@ internal class PluginRegistrationImpl(
     override val nativeLibraryDir: Path? = null,
     /** Where this plugin's [privateDataDir] goes; see [PluginManager]. */
     private val privateDataRoot: Path = defaultPrivateDataRoot(),
+    /** This plugin's [PluginMetrics], already stamped with [pluginId] by the host. */
+    override val metrics: dev.ide.plugin.PluginMetrics = dev.ide.plugin.PluginMetrics.None,
 ) : PluginRegistration {
 
     override val messageBus: MessageBus get() = bus

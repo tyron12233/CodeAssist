@@ -18,18 +18,27 @@ import android.os.Looper
  * returns null even though the activity exists (the launcher, a separate process, sees it slightly later).
  */
 object ApkLauncher {
-    private val mainHandler = Handler(Looper.getMainLooper())
+    /**
+     * Where the attempts run: resolving the launch intent is up to three package-manager queries, retried for
+     * about two seconds while the system takes the install in, and the install finishes as the build does, when
+     * the user is watching the screen. Not the main thread.
+     */
+    private val handler: Handler by lazy {
+        Handler(android.os.HandlerThread("apk-launch").apply { isDaemon = true; start() }.looper)
+    }
     private const val RETRY_ATTEMPTS = 10
     private const val RETRY_DELAY_MS = 200L
 
     /** Launch [packageName], retrying for ~2s while the PackageManager catches up. [log] gets a one-line outcome. */
     fun launch(context: Context, packageName: String, log: (String) -> Unit) {
-        attempt(context.applicationContext, packageName, null, log, 0)
+        val app = context.applicationContext
+        handler.post { attempt(app, packageName, null, log, 0) }
     }
 
     /** [launch] with [extras] on the launch intent: what a Run a plugin joins asked for (a Flutter VM service port). */
     fun launch(context: Context, packageName: String, extras: android.os.Bundle?, log: (String) -> Unit) {
-        attempt(context.applicationContext, packageName, extras, log, 0)
+        val app = context.applicationContext
+        handler.post { attempt(app, packageName, extras, log, 0) }
     }
 
     private fun attempt(context: Context, packageName: String, extras: android.os.Bundle?, log: (String) -> Unit, n: Int) {
@@ -43,7 +52,7 @@ object ApkLauncher {
             return
         }
         if (n < RETRY_ATTEMPTS) {
-            mainHandler.postDelayed({ attempt(context, packageName, extras, log, n + 1) }, RETRY_DELAY_MS)
+            handler.postDelayed({ attempt(context, packageName, extras, log, n + 1) }, RETRY_DELAY_MS)
         } else {
             log("Installed — no launchable activity in $packageName.")
         }

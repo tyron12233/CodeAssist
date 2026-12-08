@@ -78,12 +78,16 @@ internal class HostLayoutRenderer(
     override suspend fun render(request: LayoutRenderRequest): LayoutRenderResult {
         // Project views newer than their classes: compile them (no dex, no packaging) and render meanwhile with
         // what there is; the build finishing changes [inputs], and the surface renders again.
-        runCatching {
-            services.projectViewsToCompile(Paths.get(request.path), request.text)?.let { (module, variant, stamp) ->
-                val key = "$module:$variant@$stamp"
-                if (key != compileAttempt && runner.buildState.value.status != dev.ide.ui.backend.RunStatus.Running) {
-                    compileAttempt = key
-                    runner.runTask("compileViews:$module:$variant")
+        // Off the caller's thread (the designer renders from the main thread on every settled edit): finding the
+        // stale views stats source and class files per custom view, and starting a task prepares it.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                services.projectViewsToCompile(Paths.get(request.path), request.text)?.let { (module, variant, stamp) ->
+                    val key = "$module:$variant@$stamp"
+                    if (key != compileAttempt && runner.buildState.value.status != dev.ide.ui.backend.RunStatus.Running) {
+                        compileAttempt = key
+                        runner.startTask("compileViews:$module:$variant")
+                    }
                 }
             }
         }
@@ -146,8 +150,11 @@ internal class HostLayoutRenderer(
                 resourceErrors = errors,
             )
         }
-        val pixels = rasterizer()?.rasterize(r, request.widthPx, request.heightPx)
-        if (pixels == null) layoutHeadless(r, request.widthPx, request.heightPx)
+        // Drawing the whole tree (text layout included) into an offscreen bitmap: not on the caller's thread.
+        val pixels = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            rasterizer()?.rasterize(r, request.widthPx, request.heightPx)
+                .also { if (it == null) layoutHeadless(r, request.widthPx, request.heightPx) }
+        }
         return LayoutRenderResult(
             image = pixels?.let { LayoutImage(request.widthPx, request.heightPx, argb = it) },
             root = fromOwned(r.root),

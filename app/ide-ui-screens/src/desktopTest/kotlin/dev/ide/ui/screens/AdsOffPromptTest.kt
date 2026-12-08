@@ -17,7 +17,7 @@ class AdsOffPromptTest {
 
     private fun screen(): Pair<SettingsScreenState, dev.ide.ui.ads.AdController> {
         val ads = fakeAdController(StubBackend())
-        return SettingsScreenState(StubBackend(), ads, CoroutineScope(Dispatchers.Unconfined)) to ads
+        return SettingsScreenState(StubBackend(), ads, CoroutineScope(Dispatchers.Unconfined), work = Dispatchers.Unconfined) to ads
     }
 
     @Test
@@ -77,7 +77,7 @@ class AdsOffPromptTest {
             override fun NativeAd(placement: dev.ide.ui.backend.AdPlacement, modifier: androidx.compose.ui.Modifier) = Unit
         }
         val ads = dev.ide.ui.ads.AdController(backend, host) { 1_000_000L }
-        val state = SettingsScreenState(backend, ads, CoroutineScope(Dispatchers.Unconfined))
+        val state = SettingsScreenState(backend, ads, CoroutineScope(Dispatchers.Unconfined), work = Dispatchers.Unconfined)
 
         for (key in listOf(SHOW_ADS_KEY, SHOW_INTERSTITIALS_KEY)) {
             state.set(PRIVACY_PAGE_ID, key, "false") {}

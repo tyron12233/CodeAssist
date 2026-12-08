@@ -46,6 +46,16 @@ HSPLdev/ide/ui/navigation/**->**(**)**
 HSPLdev/ide/ui/screens/**->**(**)**
 HSPLdev/ide/ui/components/**->**(**)**
 HSPLdev/ide/ui/actions/**->**(**)**
+# The generated string, plural and drawable tables. Each file is one class holding hundreds of lazy resource
+# entries; its first use (the first string of that bucket a screen shows) loaded, verified and initialized it on
+# the main thread, interpreted: 8 to 24 s stalls in the field (String21, String26, Plurals0, String9).
+HSPLdev/ide/ui/generated/resources/**->**(**)**
+# Plugin UI registration at first composition, the ad slots on Home and in the build console, and the
+# built-in Git and AI screens.
+HSPLdev/ide/ui/ext/**->**(**)**
+HSPLdev/ide/ui/ads/**->**(**)**
+HSPLdev/ide/vcs/ui/**->**(**)**
+HSPLdev/ide/agent/ui/**->**(**)**
 
 # --- Editor rendering and input -------------------------------------------------------------------------
 # Canvas editor core (line buffer, layout, caret, input connection), gutter, folding, completion popup.

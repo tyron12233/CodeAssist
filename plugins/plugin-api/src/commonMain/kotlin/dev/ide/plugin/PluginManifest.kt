@@ -454,8 +454,17 @@ const val PLUGIN_API_VERSION: Int = 4
  * re-sends the definition's configuration as `workspace/didChangeConfiguration` (a package was installed and the
  * search paths grew), and `LanguageServerContext.restart()` shuts the server down so the next request starts it
  * afresh. Defaulted no-ops; an older host never calls them, and a plugin that does there throws a `LinkageError`.
+ *
+ * `3.11.0` adds [PluginRegistration.metrics], a plugin's numbers for the opt-in performance report, and
+ * `dev.ide.build.ProgramIo.stderr` in `build-api`: a runner sends what its program writes to the error stream
+ * there, and the Run console draws it in the error color. It defaults to `stdout`, so a host that keeps the two
+ * together needs nothing; a runner that calls it on an older host throws a `LinkageError`.
+ *
+ * It also adds `dev.ide.model.DependencyScope.CORE_LIBRARY_DESUGARING` in `project-model-api`, AGP's
+ * `coreLibraryDesugaring` configuration: on no classpath, it holds the desugaring runtime an Android app's build
+ * compiles in with L8. A plugin that reads it on an older host throws a `LinkageError`.
  */
-const val PLUGIN_SPI_VERSION: String = "3.10.0"
+const val PLUGIN_SPI_VERSION: String = "3.11.0"
 
 /**
  * A plugin's identity and load-order metadata. Built-ins construct this as a Kotlin literal on their entry

@@ -17,6 +17,9 @@ import dev.ide.testkit.withTempDir
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import dev.ide.model.impl.open
 
 /**
@@ -101,6 +104,41 @@ class OnDiskFormatTest {
             assertContains(moduleToml, "implementation = [\"g:shared:1\"]")
             assertContains(moduleToml, "[dependencies.debug]")
             assertContains(moduleToml, "implementation = [\"g:debugonly:1\"]")
+        } finally {
+            platform.dispose()
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    /** A module.toml without `output` (hand-written, or from another tool) still opens, with the default dir,
+     *  instead of failing the whole project with a NullPointerException as it did in the field. */
+    @Test
+    fun moduleWithoutAnOutputOpensWithTheDefault() = withTempDir("codeassist-no-output") { dir ->
+        val platform = PlatformCore()
+        platform.registerTestTypes()
+        try {
+            val store = ProjectModel.open(dir, platform, FacetCodecRegistry().register(JavaFacetCodec))
+            val javaLib = ModuleTypeRegistry(platform.extensions).resolve("java-lib")
+            store.workspace.beginModification().apply {
+                addProject("app", BuildSystemId.NATIVE, store.vfs.root())
+                commit()
+            }
+            store.workspace.projects.single().beginModification().apply {
+                addModule("core", javaLib).apply { outputRelPath = "out/custom" }
+                commit()
+            }
+            store.save()
+
+            val toml = dir.resolve("core/module.toml")
+            val stripped = Files.readAllLines(toml).filterNot { it.trimStart().startsWith("output") }
+            Files.write(toml, stripped)
+            assertFalse(Files.readString(toml).contains("output"), "the test removed the output line")
+
+            val reopened = ProjectModel.open(dir, platform, FacetCodecRegistry().register(JavaFacetCodec))
+            val module = reopened.workspace.projects.single().modules.single()
+            assertEquals("core", module.name)
+            val out = module.outputDir?.path.orEmpty()
+            assertTrue(out.endsWith("core/build/classes"), "default output dir, got '$out'")
         } finally {
             platform.dispose()
             dir.toFile().deleteRecursively()

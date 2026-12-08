@@ -182,8 +182,8 @@ class AndroidBuildSystem(
      * (see [dexApiFor]).
      */
     private val localDeviceApi: Int? = HostDevice.apiLevel(),
-    /** Core-library-desugaring artifacts (desugar runtime + config jar); null = host ships none, so a module's
-     *  `coreLibraryDesugaringEnabled` is a no-op. See [DesugarLib]. */
+    /** Core-library-desugaring artifacts (desugar runtime + config jar) for an app that declares none in its
+     *  `coreLibraryDesugaring` dependencies; null (the hosts) = the app must declare them. See [DesugarLib]. */
     private val desugarLib: DesugarLib? = null,
     /**
      * Resolves a build type's signing config from its `BuildType.signingConfig` reference (e.g. a keystore
@@ -844,9 +844,27 @@ class AndroidBuildSystem(
         }
         val packagingDeps = listOf(mergeNativeLibs, mergeJavaRes)
 
-        // Core-library desugaring: extract the config when enabled and the host ships the artifacts. The R8
-        // (minify) path emits L8 keep rules and shrinks the runtime; the D8 (debug) path keeps the whole runtime.
-        val desugaring = if (facet.coreLibraryDesugaringEnabled) desugarLib else null
+        // Core-library desugaring: the runtime the app declares in `coreLibraryDesugaring` (AGP's configuration),
+        // its config extracted. The R8 (minify) path emits L8 keep rules; the D8 (debug) path keeps the whole
+        // runtime. Switched on with nothing to desugar against is an error, not a quiet no-op: the APK would build
+        // and then crash on any device below the APIs' level with a NoClassDefFoundError.
+        val desugaring = if (!facet.coreLibraryDesugaringEnabled) null else {
+            val declared = AndroidLibraries.desugarJars(app, variant.configurations)
+            dev.ide.android.support.tools.DesugarLib.fromJars(declared)
+                ?: desugarLib.takeIf { declared.isEmpty() }
+                ?: throw IllegalStateException(
+                    if (declared.isEmpty()) {
+                        "core library desugaring is on for '${app.name}', but it has no desugaring runtime. Add " +
+                            "${AndroidFeatureDependencies.DESUGAR_JDK_LIBS} to its dependencies with the " +
+                            "coreLibraryDesugaring configuration (Dependencies screen), or turn desugaring off in " +
+                            "Module Settings."
+                    } else {
+                        "'${app.name}' must declare exactly one desugaring runtime in coreLibraryDesugaring, with its " +
+                            "configuration; it has ${declared.joinToString { it.fileName.toString() }}. Keep one " +
+                            "(desugar_jdk_libs, or a flavour such as desugar_jdk_libs_nio) in the Dependencies screen."
+                    },
+                )
+        }
         val desugarJson = desugaring?.extractConfigJson(layout.desugarConfigJson)
 
         // Fast external-library dexing: when desugaring applies (the per-lib archive cache is already whole-set
@@ -1047,7 +1065,7 @@ class AndroidBuildSystem(
             tasks.task(l8) {
                 L8DexTask(
                     l8, desugaring.runtimeJar, desugarJson, layout.desugarKeepRules, sdk.androidJar,
-                    facet.minSdk, release = false, layout.desugarLibDex, shrinker,
+                    facet.minSdk, release = false, layout.desugarLibDex, shrinker, desugaring.configJar,
                 )
             }
             dexDirs = dexDirs + listOf(layout.desugarLibDex)

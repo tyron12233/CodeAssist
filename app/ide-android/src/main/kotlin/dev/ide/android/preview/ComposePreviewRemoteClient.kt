@@ -123,7 +123,8 @@ class ComposePreviewRemoteClient(context: Context) {
             val d = IComposePreviewSession.Stub.asInterface(service)
             runCatching { service?.linkToDeath(deathRecipient, 0) }
             synchronized(lock) { daemon = d; lock.notifyAll() }
-            log.info("ui(pid=${Process.myPid()}): connected to :preview(pid=${runCatching { d.pid() }.getOrDefault(-1)})")
+            // No pid() here: it is a call into :preview, and this callback runs on the main thread.
+            log.info("ui(pid=${Process.myPid()}): connected to :preview")
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -329,9 +330,13 @@ class ComposePreviewRemoteClient(context: Context) {
             runCatching { daemon.dispatchKey(id, action, keyCode, metaState, eventTimeMs) }
         }
 
+        /** Closed in the background: it is a call into `:preview` and a delete of the session's frame files, and
+         *  sessions are closed from the main thread (a preview leaving the screen, a parked one expiring). */
         fun close() {
-            runCatching { daemon.close(id) }
-            runCatching { frameDir.deleteRecursively() }
+            closer.execute {
+                runCatching { daemon.close(id) }
+                runCatching { frameDir.deleteRecursively() }
+            }
         }
 
         /** How long `:preview`'s main thread has been on its current task (ms), -1 when this session is gone there,
@@ -340,6 +345,11 @@ class ComposePreviewRemoteClient(context: Context) {
     }
 
     companion object {
+        /** Closes sessions, one at a time. */
+        private val closer = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "preview-close").apply { isDaemon = true }
+        }
+
         private const val BIND_TIMEOUT_MS = 10_000L
 
         /** How many released sessions are kept warm, and for how long (see [park]). */

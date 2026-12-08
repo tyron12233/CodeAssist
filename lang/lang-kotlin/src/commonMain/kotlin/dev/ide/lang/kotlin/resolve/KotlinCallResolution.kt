@@ -599,7 +599,7 @@ private fun KotlinResolver.addArgumentConstraints(
                 ?: return@forEachIndexed
             val shape = service.functionalShape(pt) ?: return@forEachIndexed
             if (coercesResultToUnit(shape.returnType)) return@forEachIndexed
-            callableReferenceResultType(expr)?.let { cs.addSubtypeConstraint(it, shape.returnType) }
+            callableReferenceResultType(expr, shape)?.let { cs.addSubtypeConstraint(it, shape.returnType) }
         } else {
             val pt = sym.paramTypes.getOrNull(argParamIndex(arg, i, sym)) as? KotlinType
                 ?: return@forEachIndexed
@@ -657,7 +657,7 @@ internal fun KotlinResolver.lambdaReturnSpecificity(
         if (ret.isTypeParameter || ret.qualifiedName == "kotlin.Unit" || !service.isKnownType(ret.qualifiedName)) return@forEachIndexed
         // A callable reference (`sumOf(P::age)`) ranks by its target's result exactly as a lambda's body does.
         val body = (if (expr != null) withLambdaShape(expr, shape) { inferLambdaResult(expr) as? KotlinType }
-        else callableReferenceResultType(ref!!)) ?: return@forEachIndexed
+        else callableReferenceResultType(ref!!, shape)) ?: return@forEachIndexed
         if (body.isTypeParameter) return@forEachIndexed
         score += when {
             body.qualifiedName == ret.qualifiedName -> 2
@@ -1256,9 +1256,15 @@ internal fun KotlinResolver.mappedJavaStatics(receiver: KtExpression, receiverTy
 }
 
 /** The value a callable reference's target produces: a property's type (`P::age`) or a function's return type
- *  (`::len`, `String::length`). Null when the target or its type is unknown, or generic. */
-internal fun KotlinResolver.callableReferenceResultType(ref: KtCallableReferenceExpression): KotlinType? {
-    val target = runCatching { callableReferenceTarget(ref) }.getOrNull() ?: return null
+ *  (`::len`, `String::length`). [shape] is the function type the reference fills, when known: its parameter
+ *  count picks among overloads (see [referenceMemberNamed]). Null when the target or its type is unknown, or
+ *  generic. */
+internal fun KotlinResolver.callableReferenceResultType(
+    ref: KtCallableReferenceExpression,
+    shape: dev.ide.lang.kotlin.symbols.KotlinSymbolService.FunctionalShape? = null,
+): KotlinType? {
+    val arity = shape?.let { it.parameterTypes.size + if (it.isExtension) 1 else 0 }
+    val target = runCatching { callableReferenceTarget(ref, arity) }.getOrNull() ?: return null
     if (target.typeParameters.isNotEmpty()) return null
     return (target.type as? KotlinType)?.takeIf { !it.isTypeParameter }
 }

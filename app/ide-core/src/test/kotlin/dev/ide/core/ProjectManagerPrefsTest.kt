@@ -38,6 +38,8 @@ class ProjectManagerPrefsTest {
             file.writeText("onboarding.done=true\n")
             val manager = ProjectManager.desktop(home.resolve("projects"))
             manager.setPreferences(mapOf("editor.fontSize" to "14"))
+            assertEquals("14", manager.preference("editor.fontSize"), "the session sees a value before it is written")
+            manager.flushPreferences() // the file is written in the background; make it current to read it
             val text = file.readText()
             assertTrue("onboarding.done=true" in text, "the write dropped the stored key:\n$text")
             assertTrue("editor.fontSize=14" in text)

@@ -60,7 +60,8 @@ class SwingRunRemoteClient(context: Context) {
                 daemon = d
                 lock.notifyAll()
             }
-            log.info("ide(pid=${Process.myPid()}): connected to :preview(pid=${runCatching { d.pid() }.getOrDefault(-1)})")
+            // No pid() here: it is a call into :preview, and this callback runs on the main thread.
+            log.info("ide(pid=${Process.myPid()}): connected to :preview")
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {

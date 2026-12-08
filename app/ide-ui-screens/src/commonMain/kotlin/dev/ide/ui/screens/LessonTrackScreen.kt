@@ -1,5 +1,8 @@
 package dev.ide.ui.screens
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import dev.ide.ui.backend.UiLearnProgress
 import dev.ide.ui.backend.localized
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
@@ -74,7 +77,10 @@ fun LessonTrackScreen(
     }
     val catalog = rememberLocalized(fetchedCatalog) { c, t -> c?.localized(t) }
     val track = catalog?.tracks?.firstOrNull { it.id == trackId }
-    val progress = remember(backend, epoch) { runCatching { backend.learn.progress() }.getOrNull() }
+    // Progress walks the catalog, which is built on first use: off the main thread.
+    val progress by produceState<UiLearnProgress?>(null, backend, epoch) {
+        value = withContext(Dispatchers.Default) { runCatching { backend.learn.progress() }.getOrNull() }
+    }
 
     ExpressiveScaffold(title = track?.title.orEmpty(), onBack = onBack) { innerPadding ->
         val t = track ?: return@ExpressiveScaffold

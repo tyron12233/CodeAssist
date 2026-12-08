@@ -94,7 +94,7 @@ internal object ChallengeReminders : ChallengeReminderHost {
             runCatching {
                 val prefs = prefs(app)
                 if (enabled != null && prefs.getBoolean(K_ENABLED, true) != enabled) {
-                    prefs.edit().putBoolean(K_ENABLED, enabled).apply()
+                    prefs.edit().putBoolean(K_ENABLED, enabled).commit()
                 }
                 schedule(app, read(prefs))
             }.onFailure { log.warn("challenge reminders: recording use failed", it) }
@@ -132,7 +132,7 @@ internal object ChallengeReminders : ChallengeReminderHost {
                 val prefs = prefs(context)
                 val edit = prefs.edit()
                 val clear = update(prefs, edit, System.currentTimeMillis())
-                edit.apply()
+                edit.commit()
                 if (clear) context.getSystemService(NotificationManager::class.java)?.cancel(TAG, AndroidNotificationPresenter.TRAY_ID)
                 schedule(context, read(prefs))
             }.onFailure { log.warn("challenge reminders: recording failed", it) }
@@ -145,7 +145,7 @@ internal object ChallengeReminders : ChallengeReminderHost {
             val prefs = prefs(context)
             val events = prefs.getStringSet(K_EVENTS, emptySet()).orEmpty()
             if (events.isEmpty()) return
-            prefs.edit().remove(K_EVENTS).apply()
+            prefs.edit().remove(K_EVENTS).commit()
             for (line in events) {
                 val (phase, kind, outcome, value) = line.split('|').takeIf { it.size == 4 } ?: continue
                 analytics.track(
@@ -179,7 +179,7 @@ internal object ChallengeReminders : ChallengeReminderHost {
                 .putLong(K_SENT_AT, now)
                 .putString(K_SENT_KIND, due.nudge.kind.wire)
             queueEvent(prefs, edit, "due", due.nudge.kind.wire, outcome, 0)
-            edit.apply()
+            edit.commit()
             log.info("challenge reminder ${due.nudge.kind.wire}: $outcome")
         }
         schedule(context, read(prefs))

@@ -52,6 +52,12 @@ enum class VcsMessage(val english: String) {
     NET_TIMEOUT("No answer from %1\$s in time. Try again."),
     NET_CONNECT("Could not connect to %1\$s. Check your internet connection, then try again."),
     NET_TLS("The secure connection to %1\$s could not be established."),
+    NET_OFFLINE("This device appears to be offline. Connect to Wi-Fi or mobile data, then try again."),
+    NET_HOST_BLOCKED(
+        "Could not find %1\$s, although other sites can be reached. If the address is right, something on this " +
+            "device or network is blocking it: set Private DNS to Automatic or Off, and pause any VPN, firewall or " +
+            "ad-blocking app, then try again.",
+    ),
     NOT_A_REPOSITORY("%1\$s is not a Git repository"),
     OPEN_FAILED("Could not open the Git repository at %1\$s"),
     INIT_FAILED("Could not create a Git repository in %1\$s"),
