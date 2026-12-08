@@ -5,6 +5,9 @@ import java.nio.file.Path
 import java.security.MessageDigest
 import java.nio.file.Paths
 import java.util.stream.Collectors
+import kotlin.metadata.jvm.KmModule
+import kotlin.metadata.jvm.KmPackageParts
+import kotlin.metadata.jvm.KotlinModuleMetadata
 
 /**
  * Incremental Kotlin compilation below the task level. The build engine already skips `compileKotlin` whole
@@ -186,6 +189,15 @@ class IncrementalKotlinCompiler(private val compiler: KotlinCompilerBackend = Ko
             val from = outputDir.resolve(rel)
             runCatching { Files.createLink(dest, from) }.getOrElse { Files.copy(from, dest) }
         }
+        // The module mapping (`META-INF/<module>.kotlin_module`, package → file-facade classes) is how kotlinc
+        // finds a binary package's TOP-LEVEL declarations; without it every top-level function/property of an
+        // unchanged file is an "unresolved reference" to the changed ones (#1818). The dirty sources' facades
+        // are dropped from the clean copy, since those classes are compiled from source here, not on the classpath.
+        for (mapping in moduleMappings(outputDir)) {
+            val dest = cleanDir.resolve(outputDir.relativize(mapping).toString()); Files.createDirectories(dest.parent)
+            val filtered = runCatching { mappingWithout(Files.readAllBytes(mapping), dirtyOwned) }.getOrNull()
+            if (filtered != null) Files.write(dest, filtered) else Files.copy(mapping, dest)
+        }
         Files.createDirectories(stagingDir)
 
         // friendPaths=[cleanDir] keeps same-module `internal` access working across the source/binary split.
@@ -238,11 +250,26 @@ class IncrementalKotlinCompiler(private val compiler: KotlinCompilerBackend = Ko
             }
         }
 
+        // The staged module mapping lists only the dirty sources' facades; fold it into the output's, or a facade
+        // a recompiled file gained (its first top-level declaration, or a new file) is invisible to the next
+        // recompile and to dependent modules. Classes are only ever added on this path, so a union is exact.
+        // Merged before anything is committed, so a mapping that cannot be read leaves the output untouched.
+        val mergedMappings = runCatching {
+            moduleMappings(stagingDir).map { staged ->
+                val dest = outputDir.resolve(stagingDir.relativize(staged).toString())
+                dest to mergeMappings(if (Files.isRegularFile(dest)) Files.readAllBytes(dest) else null, Files.readAllBytes(staged))
+            }
+        }.getOrElse {
+            clearDir(cleanDir); clearDir(stagingDir)
+            return abandoned("the Kotlin module mapping could not be merged: $it")
+        }
+
         // Commit: stage → output, then refresh the manifest entries for the dirty sources only.
         for (rel in produced) {
             val dest = outputDir.resolve(rel); Files.createDirectories(dest.parent)
             Files.copy(stagingDir.resolve(rel), dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         }
+        for ((dest, bytes) in mergedMappings) { Files.createDirectories(dest.parent); Files.write(dest, bytes) }
         val srcToOut = HashMap(prev.srcToOut).apply { dirty.forEach { put(it, newMapping[it].orEmpty()) } }
         val abi = HashMap(prev.abi).apply { putAll(newAbi) }
         state(outputDir).write(State(context, HashMap(prev.srcHash).apply { putAll(srcHash) }, srcToOut, abi, javaSig))
@@ -277,6 +304,40 @@ class IncrementalKotlinCompiler(private val compiler: KotlinCompilerBackend = Ko
             s.filter { Files.isRegularFile(it) && it.toString().endsWith(".class") }
                 .map { dir.relativize(it).toString().replace('\\', '/') }.collect(Collectors.toList())
         }
+    }
+
+    /** The `META-INF/<module>.kotlin_module` module mappings under [dir] (empty when there are none). */
+    private fun moduleMappings(dir: Path): List<Path> {
+        val meta = dir.resolve("META-INF")
+        if (!Files.isDirectory(meta)) return emptyList()
+        return Files.list(meta).use { s ->
+            s.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".kotlin_module") }.collect(Collectors.toList())
+        }
+    }
+
+    /** [mapping] minus the facade/part classes in [drop] (output-relative `.class` paths). */
+    private fun mappingWithout(mapping: ByteArray, drop: Set<String>): ByteArray {
+        val read = KotlinModuleMetadata.read(mapping)
+        val module = KmModule()
+        for ((pkg, parts) in read.kmModule.packageParts) {
+            val facades = parts.fileFacades.filter { "$it.class" !in drop }
+            val multi = parts.multiFileClassParts.filterKeys { "$it.class" !in drop }
+            if (facades.isNotEmpty() || multi.isNotEmpty()) module.packageParts[pkg] = KmPackageParts(facades.toMutableList(), multi.toMutableMap())
+        }
+        module.optionalAnnotationClasses.addAll(read.kmModule.optionalAnnotationClasses)
+        return KotlinModuleMetadata(module, read.version).write()
+    }
+
+    /** The union of two module mappings of the same module: [base] (absent → just [added]) plus [added]. */
+    private fun mergeMappings(base: ByteArray?, added: ByteArray): ByteArray {
+        if (base == null) return added
+        val into = KotlinModuleMetadata.read(base)
+        for ((pkg, parts) in KotlinModuleMetadata.read(added).kmModule.packageParts) {
+            val target = into.kmModule.packageParts.getOrPut(pkg) { KmPackageParts(mutableListOf(), mutableMapOf()) }
+            parts.fileFacades.forEach { if (it !in target.fileFacades) target.fileFacades += it }
+            target.multiFileClassParts.putAll(parts.multiFileClassParts)
+        }
+        return into.write()
     }
 
     /** Reduce the compiler's `source → absolute .class` mapping to `source → output-relative paths`, kept to
