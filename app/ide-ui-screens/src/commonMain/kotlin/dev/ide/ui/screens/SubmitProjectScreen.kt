@@ -86,6 +86,9 @@ import dev.ide.ui.generated.resources.submit_packaging
 import dev.ide.ui.generated.resources.submit_pick_project
 import dev.ide.ui.generated.resources.submit_required
 import dev.ide.ui.generated.resources.submit_required_screenshot
+import dev.ide.ui.generated.resources.submit_template_icon
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import dev.ide.ui.generated.resources.submit_too_long
 import dev.ide.ui.generated.resources.submit_title_update
 import dev.ide.ui.generated.resources.submit_updating
@@ -173,6 +176,11 @@ fun SubmitProjectScreen(
     val screenshots = remember(chosen?.rootPath) { mutableStateListOf<String>() }
     // Keyed on the project: a different project's icon must not be left attached to this submission.
     var icon by remember(chosen?.rootPath) { mutableStateOf<ByteArray?>(null) }
+    // The project still launches with the template's robot. A moderator always sends that back, and the check
+    // is exact (the launcher resolves to the template's own file), so it holds the Submit button rather than
+    // warning like the listing-text guesses do.
+    var templateIcon by remember(chosen?.rootPath) { mutableStateOf(false) }
+    val iconScope = rememberCoroutineScope()
     var sending by remember { mutableStateOf(false) }
     val holiday = dev.ide.ui.holiday.LocalHolidayLedger.current
     var message by remember { mutableStateOf<String?>(null) }
@@ -200,6 +208,7 @@ fun SubmitProjectScreen(
     val requiredText = stringResource(Res.string.submit_required)
     val versionText = stringResource(Res.string.submit_required_version)
     val screenshotText = stringResource(Res.string.submit_required_screenshot)
+    val templateIconText = stringResource(Res.string.submit_template_icon)
     val tooLongText = stringResource(Res.string.submit_too_long, MAX_TITLE, MAX_SUMMARY, MAX_DESCRIPTION)
 
     // Listing loads every project's model from disk: in the background.
@@ -320,14 +329,17 @@ fun SubmitProjectScreen(
     // because most Android projects declare theirs as XML (the templates ship a vector adaptive icon), and
     // turning that into an image needs a canvas. Rendered when the project is chosen, not at submit time,
     // so it is never something the upload waits behind.
+    suspend fun renderIcon(root: String): ByteArray? = runCatching {
+        val resolved = backend.projects.projectIcon(root) ?: return@runCatching null
+        withContext(Dispatchers.Default) {
+            ProjectIconRaster.toBytes(resolved) { path -> backend.projects.imageBytes(path) }
+        }
+    }.getOrNull()
     LaunchedEffect(chosen?.rootPath) {
         val root = chosen?.rootPath ?: return@LaunchedEffect
-        icon = runCatching {
-            val resolved = backend.projects.projectIcon(root) ?: return@runCatching null
-            withContext(Dispatchers.Default) {
-                ProjectIconRaster.toBytes(resolved) { path -> backend.projects.imageBytes(path) }
-            }
-        }.getOrNull()
+        // The check first: it also drops the cached render, so the icon below is the project's current one.
+        templateIcon = runCatching { backend.projects.projectUsesTemplateIcon(root) }.getOrDefault(false)
+        icon = renderIcon(root)
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -438,6 +450,10 @@ fun SubmitProjectScreen(
                         }
                         ReviewerChecklist()
                         Spacer(Modifier.height(16.dp))
+                        if (templateIcon) {
+                            ListingWarning(templateIconText)
+                            Spacer(Modifier.height(16.dp))
+                        }
                         Field(stringResource(Res.string.submit_field_title), draft.title, maxLength = MAX_TITLE) {
                             draft = draft.copy(title = it)
                         }
@@ -592,7 +608,7 @@ fun SubmitProjectScreen(
                         val lengthsOk = draft.title.trim().length <= MAX_TITLE &&
                             draft.summary.trim().length <= MAX_SUMMARY &&
                             draft.description.trim().length <= MAX_DESCRIPTION
-                        val complete = versionOk && fieldsDone && lengthsOk && !needsScreenshot
+                        val complete = versionOk && fieldsDone && lengthsOk && !needsScreenshot && !templateIcon
                         formError?.let {
                             Text(
                                 it,
@@ -611,7 +627,18 @@ fun SubmitProjectScreen(
                             },
                             glyph = CaSymbols.upload,
                             onClick = {
-                                if (!complete) {
+                                if (templateIcon) {
+                                    // Checked again on the press: the publisher may have gone off and replaced
+                                    // the icon since the project was picked.
+                                    val root = chosen?.rootPath
+                                    iconScope.launch {
+                                        templateIcon = root != null &&
+                                            runCatching { backend.projects.projectUsesTemplateIcon(root) }.getOrDefault(false)
+                                        formError = if (templateIcon) templateIconText else null
+                                        // Fixed since it was picked: the listing icon must be the new one too.
+                                        if (!templateIcon && root != null) icon = renderIcon(root)
+                                    }
+                                } else if (!complete) {
                                     formError = when {
                                         !versionOk -> versionText
                                         !fieldsDone -> requiredText

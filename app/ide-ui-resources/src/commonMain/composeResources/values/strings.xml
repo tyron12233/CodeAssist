@@ -995,6 +995,7 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="submit_checks_own">It is your own work, with no secret keys or AI chat history in it.</string>
     <string name="submit_warn_english">Store listings must be in English, and this reads like another language. Write it in English; you can keep a translation below it.</string>
     <string name="submit_warn_summary">Say in one line what the project does. A summary that only repeats the name is the most common reason a listing is sent back.</string>
+    <string name="submit_template_icon">This app still has the default Android icon, and listings with it are sent back. Open the project, replace it in the App icon tool, then submit.</string>
     <string name="submit_warn_spam">Wording like “download free” or “mod apk” reads as spam, and listings with it are sent back.</string>
     <string name="submit_confirm_title">Before you send it</string>
     <string name="submit_confirm_body">A moderator is likely to send this back:</string>

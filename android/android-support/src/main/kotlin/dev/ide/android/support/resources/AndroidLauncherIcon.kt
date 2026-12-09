@@ -76,6 +76,54 @@ object AndroidLauncherIcon {
         return fallback?.let { LauncherIcon.Drawable(it) }
     }
 
+    /**
+     * Whether the launcher still draws the new-project template's robot, the icon the store rejects as "no icon
+     * of its own". Resolved the way a launcher does, not by file name: the first of [iconRef] / [roundIconRef] /
+     * `ic_launcher` that exists, then its `<adaptive-icon>` foreground (or a layer-list's top layer), then every
+     * file that foreground name resolves to. Only true when each of those files is the template's vector.
+     *
+     * A project can keep the template's foreground file around and still have its own icon: an adaptive icon
+     * pointing at another drawable, a foreground-less adaptive icon, or a raster under the same name in another
+     * folder (`drawable-nodpi/ic_launcher_foreground.png`). Each of those is "its own". Checked against every
+     * approved store submission: no approved project with its own icon matches.
+     */
+    fun usesTemplateIcon(resRoots: List<Path>, iconRef: String?, roundIconRef: String?): Boolean {
+        if (resRoots.isEmpty()) return false
+        val repo = runCatching { ResourceModel.DEFAULT.parse(resRoots) }.getOrNull() ?: return false
+        if (repo.isEmpty()) return false
+        val refs = listOfNotNull(iconRef, roundIconRef)
+        val candidates = if (refs.isEmpty()) {
+            listOf(ResourceType.MIPMAP to "ic_launcher", ResourceType.DRAWABLE to "ic_launcher")
+        } else {
+            // A framework or otherwise unparsable reference is not the template's icon.
+            refs.map { parseRef(it) ?: return false }
+        }
+        val defs = candidates.asSequence().map { (type, name) -> iconDefs(repo, type, name) }
+            .firstOrNull { it.isNotEmpty() } ?: return false
+        if (defs.any { it.source?.isRaster() != false }) return false
+
+        val texts = defs.mapNotNull { d -> d.source?.let { runCatching { it.readText() }.getOrNull() } }
+        val adaptive = texts.firstOrNull { "<adaptive-icon" in it }
+        val foreground = if (adaptive != null) {
+            FOREGROUND_REF.find(adaptive)?.groupValues?.get(1)
+        } else {
+            texts.firstOrNull()?.let { t -> DRAWABLE_REF.findAll(t).lastOrNull()?.groupValues?.get(1) }
+        } ?: return false
+
+        val layer = iconDefs(repo, ResourceType.DRAWABLE, foreground)
+        if (layer.isEmpty() || layer.any { it.source?.isRaster() != false }) return false
+        val template = normalized(dev.ide.android.support.templates.AndroidAppAssets.defaultLauncherForeground)
+        return layer.all { d -> d.source?.let { runCatching { normalized(it.readText()) }.getOrNull() } == template }
+    }
+
+    private fun iconDefs(repo: ResourceRepository, type: ResourceType, name: String) =
+        repo.definitions(type, name) + repo.definitions(if (type == ResourceType.MIPMAP) ResourceType.DRAWABLE else ResourceType.MIPMAP, name)
+
+    private fun normalized(xml: String): String = xml.filterNot { it.isWhitespace() }
+
+    private val FOREGROUND_REF = Regex("""<foreground\b[^>]*android:drawable\s*=\s*"@(?:drawable|mipmap)/(\w+)"""")
+    private val DRAWABLE_REF = Regex("""android:drawable\s*=\s*"@(?:drawable|mipmap)/(\w+)"""")
+
     /** `@mipmap/ic_launcher` → MIPMAP to `ic_launcher`; null for framework refs or non-resource strings. */
     private fun parseRef(ref: String): Pair<ResourceType, String>? {
         val r = ref.trim()

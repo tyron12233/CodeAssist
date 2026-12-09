@@ -18,6 +18,12 @@ object AndroidAppAssets {
     /** The `<color>` line callers must add to `res/values/colors.xml` for the icon to resolve. */
     const val ICON_BACKGROUND_COLOR_XML = """<color name="ic_launcher_background">$ICON_BACKGROUND_COLOR</color>"""
 
+    /**
+     * The template's launcher foreground (the robot). A project whose launcher still resolves to it has no icon
+     * of its own, which the store rejects; see `AndroidLauncherIcon.usesTemplateIcon`.
+     */
+    val defaultLauncherForeground: String get() = ICON_FOREGROUND.trimIndent()
+
     /** Launcher-icon resource files: (path relative to the module's `res/` dir, file content). */
     val launcherIconResFiles: List<Pair<String, String>> = listOf(
         "drawable/ic_launcher_background.xml" to ICON_BACKGROUND.trimIndent(),

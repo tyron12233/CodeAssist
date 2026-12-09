@@ -830,6 +830,12 @@ interface ProjectService {
      */
     suspend fun projectIcon(rootPath: String): UiProjectIcon? = null
 
+    /**
+     * Whether the Android project at [rootPath] still launches with the new-project template's robot icon,
+     * which the store rejects. False when it is not Android, has its own icon, or cannot be read.
+     */
+    suspend fun projectUsesTemplateIcon(rootPath: String): Boolean = false
+
     /** The on-disk directory that holds every project, or null. */
     fun projectsRootPath(): String? = null
 

@@ -17,7 +17,15 @@ import java.nio.file.Path
 internal object ProjectIconLocator {
 
     /** The launcher icon for the project rooted at [projectDir], or null. */
-    fun locate(projectDir: Path): LauncherIcon? {
+    fun locate(projectDir: Path): LauncherIcon? =
+        launcher(projectDir)?.let { (resRoots, icon, round) -> AndroidLauncherIcon.locate(resRoots, icon, round) }
+
+    /** Whether the project's app still launches with the new-project template's robot icon. */
+    fun usesTemplateIcon(projectDir: Path): Boolean =
+        launcher(projectDir)?.let { (resRoots, icon, round) -> AndroidLauncherIcon.usesTemplateIcon(resRoots, icon, round) } ?: false
+
+    /** The app module's res roots and the manifest's `android:icon` / `android:roundIcon`, or null. */
+    private fun launcher(projectDir: Path): Triple<List<Path>, String?, String?>? {
         val workspace = runCatching { ModelPersistence.load(projectDir.toString()) }.getOrNull() ?: return null
         val project = workspace.projects.firstOrNull() ?: return null
         val projectRoot = projectDir.resolve(project.rootRelPath)
@@ -38,6 +46,6 @@ internal object ProjectIconLocator {
         val resRoots = module.sourceSets.flatMap { it.contentRoots }
             .filter { ContentRole.ANDROID_RES in it.roles }
             .map { moduleDir.resolve(it.dirRelPath) }
-        return AndroidLauncherIcon.locate(resRoots, manifest?.appIcon, manifest?.appRoundIcon)
+        return Triple(resRoots, manifest?.appIcon, manifest?.appRoundIcon)
     }
 }
