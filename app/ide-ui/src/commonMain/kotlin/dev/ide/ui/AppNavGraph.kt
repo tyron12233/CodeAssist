@@ -1192,6 +1192,7 @@ private fun StoreRoute(app: CodeAssistAppState, fileActions: FileActions) {
                 null
             },
             signedIn = app.backend.store.authState().collectAsState().value.signedIn,
+            avatarUrl = app.backend.store.authState().collectAsState().value.account?.avatarUrl,
             onHowItWorks = { app.openPublishingGuide() },
             // Where the cards fetch a published screenshot from. Without it every shelf draws the abstract
             // code motif, including for projects that shipped six screenshots.

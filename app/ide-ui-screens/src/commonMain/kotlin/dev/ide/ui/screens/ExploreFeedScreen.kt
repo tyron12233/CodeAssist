@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,16 +23,22 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ide.ui.backend.AdPlacement
@@ -144,6 +151,8 @@ fun ExploreFeed(
     /** Opens the account sheet. Null hides the entry, for a host with no sign-in. */
     onAccount: (() -> Unit)? = null,
     signedIn: Boolean = false,
+    /** The signed-in account's profile picture, drawn on the account entry in place of the glyph. */
+    avatarUrl: String? = null,
     /**
      * Where a published screenshot is fetched from, for the cards that can show one.
      *
@@ -173,6 +182,8 @@ fun ExploreFeed(
             notifyMessage = notifyMessage,
             onAccount = onAccount,
             signedIn = signedIn,
+            avatarUrl = avatarUrl,
+            backend = backend,
             modifier = modifier,
         )
         return
@@ -193,6 +204,8 @@ fun ExploreFeed(
                     onOpenSearch = { onOpenSearch(null) },
                     onAccount = onAccount,
                     signedIn = signedIn,
+                    avatarUrl = avatarUrl,
+                    backend = backend,
                 )
             }
 
@@ -359,7 +372,17 @@ private fun ExploreHeader(
      */
     onAccount: (() -> Unit)? = null,
     signedIn: Boolean = false,
+    avatarUrl: String? = null,
+    backend: dev.ide.ui.backend.IdeBackend? = null,
 ) {
+    // The profile picture once it is on disk; until then (and if it never loads) the glyph below stands in.
+    val avatarFile by produceState<String?>(null, signedIn, avatarUrl, backend) {
+        value = if (signedIn && avatarUrl != null && backend != null) {
+            runCatching { backend.store.avatarFile(avatarUrl) }.getOrNull()
+        } else {
+            null
+        }
+    }
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -371,7 +394,18 @@ private fun ExploreHeader(
                 modifier = Modifier.weight(1f),
             )
             if (count != null) StoreCountBadge(count)
-            if (onAccount != null) {
+            val avatar = avatarFile
+            if (onAccount != null && avatar != null && backend != null) {
+                val label = stringResource(Res.string.store_signin_title)
+                Surface(
+                    onClick = onAccount,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.size(46.dp).semantics { contentDescription = label },
+                ) {
+                    ShotImage(backend, avatar, ContentScale.Crop, Modifier.fillMaxSize().clip(CircleShape))
+                }
+            } else if (onAccount != null) {
                 SquareToneButton(
                     // A filled account glyph once there is an identity behind it, an outline before.
                     glyph = if (signedIn) CaSymbols.accountCircle else CaSymbols.person,
@@ -784,6 +818,8 @@ private fun ExploreEmpty(
     /** The same account entry the populated header carries. Its absence here was the whole bug. */
     onAccount: (() -> Unit)? = null,
     signedIn: Boolean = false,
+    avatarUrl: String? = null,
+    backend: dev.ide.ui.backend.IdeBackend? = null,
     modifier: Modifier = Modifier,
 ) {
     val accepting = feed.state.acceptingSubmissions
@@ -801,6 +837,8 @@ private fun ExploreEmpty(
                     onOpenSearch = { onOpenSearch(null) },
                     onAccount = onAccount,
                     signedIn = signedIn,
+                    avatarUrl = avatarUrl,
+                    backend = backend,
                 )
             }
 
