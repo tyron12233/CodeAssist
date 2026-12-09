@@ -74,8 +74,17 @@ class AgentLoop(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private companion object {
-        /** How many rate-limit waits in a row one step may sit through before it gives up and reports the error. */
-        const val MAX_RATE_LIMIT_WAITS = 6
+        /**
+         * How many rate-limit waits in a row one step may sit through before it gives up and reports the error. Each
+         * wait is as long as the provider asked for, so a step refused this many times running is not on a limit
+         * that waiting clears (a model with next to no quota on a free plan looked like a timer that never ended).
+         * A step keeps waiting past this count until [MIN_RATE_LIMIT_WAITED_MS] has gone by, so a provider asking
+         * for a few seconds at a time still gets a whole minute's window to clear.
+         */
+        const val MAX_RATE_LIMIT_WAITS = 3
+
+        /** How long one step waits on rate limits, in all, before it may give up (see [MAX_RATE_LIMIT_WAITS]). */
+        const val MIN_RATE_LIMIT_WAITED_MS = 60_000L
 
         /**
          * How many rate-limit waits a whole turn may sit through. The per-step count starts again after every step
@@ -86,6 +95,9 @@ class AgentLoop(
 
         /** Characters per token for what a step adds (mostly code and tool output), erring on the high side. */
         const val CHARS_PER_TOKEN = 3
+
+        /** How much of the provider's own error text a rate-limit banner or error shows. */
+        const val MAX_PROVIDER_DETAIL = 240
 
         /** The wait when a rate limit names no retry delay. */
         const val DEFAULT_RATE_LIMIT_WAIT_MS = 30_000L
@@ -205,6 +217,7 @@ class AgentLoop(
         pairHistory()
         var iteration = 0
         var rateLimitWaits = 0
+        var rateLimitWaitedMs = 0L
         var turnRateLimitWaits = 0
         var creditRetries = 0
         var truncationRetries = 0
@@ -248,15 +261,23 @@ class AgentLoop(
                     return
                 }
                 val wait = rateLimitWait(turn)
-                if (wait != null && rateLimitWaits < MAX_RATE_LIMIT_WAITS && turnRateLimitWaits < MAX_TURN_RATE_LIMIT_WAITS) {
+                val stepMayWait = rateLimitWaits < MAX_RATE_LIMIT_WAITS || rateLimitWaitedMs < MIN_RATE_LIMIT_WAITED_MS
+                if (wait != null && stepMayWait && turnRateLimitWaits < MAX_TURN_RATE_LIMIT_WAITS) {
                     // Nothing reached the user, so the same request can simply be sent again once the window
                     // has moved on. The attempt does not count against the iteration cap.
                     rateLimitWaits++
+                    rateLimitWaitedMs += wait
                     turnRateLimitWaits++
                     iteration--
-                    sink.emit(AgentEvent.Waiting(clock() + wait, "Rate limited by the provider. Retrying when the limit resets."))
+                    val cause = turn.failureCause as LlmHttpException
+                    sink.emit(AgentEvent.Waiting(clock() + wait, rateLimitWaitReason(cause, rateLimitWaits)))
                     delay(wait)
                     continue
+                }
+                if (wait != null) {
+                    val cause = turn.failureCause as LlmHttpException
+                    sink.emit(AgentEvent.Error(rateLimitGaveUp(cause, rateLimitWaits, turnRateLimitWaits), LlmErrorKind.RATE_LIMIT.name))
+                    return
                 }
                 val affordable = affordableCap(turn, request.maxTokens)
                 if (affordable != null && creditRetries < MAX_CREDIT_RETRIES) {
@@ -272,6 +293,7 @@ class AgentLoop(
                 return
             }
             rateLimitWaits = 0
+            rateLimitWaitedMs = 0
             turn.usage?.let { total += it }
             turn.usage?.promptTokens?.takeIf { it > 0 }?.let { measuredPrompt = it to compactor.size(request.messages) }
 
@@ -459,6 +481,53 @@ class AgentLoop(
         if (wait > MAX_RATE_LIMIT_WAIT_MS) return null
         return wait.coerceAtLeast(1_000)
     }
+
+    /**
+     * The waiting banner for the [attempt]th wait on a rate limit: which limit tripped when the provider said, and
+     * otherwise its own words, so a user (and a bug report) can tell a busy minute from a limit that never clears.
+     */
+    private fun rateLimitWaitReason(cause: LlmHttpException, attempt: Int): String {
+        val limit = describeLimit(cause.quota)
+        val head = if (limit != null) "Rate limited: $limit." else "Rate limited by the provider."
+        val detail = if (limit == null) providerDetail(cause)?.let { "\n$it" }.orEmpty() else ""
+        val count = if (attempt <= MAX_RATE_LIMIT_WAITS) "try $attempt of $MAX_RATE_LIMIT_WAITS" else "try $attempt"
+        return "$head Retrying when the limit resets ($count).$detail"
+    }
+
+    /** The error once the waits ran out: waiting as long as the provider asked did not get the request through. */
+    private fun rateLimitGaveUp(cause: LlmHttpException, stepWaits: Int, turnWaits: Int): String {
+        val limit = describeLimit(cause.quota)?.let { " ($it)" }.orEmpty()
+        val why = if (turnWaits < MAX_TURN_RATE_LIMIT_WAITS) {
+            "Still rate limited$limit after waiting $stepWaits times in a row, so CodeAssist stopped retrying."
+        } else {
+            "Rate limited$limit again after $turnWaits waits in this turn, so CodeAssist stopped retrying."
+        }
+        val help = " This model's limit on your plan may be too low for an agent, which sends a request for every " +
+            "step. Try again later, pick another model, or check this key's limits with the provider (for Gemini, " +
+            "in Google AI Studio)."
+        return why + help + providerDetail(cause)?.let { "\n$it" }.orEmpty()
+    }
+
+    /** "'model' allows 10 requests per minute on this plan", from what the provider said, or null if it said nothing. */
+    private fun describeLimit(quota: QuotaInfo?): String? {
+        quota ?: return null
+        val what = if (quota.metric == QuotaInfo.Metric.INPUT_TOKENS) "input tokens" else "requests"
+        // A window the provider did not name is left out rather than guessed.
+        val window = when (quota.window) {
+            QuotaInfo.Window.DAY -> " per day"
+            QuotaInfo.Window.MINUTE -> " per minute"
+            null -> ""
+        }
+        val subject = quota.model?.let { "'$it'" } ?: "this model"
+        val limit = quota.limit
+        return if (limit != null) "$subject allows $limit $what$window on this plan"
+        else "too many $what$window for $subject"
+    }
+
+    /** The provider's own message, as [LlmErrors] appended it under the summary line, shortened for a banner. */
+    private fun providerDetail(cause: LlmHttpException): String? =
+        cause.message?.substringAfter('\n', "")?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { if (it.length > MAX_PROVIDER_DETAIL) it.take(MAX_PROVIDER_DETAIL).trimEnd() + "..." else it }
 
     /**
      * What to tell the user when [turn] failed on a tokens-per-minute limit that [request] alone does not fit in, or

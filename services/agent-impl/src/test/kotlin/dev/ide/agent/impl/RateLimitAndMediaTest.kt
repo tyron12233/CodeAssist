@@ -415,6 +415,66 @@ class RateLimitAndMediaTest {
     }
 
     @Test
+    fun aStepRefusedAfterEveryWaitStopsAfterThreeAndSaysWhichLimit() = kotlinx.coroutines.test.runTest {
+        // Gemini's real free-tier answer: the parsed exception carries the limit and Google's own text.
+        val parsed = LlmErrors.parseHttp(429, geminiQuotaBody("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "2", "gemini-3.8-flash"), null)
+        val limited = LlmHttpException(parsed.message, 429, parsed.retryAfterMs, parsed.retryable, kind = parsed.kind, quota = parsed.quota)
+        var calls = 0
+        val client = LlmClient { calls++; flowOf(LlmStreamEvent.Failed(limited.message!!, limited)) }
+        val loop = AgentLoop(client, "m", SimpleToolRegistry(emptyList()), AllowAllGate, { "sys" })
+        val events = mutableListOf<AgentEvent>()
+        loop.send("hi", AgentEventSink { events += it })
+        assertEquals(4, calls)
+        val waits = events.filterIsInstance<AgentEvent.Waiting>()
+        assertEquals(3, waits.size)
+        assertTrue(waits.first().reason.startsWith("Rate limited: 'gemini-3.8-flash' allows 2 requests per minute on this plan."), waits.first().reason)
+        assertTrue(waits.last().reason.contains("try 3 of 3"), waits.last().reason)
+        val error = events.last() as AgentEvent.Error
+        assertTrue(error.message.startsWith("Still rate limited ('gemini-3.8-flash' allows 2 requests per minute on this plan) after waiting 3 times"), error.message)
+        assertTrue(error.message.contains("You exceeded your current quota"), "Google's own words are kept: ${error.message}")
+    }
+
+    @Test
+    fun shortRetryDelaysStillGetAWholeMinuteBeforeTheStepGivesUp() = kotlinx.coroutines.test.runTest {
+        val limited = LlmHttpException("Rate limit reached", 429, retryAfterMs = 1_000, retryable = true, kind = LlmErrorKind.RATE_LIMIT)
+        var calls = 0
+        val client = LlmClient {
+            calls++
+            if (calls <= 4) flowOf(LlmStreamEvent.Failed(limited.message!!, limited))
+            else flowOf(LlmStreamEvent.TextDelta("done"), LlmStreamEvent.Completed(StopReason.END_TURN))
+        }
+        val loop = AgentLoop(client, "m", SimpleToolRegistry(emptyList()), AllowAllGate, { "sys" })
+        val events = mutableListOf<AgentEvent>()
+        loop.send("hi", AgentEventSink { events += it })
+        assertEquals(5, calls)
+        assertEquals(4, events.count { it is AgentEvent.Waiting })
+        assertTrue(events.last() is AgentEvent.TurnCompleted)
+    }
+
+    @Test
+    fun aRateLimitThatNamesNoLimitShowsTheProvidersWordsWhileWaiting() = kotlinx.coroutines.test.runTest {
+        val limited = LlmHttpException(
+            "Rate limit reached: too many requests.\nResource has been exhausted (e.g. check quota).", 429,
+            retryAfterMs = 1_000, retryable = true, kind = LlmErrorKind.RATE_LIMIT,
+        )
+        var calls = 0
+        val client = LlmClient {
+            calls++
+            if (calls == 1) flowOf(LlmStreamEvent.Failed(limited.message!!, limited))
+            else flowOf(LlmStreamEvent.TextDelta("done"), LlmStreamEvent.Completed(StopReason.END_TURN))
+        }
+        val loop = AgentLoop(client, "m", SimpleToolRegistry(emptyList()), AllowAllGate, { "sys" })
+        val events = mutableListOf<AgentEvent>()
+        loop.send("hi", AgentEventSink { events += it })
+        val wait = events.filterIsInstance<AgentEvent.Waiting>().single()
+        assertEquals(
+            "Rate limited by the provider. Retrying when the limit resets (try 1 of 3).\nResource has been exhausted (e.g. check quota).",
+            wait.reason,
+        )
+        assertTrue(events.last() is AgentEvent.TurnCompleted)
+    }
+
+    @Test
     fun pacerDoesNotTakeOneOrTwoRefusedRequestsForARateAndForgetsWhatItLearned() {
         var now = 0L
         val pacer = RequestPacer(clock = { now })
