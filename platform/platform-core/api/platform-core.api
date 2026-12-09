@@ -1,4 +1,4 @@
-# The compiled surface of io.github.tyron12233:platform-core, pinned at SPI 3.10.0.
+# The compiled surface of io.github.tyron12233:platform-core, pinned at SPI 3.12.0.
 # A plugin links against these by name and descriptor; see :spi-compat.
 # Regenerate with: ./gradlew :spi-compat:test -Dspi.updateBaselines=true
 dev/ide/platform/AnrTrace
@@ -9,6 +9,7 @@ dev/ide/platform/AnrTrace
 	field static MAX_BYTES I
 	field static MAX_FRAMES I
 	field static MAX_NATIVE_FRAMES I
+	field static MAX_RENDER_NATIVE_FRAMES I
 	method component1()Ldev/ide/platform/AnrTrace$ThreadDump;
 	method component2()Ldev/ide/platform/AnrTrace$ThreadDump;
 	method component3()I
@@ -16,6 +17,7 @@ dev/ide/platform/AnrTrace
 	method equals(Ljava/lang/Object;)Z
 	method getLockHolder()Ldev/ide/platform/AnrTrace$ThreadDump;
 	method getMain()Ldev/ide/platform/AnrTrace$ThreadDump;
+	method getRenderThread()Ldev/ide/platform/AnrTrace$ThreadDump;
 	method getThreadCount()I
 	method hashCode()I
 	method static copy$default(Ldev/ide/platform/AnrTrace;Ldev/ide/platform/AnrTrace$ThreadDump;Ldev/ide/platform/AnrTrace$ThreadDump;IILjava/lang/Object;)Ldev/ide/platform/AnrTrace;

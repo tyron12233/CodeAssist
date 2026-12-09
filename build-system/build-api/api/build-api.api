@@ -1,4 +1,4 @@
-# The compiled surface of io.github.tyron12233:build-api, pinned at SPI 3.10.0.
+# The compiled surface of io.github.tyron12233:build-api, pinned at SPI 3.12.0.
 # A plugin links against these by name and descriptor; see :spi-compat.
 # Regenerate with: ./gradlew :spi-compat:test -Dspi.updateBaselines=true
 dev/ide/build/AlwaysRun
@@ -476,6 +476,7 @@ dev/ide/build/ProgramIo
 	method exited(I)V
 	method frame(Ljava/lang/String;IIJ)V
 	method started()V
+	method stderr(Ljava/lang/String;)V
 	method windowed(Ldev/ide/build/RunWindow;)V
 dev/ide/build/ProgramIo$DefaultImpls
 	kind class
@@ -483,6 +484,7 @@ dev/ide/build/ProgramIo$DefaultImpls
 	method static exited(Ldev/ide/build/ProgramIo;I)V
 	method static frame(Ldev/ide/build/ProgramIo;Ljava/lang/String;IIJ)V
 	method static started(Ldev/ide/build/ProgramIo;)V
+	method static stderr(Ldev/ide/build/ProgramIo;Ljava/lang/String;)V
 	method static windowed(Ldev/ide/build/ProgramIo;Ldev/ide/build/RunWindow;)V
 dev/ide/build/ResolvedKotlinPlugins
 	kind class

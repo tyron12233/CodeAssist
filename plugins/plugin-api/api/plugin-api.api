@@ -1,4 +1,4 @@
-# The compiled surface of io.github.tyron12233:plugin-api, pinned at SPI 3.10.0.
+# The compiled surface of io.github.tyron12233:plugin-api, pinned at SPI 3.12.0.
 # A plugin links against these by name and descriptor; see :spi-compat.
 # Regenerate with: ./gradlew :spi-compat:test -Dspi.updateBaselines=true
 dev/ide/plugin/HostPath_jvmKt
@@ -35,7 +35,9 @@ dev/ide/plugin/PluginCapabilities
 	field static UI_COLOR_ATTRIBUTE Ljava/lang/String;
 	field static UI_COLOR_SCHEME Ljava/lang/String;
 	field static UI_EDITOR_ACTION Ljava/lang/String;
+	field static UI_EDITOR_CONTROL Ljava/lang/String;
 	field static UI_EDITOR_DECORATION Ljava/lang/String;
+	field static UI_EDITOR_KEYS Ljava/lang/String;
 	field static UI_EDITOR_LANGUAGE Ljava/lang/String;
 	field static UI_EDITOR_LAYER Ljava/lang/String;
 	field static UI_EDITOR_PAINTER Ljava/lang/String;
@@ -94,6 +96,20 @@ dev/ide/plugin/PluginManifestKt
 	super java/lang/Object
 	field static PLUGIN_API_VERSION I
 	field static PLUGIN_SPI_VERSION Ljava/lang/String;
+dev/ide/plugin/PluginMetrics
+	kind interface
+	method abstract record(Ljava/lang/String;JLjava/util/Map;)V
+	method static record$default(Ldev/ide/plugin/PluginMetrics;Ljava/lang/String;JLjava/util/Map;ILjava/lang/Object;)V
+dev/ide/plugin/PluginMetrics$DefaultImpls
+	kind class
+	super java/lang/Object
+	method static record$default(Ldev/ide/plugin/PluginMetrics;Ljava/lang/String;JLjava/util/Map;ILjava/lang/Object;)V
+dev/ide/plugin/PluginMetrics$None
+	kind class
+	super java/lang/Object
+	implements dev/ide/plugin/PluginMetrics
+	field static INSTANCE Ldev/ide/plugin/PluginMetrics$None;
+	method record(Ljava/lang/String;JLjava/util/Map;)V
 dev/ide/plugin/PluginRegistration
 	kind interface
 	method abstract busConnection()Ldev/ide/platform/MessageBusConnection;
@@ -108,6 +124,7 @@ dev/ide/plugin/PluginRegistration
 	method abstract service(Ldev/ide/platform/ServiceKey;Ldev/ide/platform/ServiceScopeLevel;Ldev/ide/platform/ServiceFactory;)Ldev/ide/platform/Disposable;
 	method getAppServices()Ldev/ide/platform/ServiceLookup;
 	method getHostVersion()Ljava/lang/String;
+	method getMetrics()Ldev/ide/plugin/PluginMetrics;
 	method getNativeLibraryDir()Ljava/nio/file/Path;
 	method nativeLibrary(Ljava/lang/String;)Ljava/nio/file/Path;
 dev/ide/plugin/PluginRegistration$DefaultImpls
@@ -115,6 +132,7 @@ dev/ide/plugin/PluginRegistration$DefaultImpls
 	super java/lang/Object
 	method static getAppServices(Ldev/ide/plugin/PluginRegistration;)Ldev/ide/platform/ServiceLookup;
 	method static getHostVersion(Ldev/ide/plugin/PluginRegistration;)Ljava/lang/String;
+	method static getMetrics(Ldev/ide/plugin/PluginRegistration;)Ldev/ide/plugin/PluginMetrics;
 	method static getNativeLibraryDir(Ldev/ide/plugin/PluginRegistration;)Ljava/nio/file/Path;
 	method static nativeLibrary(Ldev/ide/plugin/PluginRegistration;Ljava/lang/String;)Ljava/nio/file/Path;
 dev/ide/plugin/PluginVersions

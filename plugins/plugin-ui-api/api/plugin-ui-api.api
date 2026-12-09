@@ -1,4 +1,4 @@
-# The compiled surface of io.github.tyron12233:plugin-ui-api, pinned at SPI 3.10.0.
+# The compiled surface of io.github.tyron12233:plugin-ui-api, pinned at SPI 3.12.0.
 # A plugin links against these by name and descriptor; see :spi-compat.
 # Regenerate with: ./gradlew :spi-compat:test -Dspi.updateBaselines=true
 dev/ide/plugin/ui/AppTheme
@@ -69,6 +69,75 @@ dev/ide/plugin/ui/EditorAnchor$AtOffset
 	implements dev/ide/plugin/ui/EditorAnchor
 	ctor (I)V
 	method getOffset()I
+dev/ide/plugin/ui/EditorCaretShape
+	kind enum
+	super java/lang/Enum
+	field static Bar Ldev/ide/plugin/ui/EditorCaretShape;
+	field static Block Ldev/ide/plugin/ui/EditorCaretShape;
+	field static Underline Ldev/ide/plugin/ui/EditorCaretShape;
+	method static getEntries()Lkotlin/enums/EnumEntries;
+	method static valueOf(Ljava/lang/String;)Ldev/ide/plugin/ui/EditorCaretShape;
+	method static values()[Ldev/ide/plugin/ui/EditorCaretShape;
+dev/ide/plugin/ui/EditorChange
+	kind enum
+	super java/lang/Enum
+	field static Closed Ldev/ide/plugin/ui/EditorChange;
+	field static Selection Ldev/ide/plugin/ui/EditorChange;
+	field static Text Ldev/ide/plugin/ui/EditorChange;
+	method static getEntries()Lkotlin/enums/EnumEntries;
+	method static valueOf(Ljava/lang/String;)Ldev/ide/plugin/ui/EditorChange;
+	method static values()[Ldev/ide/plugin/ui/EditorChange;
+dev/ide/plugin/ui/EditorHandle
+	kind interface
+	method abstract editGroup(Lkotlin/jvm/functions/Function0;)V
+	method abstract focus()V
+	method abstract getAnchorOffset()I
+	method abstract getCaretOffset()I
+	method abstract getPath()Ljava/lang/String;
+	method abstract getReadOnly()Z
+	method abstract getRevision()I
+	method abstract getText()Ljava/lang/String;
+	method abstract getVisibleLines()Lkotlin/ranges/IntRange;
+	method abstract isOpen()Z
+	method abstract moveCaret(I)V
+	method abstract onChange(Lkotlin/jvm/functions/Function1;)Ldev/ide/plugin/ui/UiHandle;
+	method abstract redo()Z
+	method abstract replaceText(IILjava/lang/String;)V
+	method abstract runCommand(Ljava/lang/String;)Z
+	method abstract scrollToLine(I)V
+	method abstract select(II)V
+	method abstract undo()Z
+dev/ide/plugin/ui/EditorKeyContext
+	kind interface
+	implements dev/ide/plugin/ui/EditorHandle
+	implements dev/ide/plugin/ui/UiContext
+dev/ide/plugin/ui/EditorKeyContext$DefaultImpls
+	kind class
+	super java/lang/Object
+	method static activeEditor(Ldev/ide/plugin/ui/EditorKeyContext;)Ldev/ide/plugin/ui/EditorHandle;
+	method static editorFor(Ldev/ide/plugin/ui/EditorKeyContext;Ljava/lang/String;)Ldev/ide/plugin/ui/EditorHandle;
+	method static service(Ldev/ide/plugin/ui/EditorKeyContext;Ldev/ide/platform/ServiceKey;)Ljava/lang/Object;
+dev/ide/plugin/ui/EditorKeyEvent
+	kind class
+	super java/lang/Object
+	ctor (Ljava/lang/String;Ljava/lang/String;ZZZZ)V
+	method getAlt()Z
+	method getCtrl()Z
+	method getKey()Ljava/lang/String;
+	method getMeta()Z
+	method getShift()Z
+	method getText()Ljava/lang/String;
+	method toString()Ljava/lang/String;
+dev/ide/plugin/ui/EditorKeyHandler
+	kind class
+	super java/lang/Object
+	ctor (Ljava/lang/String;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
+	ctor (Ljava/lang/String;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	method getAppliesTo()Lkotlin/jvm/functions/Function1;
+	method getCaretShape()Lkotlin/jvm/functions/Function1;
+	method getId()Ljava/lang/String;
+	method getOnKey()Lkotlin/jvm/functions/Function2;
+	method getOrder()I
 dev/ide/plugin/ui/EditorLanguage
 	kind class
 	super java/lang/Object
@@ -111,6 +180,8 @@ dev/ide/plugin/ui/EditorLayerContext
 dev/ide/plugin/ui/EditorLayerContext$DefaultImpls
 	kind class
 	super java/lang/Object
+	method static activeEditor(Ldev/ide/plugin/ui/EditorLayerContext;)Ldev/ide/plugin/ui/EditorHandle;
+	method static editorFor(Ldev/ide/plugin/ui/EditorLayerContext;Ljava/lang/String;)Ldev/ide/plugin/ui/EditorHandle;
 	method static service(Ldev/ide/plugin/ui/EditorLayerContext;Ldev/ide/platform/ServiceKey;)Ljava/lang/Object;
 dev/ide/plugin/ui/EditorPaintContext
 	kind interface
@@ -172,7 +243,9 @@ dev/ide/plugin/ui/EditorPreviewContext
 dev/ide/plugin/ui/EditorPreviewContext$DefaultImpls
 	kind class
 	super java/lang/Object
+	method static activeEditor(Ldev/ide/plugin/ui/EditorPreviewContext;)Ldev/ide/plugin/ui/EditorHandle;
 	method static applyEdits(Ldev/ide/plugin/ui/EditorPreviewContext;Ljava/util/List;)V
+	method static editorFor(Ldev/ide/plugin/ui/EditorPreviewContext;Ljava/lang/String;)Ldev/ide/plugin/ui/EditorHandle;
 	method static getCanEdit(Ldev/ide/plugin/ui/EditorPreviewContext;)Z
 	method static getCaretOffset(Ldev/ide/plugin/ui/EditorPreviewContext;)I
 	method static getSelectionEnd(Ldev/ide/plugin/ui/EditorPreviewContext;)I
@@ -203,6 +276,8 @@ dev/ide/plugin/ui/EditorViewModeContext
 dev/ide/plugin/ui/EditorViewModeContext$DefaultImpls
 	kind class
 	super java/lang/Object
+	method static activeEditor(Ldev/ide/plugin/ui/EditorViewModeContext;)Ldev/ide/plugin/ui/EditorHandle;
+	method static editorFor(Ldev/ide/plugin/ui/EditorViewModeContext;Ljava/lang/String;)Ldev/ide/plugin/ui/EditorHandle;
 	method static service(Ldev/ide/plugin/ui/EditorViewModeContext;Ldev/ide/platform/ServiceKey;)Ljava/lang/Object;
 dev/ide/plugin/ui/EditorWidget
 	kind class
@@ -272,6 +347,8 @@ dev/ide/plugin/ui/ScreenUiContext$Companion
 dev/ide/plugin/ui/ScreenUiContext$DefaultImpls
 	kind class
 	super java/lang/Object
+	method static activeEditor(Ldev/ide/plugin/ui/ScreenUiContext;)Ldev/ide/plugin/ui/EditorHandle;
+	method static editorFor(Ldev/ide/plugin/ui/ScreenUiContext;Ljava/lang/String;)Ldev/ide/plugin/ui/EditorHandle;
 	method static service(Ldev/ide/plugin/ui/ScreenUiContext;Ldev/ide/platform/ServiceKey;)Ljava/lang/Object;
 dev/ide/plugin/ui/SyntaxStyle
 	kind enum
@@ -319,6 +396,8 @@ dev/ide/plugin/ui/UiContext
 	method abstract getProjectPath()Ljava/lang/String;
 	method abstract openFile(Ljava/lang/String;I)V
 	method abstract openScreen(Ljava/lang/String;)V
+	method activeEditor()Ldev/ide/plugin/ui/EditorHandle;
+	method editorFor(Ljava/lang/String;)Ldev/ide/plugin/ui/EditorHandle;
 	method service(Ldev/ide/platform/ServiceKey;)Ljava/lang/Object;
 	method static openFile$default(Ldev/ide/plugin/ui/UiContext;Ljava/lang/String;IILjava/lang/Object;)V
 dev/ide/plugin/ui/UiContext$Companion
@@ -329,6 +408,8 @@ dev/ide/plugin/ui/UiContext$Companion
 dev/ide/plugin/ui/UiContext$DefaultImpls
 	kind class
 	super java/lang/Object
+	method static activeEditor(Ldev/ide/plugin/ui/UiContext;)Ldev/ide/plugin/ui/EditorHandle;
+	method static editorFor(Ldev/ide/plugin/ui/UiContext;Ljava/lang/String;)Ldev/ide/plugin/ui/EditorHandle;
 	method static openFile$default(Ldev/ide/plugin/ui/UiContext;Ljava/lang/String;IILjava/lang/Object;)V
 	method static service(Ldev/ide/plugin/ui/UiContext;Ldev/ide/platform/ServiceKey;)Ljava/lang/Object;
 dev/ide/plugin/ui/UiContextKt
@@ -356,10 +437,12 @@ dev/ide/plugin/ui/UiRegistration
 	method abstract viewMode(Ldev/ide/plugin/ui/EditorViewMode;)Ldev/ide/plugin/ui/UiHandle;
 	method appTheme(Ldev/ide/plugin/ui/AppTheme;)Ldev/ide/plugin/ui/UiHandle;
 	method colorScheme(Ldev/ide/plugin/ui/ColorScheme;)Ldev/ide/plugin/ui/UiHandle;
+	method editorKeyHandler(Ldev/ide/plugin/ui/EditorKeyHandler;)Ldev/ide/plugin/ui/UiHandle;
 	method newFileTemplate(Ldev/ide/plugin/ui/NewFileTemplate;)Ldev/ide/plugin/ui/UiHandle;
 dev/ide/plugin/ui/UiRegistration$DefaultImpls
 	kind class
 	super java/lang/Object
 	method static appTheme(Ldev/ide/plugin/ui/UiRegistration;Ldev/ide/plugin/ui/AppTheme;)Ldev/ide/plugin/ui/UiHandle;
 	method static colorScheme(Ldev/ide/plugin/ui/UiRegistration;Ldev/ide/plugin/ui/ColorScheme;)Ldev/ide/plugin/ui/UiHandle;
+	method static editorKeyHandler(Ldev/ide/plugin/ui/UiRegistration;Ldev/ide/plugin/ui/EditorKeyHandler;)Ldev/ide/plugin/ui/UiHandle;
 	method static newFileTemplate(Ldev/ide/plugin/ui/UiRegistration;Ldev/ide/plugin/ui/NewFileTemplate;)Ldev/ide/plugin/ui/UiHandle;
