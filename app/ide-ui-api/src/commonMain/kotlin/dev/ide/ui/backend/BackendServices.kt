@@ -1323,8 +1323,8 @@ interface StoreService {
      */
     suspend fun listingSlugForProject(rootPath: String): String? = null
 
-    /** Withdraw a still-pending submission. */
-    suspend fun withdrawSubmission(itemId: String, version: String): Boolean = false
+    /** Withdraw a still-pending submission; [reason] is a [UiWithdrawReason.wire] value, or null when skipped. */
+    suspend fun withdrawSubmission(itemId: String, version: String, reason: String? = null): Boolean = false
 
     /**
      * Delete a submission that was rejected or withdrawn, and the files it uploaded.

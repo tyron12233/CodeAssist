@@ -208,6 +208,14 @@ data class UiStoreFeed(
         }.distinctBy { it.id }
 }
 
+/** Why a publisher withdrew a submission, as the store records it ([wire] is the database value). */
+enum class UiWithdrawReason(val wire: String) {
+    FIX("fix"),
+    LISTING("listing"),
+    SLOW("slow"),
+    CHANGED_MIND("changed_mind"),
+}
+
 /**
  * Where a submission stands.
  *

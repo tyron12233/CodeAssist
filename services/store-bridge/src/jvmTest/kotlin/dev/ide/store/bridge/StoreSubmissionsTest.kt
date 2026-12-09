@@ -138,7 +138,7 @@ class StoreSubmissionsTest {
         }
         override fun mine() = mineResult
         override fun myItems() = itemsResult
-        override fun withdraw(itemSlug: String, version: String): StoreResult<Unit> {
+        override fun withdraw(itemSlug: String, version: String, reason: String?): StoreResult<Unit> {
             withdrawn = itemSlug to version
             return StoreResult.Ok(Unit)
         }

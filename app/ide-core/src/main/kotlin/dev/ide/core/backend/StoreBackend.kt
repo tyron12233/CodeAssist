@@ -696,8 +696,8 @@ internal class StoreBackend(
         }
     }
 
-    override suspend fun withdrawSubmission(itemId: String, version: String): Boolean =
-        withContext(storeIo) { submissionState.withdraw(itemId, version) }
+    override suspend fun withdrawSubmission(itemId: String, version: String, reason: String?): Boolean =
+        withContext(storeIo) { submissionState.withdraw(itemId, version, reason) }
 
     /**
      * Delete a rejected or withdrawn submission.

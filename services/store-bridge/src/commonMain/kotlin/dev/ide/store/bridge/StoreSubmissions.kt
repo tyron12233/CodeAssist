@@ -203,8 +203,8 @@ class StoreSubmissions(
             else -> emptyList()
         }
 
-    fun withdraw(itemId: String, version: String): Boolean =
-        submissions.withdraw(itemId, version) is StoreResult.Ok
+    fun withdraw(itemId: String, version: String, reason: String? = null): Boolean =
+        submissions.withdraw(itemId, version, reason) is StoreResult.Ok
 
     /** Null when the submission is gone; otherwise the sentence the backend wrote for the publisher. */
     fun delete(itemId: String, version: String): String? =

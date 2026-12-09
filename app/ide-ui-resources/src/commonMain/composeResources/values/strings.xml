@@ -1027,6 +1027,13 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="submit_screenshots_unavailable">A new listing needs at least one screenshot, and images cannot be picked here. Send it from CodeAssist on Android or desktop.</string>
     <string name="submit_mine_title">Your submissions</string>
     <string name="submit_withdraw">Withdraw</string>
+    <string name="you_withdraw_title">Withdraw this submission?</string>
+    <string name="you_withdraw_body">%1$s %2$s will leave the review queue. What made you withdraw it? Your answer helps us improve the store.</string>
+    <string name="you_withdraw_reason_fix">I found something to fix</string>
+    <string name="you_withdraw_reason_listing">I want to change the listing</string>
+    <string name="you_withdraw_reason_slow">The review is taking too long</string>
+    <string name="you_withdraw_reason_changed_mind">I don't want it in the store anymore</string>
+    <string name="you_withdraw_skip">Withdraw without saying</string>
     <string name="submit_unavailable">Publishing isn't available in this build.</string>
     <string name="submit_signin_first">Sign in to publish.</string>
     <string name="you_title">You</string>
