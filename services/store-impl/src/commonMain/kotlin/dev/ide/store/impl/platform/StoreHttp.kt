@@ -85,7 +85,9 @@ internal expect class StoreHttp(connectTimeoutMs: Int, readTimeoutMs: Int) {
      * only there to drive [onProgress] when the response carries no length of its own.
      *
      * The destination's parent directory is created. A failure, a cap breach and a caller-side checksum
-     * mismatch all delete the file; the caller never has to clean up after this.
+     * mismatch all delete the file; the caller never has to clean up after this. The file at [intoPath] only
+     * ever appears complete: the body is written beside it (a `.part`, or in memory on iOS) and moved into
+     * place at the end, so a process killed mid-download cannot leave a truncated file there.
      */
     fun download(
         url: String,

@@ -24,6 +24,8 @@ actual object StoreFs {
         runCatching { File(path).writeText(text); true }.getOrDefault(false)
     actual fun list(path: String): List<String> = File(path).list()?.toList().orEmpty()
     actual fun modifiedMillis(path: String): Long = File(path).lastModified()
+    actual fun setModifiedMillis(path: String, millis: Long): Boolean =
+        runCatching { File(path).setLastModified(millis) }.getOrDefault(false)
     actual fun tempPath(prefix: String, suffix: String): String {
         val file = File.createTempFile(prefix, suffix)
         file.delete()

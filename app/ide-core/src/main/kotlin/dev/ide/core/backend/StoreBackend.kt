@@ -1100,9 +1100,18 @@ internal class StoreBackend(
      * deleted folder, or what is left of it, as an empty project.
      */
     fun forgetDeletedInstalls() {
-        progressState.value = progressState.value.filterValues { p ->
+        val before = progressState.value
+        val after = before.filterValues { p ->
             p.state != UiInstallState.INSTALLED || p.rootPath?.let(::isProject) == true
         }
+        progressState.value = after
+        // The update baseline (`store/baselines/<slug>.baseline` and `.zip`) of every install that is gone.
+        // Keyed by slug, and an id tracks exactly one install, so a slug still in [after] is still in use and
+        // keeps its own. The ledger is read too: [progressState] is seeded lazily from it with deleted
+        // projects already left out, so a delete made before the store was ever opened shows up only there.
+        val gone = (before.keys - after.keys) +
+            history.installedPaths { true }.filterValues { !isProject(it) }.keys
+        gone.filter { it !in after }.forEach { id -> runCatching { baselines.forget(id) } }
     }
 
     private val installer = StoreInstaller(source)
