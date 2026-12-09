@@ -89,9 +89,8 @@ class AndroidResourceShrinkTest {
 
     /**
      * The app's own layout, passed to the framework the way `setContentView` and ViewBinding's `inflate` do,
-     * must survive (#1819). With a final `R`
-     * the id is a literal in the binding class, which R8's optimized resource shrinker does not map back to the
-     * layout, so the layout was stripped and the app crashed in `setContentView`.
+     * must survive. This runs R8 in-process, which counts an inlined id as a use; the phone runs R8's command line,
+     * which does not, and that is what #1819 hit (see [AndroidResourceShrinkAarTest]).
      */
     @Test
     fun layoutSetAsContentViewSurvives() {

@@ -681,6 +681,8 @@ class AndroidBuildSystem(
                 lowerMergedRes = lowerResTiers.map { it.first },
                 rTxt = appRTxt,
                 idsFile = layout.resIds,
+                // R8 shrinks this variant's resources by the R fields its code reads, so none may be inlined.
+                nonFinalIds = shrinkResources,
                 // Shared by every project when the host has a shared cache; else kept with this module's build.
                 frameworkTable = { jar ->
                     dev.ide.android.support.tools.FrameworkTable.forLinking(
@@ -696,6 +698,8 @@ class AndroidBuildSystem(
             GenerateRJarTask(
                 generateRFile, layout.genJava, layout.rJar, appRTxt, librarySymbols, libs.aarPackages.filter { it !in listed },
                 dexJars = dev.ide.android.support.tasks.RBytecodeGenerator.SplitJars(layout.appRJar, layout.libraryRJar),
+                // R8 shrinks this variant's resources by the R fields its code reads, so none may be inlined.
+                nonFinal = shrinkResources,
             )
         }
         if (appHasKotlin) {
