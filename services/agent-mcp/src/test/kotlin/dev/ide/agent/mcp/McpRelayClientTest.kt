@@ -87,6 +87,68 @@ class McpRelayClientTest {
      * `--var RELAY_TEST_AUTH:1 --var "RELAY_TEST_REFUSE:Exceeded allowed duration in Durable Objects free tier."`.
      * The client says the relay is unavailable instead of cycling through "connecting".
      */
+    /**
+     * The same path for a 2026-07-28 client, which has no handshake, and for the handshake the relay answers by itself
+     * once it knows this app (it says `stateless` in its `hello`): a repeated `initialize` gets a session id the relay
+     * made, which this app's server still answers under. Needs `RELAY_TEST_URL` as above.
+     */
+    @Test
+    fun `a 2026-07-28 client and a relay-made session reach the hosted server through the relay`() {
+        val relay = System.getenv("RELAY_TEST_URL")
+        assumeTrue(!relay.isNullOrBlank(), "no relay running; set RELAY_TEST_URL")
+        val fake = CodeAssistMcpServerTest.FakeWorkspace("src/Main.kt" to "fun main() { println(\"hi\") }")
+        val server = CodeAssistMcpServer.startHttpServer(workspace = fake, port = 0, tools = SimpleToolRegistry(builtinTools(fake)), gate = AllowAllGate)
+        val connected = CountDownLatch(1)
+        val link = McpRelayClient(
+            relayBaseUrl = relay!!, secret = McpRelayClient.newSecret(), localUrl = "http://127.0.0.1:${server.port}/mcp",
+            token = { "test:relay-e2e" },
+            onState = { if (it == McpRelayClient.State.CONNECTED) connected.countDown() },
+        ).start()
+        val http = java.net.http.HttpClient.newHttpClient()
+        fun post(body: String, vararg headers: Pair<String, String>): java.net.http.HttpResponse<String> {
+            val builder = java.net.http.HttpRequest.newBuilder(java.net.URI.create(link.publicUrl))
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json, text/event-stream")
+                .timeout(java.time.Duration.ofSeconds(20))
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(body))
+            headers.forEach { (k, v) -> builder.header(k, v) }
+            return http.send(builder.build(), java.net.http.HttpResponse.BodyHandlers.ofString())
+        }
+        val meta = """{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}"""
+        val modern = arrayOf("MCP-Protocol-Version" to "2026-07-28")
+        try {
+            assertTrue(connected.await(15, TimeUnit.SECONDS), "the device connects; state=${link.state}")
+            Thread.sleep(300) // the hello reaches the relay's object
+            repeat(2) { i ->
+                val discover = post("""{"jsonrpc":"2.0","id":"d$i","method":"server/discover","params":{"_meta":$meta}}""", *modern, "Mcp-Method" to "server/discover")
+                assertEquals(200, discover.statusCode(), discover.body())
+                assertTrue("\"d$i\"" in discover.body() && "\"2026-07-28\"" in discover.body(), discover.body())
+            }
+            val call = post(
+                """{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"_meta":$meta,"name":"read_file","arguments":{"path":"src/Main.kt"}}}""",
+                *modern, "Mcp-Method" to "tools/call", "Mcp-Name" to "read_file",
+            )
+            assertEquals(200, call.statusCode(), call.body())
+            assertTrue("println" in call.body() && "\"resultType\":\"complete\"" in call.body(), call.body())
+
+            val init = """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"c","version":"1"}}}"""
+            val first = post(init).headers().firstValue("mcp-session-id").orElseThrow()
+            val again = post(init)
+            assertEquals(200, again.statusCode(), again.body())
+            val minted = again.headers().firstValue("mcp-session-id").orElseThrow()
+            assertTrue(minted != first, "the relay answered the repeated initialize with a session of its own")
+            val legacyCall = post(
+                """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_file","arguments":{"path":"src/Main.kt"}}}""",
+                "Mcp-Session-Id" to minted, "MCP-Protocol-Version" to "2025-11-25",
+            )
+            assertEquals(200, legacyCall.statusCode(), legacyCall.body())
+            assertTrue("println" in legacyCall.body(), legacyCall.body())
+        } finally {
+            link.close()
+            server.close()
+        }
+    }
+
     @Test
     fun `a relay out of capacity is reported as unavailable`() {
         val relay = System.getenv("RELAY_REFUSE_TEST_URL")

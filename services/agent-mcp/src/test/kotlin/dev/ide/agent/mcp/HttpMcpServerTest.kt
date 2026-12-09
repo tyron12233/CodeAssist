@@ -7,6 +7,13 @@ import io.modelcontextprotocol.client.McpClient
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport
 import io.modelcontextprotocol.json.McpJsonDefaults
 import io.modelcontextprotocol.spec.McpSchema
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -121,6 +128,132 @@ class HttpMcpServerTest {
     }
 
     @Test
+    fun `a session works without the initialized notification and under an id the server never gave`() {
+        val fake = CodeAssistMcpServerTest.FakeWorkspace("a.txt" to "alpha")
+        val server = CodeAssistMcpServer.startHttpServer(fake, port = 0)
+        val base = "http://127.0.0.1:${server.port}/mcp"
+        val http = java.net.http.HttpClient.newHttpClient()
+        try {
+            // The relay answers `notifications/initialized` itself, so the app never sees it.
+            val session = initialize(http, base)
+            val call = http.send(post(base, readCall(2, "a.txt"), session), java.net.http.HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, call.statusCode(), call.body())
+            assertTrue("alpha" in call.body(), call.body())
+
+            // And it may answer `initialize` too, with a session id of its own.
+            val foreign = http.send(post(base, readCall(3, "a.txt"), "relay-made-id"), java.net.http.HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, foreign.statusCode(), foreign.body())
+            assertTrue("alpha" in foreign.body(), foreign.body())
+            val note = """{"jsonrpc":"2.0","method":"notifications/initialized"}"""
+            assertEquals(202, http.send(post(base, note, "relay-made-id"), java.net.http.HttpResponse.BodyHandlers.ofString()).statusCode())
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun `a 2026-07-28 client is answered without a handshake`() {
+        val fake = CodeAssistMcpServerTest.FakeWorkspace("a.txt" to "alpha")
+        val server = CodeAssistMcpServer.startHttpServer(fake, port = 0)
+        val base = "http://127.0.0.1:${server.port}/mcp"
+        val http = java.net.http.HttpClient.newHttpClient()
+        try {
+            val discover = http.send(
+                modern(base, """{"jsonrpc":"2.0","id":"d1","method":"server/discover","params":{"_meta":$META}}""", "server/discover"),
+                java.net.http.HttpResponse.BodyHandlers.ofString(),
+            )
+            assertEquals(200, discover.statusCode(), discover.body())
+            assertFalse(discover.headers().firstValue("mcp-session-id").isPresent, "no session in this version")
+            val found = Json.parseToJsonElement(discover.body()).jsonObject
+            assertEquals("d1", found["id"]!!.jsonPrimitive.content)
+            val result = found["result"]!!.jsonObject
+            assertEquals("complete", result["resultType"]!!.jsonPrimitive.content)
+            assertEquals(listOf("2026-07-28"), result["supportedVersions"]!!.jsonArray.map { it.jsonPrimitive.content })
+            assertEquals(JsonObject(emptyMap()), result["capabilities"]!!.jsonObject["tools"])
+            assertEquals("private", result["cacheScope"]!!.jsonPrimitive.content)
+            assertTrue(result["ttlMs"]!!.jsonPrimitive.long > 0)
+            assertEquals(
+                CodeAssistMcpServer.DEFAULT_SERVER_NAME,
+                result["_meta"]!!.jsonObject["io.modelcontextprotocol/serverInfo"]!!.jsonObject["name"]!!.jsonPrimitive.content,
+            )
+
+            val list = http.send(
+                modern(base, """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"_meta":$META}}""", "tools/list"),
+                java.net.http.HttpResponse.BodyHandlers.ofString(),
+            )
+            assertEquals(200, list.statusCode(), list.body())
+            val listed = Json.parseToJsonElement(list.body()).jsonObject["result"]!!.jsonObject
+            assertEquals("complete", listed["resultType"]!!.jsonPrimitive.content)
+            assertTrue(listed["tools"]!!.jsonArray.any { it.jsonObject["name"]!!.jsonPrimitive.content == "read_file" })
+            assertTrue("ttlMs" in listed && "cacheScope" in listed, list.body())
+
+            val call = http.send(
+                modern(
+                    base,
+                    """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"_meta":$META,"name":"read_file","arguments":{"path":"a.txt"}}}""",
+                    "tools/call",
+                    name = "read_file",
+                ),
+                java.net.http.HttpResponse.BodyHandlers.ofString(),
+            )
+            assertEquals(200, call.statusCode(), call.body())
+            val called = Json.parseToJsonElement(call.body()).jsonObject["result"]!!.jsonObject
+            assertEquals("complete", called["resultType"]!!.jsonPrimitive.content)
+            assertTrue("alpha" in call.body())
+            assertFalse("ttlMs" in called, "a call result is not cacheable")
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun `a 2026-07-28 request is refused with the codes the spec gives`() {
+        val fake = CodeAssistMcpServerTest.FakeWorkspace("a.txt" to "alpha")
+        val server = CodeAssistMcpServer.startHttpServer(fake, port = 0)
+        val base = "http://127.0.0.1:${server.port}/mcp"
+        val http = java.net.http.HttpClient.newHttpClient()
+        fun code(body: String) = Json.parseToJsonElement(body).jsonObject["error"]!!.jsonObject["code"]!!.jsonPrimitive.int
+        try {
+            val future = http.send(
+                modern(base, """{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2099-01-01"}}}""", "tools/list", version = "2099-01-01"),
+                java.net.http.HttpResponse.BodyHandlers.ofString(),
+            )
+            assertEquals(400, future.statusCode())
+            assertEquals(-32022, code(future.body()))
+            assertTrue("2026-07-28" in future.body() && "2025-11-25" in future.body(), future.body())
+
+            val mismatch = http.send(
+                modern(base, """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"_meta":$META,"name":"read_file","arguments":{"path":"a.txt"}}}""", "tools/call", name = "edit_file"),
+                java.net.http.HttpResponse.BodyHandlers.ofString(),
+            )
+            assertEquals(400, mismatch.statusCode())
+            assertEquals(-32020, code(mismatch.body()))
+
+            val encoded = "=?base64?" + java.util.Base64.getEncoder().encodeToString("read_file".toByteArray()) + "?="
+            val decoded = http.send(
+                modern(base, """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"_meta":$META,"name":"read_file","arguments":{"path":"a.txt"}}}""", "tools/call", name = encoded),
+                java.net.http.HttpResponse.BodyHandlers.ofString(),
+            )
+            assertEquals(200, decoded.statusCode(), decoded.body())
+
+            val unknown = http.send(
+                modern(base, """{"jsonrpc":"2.0","id":4,"method":"no/such","params":{"_meta":$META}}""", "no/such"),
+                java.net.http.HttpResponse.BodyHandlers.ofString(),
+            )
+            assertEquals(404, unknown.statusCode())
+            assertEquals(-32601, code(unknown.body()))
+
+            val listen = http.send(
+                modern(base, """{"jsonrpc":"2.0","id":5,"method":"subscriptions/listen","params":{"_meta":$META,"notifications":{"toolsListChanged":true}}}""", "subscriptions/listen"),
+                java.net.http.HttpResponse.BodyHandlers.ofString(),
+            )
+            assertEquals(404, listen.statusCode())
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
     fun `a body with non-ASCII text is framed by bytes, not chars`() {
         val fake = CodeAssistMcpServerTest.FakeWorkspace("a.kt" to "val greeting = \"hi\"")
         val server = CodeAssistMcpServer.startHttpServer(fake, port = 0)
@@ -200,6 +333,28 @@ class HttpMcpServerTest {
         return builder.build()
     }
 
+    /** A 2026-07-28 request: no session, the version and method in headers as well as the body. */
+    private fun modern(
+        url: String,
+        body: String,
+        method: String,
+        name: String? = null,
+        version: String = "2026-07-28",
+    ): java.net.http.HttpRequest {
+        val builder = java.net.http.HttpRequest.newBuilder(java.net.URI.create(url))
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json, text/event-stream")
+            .header("MCP-Protocol-Version", version)
+            .header("Mcp-Method", method)
+            .timeout(java.time.Duration.ofSeconds(20))
+            .POST(java.net.http.HttpRequest.BodyPublishers.ofString(body))
+        if (name != null) builder.header("Mcp-Name", name)
+        return builder.build()
+    }
+
+    private fun readCall(id: Int, path: String) =
+        """{"jsonrpc":"2.0","id":$id,"method":"tools/call","params":{"name":"read_file","arguments":{"path":"$path"}}}"""
+
     /** Runs the initialize handshake over raw HTTP and returns the session id the server handed out. */
     private fun initialize(http: java.net.http.HttpClient, base: String): String {
         val response = http.send(post(base, INIT_BODY, null), java.net.http.HttpResponse.BodyHandlers.ofString())
@@ -208,6 +363,8 @@ class HttpMcpServerTest {
     }
 
     private companion object {
+        const val META =
+            """{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}}"""
         const val INIT_BODY =
             """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}"""
     }
