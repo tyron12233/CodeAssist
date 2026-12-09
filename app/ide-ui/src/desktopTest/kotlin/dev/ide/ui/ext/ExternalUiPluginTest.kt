@@ -23,6 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import dev.ide.plugin.ui.UiPlugin as ExternalUiPlugin
@@ -541,6 +542,40 @@ class ExternalUiPluginTest {
         assertEquals(46f, seenLineTop, "geometry comes from the host, not recomputed by the plugin")
     }
 
+    /** A panel's context finds the open editors, and the handle it gets drives the host's editor. */
+    @Test
+    fun aPanelReachesTheOpenEditorsThroughItsContext() {
+        var seen: UiContext? = null
+        val facet = facet { ui ->
+            ui.toolWindow(ToolWindow("id", "Title", "sparkle", dev.ide.plugin.ui.ToolWindowAnchor.LEFT) { ctx -> seen = ctx })
+        }
+        val scope = RecordingScope("com.example.x")
+        facet.asUiPlugin("com.example.x").contributeUi(scope)
+        composeOnce { scope.toolWindows.single().content(FakeToolWindowContext(activeFilePath = null)) }
+        val ctx = requireNotNull(seen)
+        assertNull(ctx.activeEditor(), "no screen has installed its tabs yet")
+
+        val host = RecordingKeyHost("hello")
+        val registration = EditorControls.install(
+            object : EditorControls.Provider {
+                override fun active(): EditorControl = host
+                override fun forPath(path: String): EditorControl? = host.takeIf { path == it.path }
+            },
+        )
+        try {
+            val editor = requireNotNull(ctx.activeEditor())
+            assertEquals("/p/App.kt", editor.path)
+            editor.editGroup { editor.replaceText(0, 1, "J") }
+            editor.moveCaret(3)
+            assertEquals("Jello", editor.text)
+            assertEquals(listOf("group", "replace 0 1 'J'", "select 3 3"), host.calls)
+            assertNotNull(ctx.editorFor("/p/App.kt"))
+            assertNull(ctx.editorFor("/p/Other.kt"))
+        } finally {
+            registration.dispose()
+        }
+    }
+
     /** A key handler crosses with its claim and caret shape, and its body acts on the editor through the host. */
     @Test
     fun editorKeyHandlerCarriesTheKeyAndActsThroughTheHost() {
@@ -595,6 +630,12 @@ class ExternalUiPluginTest {
         override fun redo() = false
         override fun runCommand(id: String) = false
         override fun openFile(path: String, offset: Int) {}
+        override val isOpen = true
+        override val revision = 0
+        override val readOnly = false
+        override fun scrollToLine(line: Int) {}
+        override fun focus() {}
+        override fun addChangeListener(listener: (EditorControlChange) -> Unit) = Registration { }
     }
 
     /** A contributed view mode crosses whole, including the claim that makes a file open into it. */

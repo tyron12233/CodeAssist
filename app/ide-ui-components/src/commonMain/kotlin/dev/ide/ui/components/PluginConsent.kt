@@ -48,6 +48,7 @@ import dev.ide.ui.generated.resources.plugin_consent_cap_ui_editor_language
 import dev.ide.ui.generated.resources.plugin_consent_cap_ui_editor_layer
 import dev.ide.ui.generated.resources.plugin_consent_cap_ui_editor_painter
 import dev.ide.ui.generated.resources.plugin_consent_cap_ui_editor_keys
+import dev.ide.ui.generated.resources.plugin_consent_cap_ui_editor_control
 import dev.ide.ui.generated.resources.plugin_consent_cap_ui_editor_preview
 import dev.ide.ui.generated.resources.plugin_consent_cap_ui_key_binding
 import dev.ide.ui.generated.resources.plugin_consent_cap_ui_new_file_template
@@ -235,6 +236,7 @@ internal fun capabilityDescription(capability: String): StringResource? = when (
     "ui.editorPainter" -> Res.string.plugin_consent_cap_ui_editor_painter
     // Worded as what it sees, since a handler is called with every key typed in the editor.
     "ui.editorKeys" -> Res.string.plugin_consent_cap_ui_editor_keys
+    "ui.editorControl" -> Res.string.plugin_consent_cap_ui_editor_control
     "ui.editorLanguage" -> Res.string.plugin_consent_cap_ui_editor_language
     "ui.colorAttribute" -> Res.string.plugin_consent_cap_ui_color_attribute
     "ui.colorScheme" -> Res.string.plugin_consent_cap_ui_color_scheme

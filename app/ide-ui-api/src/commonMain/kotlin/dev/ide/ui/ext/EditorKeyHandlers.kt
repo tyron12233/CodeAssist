@@ -32,39 +32,9 @@ class EditorKeyInput(
 /** The caret shapes a handler can ask for. The editor maps them onto its own caret styles. */
 enum class EditorKeyCaret { Bar, Block, Underline }
 
-/** The editor a handler acts on. Implemented by the code editor, for the file it shows. */
-interface EditorKeyHost {
-    val path: String
-
-    /** The live buffer, which may differ from disk. Built when read, so read it once per key. */
-    val text: String
-
-    /** Where the caret is: the moving end of the selection. */
-    val caretOffset: Int
-
-    /** The fixed end of the selection; equal to [caretOffset] when nothing is selected. */
-    val anchorOffset: Int
-
-    /** The document lines on screen, inclusive. */
-    val visibleLines: IntRange
-
+/** The editor a handler acts on: an [EditorControl] over the file the key arrived in, plus the IDE around it. */
+interface EditorKeyHost : EditorControl {
     val backend: IdeBackend
-
-    /** Select from [anchor] to [caret] (equal for a bare caret), scrolling the caret into view. */
-    fun setSelection(anchor: Int, caret: Int)
-
-    /** Replace `[start, end)` with [newText]; the caret lands after the new text. Undoable, like typing. */
-    fun replaceText(start: Int, end: Int, newText: String)
-
-    /** Run [block]'s edits as one undo step. */
-    fun editGroup(block: () -> Unit)
-
-    fun undo(): Boolean
-
-    fun redo(): Boolean
-
-    /** Run an editor or IDE command by its keymap id (`"editor.find"`). False when nothing ran it. */
-    fun runCommand(id: String): Boolean
 
     fun openFile(path: String, offset: Int)
 }

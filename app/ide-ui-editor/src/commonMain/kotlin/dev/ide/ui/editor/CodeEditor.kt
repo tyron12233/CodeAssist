@@ -85,6 +85,9 @@ import dev.ide.ui.ext.KeymapHost
 import dev.ide.ui.ext.EditorKeyCaret
 import dev.ide.ui.ext.EditorKeyHandlerRegistry
 import dev.ide.ui.ext.EditorKeyHost
+import dev.ide.ui.ext.EditorControl
+import dev.ide.ui.editor.core.EditorSessionView
+import dev.ide.ui.editor.core.SessionEditorControl
 import dev.ide.ui.ext.EditorKeyInput
 import dev.ide.ui.ext.keymapKeyName
 import dev.ide.ui.editor.core.RangeEdit
@@ -1173,6 +1176,27 @@ private fun CodeEditorContent(
         return true
     }
 
+    // This editor, as the view its buffer's plugin handles drive (`EditorSession.view`): commands run through the
+    // editor's own runner, scrolling moves this viewport, focus asks for the keyboard. Cleared when this editor
+    // leaves, so a handle on a tab that is not shown does nothing for these rather than act on a dead view.
+    val commandRunner = rememberUpdatedState<(String) -> Boolean>({ id -> runEditorCommand(id) || AppCommandHost.run(id) })
+    DisposableEffect(editorSession, passive) {
+        if (passive) return@DisposableEffect onDispose { }
+        val view = object : EditorSessionView {
+            override fun runCommand(id: String): Boolean = commandRunner.value(id)
+            override fun scrollToLine(line: Int) {
+                val m = geometry.render.metrics
+                geometry.vOffset.floatValue =
+                    (m.padTop + geometry.vlayout.topRow(line) * m.lineHeight).coerceIn(0f, geometry.maxV())
+            }
+            override fun focus() {
+                runCatching { focus.requestFocus() }
+            }
+        }
+        editorSession.view = view
+        onDispose { if (editorSession.view === view) editorSession.view = null }
+    }
+
     /**
      * Offer [ev] to the plugins' key handlers (`EditorKeyHandlerRegistry`), which come before everything else the
      * editor does with a key. Called from both key passes: before the soft keyboard ([onPreImeKey]), because on
@@ -1203,33 +1227,10 @@ private fun CodeEditorContent(
             alt = ev.isAltPressed,
             meta = ev.isMetaPressed,
         )
-        // Built per key rather than remembered: it calls the editor's own command runner, a local function that
-        // closes over this composition's parameters.
-        val host = object : EditorKeyHost {
-            override val path: String get() = path
-            override val text: String get() = editorSession.doc.text
-            override val caretOffset: Int get() = editorSession.selection.end
-            override val anchorOffset: Int get() = editorSession.selection.start
-            override val visibleLines: IntRange get() = editorSession.viewportLines
+        // The same handle a plugin gets from `UiContext.activeEditor()`, over this buffer, plus the IDE around it.
+        // Commands, scrolling and focus reach this editor through `EditorSession.view` (set below).
+        val host = object : EditorKeyHost, EditorControl by SessionEditorControl(path, editorSession, readOnly, { true }) {
             override val backend: IdeBackend get() = backend
-            override fun setSelection(anchor: Int, caret: Int) = editorSession.setSelectionRange(anchor, caret)
-            override fun replaceText(start: Int, end: Int, newText: String) {
-                val length = editorSession.doc.length
-                val s = start.coerceIn(0, length)
-                val e = end.coerceIn(s, length)
-                editorSession.replaceRange(s, e, newText, TextRange(s + newText.length))
-            }
-            override fun editGroup(block: () -> Unit) {
-                editorSession.beginBatch()
-                try {
-                    block()
-                } finally {
-                    editorSession.endBatch()
-                }
-            }
-            override fun undo(): Boolean = editorSession.undo()
-            override fun redo(): Boolean = editorSession.redo()
-            override fun runCommand(id: String): Boolean = runEditorCommand(id) || AppCommandHost.run(id)
             override fun openFile(path: String, offset: Int) = onNavigate(path, offset)
         }
         val took = EditorKeyHandlerRegistry.dispatch(input, host)

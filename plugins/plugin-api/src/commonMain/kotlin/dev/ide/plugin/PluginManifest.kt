@@ -471,6 +471,11 @@ const val PLUGIN_API_VERSION: Int = 4
  * sends text, not keys. It also makes a `KeyBinding` to a plugin's own action run that action; the editor used
  * to resolve the key and then let it through as text. On an older host `editorKeyHandler` throws a
  * `LinkageError` a plugin can catch.
+ *
+ * It also lets a plugin drive an open editor directly, at any time: `UiContext.activeEditor()` and
+ * `UiContext.editorFor(path)` return a `dev.ide.plugin.ui.EditorHandle` (capability `ui.editorControl`) to read the
+ * text and selection, edit, select, scroll, focus, run commands and listen for changes, from any thread. Both are
+ * defaulted to null, so an older host answers that no editor is open.
  */
 const val PLUGIN_SPI_VERSION: String = "3.12.0"
 

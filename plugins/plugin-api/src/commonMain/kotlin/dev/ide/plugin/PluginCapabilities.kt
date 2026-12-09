@@ -129,6 +129,16 @@ object PluginCapabilities {
     const val UI_EDITOR_KEYS = "ui.editorKeys"
 
     /**
+     * Reads and changes the code in the user's open editors whenever it likes, through an
+     * [dev.ide.plugin.ui.EditorHandle] (`UiContext.activeEditor()` / `editorFor()`): a panel that rewrites the
+     * selection, a collaborative session applying remote edits, an assistant writing into the file.
+     *
+     * Broader than [UI_EDITOR_ACTION], whose edits happen only when the user runs the action, so it is shown on its
+     * own. UI facet.
+     */
+    const val UI_EDITOR_CONTROL = "ui.editorControl"
+
+    /**
      * Teaches the editor to color, comment and indent a language ([dev.ide.plugin.ui.EditorLanguage]).
      *
      * Declared by a plugin adding a language, and worth showing the user because a profile may also claim a
@@ -179,7 +189,7 @@ object PluginCapabilities {
     val KNOWN: Set<String> = linkedSetOf(
         UI_ACTION, UI_SETTINGS_PAGE, UI_EDITOR_ACTION, UI_KEY_BINDING,
         UI_TOOL_WINDOW, UI_SCREEN, UI_OVERLAY, UI_EDITOR_PREVIEW, UI_EDITOR_DECORATION,
-        UI_EDITOR_LAYER, UI_EDITOR_PAINTER, UI_EDITOR_KEYS, UI_EDITOR_LANGUAGE, UI_COLOR_ATTRIBUTE,
+        UI_EDITOR_LAYER, UI_EDITOR_PAINTER, UI_EDITOR_KEYS, UI_EDITOR_CONTROL, UI_EDITOR_LANGUAGE, UI_COLOR_ATTRIBUTE,
         UI_NEW_FILE_TEMPLATE,
         BUILD_TASK, BUILD_SOURCE_GENERATOR, BUILD_RUN_TASK,
         LANG_BACKEND, LANG_SERVER, MODEL_MODULE_TYPE, MODEL_FACET,
@@ -190,7 +200,7 @@ object PluginCapabilities {
     /** Capabilities only a [PluginManifest.uiEntryPoints] class can deliver: they are Compose contributions. */
     val NEEDS_UI_FACET: Set<String> = linkedSetOf(
         UI_TOOL_WINDOW, UI_SCREEN, UI_OVERLAY, UI_EDITOR_PREVIEW, UI_EDITOR_LAYER, UI_EDITOR_PAINTER,
-        UI_EDITOR_KEYS, UI_EDITOR_LANGUAGE, UI_COLOR_ATTRIBUTE, UI_NEW_FILE_TEMPLATE,
+        UI_EDITOR_KEYS, UI_EDITOR_CONTROL, UI_EDITOR_LANGUAGE, UI_COLOR_ATTRIBUTE, UI_NEW_FILE_TEMPLATE,
     )
 
     /**

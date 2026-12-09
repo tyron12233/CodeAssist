@@ -290,7 +290,8 @@ class IdeUiState(
     val composePreviewHost: ComposePreviewHost? = null,
     // Injected so tests can drive opens synchronously (both `Unconfined`); production uses the UI thread for
     // state mutations and the JVM `Dispatchers.IO` pool for the blocking disk read.
-    mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+    /** Where Compose-state mutations run. Also what a plugin's editor handle posts an off-thread change to. */
+    val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
     private val ioDispatcher: CoroutineDispatcher = platformIoDispatcher,
     initialGradleConvertPrompt: Boolean = false,
 ) {
@@ -348,7 +349,20 @@ class IdeUiState(
     private val scope = CoroutineScope(SupervisorJob() + mainDispatcher)
 
     /** Cancel in-flight async work (file opens). Call when this state leaves composition. */
-    fun dispose() { scope.cancel() }
+    fun dispose() {
+        scope.cancel()
+        disposed = true
+        // The project closed (or this state was replaced): every plugin handle on its tabs goes quiet, and its
+        // listeners hear so, exactly as when one tab closes.
+        for (file in openFiles) {
+            file.session.fireChange(dev.ide.ui.editor.core.SessionChange.Closed)
+            file.session.changeListeners.clear()
+        }
+    }
+
+    /** True once [dispose] ran: this state's tabs are no longer the project's, whatever [openFiles] still holds. */
+    var disposed: Boolean = false
+        private set
 
     /**
      * The per-project bridges between this state and the backend, running for as long as the caller's

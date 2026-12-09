@@ -328,6 +328,8 @@ fun EditorScreen(
                 }
             },
         )
+        // The open tabs, as the editor handles a plugin reaches through `UiContext.activeEditor()`.
+        dev.ide.ui.InstallEditorControls(state)
         // The app-wide keyboard commands (tabs, go-to, tool windows, run) and the Ctrl+Tab switcher.
         AppShortcutsHost(
             state = state,

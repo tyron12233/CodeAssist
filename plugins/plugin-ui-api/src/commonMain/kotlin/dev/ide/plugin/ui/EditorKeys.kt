@@ -102,53 +102,7 @@ enum class EditorCaretShape {
 }
 
 /**
- * The editor a key arrived in: its buffer, its selection, and what a handler may do to them. Valid only during
- * the [EditorKeyHandler.onKey] call it is passed to.
- *
- * Offsets are character indices into [text]. A selection has an anchor (the end that stays put) and a caret
- * (the end that moves), which is what extending a Visual-mode selection in either direction needs.
+ * The editor a key arrived in: an [EditorHandle] on its file, valid during the [EditorKeyHandler.onKey] call it is
+ * passed to. Everything a handle can do, a key handler can do in place.
  */
-interface EditorKeyContext : UiContext {
-    /** Path of the file this editor shows. */
-    val path: String
-
-    /** The live buffer, which may differ from disk. Built when read: read it once per key, not per character. */
-    val text: String
-
-    /** Where the caret is: the moving end of the selection. */
-    val caretOffset: Int
-
-    /** The fixed end of the selection; equal to [caretOffset] when nothing is selected. */
-    val anchorOffset: Int
-
-    /** The document lines on screen, first to last inclusive, 0-based. For Vim's `H`, `M`, `L` and paging. */
-    val visibleLines: IntRange
-
-    /** Put the caret at [offset] with nothing selected, scrolling it into view. */
-    fun moveCaret(offset: Int)
-
-    /** Select from [anchor] to [caret]; [caret] may be before [anchor]. Scrolls the caret into view. */
-    fun select(anchor: Int, caret: Int)
-
-    /**
-     * Replace `[start, end)` with [newText] and put the caret after the new text. An insertion is `start == end`,
-     * a deletion an empty [newText]. Goes through the editor like typing: undoable, analysed, marks the tab
-     * modified. Ignored in a read-only editor.
-     */
-    fun replaceText(start: Int, end: Int, newText: String)
-
-    /** Run [block]'s edits as one undo step, so `u` undoes a whole `dd` or `ciw` and not its parts. */
-    fun editGroup(block: () -> Unit)
-
-    /** Undo the last edit. False when there was nothing to undo. */
-    fun undo(): Boolean
-
-    /** Redo the last undone edit. False when there was nothing to redo. */
-    fun redo(): Boolean
-
-    /**
-     * Run an editor or IDE command by its keymap id, as its shortcut would: `"editor.find"`, `"editor.save"`,
-     * `"editor.goToDeclaration"`, `"app.nextTab"`. False when no command has that id here.
-     */
-    fun runCommand(id: String): Boolean
-}
+interface EditorKeyContext : EditorHandle, UiContext
