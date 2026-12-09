@@ -25,13 +25,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -75,37 +73,29 @@ import org.jetbrains.compose.resources.stringResource
  * The "live" indicator: a pulsing dot beside the lowercase word.
  *
  * The data is hourly-precomputed, not streamed, so the dot is a claim about freshness rather than about
- * streaming — which is why the chart also carries `computedAt`. Held static when the platform reports
- * reduced motion, since an infinitely pulsing dot is exactly what that setting exists to stop.
+ * streaming — which is why the chart also carries `computedAt`.
+ *
+ * The pulse is read only in the dot's graphics layer, so it redraws one small layer per frame instead of
+ * recomposing this composable (and its text) for as long as the chart is on screen, the search over the feed
+ * included. Compose has no common reduced-motion signal to hold it still with; the earlier check for one
+ * was always false.
  */
 @Composable
 fun LiveDot(modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    // A null accessibility manager (tests, previews) is treated as "animate": the default platform
-    // behaviour, not a reason to freeze.
-    val reduceMotion = LocalAccessibilityManager.current?.let { false } ?: false
-    val alpha: Float
-    val scale: Float
-    if (reduceMotion) {
-        alpha = 1f
-        scale = 1f
-    } else {
-        val transition = rememberInfiniteTransition(label = "livePulse")
-        val a by transition.animateFloat(
-            initialValue = 1f,
-            targetValue = 0.35f,
-            animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
-            label = "liveAlpha",
-        )
-        val s by transition.animateFloat(
-            initialValue = 1f,
-            targetValue = 0.7f,
-            animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
-            label = "liveScale",
-        )
-        alpha = a
-        scale = s
-    }
+    val transition = rememberInfiniteTransition(label = "livePulse")
+    val alpha = transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.35f,
+        animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
+        label = "liveAlpha",
+    )
+    val scale = transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.7f,
+        animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
+        label = "liveScale",
+    )
     val updatedHourly = stringResource(Res.string.store_chart_updated_hourly)
     Row(
         modifier.semantics { contentDescription = updatedHourly },
@@ -113,8 +103,15 @@ fun LiveDot(modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
-            Modifier.size(7.dp).scale(scale).clip(CircleShape)
-                .background(c.primary.copy(alpha = alpha)),
+            Modifier.size(7.dp)
+                .graphicsLayer {
+                    scaleX = scale.value
+                    scaleY = scale.value
+                    this.alpha = alpha.value
+                    shape = CircleShape
+                    clip = true
+                }
+                .background(c.primary),
         )
         Text(stringResource(Res.string.store_chart_live), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
     }

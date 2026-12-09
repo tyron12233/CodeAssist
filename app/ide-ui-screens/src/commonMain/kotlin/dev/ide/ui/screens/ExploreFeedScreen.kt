@@ -137,8 +137,11 @@ fun ExploreFeed(
     /**
      * In-flight installs by item id. Drives the action labels, so a download reports itself wherever the
      * item appears rather than only on the screen the tap happened on.
+     *
+     * A reader rather than the map itself: each row calls it where it draws its own label, so a progress
+     * tick recomposes the row it belongs to, not the whole feed and every chart.
      */
-    installing: Map<String, dev.ide.ui.backend.UiInstallProgress> = emptyMap(),
+    installing: () -> Map<String, dev.ide.ui.backend.UiInstallProgress> = { emptyMap() },
     /** The signed-in account's in-flight submission, shown above the hero. Null hides the card. */
     submission: dev.ide.ui.backend.UiStoreSubmission? = null,
     onWithdrawSubmission: () -> Unit = {},
@@ -260,7 +263,7 @@ fun ExploreFeed(
                         // its own, three times taller and carrying eight text elements; one project is
                         // one project wherever it appears.
                         itemsIndexedKeyed(section.items, key = { _, it -> "cat_${it.id}" }) { i, item ->
-                            StoreItemRow(item, i, onOpenItem, onInstallItem, installing[item.id], backend)
+                            StoreItemRow(item, i, onOpenItem, onInstallItem, installing()[item.id], backend)
                         }
                     }
 
@@ -471,7 +474,7 @@ private fun ChartsSection(
     section: UiFeedSection.Charts,
     onOpenItem: (UiStoreItem) -> Unit,
     onInstallItem: (UiStoreItem) -> Unit,
-    installing: Map<String, dev.ide.ui.backend.UiInstallProgress> = emptyMap(),
+    installing: () -> Map<String, dev.ide.ui.backend.UiInstallProgress> = { emptyMap() },
     /** Where a published app icon is fetched from. Null (the snapshot tests) keeps the glyph tiles. */
     backend: dev.ide.ui.backend.IdeBackend? = null,
 ) {
@@ -497,9 +500,9 @@ private fun ChartsSection(
             entries = tab.entries,
             // The tab says what it ranks on; the key is only a fallback for a server that predates it.
             metaFor = { chartMeta(it, tab.metric ?: tab.key) },
-            actionFor = { installActionLabel(it.item, installing[it.item.id]) },
+            actionFor = { installActionLabel(it.item, installing()[it.item.id]) },
             onOpen = { onOpenItem(it.item) },
-            onAction = { if (!installing[it.item.id].inFlight) onInstallItem(it.item) },
+            onAction = { if (!installing()[it.item.id].inFlight) onInstallItem(it.item) },
             iconFor = { rememberItemIcon(backend, it.item) },
         )
     }
@@ -578,7 +581,7 @@ private fun LazyListScope.shelfSection(
     section: UiFeedSection.Shelf,
     onOpenItem: (UiStoreItem) -> Unit,
     onInstallItem: (UiStoreItem) -> Unit,
-    installing: Map<String, dev.ide.ui.backend.UiInstallProgress>,
+    installing: () -> Map<String, dev.ide.ui.backend.UiInstallProgress>,
     backend: dev.ide.ui.backend.IdeBackend?,
 ) {
     item("head_${section.id}") { ShelfHeader(section) }
@@ -587,7 +590,7 @@ private fun LazyListScope.shelfSection(
         // One lazy item per row, so a long list is not composed all at once.
         UiShelfLayout.ROWS -> {
             itemsIndexedKeyed(section.items, key = { _, it -> "${section.id}_${it.id}" }) { i, item ->
-                StoreItemRow(item, i, onOpenItem, onInstallItem, installing[item.id], backend)
+                StoreItemRow(item, i, onOpenItem, onInstallItem, installing()[item.id], backend)
             }
         }
 
@@ -624,7 +627,7 @@ private fun LazyListScope.shelfSection(
                     EditorialCard(
                         title = item.title,
                         author = item.author.orEmpty(),
-                        blurb = remember(item.id, item.blurb, item.summary) {
+                        blurb = remember(item.id, item.blurb, item.description, item.title, item.summary) {
                             storeBlurb(item.blurb ?: item.description, item.title, fallback = item.summary)
                         },
                         pair = tonalPair(i),
@@ -672,9 +675,9 @@ private fun LazyListScope.shelfSection(
                     UiChartEntry(rank = i + 1, previousRank = null, item = it)
                 },
                 metaFor = { chartMeta(it, "installs") },
-                actionFor = { installActionLabel(it.item, installing[it.item.id]) },
+                actionFor = { installActionLabel(it.item, installing()[it.item.id]) },
                 onOpen = { onOpenItem(it.item) },
-                onAction = { if (!installing[it.item.id].inFlight) onInstallItem(it.item) },
+                onAction = { if (!installing()[it.item.id].inFlight) onInstallItem(it.item) },
                 showMovement = false,
                 iconFor = { rememberItemIcon(backend, it.item) },
             )

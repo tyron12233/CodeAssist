@@ -118,6 +118,9 @@ fun PublisherProfileScreen(
     var sort by remember(handle) { mutableStateOf(ProfileSort.Popular) }
     val sorts = remember(current?.items) { usefulSorts(current?.items.orEmpty()) }
     val now = remember(current) { dev.ide.ui.platform.nowMillis() }
+    // Derived once per answer and sort, not on every pass of the list builder below.
+    val highlights = remember(current?.items) { highlightsOf(current?.items.orEmpty()) }
+    val grouped = remember(current?.items, sort) { groupedForProfile(sortedForProfile(current?.items.orEmpty(), sort)) }
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -170,7 +173,6 @@ fun PublisherProfileScreen(
                             )
                         }
                     }
-                    val highlights = highlightsOf(current.items)
                     if (highlights.isNotEmpty()) {
                         item("highlights") {
                             Spacer(Modifier.height(28.dp))
@@ -206,7 +208,7 @@ fun PublisherProfileScreen(
                             )
                         }
                     }
-                    groupedForProfile(sortedForProfile(current.items, sort)).forEach { (group, items) ->
+                    grouped.forEach { (group, items) ->
                         if (group != null) {
                             item("group_${group.name}") {
                                 Spacer(Modifier.height(12.dp))

@@ -82,7 +82,10 @@ internal fun sortedForProfile(items: List<UiStoreItem>, sort: ProfileSort): List
             .thenByDescending { it.rating }
             .thenByDescending { it.ratingCount },
     )
-    ProfileSort.Newest -> items.sortedByDescending { publishedMillis(it) ?: Long.MIN_VALUE }
+    // Each date parsed once: a selector here runs on every comparison, and it parses a timestamp.
+    ProfileSort.Newest -> items.map { it to (publishedMillis(it) ?: Long.MIN_VALUE) }
+        .sortedByDescending { it.second }
+        .map { it.first }
 }
 
 /** The sorts worth offering: ones that would actually reorder something, plus the default. */

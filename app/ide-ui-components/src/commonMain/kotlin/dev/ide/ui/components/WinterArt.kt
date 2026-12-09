@@ -142,7 +142,9 @@ fun DrawScope.drawSkyStar(center: Offset, radius: Float, color: Color, twinkle: 
 
 /** A four-pointed glint: a thin cross of curved rays meeting at [center]. */
 fun DrawScope.drawSparkle(center: Offset, radius: Float, color: Color) {
-    val path = Path().apply {
+    // The shared scratch path, for the reason given at [scratchStar]: this runs per star per frame too.
+    val path = scratchStar.apply {
+        reset()
         moveTo(center.x, center.y - radius)
         quadraticTo(center.x, center.y, center.x + radius, center.y)
         quadraticTo(center.x, center.y, center.x, center.y + radius)

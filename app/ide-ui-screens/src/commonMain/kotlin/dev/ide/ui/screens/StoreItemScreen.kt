@@ -43,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import dev.ide.ui.itemsKeyed
 import dev.ide.ui.joinMeta
 import dev.ide.ui.theme.LocalTonalCardFills
@@ -59,7 +60,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
@@ -221,12 +221,18 @@ fun StoreItemScreen(
     /** Opens the Plugins screen's Get tab on this plugin id. Null where the host has no Plugins screen. */
     onGetPlugin: ((String) -> Unit)? = null,
 ) {
-    if (item == null) { onBack(); return }
+    if (item == null) {
+        // Navigating is a side effect, so it waits for the frame to commit rather than running mid-composition.
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
     val scope = rememberCoroutineScope()
     // The install's state belongs to the engine, not to this screen: leaving the page mid-download and
     // coming back has to find the same download still running, and the byte progress is only knowable
-    // where the bytes are.
-    val progress = backend.store.installProgress().collectAsState().value[item.id]
+    // where the bytes are. Only this item's entry is read here, so another item's download does not
+    // recompose the whole listing on every progress tick.
+    val allProgress = backend.store.installProgress().collectAsState()
+    val progress = remember(item.id, allProgress) { derivedStateOf { allProgress.value[item.id] } }.value
     val install = when (progress?.state) {
         UiInstallState.DOWNLOADING -> InstallState.Downloading(progress.fraction)
         // Unpacking has no meaningful fraction of its own, and it is brief; the bar stays full.
@@ -1031,13 +1037,14 @@ private fun SpinningSymbol(glyph: Char, spinning: Boolean) {
         return
     }
     val transition = rememberInfiniteTransition(label = "installSpin")
-    val angle by transition.animateFloat(
+    // Read in the graphics layer only: a rotation read here recomposed the symbol every frame of the spin.
+    val angle = transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing)),
         label = "installSpinAngle",
     )
-    Symbol(glyph, contentDescription = null, size = 21.dp, modifier = Modifier.rotate(angle))
+    Symbol(glyph, contentDescription = null, size = 21.dp, modifier = Modifier.graphicsLayer { rotationZ = angle.value })
 }
 
 /** The one-line requirements note under the CTA — the only centred prose on the screen. */

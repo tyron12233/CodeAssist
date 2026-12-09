@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -154,8 +155,9 @@ fun WinterCard(
             }
         },
         background = {
-            // Snow on the ground along the bottom edge, behind the text.
-            Canvas(Modifier.fillMaxSize()) {
+            // Snow on the ground along the bottom edge, behind the text. Its own layer: the aurora is ninety
+            // gradient shaders, and without one it was re-recorded whenever anything else on the card redrew.
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) {
                 drawAurora(top = 0f, height = size.height * 0.55f, phase = 0.6f, strength = 0.9f)
                 drawSnowHills(rise = 0.22f, color = Color(0xFF2A3550), back = Color(0xFF212B44))
             }

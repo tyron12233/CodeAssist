@@ -30,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -425,13 +424,14 @@ private fun SpinningGlyph(glyph: Char, spinning: Boolean, tint: Color) {
         return
     }
     val transition = rememberInfiniteTransition(label = "submissionSpin")
-    val angle by transition.animateFloat(
+    // Read in the graphics layer only: a rotation read here recomposed the symbol every frame of the spin.
+    val angle = transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(tween(3000, easing = LinearEasing)),
         label = "submissionAngle",
     )
-    Symbol(glyph, contentDescription = null, size = 22.dp, tint = tint, modifier = Modifier.rotate(angle))
+    Symbol(glyph, contentDescription = null, size = 22.dp, tint = tint, modifier = Modifier.graphicsLayer { rotationZ = angle.value })
 }
 
 /**
