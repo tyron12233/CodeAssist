@@ -50,6 +50,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ide.ui.backend.IdeBackend
+import dev.ide.ui.distinctKeys
+import dev.ide.ui.itemsKeyed
 import dev.ide.ui.backend.StoreService
 import dev.ide.ui.backend.UiListingEdit
 import dev.ide.ui.backend.UiPendingSubmission
@@ -239,7 +241,7 @@ private fun StorePreviewTab(preview: IdeBackend, item: UiStoreItem) {
     val now = remember { dev.ide.ui.platform.nowMillis() }
     val c = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) { distinctKeys {
         item("banner") {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)
@@ -267,7 +269,7 @@ private fun StorePreviewTab(preview: IdeBackend, item: UiStoreItem) {
             Eyebrow(stringResource(Res.string.mod_preview_page), Modifier.padding(start = 20.dp, top = 18.dp, bottom = 10.dp))
         }
         storeListingPreview(preview, item, shots, now) { lightbox = it }
-    }
+    } }
     if (lightbox >= 0) {
         ScreenshotLightbox(preview, item, shots, lightbox, onClose = { lightbox = -1 }, onIndex = { lightbox = it })
     }
@@ -375,7 +377,7 @@ private fun ChecksCard(checks: List<SubmissionCheck>) {
 private fun DetailsTab(submission: UiPendingSubmission, checks: List<SubmissionCheck>, onOpenPublisher: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
     val now = remember { dev.ide.ui.platform.nowMillis() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)) { distinctKeys {
         item("checks") { ChecksCard(checks) }
         item("publisher") {
             val s = submission.submitter
@@ -449,7 +451,7 @@ private fun DetailsTab(submission: UiPendingSubmission, checks: List<SubmissionC
                 }
             }
         }
-    }
+    } }
 }
 
 /** One proposed field change: what the store says now, struck through in tone, over what it will say. */
@@ -497,7 +499,7 @@ private fun FilesTab(submission: UiPendingSubmission) {
         val q = filter.trim()
         submission.files.filter { q.isEmpty() || it.path.contains(q, ignoreCase = true) }.sortedBy { it.path }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp)) { distinctKeys {
         item("note") {
             Text(
                 stringResource(Res.string.mod_files_note),
@@ -521,7 +523,7 @@ private fun FilesTab(submission: UiPendingSubmission) {
                 Text(stringResource(Res.string.mod_files_none), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
             }
         }
-        items(shown.size, key = { "f:" + shown[it].path }) { i ->
+        itemsKeyed(shown.size, key = { "f:" + shown[it].path }) { i ->
             val file = shown[i]
             val flagged = AGENT_HISTORY.containsMatchIn(file.path) || BINARY_EXT.containsMatchIn(file.path)
             Row(
@@ -546,7 +548,7 @@ private fun FilesTab(submission: UiPendingSubmission) {
                 Text(moderationSize(file.sizeBytes), style = MaterialTheme.typography.labelSmall, color = c.outline)
             }
         }
-    }
+    } }
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -618,7 +620,7 @@ private fun ReviewTabs(selected: ReviewTab, files: Int, checks: List<SubmissionC
         Modifier.fillMaxWidth().padding(bottom = 6.dp),
         contentPadding = PaddingValues(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    ) { distinctKeys {
         item("store") {
             PillChip(stringResource(Res.string.mod_review_tab_store), selected == ReviewTab.Store, { onSelect(ReviewTab.Store) }, leadingGlyph = CaSymbols.visibility)
         }
@@ -632,7 +634,7 @@ private fun ReviewTabs(selected: ReviewTab, files: Int, checks: List<SubmissionC
         item("files") {
             PillChip(stringResource(Res.string.mod_review_tab_files, files), selected == ReviewTab.Files, { onSelect(ReviewTab.Files) }, leadingGlyph = CaSymbols.folder)
         }
-    }
+    } }
 }
 
 @Composable
