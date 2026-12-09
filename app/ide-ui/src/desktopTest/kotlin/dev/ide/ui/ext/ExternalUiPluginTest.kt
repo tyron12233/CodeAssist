@@ -541,6 +541,62 @@ class ExternalUiPluginTest {
         assertEquals(46f, seenLineTop, "geometry comes from the host, not recomputed by the plugin")
     }
 
+    /** A key handler crosses with its claim and caret shape, and its body acts on the editor through the host. */
+    @Test
+    fun editorKeyHandlerCarriesTheKeyAndActsThroughTheHost() {
+        var seen: dev.ide.plugin.ui.EditorKeyEvent? = null
+        val facet = facet { ui ->
+            ui.editorKeyHandler(
+                dev.ide.plugin.ui.EditorKeyHandler(
+                    id = "com.example.vim",
+                    order = 3,
+                    appliesTo = { it.endsWith(".kt") },
+                    caretShape = { dev.ide.plugin.ui.EditorCaretShape.Block },
+                ) { key, editor ->
+                    seen = key
+                    editor.editGroup { editor.replaceText(0, 1, "") }
+                    editor.select(editor.anchorOffset, editor.caretOffset + 2)
+                    key.text == "x"
+                },
+            )
+        }
+        val scope = RecordingScope("com.example.x")
+        facet.asUiPlugin("com.example.x").contributeUi(scope)
+
+        val handler = scope.editorKeyHandlers.single()
+        assertEquals("com.example.vim", handler.id)
+        assertEquals(3, handler.order)
+        assertTrue(handler.appliesTo("/p/App.kt"))
+        assertEquals(EditorKeyCaret.Block, handler.caretShape("/p/App.kt"))
+
+        val host = RecordingKeyHost("xyz")
+        val took = handler.onKey(EditorKeyInput("X", "x", ctrl = false, shift = false, alt = false, meta = false), host)
+        assertTrue(took)
+        assertEquals("X", seen?.key)
+        assertEquals("x", seen?.text)
+        assertEquals("yz", host.text, "the edit went through the host")
+        assertEquals(listOf("group", "replace 0 1 ''", "select 0 2"), host.calls)
+    }
+
+    private class RecordingKeyHost(override var text: String) : EditorKeyHost {
+        val calls = mutableListOf<String>()
+        override val path = "/p/App.kt"
+        override var caretOffset = 0
+        override var anchorOffset = 0
+        override val visibleLines = 0..10
+        override val backend: dev.ide.ui.backend.IdeBackend get() = error("not used")
+        override fun setSelection(anchor: Int, caret: Int) { calls += "select $anchor $caret"; anchorOffset = anchor; caretOffset = caret }
+        override fun replaceText(start: Int, end: Int, newText: String) {
+            calls += "replace $start $end '$newText'"
+            text = text.substring(0, start) + newText + text.substring(end)
+        }
+        override fun editGroup(block: () -> Unit) { calls += "group"; block() }
+        override fun undo() = false
+        override fun redo() = false
+        override fun runCommand(id: String) = false
+        override fun openFile(path: String, offset: Int) {}
+    }
+
     /** A contributed view mode crosses whole, including the claim that makes a file open into it. */
     @Test
     fun viewModeDeclarationAndItsClaimAreCarriedOver() {
@@ -778,6 +834,11 @@ class ExternalUiPluginTest {
 
         override fun editorPainter(painter: EditorPainterContribution) =
             handle().also { editorPainters += painter }
+
+        val editorKeyHandlers = mutableListOf<EditorKeyHandlerContribution>()
+
+        override fun editorKeyHandler(handler: EditorKeyHandlerContribution) =
+            handle().also { editorKeyHandlers += handler }
     }
 
     // --- headless composition harness (no UI) ---

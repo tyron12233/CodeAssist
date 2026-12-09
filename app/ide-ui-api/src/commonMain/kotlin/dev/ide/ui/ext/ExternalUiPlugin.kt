@@ -13,6 +13,10 @@ import dev.ide.plugin.ui.AppTheme as ExternalAppTheme
 import dev.ide.plugin.ui.Overlay
 import dev.ide.plugin.ui.EditorAnchor as ExternalAnchorPoint
 import dev.ide.plugin.ui.EditorLanguage as ExternalEditorLanguage
+import dev.ide.plugin.ui.EditorCaretShape as ExternalCaretShape
+import dev.ide.plugin.ui.EditorKeyContext as ExternalKeyContext
+import dev.ide.plugin.ui.EditorKeyEvent as ExternalKeyEvent
+import dev.ide.plugin.ui.EditorKeyHandler as ExternalKeyHandler
 import dev.ide.plugin.ui.FileIcon as ExternalFileIcon
 import dev.ide.plugin.ui.NewFileTemplate as ExternalNewFileTemplate
 import dev.ide.plugin.ui.EditorLayer as ExternalEditorLayer
@@ -142,6 +146,23 @@ private class BridgedRegistration(
                 // published and internal interfaces have the same members. The adapter is one object, built
                 // per frame by the caller either way.
                 painter.paint(this, PaintContextView(ctx))
+            },
+        )
+        return UiHandle { registration.dispose() }
+    }
+
+    override fun editorKeyHandler(handler: ExternalKeyHandler): UiHandle {
+        val registration = scope.editorKeyHandler(
+            EditorKeyHandlerContribution(
+                id = handler.id,
+                order = handler.order,
+                appliesTo = handler.appliesTo,
+                caretShape = { path -> handler.caretShape(path)?.internal() },
+            ) { input, host ->
+                handler.onKey(
+                    ExternalKeyEvent(input.key, input.text, input.ctrl, input.shift, input.alt, input.meta),
+                    KeyUiContext(host, services),
+                )
             },
         )
         return UiHandle { registration.dispose() }
@@ -375,6 +396,36 @@ private class PaintContextView(private val ctx: EditorPaintContext) : ExternalPa
     override fun lineOf(offset: Int): Int = ctx.lineOf(offset)
     override fun lineRange(line: Int): IntRange = ctx.lineRange(line)
     override fun isHidden(line: Int): Boolean = ctx.isHidden(line)
+}
+
+private fun ExternalCaretShape.internal(): EditorKeyCaret = when (this) {
+    ExternalCaretShape.Bar -> EditorKeyCaret.Bar
+    ExternalCaretShape.Block -> EditorKeyCaret.Block
+    ExternalCaretShape.Underline -> EditorKeyCaret.Underline
+}
+
+/** The published [ExternalKeyContext] over the editor's own [EditorKeyHost]: one per key, every member a delegation. */
+private class KeyUiContext(private val host: EditorKeyHost, private val services: ServiceLookup) : ExternalKeyContext {
+    override val projectPath: String? get() = projectPathOf(host.backend)
+
+    /** The editor the key arrived in IS the focused tab, so both answer the same path. */
+    override val activeFilePath: String get() = host.path
+    override val path: String get() = host.path
+    override val text: String get() = host.text
+    override val caretOffset: Int get() = host.caretOffset
+    override val anchorOffset: Int get() = host.anchorOffset
+    override val visibleLines: IntRange get() = host.visibleLines
+    override fun moveCaret(offset: Int) = host.setSelection(offset, offset)
+    override fun select(anchor: Int, caret: Int) = host.setSelection(anchor, caret)
+    override fun replaceText(start: Int, end: Int, newText: String) = host.replaceText(start, end, newText)
+    override fun editGroup(block: () -> Unit) = host.editGroup(block)
+    override fun undo(): Boolean = host.undo()
+    override fun redo(): Boolean = host.redo()
+    override fun runCommand(id: String): Boolean = host.runCommand(id)
+    override fun openFile(path: String, offset: Int) = host.openFile(path, offset)
+    override fun openScreen(id: String) {}
+
+    override fun <T : Any> service(key: ServiceKey<T>): T? = services.getServiceOrNull(key)
 }
 
 private class ViewModeUiContext(private val ctx: ViewModeContext, private val services: ServiceLookup) : ExternalViewModeContext {

@@ -463,8 +463,16 @@ const val PLUGIN_API_VERSION: Int = 4
  * It also adds `dev.ide.model.DependencyScope.CORE_LIBRARY_DESUGARING` in `project-model-api`, AGP's
  * `coreLibraryDesugaring` configuration: on no classpath, it holds the desugaring runtime an Android app's build
  * compiles in with L8. A plugin that reads it on an older host throws a `LinkageError`.
+ *
+ * `3.12.0` lets a plugin handle the keys typed in the code editor before the editor does: `dev.ide.plugin.ui.
+ * EditorKeyHandler`, registered with `UiRegistration.editorKeyHandler` (capability `ui.editorKeys`). The handler
+ * reads the buffer and the selection, moves the caret, selects and edits through `EditorKeyContext`, and may set
+ * the caret's shape: what a modal editing scheme such as Vim needs. A hardware keyboard only: a touch keyboard
+ * sends text, not keys. It also makes a `KeyBinding` to a plugin's own action run that action; the editor used
+ * to resolve the key and then let it through as text. On an older host `editorKeyHandler` throws a
+ * `LinkageError` a plugin can catch.
  */
-const val PLUGIN_SPI_VERSION: String = "3.11.0"
+const val PLUGIN_SPI_VERSION: String = "3.12.0"
 
 /**
  * A plugin's identity and load-order metadata. Built-ins construct this as a Kotlin literal on their entry

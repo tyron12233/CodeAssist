@@ -2919,6 +2919,7 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="plugin_consent_cap_ui_editor_decoration">Mark up the text of your files</string>
     <string name="plugin_consent_cap_ui_editor_layer">Put controls of its own inside the editor</string>
     <string name="plugin_consent_cap_ui_editor_painter">Draw into the editor</string>
+    <string name="plugin_consent_cap_ui_editor_keys">See and handle the keys you type in the editor</string>
     <string name="plugin_consent_cap_ui_editor_language">Color and comment a language in the editor, including ones the IDE already knows</string>
     <string name="plugin_consent_cap_ui_color_attribute">Add entries to your editor color scheme, and change what the built-in ones look like</string>
     <string name="plugin_consent_cap_ui_color_scheme">Add color schemes you can pick for the editor</string>
