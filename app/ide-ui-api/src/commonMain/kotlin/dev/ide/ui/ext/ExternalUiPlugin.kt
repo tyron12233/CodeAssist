@@ -463,6 +463,9 @@ private fun activeHandle(): ExternalEditorHandle? = EditorControls.active()?.let
 
 private fun handleFor(path: String): ExternalEditorHandle? = EditorControls.forPath(path)?.let(::HandleView)
 
+/** The focused editor's file, read live (and observed when read in composition). */
+private fun focusedPath(): String? = EditorControls.active()?.path
+
 private class ViewModeUiContext(private val ctx: ViewModeContext, private val services: ServiceLookup) : ExternalViewModeContext {
     override val projectPath: String? get() = projectPathOf(ctx.backend)
 
@@ -482,7 +485,8 @@ private class ViewModeUiContext(private val ctx: ViewModeContext, private val se
 
 private class ToolWindowUiContext(private val ctx: ToolWindowContext, private val services: ServiceLookup) : UiContext {
     override val projectPath: String? get() = projectPathOf(ctx.backend)
-    override val activeFilePath: String? get() = ctx.activeFilePath
+    /** Read live, so a context a panel captured before the user switched tabs still answers the focused one. */
+    override val activeFilePath: String? get() = focusedPath() ?: ctx.activeFilePath
     override fun openFile(path: String, offset: Int) = ctx.openFile(path, offset)
     override fun openScreen(id: String) = ctx.openScreen(id)
 
@@ -494,8 +498,8 @@ private class ToolWindowUiContext(private val ctx: ToolWindowContext, private va
 private class OverlayUiContext(private val ctx: OverlayContext, private val services: ServiceLookup) : UiContext {
     override val projectPath: String? get() = projectPathOf(ctx.backend)
 
-    /** An overlay is app-wide, not tied to a tab; the host hands it no file. */
-    override val activeFilePath: String? get() = null
+    /** An overlay is app-wide, not tied to a tab, so it answers the focused editor, the same tab [activeEditor] does. */
+    override val activeFilePath: String? get() = focusedPath()
     override fun openFile(path: String, offset: Int) = ctx.openFile(path, offset)
     override fun openScreen(id: String) = ctx.openScreen(id)
 
@@ -533,9 +537,8 @@ private class PreviewUiContext(private val ctx: EditorPreviewContext, private va
 private class HostScreenUiContext(private val ctx: ScreenContext, private val services: ServiceLookup) : ScreenUiContext {
     override val projectPath: String? get() = projectPathOf(ctx.backend)
 
-    /** A contributed screen replaces the editor rather than sitting beside it, so there is no active tab
-     *  from its point of view. */
-    override val activeFilePath: String? get() = null
+    /** The focused editor tab, the same one [activeEditor] answers; null when no project's editor is open. */
+    override val activeFilePath: String? get() = focusedPath()
     override fun openFile(path: String, offset: Int) = ctx.openFile(path, offset)
     override fun openScreen(id: String) = ctx.openScreen(id)
     override fun back() = ctx.back()

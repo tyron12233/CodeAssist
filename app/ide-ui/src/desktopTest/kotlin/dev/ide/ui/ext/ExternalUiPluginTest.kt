@@ -421,18 +421,52 @@ class ExternalUiPluginTest {
         assertNull(requireNotNull(seen).service(CHAT))
     }
 
-    /** An overlay is app-wide, so it is told about no file rather than about the wrong one. */
+    /** An overlay is app-wide, so its active file is the focused editor's, the same tab [UiContext.activeEditor] answers. */
     @Test
-    fun anOverlaySeesNoActiveFile() {
+    fun anOverlaySeesTheFocusedEditorsFile() {
         var seen: UiContext? = null
         val facet = facet { ui -> ui.overlay(Overlay("id") { ctx -> seen = ctx }) }
         val scope = RecordingScope("com.example.x")
         facet.asUiPlugin("com.example.x").contributeUi(scope)
 
         composeOnce { scope.overlays.single().content(FakeOverlayContext()) }
+        val ctx = requireNotNull(seen)
+        assertNull(ctx.activeFilePath, "no editor is open yet")
+        assertEquals("/stub", ctx.projectPath)
 
-        assertNull(requireNotNull(seen).activeFilePath)
-        assertEquals("/stub", seen?.projectPath)
+        val registration = EditorControls.install(focusing(RecordingKeyHost("hello")))
+        try {
+            assertEquals("/p/App.kt", ctx.activeFilePath)
+            assertEquals(ctx.activeFilePath, ctx.activeEditor()?.path)
+        } finally {
+            registration.dispose()
+        }
+        assertNull(ctx.activeFilePath, "the editor screen closed")
+    }
+
+    /** A panel context kept from before a file was opened still answers the file focused now, not the stale null. */
+    @Test
+    fun aPanelContextKeptFromBeforeAFileOpenedAnswersTheFocusedFile() {
+        var seen: UiContext? = null
+        val facet = facet { ui ->
+            ui.toolWindow(ToolWindow("id", "Title", "sparkle", dev.ide.plugin.ui.ToolWindowAnchor.LEFT) { ctx -> seen = ctx })
+        }
+        val scope = RecordingScope("com.example.x")
+        facet.asUiPlugin("com.example.x").contributeUi(scope)
+        composeOnce { scope.toolWindows.single().content(FakeToolWindowContext(activeFilePath = null)) }
+        val ctx = requireNotNull(seen)
+
+        val registration = EditorControls.install(focusing(RecordingKeyHost("hello")))
+        try {
+            assertEquals("/p/App.kt", ctx.activeFilePath)
+        } finally {
+            registration.dispose()
+        }
+    }
+
+    private fun focusing(host: EditorControl) = object : EditorControls.Provider {
+        override fun active(): EditorControl = host
+        override fun forPath(path: String): EditorControl? = host.takeIf { path == it.path }
     }
 
     // ---- the two Compose-bearing editor surfaces ----

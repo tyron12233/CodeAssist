@@ -1,5 +1,7 @@
 package dev.ide.ui.ext
 
+import androidx.compose.runtime.mutableStateListOf
+
 /**
  * An open editor, as a plugin may hold and drive it at any time: from a panel's button, a background job applying
  * a collaborator's edits, or a key handler. The published face is `dev.ide.plugin.ui.EditorHandle`; this is the
@@ -77,7 +79,8 @@ object EditorControls {
         fun forPath(path: String): EditorControl?
     }
 
-    private val providers = ArrayList<Provider>()
+    // Snapshot state, so a body that asked before an editor screen installed its tabs recomposes once one does.
+    private val providers = mutableStateListOf<Provider>()
 
     fun install(provider: Provider): Registration {
         providers.add(provider)
