@@ -181,7 +181,10 @@ interface StoreAccountService {
      */
     fun hasStoredSession(): Boolean = false
 
-    /** Start a sign-in with [provider]; the caller opens [StoreAuthChallenge.authorizeUrl]. */
+    /**
+     * Start a sign-in with [provider]; the caller opens [StoreAuthChallenge.authorizeUrl]. Once any account is
+     * saved on the device, the provider is asked to show its account picker, so a second account can be added.
+     */
     fun begin(provider: StoreProvider): StoreResult<StoreAuthChallenge> =
         StoreResult.Unavailable("Sign-in is not available in this build")
 
@@ -231,6 +234,33 @@ interface StoreAccountService {
      */
     fun attestBuild(attestation: BuildAttestation): StoreResult<Boolean> =
         StoreResult.Unavailable("Sign-in is not available in this build")
+
+    // ---- several accounts on one device ----
+    //
+    // Signing in while signed in ADDS an account: the one in use stays saved, and [switchTo] goes back to it
+    // without the browser. [signOut] and [deleteAccount] act on the account in use only.
+
+    /**
+     * Every account saved on this device, in the order they were added, including the one in use. Read from
+     * storage, never the network, so a list can be drawn from it at any time.
+     */
+    fun savedAccounts(): List<StoreAccount> = emptyList()
+
+    /**
+     * Make the saved account [userId] the one in use, exchanging its stored credential for a session (a network
+     * call). On failure the account that was in use stays in use; a credential the server refused is forgotten.
+     */
+    fun switchTo(userId: String): StoreResult<StoreAccount> =
+        StoreResult.Unavailable("Switching accounts is not available in this build")
+
+    /**
+     * Forget the saved account [userId] on this device and end its session here. For the account in use this is
+     * [signOut].
+     */
+    fun removeSaved(userId: String) {}
+
+    /** Remember what the profile read learned about [account] (handle, name, moderator), for [savedAccounts]. */
+    fun noteProfile(account: StoreAccount) {}
 
     companion object {
         val Unsupported: StoreAccountService = object : StoreAccountService {}

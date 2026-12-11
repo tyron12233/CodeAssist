@@ -104,29 +104,38 @@ class SupabaseAccountService(
      */
     private val sessionLock = StoreLock()
 
+    /** The accounts saved on this device, each with its own refresh token. See [StoreAccountVault]. */
+    private val vault = StoreAccountVault(tokens)
+
     override fun authAvailable(): Boolean = configured
 
     // Cold start with a stored refresh token: the exchange for a session happens here, without user
     // interaction. This is the network call the port's doc warns about; the caller keeps it off the
     // startup path.
     override fun current(): StoreAccount? = sessionLock.withLock {
-        account ?: tokens.read()?.takeIf { it.isNotBlank() }
-            ?.let { (refreshSession(it) as? StoreResult.Ok)?.value }
+        account ?: vault.activeToken()?.let { (refreshSession(it) as? StoreResult.Ok)?.value }
     }
 
     /** Live session, or a refresh token to trade for one. Reads the token store; never the network. */
     override fun hasStoredSession(): Boolean =
-        account != null || !tokens.read().isNullOrBlank()
+        account != null || vault.activeToken() != null
 
     override fun begin(provider: StoreProvider): StoreResult<StoreAuthChallenge> {
         if (!configured) return StoreResult.Unavailable("Sign-in is not configured in this build")
         val authorize = "$base/auth/v1/authorize" +
             "?provider=${enc(provider.wire)}" +
-            "&redirect_to=${enc(redirectUrl)}"
+            "&redirect_to=${enc(redirectUrl)}" +
+            // Supabase passes this through to GitHub and Google. Without it the browser, still signed in to the
+            // provider as the account already on this device, signs that one straight back in.
+            (if (vault.isEmpty() && account == null) "" else "&prompt=select_account")
         return StoreResult.Ok(StoreAuthChallenge(authorizeUrl = authorize, redirectUrl = redirectUrl))
     }
 
-    override fun complete(redirect: String): StoreResult<StoreAccount> {
+    // Under the session lock, as every refresh is: a refresh of the account in use finishing while this adds
+    // another would otherwise make the first account the saved "in use" one again under the new session.
+    override fun complete(redirect: String): StoreResult<StoreAccount> = sessionLock.withLock { completeLocked(redirect) }
+
+    private fun completeLocked(redirect: String): StoreResult<StoreAccount> {
         if (!configured) return StoreResult.Unavailable("Sign-in is not configured in this build")
         val params = redirectParams(redirect)
         params["error_description"]?.let { return StoreResult.Failed(explain(it)) }
@@ -155,6 +164,7 @@ class SupabaseAccountService(
         val token = sessionLock.withLock {
             val live = accessToken
             forgetSession()
+            vault.dropActive()
             live
         }
         // Best effort: revoke server-side too, but a failure must not leave the client thinking it is
@@ -175,7 +185,10 @@ class SupabaseAccountService(
             return StoreResult.Failed(message, r.status)
         }
         // The account is gone server-side, and its refresh token with it; nothing left to revoke.
-        sessionLock.withLock { forgetSession() }
+        sessionLock.withLock {
+            forgetSession()
+            vault.dropActive()
+        }
         return StoreResult.Ok(Unit)
     }
 
@@ -189,14 +202,17 @@ class SupabaseAccountService(
     /** Exchange a stored refresh token for a live session. */
     private fun refreshSession(refresh: String): StoreResult<StoreAccount> =
         when (val r = post("/auth/v1/token?grant_type=refresh_token", """{"refresh_token":${SupabaseStoreSource.jsonStr(refresh)}}""")) {
-            is StoreResult.Ok -> adoptFromSession(r.value)
+            is StoreResult.Ok -> adoptFromSession(r.value, spent = refresh)
             is StoreResult.Unavailable -> StoreResult.Unavailable(r.reason)
             is StoreResult.Failed -> {
                 // Only a refusal of the token itself is permanent, and then it is dropped so nothing
                 // retries it on every launch. A malformed request, a proxy in the way or a provider
                 // having a bad minute leaves a session that still works, and dropping the token for one
                 // of those signs the user out with no way back but the browser.
-                if (refusedTheToken(r.message, r.status)) forgetSession()
+                if (refusedTheToken(r.message, r.status)) {
+                    forgetSession()
+                    vault.dropToken(refresh)
+                }
                 StoreResult.Failed(r.message, r.status)
             }
         }
@@ -215,16 +231,18 @@ class SupabaseAccountService(
         return "invalid_grant" in text || "refresh token" in text || "refresh_token" in text
     }
 
-    /** Drop the session, live and stored, so nothing keeps presenting a credential the server refuses. */
+    /**
+     * Drop the live session. What is stored is the caller's to drop, because which saved account goes depends on
+     * why: the one in use on sign-out, the one whose token was refused on a failed refresh.
+     */
     private fun forgetSession() {
         accessToken = null
         accessExpiresAt = 0L
         account = null
         hints = null
-        tokens.write(null)
     }
 
-    private fun adoptFromSession(body: String): StoreResult<StoreAccount> {
+    private fun adoptFromSession(body: String, spent: String? = null): StoreResult<StoreAccount> {
         val json = JsonReader.parseOrNull(body) ?: return StoreResult.Failed("Auth response was not valid JSON")
         val access = JsonReader.str(json, "access_token")
             ?: return StoreResult.Failed(JsonReader.str(json, "msg") ?: "Auth response carried no access token")
@@ -233,6 +251,7 @@ class SupabaseAccountService(
             JsonReader.str(json, "refresh_token"),
             JsonReader.obj(json)?.get("user"),
             JsonReader.long(json, "expires_in"),
+            spent,
         )
     }
 
@@ -241,13 +260,17 @@ class SupabaseAccountService(
         refresh: String?,
         userJson: Any? = null,
         expiresInSeconds: Long = 0L,
+        /** The refresh token this session was exchanged for, now spent; null for a new sign-in. */
+        spent: String? = null,
     ): StoreResult<StoreAccount> {
+        val user = userJson ?: fetchUser(access)
+        val userId = JsonReader.str(user, "id") ?: run {
+            // The old token is spent either way, so the new one goes where it was, or the account is unreachable.
+            if (spent != null && refresh != null) vault.replace(spent, refresh)
+            return StoreResult.Failed("Signed in but the account has no id")
+        }
         accessToken = access
         accessExpiresAt = expiryOf(access, expiresInSeconds)
-        if (refresh != null) tokens.write(refresh)
-        val user = userJson ?: fetchUser(access)
-        val userId = JsonReader.str(user, "id")
-            ?: return StoreResult.Failed("Signed in but the account has no id")
         val metadata = JsonReader.obj(user)?.get("user_metadata")
         // The publisher row is created on first sight of the account, from these, so the identity the
         // provider already knows is not thrown away and asked for again.
@@ -267,7 +290,79 @@ class SupabaseAccountService(
             avatarUrl = hints?.avatarUrl,
         )
         account = resolved
+        // Saved only now that the account is known: written any earlier, the token of an account being added
+        // would land in the slot of the account in use. See [StoreAccountVault].
+        if (refresh != null) vault.put(resolved, refresh)
         return StoreResult.Ok(resolved)
+    }
+
+    // ---- several accounts ----
+
+    override fun savedAccounts(): List<StoreAccount> = vault.saved().map { it.toAccount() }
+
+    override fun switchTo(userId: String): StoreResult<StoreAccount> = sessionLock.withLock {
+        if (!configured) return@withLock StoreResult.Unavailable("Sign-in is not configured in this build")
+        account?.takeIf { it.userId == userId }?.let { return@withLock StoreResult.Ok(it) }
+        val saved = vault.saved().firstOrNull { it.userId == userId }
+            ?: return@withLock StoreResult.Failed("That account is no longer saved on this device.")
+        // What to go back to if the other account cannot be reached: switching must never leave the user with
+        // neither account.
+        val before = Session(accessToken, accessExpiresAt, account, hints, vault.activeId())
+        forgetSession()
+        vault.activate(userId)
+        when (val r = refreshSession(saved.refresh)) {
+            is StoreResult.Ok -> r
+            is StoreResult.Unavailable -> {
+                before.restore()
+                r
+            }
+            is StoreResult.Failed -> {
+                before.restore()
+                val name = saved.handle?.let { "@$it" } ?: saved.email ?: "That account"
+                if (vault.tokenOf(userId) == null) {
+                    StoreResult.Failed("$name has been signed out. Sign in again to add it back.", r.status)
+                } else {
+                    r
+                }
+            }
+        }
+    }
+
+    override fun removeSaved(userId: String) {
+        if (vault.activeId() == userId && account != null) return signOut()
+        val refresh = sessionLock.withLock {
+            vault.tokenOf(userId).also {
+                if (vault.activeId() == userId) forgetSession()
+                vault.drop(userId)
+            }
+        } ?: return
+        // Best effort, as on sign-out: end that session on the server too. Its access token was never kept, so the
+        // refresh token is exchanged for one first. Scoped to this session, so the account's other devices stay in.
+        if (!configured) return
+        runCatching {
+            val session = post("/auth/v1/token?grant_type=refresh_token", """{"refresh_token":${SupabaseStoreSource.jsonStr(refresh)}}""")
+            val access = (session as? StoreResult.Ok)?.value?.let { JsonReader.str(JsonReader.parseOrNull(it), "access_token") }
+            if (access != null) post("/auth/v1/logout?scope=local", "{}", access)
+        }
+    }
+
+    override fun noteProfile(account: StoreAccount) = vault.noteProfile(account)
+
+    /** The live session, held while [switchTo] tries another account, to be put back if that fails. */
+    private inner class Session(
+        val access: String?,
+        val expiresAt: Long,
+        val signedIn: StoreAccount?,
+        val identity: ProviderIdentity?,
+        val active: String?,
+    ) {
+        fun restore() {
+            accessToken = access
+            accessExpiresAt = expiresAt
+            account = signedIn
+            hints = identity
+            vault.activate(active)
+        }
     }
 
     /**
@@ -345,7 +440,7 @@ class SupabaseAccountService(
     internal fun bearer(): String? = sessionLock.withLock {
         val live = accessToken
         if (live != null && !spent()) return@withLock live
-        val refresh = tokens.read()?.takeIf { it.isNotBlank() } ?: return@withLock live
+        val refresh = vault.activeToken() ?: return@withLock live
         refreshSession(refresh)
         accessToken
     }
@@ -360,7 +455,7 @@ class SupabaseAccountService(
     internal fun reauthorize(stale: String?): String? = sessionLock.withLock {
         val live = accessToken
         if (live != null && stale != null && live != stale) return@withLock live
-        val refresh = tokens.read()?.takeIf { it.isNotBlank() } ?: return@withLock null
+        val refresh = vault.activeToken() ?: return@withLock null
         if (refreshSession(refresh) is StoreResult.Ok) accessToken else null
     }
 

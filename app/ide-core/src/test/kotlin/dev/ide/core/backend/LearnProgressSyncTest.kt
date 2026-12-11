@@ -44,7 +44,80 @@ class LearnProgressSyncTest {
         }
     }
 
-    private fun newSync(server: FakeServer, prefs: MutableMap<String, String>) = LearnProgressSync(
+    /** A server keeping each account's union separately, with a switchable signed-in account. */
+    private class AccountsServer : LearnRemoteService {
+        var user: String? = null
+        var down = false
+        val held = HashMap<String, LinkedHashSet<Pair<String, String>>>()
+        val tracks = HashMap<String, MutableSet<String>>()
+        override fun learnRemoteAvailable() = true
+        override fun accountId(): String? = user
+        override fun accountKnown() = user != null
+        override fun syncProgress(steps: List<LearnStepRecord>, completedTracks: List<String>, timeZone: String): StoreResult<LearnAccountState> {
+            val u = user ?: return StoreResult.Unavailable("signed out")
+            if (down) return StoreResult.Unavailable("offline")
+            val h = held.getOrPut(u) { LinkedHashSet() }
+            steps.forEach { h += it.lessonId to it.stepId }
+            tracks.getOrPut(u) { mutableSetOf() } += completedTracks
+            return StoreResult.Ok(LearnAccountState(h.toSet(), emptyList(), LearnStreak(0, 0, activeToday = false)))
+        }
+    }
+
+    /**
+     * Switching accounts on one device must not copy one account's progress into the other: the server keeps the
+     * union, so anything uploaded to the wrong account stays there.
+     */
+    @Test
+    fun switchingAccountsKeepsEachAccountsProgressItsOwn() = runBlocking {
+        val server = AccountsServer()
+        val prefs = HashMap<String, String>()
+        val sync = newSync(server, prefs)
+        val a0 = lessonA.id to lessonA.steps[0].id
+        val b0 = lessonB.id to lessonB.steps[0].id
+
+        server.user = "alice"
+        sync.stepCompleted(a0.first, a0.second)
+        sync.sync()
+        assertEquals<Set<Pair<String, String>>?>(setOf(a0), server.held["alice"])
+
+        server.user = "bob"
+        sync.sync()
+        assertTrue(server.held["bob"].orEmpty().isEmpty(), "alice's progress went up to bob: ${server.held["bob"]}")
+        assertTrue(sync.completedSteps(lessonA.id).isEmpty(), "the device shows bob's progress, not alice's")
+        sync.stepCompleted(b0.first, b0.second)
+        sync.sync()
+        assertEquals<Set<Pair<String, String>>?>(setOf(b0), server.held["bob"])
+
+        server.user = "alice"
+        sync.sync()
+        assertEquals<Set<Pair<String, String>>?>(setOf(a0), server.held["alice"], "bob's progress went up to alice")
+        assertEquals(setOf(a0.second), sync.completedSteps(lessonA.id))
+        assertTrue(sync.completedSteps(lessonB.id).isEmpty())
+    }
+
+    /** A switch whose first sync fails offline must not, on the retry, file one account's progress as the other's. */
+    @Test
+    fun aSwitchThatSyncsOfflineFirstStillKeepsTheAccountsApart() = runBlocking {
+        val server = AccountsServer()
+        val prefs = HashMap<String, String>()
+        val sync = newSync(server, prefs)
+        server.user = "alice"
+        sync.stepCompleted(lessonA.id, lessonA.steps[0].id)
+        sync.sync()
+
+        server.user = "bob"
+        server.down = true
+        assertFalse(sync.sync())
+        server.down = false
+        sync.sync()
+        assertTrue(server.held["bob"].orEmpty().isEmpty())
+
+        server.user = "alice"
+        sync.sync()
+        assertEquals(setOf(lessonA.steps[0].id), sync.completedSteps(lessonA.id), "alice's progress was set aside under bob")
+    }
+
+    private fun newSync(server: LearnRemoteService, prefs: MutableMap<String, String>) = LearnProgressSync(
         remote = server,
         pref = { prefs[it] },
         setPref = { k, v -> prefs[k] = v },
@@ -125,8 +198,13 @@ class LearnProgressSyncTest {
         assertEquals("", prefs[LearnProgressSync.KEY_PENDING])
     }
 
+    /**
+     * Once the device's progress belongs to an account, another account signing in does not receive it: with
+     * accounts switched back and forth on one phone, that would copy one account's progress into the other.
+     * Progress made before any account was used still goes to the first (see signedOutProgressIsKeptAndUploadedOnFirstSignIn).
+     */
     @Test
-    fun aDifferentAccountGetsTheDevicesHistoryToo() = runBlocking {
+    fun aDifferentAccountStartsFromItsOwnProgress() = runBlocking {
         val server = FakeServer().apply { user = "u1" }
         val prefs = HashMap<String, String>()
         val sync = newSync(server, prefs)
@@ -135,7 +213,8 @@ class LearnProgressSyncTest {
         server.user = "u2"
         server.held.clear()
         sync.sync()
-        assertTrue((lessonA.id to lessonA.steps[0].id) in server.held, "full upload for a new account")
+        assertFalse((lessonA.id to lessonA.steps[0].id) in server.held, "u1's progress must not go up to u2")
+        assertTrue(sync.completedSteps(lessonA.id).isEmpty(), "the device shows u2's progress")
     }
 
     @Test

@@ -313,11 +313,16 @@ data class UiStoreAccount(
  */
 enum class UiSignInPhase { SignedOut, AwaitingBrowser, Completing, SignedIn, Failed }
 
-/** [message] carries the reason in [UiSignInPhase.Failed], for the UI to show verbatim. */
+/**
+ * [message] carries the reason in [UiSignInPhase.Failed], for the UI to show verbatim, and a note beside a sign-in
+ * that did something other than expected. [saved] is every account saved on this device, including [account],
+ * in the order they were added: what an account switcher lists.
+ */
 data class UiStoreAuthState(
     val phase: UiSignInPhase = UiSignInPhase.SignedOut,
     val account: UiStoreAccount? = null,
     val message: String? = null,
+    val saved: List<UiStoreAccount> = emptyList(),
 ) {
     val signedIn: Boolean get() = account != null
 }

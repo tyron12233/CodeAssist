@@ -126,9 +126,17 @@ fun YouScreen(
      * backend, so a build that passed this unconditionally would gain a screen full of refusals.
      */
     onModerate: (() -> Unit)? = null,
+    /**
+     * Opens a URL in a browser or custom tab, for adding another account. Null when the host cannot, which
+     * leaves switching between the accounts already saved.
+     */
+    onOpenUrl: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
-    val signedIn = backend.store.authState().collectAsState().value.signedIn
+    val auth = backend.store.authState().collectAsState().value
+    val signedIn = auth.signedIn
+    var switcherOpen by remember { mutableStateOf(false) }
+    var addingAccount by remember { mutableStateOf(false) }
     var epoch by remember { mutableStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var profile by remember { mutableStateOf<UiMyProfile?>(null) }
@@ -187,7 +195,13 @@ fun YouScreen(
             )
             val current = profile
             when {
-                !signedIn -> SignedOut(onSignIn)
+                // A switch reports no account while the other one is adopted; that is not being signed out.
+                !signedIn && auth.phase == dev.ide.ui.backend.UiSignInPhase.Completing ->
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                !signedIn -> SignedOut(
+                    onSignIn = onSignIn,
+                    saved = { SavedAccountsCard(backend, auth.saved, stringResource(Res.string.you_saved_accounts)) },
+                )
                 loading && current == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
                 current == null -> Unreachable { epoch++ }
                 editing -> ProfileForm(
@@ -222,6 +236,7 @@ fun YouScreen(
                     learning = rememberLocalized(learning) { l, t -> l?.localized(t) },
                     lessonsStarted = lessonsStarted,
                     onOpenPublicProfile = { onOpenPublicProfile(current.handle) },
+                    onSwitchAccount = { switcherOpen = true },
                     onSignOut = {
                         backend.store.signOut()
                         // Back to where this was opened from: a signed-out You screen has nothing on it but
@@ -236,6 +251,23 @@ fun YouScreen(
                 )
             }
         }
+    }
+
+    // Outside the page's `when`, so a switch (which reports no account for a moment) does not close them.
+    if (switcherOpen) {
+        AccountSwitcherSheet(
+            backend = backend,
+            onDismiss = { switcherOpen = false },
+            onAddAccount = { addingAccount = true },
+        )
+    }
+    if (addingAccount) {
+        StoreSignInSheet(
+            backend = backend,
+            onDismiss = { addingAccount = false },
+            onOpenUrl = onOpenUrl,
+            addAccount = true,
+        )
     }
 
     // Deleting the account cannot be undone, so it says exactly what goes, and that projects on the device stay.
@@ -386,6 +418,7 @@ private fun YouPage(
     onOpenItem: (String) -> Unit,
     onPublish: (() -> Unit)?,
     onOpenPublicProfile: () -> Unit,
+    onSwitchAccount: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: (() -> Unit)?,
     learning: dev.ide.ui.backend.UiLearnAccount? = null,
@@ -530,7 +563,7 @@ private fun YouPage(
             Spacer(Modifier.height(16.dp))
             ProfileSectionHeader(stringResource(Res.string.you_account))
             Spacer(Modifier.height(12.dp))
-            AccountCard(onOpenPublicProfile, onSignOut, onDeleteAccount)
+            AccountCard(onOpenPublicProfile, onSwitchAccount, onSignOut, onDeleteAccount)
             accountDeleteError?.let {
                 Text(
                     it,
@@ -992,6 +1025,7 @@ private fun PublishTile(onPublish: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 private fun AccountCard(
     onOpenPublicProfile: () -> Unit,
+    onSwitchAccount: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: (() -> Unit)?,
 ) {
@@ -1003,6 +1037,8 @@ private fun AccountCard(
     ) {
         Column {
             AccountRow(CaSymbols.visibility, stringResource(Res.string.you_view_public), c.onSurface, onOpenPublicProfile)
+            AccountDivider()
+            AccountRow(CaSymbols.swapVert, stringResource(Res.string.you_switch_account), c.onSurface, onSwitchAccount)
             AccountDivider()
             AccountRow(CaSymbols.accountCircle, stringResource(Res.string.you_sign_out), c.onSurface, onSignOut, chevron = false)
             if (onDeleteAccount != null) {
@@ -1196,9 +1232,9 @@ private fun ProfileForm(
 }
 
 @Composable
-private fun SignedOut(onSignIn: () -> Unit) {
+private fun SignedOut(onSignIn: () -> Unit, saved: @Composable () -> Unit = {}) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 36.dp),
+        Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 28.dp, vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -1208,6 +1244,8 @@ private fun SignedOut(onSignIn: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Button(onSignIn) { Text(stringResource(Res.string.you_sign_in)) }
+        // Accounts still saved on this device (signed out of one, the others kept): one tap back into any.
+        saved()
     }
 }
 

@@ -313,6 +313,15 @@ class IosStoreService(
 
     override fun signOut() = accountState.signOut()
 
+    override suspend fun switchAccount(userId: String): String? = withContext(storeIo) {
+        moderationState.forgetQueue()
+        accountState.switchAccount(userId)
+    }
+
+    override fun removeSavedAccount(userId: String) = accountState.removeSavedAccount(userId)
+
+    override fun cancelSignIn() = accountState.cancelSignIn()
+
     // ---- your own profile ----------------------------------------------------------------------------
 
     override suspend fun myProfile(): UiMyProfile? = withContext(storeIo) {

@@ -83,7 +83,21 @@ class StoreAccounts(
 
     private val authStateFlow = kotlinx.coroutines.flow.MutableStateFlow(UiStoreAuthState())
 
+    /**
+     * Report [phase] for [account], with the accounts saved on the device read fresh. Every change goes through
+     * here, so the saved list a switcher draws is never older than the state it is drawn with.
+     */
+    private fun publish(phase: UiSignInPhase, account: UiStoreAccount? = null, message: String? = null) {
+        val saved = runCatching { accounts.savedAccounts().map { it.toUi() } }.getOrDefault(emptyList())
+        authStateFlow.value = UiStoreAuthState(phase, account, message, saved)
+    }
+
+    /** The account the UI currently shows, kept through a sign-in that adds another. */
+    private val shown: UiStoreAccount? get() = authStateFlow.value.account
+
     init {
+        // Signed out, but with the saved accounts listed, so a switcher can offer them before any restore.
+        publish(UiSignInPhase.SignedOut)
         // A stored credential means the user is already signed in, so a relaunch must not present a
         // signed-out store to someone who never signed out. Restoring it is a network exchange, so it is
         // started here and lands in the flow when it answers rather than holding up construction — which
@@ -98,9 +112,9 @@ class StoreAccounts(
                         // store that reads as signed out for the length of them is worse than one whose name
                         // arrives a moment after the session does. Neither once the user has signed out since.
                         if (signOuts != generation) return@withLock
-                        authStateFlow.value = UiStoreAuthState(UiSignInPhase.SignedIn, it.toUi())
+                        publish(UiSignInPhase.SignedIn, it.toUi())
                         val adopted = adopt(it).toUi()
-                        if (signOuts == generation) authStateFlow.value = UiStoreAuthState(UiSignInPhase.SignedIn, adopted)
+                        if (signOuts == generation) publish(UiSignInPhase.SignedIn, adopted)
                     }
                 }
             }
@@ -111,23 +125,24 @@ class StoreAccounts(
         val wanted = dev.ide.store.StoreProvider.entries.firstOrNull { it.wire == provider } ?: return null
         return when (val challenge = accounts.begin(wanted)) {
             is dev.ide.store.StoreResult.Ok -> {
-                // Nothing more is observable until the browser comes back, and it may never come back.
-                authStateFlow.value = UiStoreAuthState(UiSignInPhase.AwaitingBrowser)
+                // Nothing more is observable until the browser comes back, and it may never come back. An account
+                // already signed in stays shown meanwhile: this sign-in adds one, and may never finish.
+                publish(UiSignInPhase.AwaitingBrowser, shown)
                 challenge.value.authorizeUrl
             }
             is dev.ide.store.StoreResult.Unavailable -> {
-                authStateFlow.value = UiStoreAuthState(UiSignInPhase.Failed, message = challenge.reason)
+                publish(UiSignInPhase.Failed, shown, challenge.reason)
                 null
             }
             is dev.ide.store.StoreResult.Failed -> {
-                authStateFlow.value = UiStoreAuthState(UiSignInPhase.Failed, message = challenge.message)
+                publish(UiSignInPhase.Failed, shown, challenge.message)
                 null
             }
         }
     }
 
     fun completeSignIn(redirect: String) {
-        authStateFlow.value = UiStoreAuthState(UiSignInPhase.Completing)
+        publish(UiSignInPhase.Completing, shown)
         // This class's own scope rather than a caller-supplied one: the redirect is delivered by the host
         // (an Android activity, an iOS URL handler), which has no scope to hand over, and the exchange is
         // a blocking network call that must not run on whichever thread delivered the link.
@@ -138,19 +153,87 @@ class StoreAccounts(
     }
 
     private fun finishSignIn(redirect: String, generation: Int) {
-        val next = when (val result = accounts.complete(redirect)) {
+        val before = shown
+        when (val result = accounts.complete(redirect)) {
             is dev.ide.store.StoreResult.Ok -> {
-                // Same order as the restore above: report the sign-in, then fill in what adopting learns.
                 if (signOuts != generation) return
-                authStateFlow.value = UiStoreAuthState(UiSignInPhase.SignedIn, result.value.toUi())
-                UiStoreAuthState(UiSignInPhase.SignedIn, adopt(result.value).toUi())
+                val account = result.value
+                if (before != null && before.userId != account.userId) {
+                    // Another account was added while one was in use. No account is reported until the new one is
+                    // adopted: screens reload when the signed-in flag changes, and going straight from one account
+                    // to the other would leave them showing the first account's data.
+                    publish(UiSignInPhase.Completing)
+                    val adopted = adopt(account).toUi()
+                    if (signOuts == generation) publish(UiSignInPhase.SignedIn, adopted)
+                    return
+                }
+                // Same order as the restore above: report the sign-in, then fill in what adopting learns.
+                publish(UiSignInPhase.SignedIn, account.toUi())
+                val adopted = adopt(account).toUi()
+                // The browser handed back the account already in use: say so, or adding one looks like it did nothing.
+                val note = if (before?.userId == account.userId) ALREADY_SIGNED_IN else null
+                if (signOuts == generation) publish(UiSignInPhase.SignedIn, adopted, note)
             }
             is dev.ide.store.StoreResult.Unavailable ->
-                UiStoreAuthState(UiSignInPhase.Failed, message = result.reason)
+                if (signOuts == generation) publish(UiSignInPhase.Failed, before, result.reason)
             is dev.ide.store.StoreResult.Failed ->
-                UiStoreAuthState(UiSignInPhase.Failed, message = result.message)
+                if (signOuts == generation) publish(UiSignInPhase.Failed, before, result.message)
         }
-        if (signOuts == generation) authStateFlow.value = next
+    }
+
+    /**
+     * Stop showing a browser sign-in as under way, for a sheet closed while waiting. Nothing is cancelled: the
+     * browser may still come back, and its redirect completes the sign-in as it always would.
+     */
+    fun cancelSignIn() {
+        val now = authStateFlow.value
+        // A note about the sign-in just made is for the sheet that made it, not for the next one opened.
+        if (now.phase == UiSignInPhase.SignedIn && now.message != null) return publish(UiSignInPhase.SignedIn, now.account)
+        if (now.phase != UiSignInPhase.AwaitingBrowser && now.phase != UiSignInPhase.Failed) return
+        publish(if (now.account != null) UiSignInPhase.SignedIn else UiSignInPhase.SignedOut, now.account)
+    }
+
+    /**
+     * Make the saved account [userId] the one in use. Null on success, else what to tell the user; the account
+     * that was in use is still in use then.
+     *
+     * No account is reported while it runs, for the reason [finishSignIn] gives: that is what makes every screen
+     * reload for the account it is now showing.
+     */
+    suspend fun switchAccount(userId: String): String? {
+        val before = authStateFlow.value
+        if (before.account?.userId == userId) return null
+        signOuts++
+        val generation = signOuts
+        publish(UiSignInPhase.Completing)
+        return sessionLane.withLock {
+            val failure = when (val result = accounts.switchTo(userId)) {
+                is dev.ide.store.StoreResult.Ok -> {
+                    val adopted = adopt(result.value).toUi()
+                    if (signOuts == generation) publish(UiSignInPhase.SignedIn, adopted)
+                    return@withLock null
+                }
+                is dev.ide.store.StoreResult.Unavailable -> result.reason
+                is dev.ide.store.StoreResult.Failed -> result.message
+            }
+            if (signOuts == generation) {
+                publish(if (before.account != null) UiSignInPhase.SignedIn else UiSignInPhase.SignedOut, before.account)
+            }
+            failure
+        }
+    }
+
+    /** Forget the saved account [userId] on this device. For the account in use this is [signOut]. */
+    fun removeSavedAccount(userId: String) {
+        if (authStateFlow.value.account?.userId == userId) return signOut()
+        val now = authStateFlow.value
+        // Gone from the list at once; the revoke behind it is a network call.
+        authStateFlow.value = now.copy(saved = now.saved.filter { it.userId != userId })
+        scope.launch {
+            sessionLane.withLock { runCatching { accounts.removeSaved(userId) } }
+            val after = authStateFlow.value
+            publish(after.phase, after.account, after.message)
+        }
     }
 
     /**
@@ -162,6 +245,8 @@ class StoreAccounts(
      */
     private fun adopt(account: dev.ide.store.StoreAccount): dev.ide.store.StoreAccount =
         runCatching { onSignedIn(account) }.getOrDefault(account)
+            // Kept with the saved account, so a switcher can show the name and handle without asking the network.
+            .also { adopted -> runCatching { accounts.noteProfile(adopted) } }
 
     /**
      * Signed out at once as far as the UI can tell; the rest runs on [scope]. Forgetting the session waits for a
@@ -170,15 +255,20 @@ class StoreAccounts(
      */
     fun signOut() {
         signOuts++
-        authStateFlow.value = UiStoreAuthState()
-        scope.launch { sessionLane.withLock { runCatching { accounts.signOut() } } }
+        val generation = signOuts
+        val leaving = authStateFlow.value.account?.userId
+        authStateFlow.value = UiStoreAuthState(saved = authStateFlow.value.saved.filter { it.userId != leaving })
+        scope.launch {
+            sessionLane.withLock { runCatching { accounts.signOut() } }
+            if (signOuts == generation) publish(UiSignInPhase.SignedOut)
+        }
     }
 
 
     /** Delete the account (a network call: off the main thread). Null on success, else a message to show. */
     fun deleteAccount(): String? = when (val r = accounts.deleteAccount()) {
         is dev.ide.store.StoreResult.Ok -> {
-            authStateFlow.value = UiStoreAuthState()
+            publish(UiSignInPhase.SignedOut)
             null
         }
         is dev.ide.store.StoreResult.Failed -> r.message
@@ -196,7 +286,7 @@ class StoreAccounts(
      */
     fun recheckSession() {
         if (authStateFlow.value.signedIn && !accounts.hasStoredSession()) {
-            authStateFlow.value = UiStoreAuthState()
+            publish(UiSignInPhase.SignedOut)
         }
     }
 
@@ -210,4 +300,8 @@ class StoreAccounts(
         isAdmin = isAdmin,
     )
 
+    private companion object {
+        const val ALREADY_SIGNED_IN = "The browser signed in the account already in use. To add another, choose " +
+            "\"Use a different account\" in the browser's account picker."
+    }
 }

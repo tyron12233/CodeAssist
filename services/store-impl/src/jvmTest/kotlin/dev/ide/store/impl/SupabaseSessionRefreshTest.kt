@@ -137,7 +137,7 @@ class SupabaseSessionRefreshTest {
 
         accounts.bearer()
 
-        assertEquals("refresh-1", store.read(), "a session that may still work must not be thrown away")
+        assertEquals("refresh-1", StoreAccountVault(store).activeToken(), "a session that may still work must not be thrown away")
     }
 
     @Test
@@ -148,7 +148,8 @@ class SupabaseSessionRefreshTest {
         val accounts = signedIn(accessToken = jwt(expiresInSeconds = -60), store = store)
 
         assertNull(accounts.bearer(), "a session with no credential left is no session")
-        assertNull(store.read(), "a refused token is dead and must not be retried on every launch")
+        assertNull(StoreAccountVault(store).activeToken(), "a refused token is dead and must not be retried on every launch")
+        assertTrue(StoreAccountVault(store).saved().isEmpty(), "and the account it belonged to is no longer saved")
     }
 
     /**

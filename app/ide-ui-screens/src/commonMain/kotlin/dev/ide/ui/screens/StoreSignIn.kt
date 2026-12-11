@@ -25,6 +25,9 @@ import dev.ide.ui.components.LinearProgressIndicator
 import dev.ide.ui.components.PrimaryActionButton
 import dev.ide.ui.icons.CaSymbols
 import dev.ide.ui.generated.resources.Res
+import dev.ide.ui.generated.resources.you_saved_accounts
+import dev.ide.ui.generated.resources.store_signin_add_body
+import dev.ide.ui.generated.resources.store_signin_add_title
 import dev.ide.ui.generated.resources.store_signin_completing
 import dev.ide.ui.generated.resources.store_signin_dismiss
 import dev.ide.ui.generated.resources.store_signin_failed
@@ -69,8 +72,24 @@ fun StoreSignInSheet(
     onSubmitProject: (() -> Unit)? = null,
     /** Opens a URL in a browser or custom tab. Null when the host cannot, which hides sign-in entirely. */
     onOpenUrl: ((String) -> Unit)?,
+    /**
+     * Sign in to one more account while one is in use, which stays saved. Offers the providers even though
+     * someone is signed in, and says the account in use is kept.
+     */
+    addAccount: Boolean = false,
 ) {
     val state by backend.store.authState().collectAsState()
+    // Who was in use when the sheet opened, for the "stays saved" line, and whether this sheet has sent the user
+    // to the browser yet: before that, an add sheet offers the providers rather than "signed in as".
+    val startedWith = remember { state.account }
+    var began by remember { mutableStateOf(false) }
+    // Closing the sheet mid-sign-in stops it reading as under way; a redirect that comes later still lands.
+    val dismiss = {
+        backend.store.cancelSignIn()
+        onDismiss()
+    }
+    val choosing = state.phase == UiSignInPhase.SignedOut || state.phase == UiSignInPhase.Failed ||
+        (addAccount && !began && state.phase == UiSignInPhase.SignedIn)
     // Cached value first so the sheet paints immediately, then whatever the backend currently permits. A
     // provider enabled server-side appears here on the next open, with no app release.
     var providers by remember { mutableStateOf(backend.store.authProviders()) }
@@ -79,7 +98,7 @@ fun StoreSignInSheet(
     }
     val sheetState = rememberModalBottomSheetState()
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = dismiss, sheetState = sheetState) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -91,15 +110,21 @@ fun StoreSignInSheet(
                 Spacer(Modifier.height(10.dp))
                 Body(stringResource(Res.string.store_signin_unavailable_body))
                 Spacer(Modifier.height(20.dp))
-                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.store_signin_dismiss)) }
+                TextButton(onClick = dismiss) { Text(stringResource(Res.string.store_signin_dismiss)) }
                 return@Column
             }
 
-            when (state.phase) {
-                UiSignInPhase.SignedOut, UiSignInPhase.Failed -> {
-                    Heading(stringResource(Res.string.store_signin_title))
-                    Spacer(Modifier.height(10.dp))
-                    Body(stringResource(Res.string.store_signin_why))
+            when {
+                choosing -> {
+                    if (addAccount && startedWith != null) {
+                        Heading(stringResource(Res.string.store_signin_add_title))
+                        Spacer(Modifier.height(10.dp))
+                        Body(stringResource(Res.string.store_signin_add_body, startedWith.label))
+                    } else {
+                        Heading(stringResource(Res.string.store_signin_title))
+                        Spacer(Modifier.height(10.dp))
+                        Body(stringResource(Res.string.store_signin_why))
+                    }
                     if (state.phase == UiSignInPhase.Failed) {
                         Spacer(Modifier.height(14.dp))
                         Text(
@@ -118,12 +143,17 @@ fun StoreSignInSheet(
                             )
                         }
                     }
+                    // Signed out of one account with others still saved: going back into one needs no browser.
+                    if (!addAccount && state.account == null && state.saved.isNotEmpty()) {
+                        Spacer(Modifier.height(18.dp))
+                        SavedAccountsCard(backend, state.saved, stringResource(Res.string.you_saved_accounts))
+                    }
                     Spacer(Modifier.height(22.dp))
                     if (GITHUB in providers) {
                         PrimaryActionButton(
                             label = stringResource(Res.string.store_signin_github),
                             glyph = CaSymbols.forkRight,
-                            onClick = { backend.store.beginSignIn(GITHUB)?.let(onOpenUrl) },
+                            onClick = { began = true; backend.store.beginSignIn(GITHUB)?.let(onOpenUrl) },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -132,15 +162,15 @@ fun StoreSignInSheet(
                         PrimaryActionButton(
                             label = stringResource(Res.string.store_signin_google),
                             glyph = CaSymbols.accountCircle,
-                            onClick = { backend.store.beginSignIn(GOOGLE)?.let(onOpenUrl) },
+                            onClick = { began = true; backend.store.beginSignIn(GOOGLE)?.let(onOpenUrl) },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
                     Spacer(Modifier.height(6.dp))
-                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.store_signin_dismiss)) }
+                    TextButton(onClick = dismiss) { Text(stringResource(Res.string.store_signin_dismiss)) }
                 }
 
-                UiSignInPhase.AwaitingBrowser -> {
+                state.phase == UiSignInPhase.AwaitingBrowser -> {
                     Heading(stringResource(Res.string.store_signin_waiting_title))
                     Spacer(Modifier.height(10.dp))
                     Body(stringResource(Res.string.store_signin_waiting_body))
@@ -159,30 +189,41 @@ fun StoreSignInSheet(
                         ) {
                             Text(stringResource(Res.string.store_signin_reopen))
                         }
-                        TextButton(onClick = onDismiss) {
+                        TextButton(onClick = dismiss) {
                             Text(stringResource(Res.string.store_signin_dismiss))
                         }
                     }
                 }
 
-                UiSignInPhase.Completing -> {
+                state.phase == UiSignInPhase.Completing -> {
                     Heading(stringResource(Res.string.store_signin_completing))
                     Spacer(Modifier.height(16.dp))
                     // Here a bar IS honest: the token exchange is ours and it is running.
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
 
-                UiSignInPhase.SignedIn -> {
+                else -> {
                     val label = state.account?.label.orEmpty()
                     Heading(stringResource(Res.string.store_signin_signed_in_as, label))
                     Spacer(Modifier.height(10.dp))
+                    // A note from the sign-in itself (the browser handed back the account already in use) comes
+                    // first: it is the reason the sheet reads as it does.
+                    state.message?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
                     Body(stringResource(Res.string.store_signin_submit_soon))
                     Spacer(Modifier.height(20.dp))
                     if (onSubmitProject != null) {
                         PrimaryActionButton(
                             label = stringResource(Res.string.submit_send),
                             glyph = CaSymbols.upload,
-                            onClick = { onDismiss(); onSubmitProject() },
+                            onClick = { dismiss(); onSubmitProject() },
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(6.dp))
@@ -191,7 +232,7 @@ fun StoreSignInSheet(
                         TextButton(onClick = { backend.store.signOut() }) {
                             Text(stringResource(Res.string.store_signin_sign_out))
                         }
-                        TextButton(onClick = onDismiss) {
+                        TextButton(onClick = dismiss) {
                             Text(stringResource(Res.string.store_signin_dismiss))
                         }
                     }

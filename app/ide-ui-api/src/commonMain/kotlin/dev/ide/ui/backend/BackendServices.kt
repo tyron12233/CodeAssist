@@ -1252,6 +1252,25 @@ interface StoreService {
 
     fun signOut() {}
 
+    /**
+     * Make the saved account [userId] (one of [UiStoreAuthState.saved]) the one in use, without the browser. Null
+     * on success, else a message to show; the account that was in use stays in use then. While it runs,
+     * [authState] reports no account, so every screen showing the old account's data reloads.
+     */
+    suspend fun switchAccount(userId: String): String? = "Switching accounts is not available in this build"
+
+    /**
+     * Forget the saved account [userId] on this device and end its session here; its other devices stay signed
+     * in. For the account in use this is [signOut].
+     */
+    fun removeSavedAccount(userId: String) {}
+
+    /**
+     * Stop showing a browser sign-in as under way, for a sheet closed while it waited. A redirect that arrives
+     * later still completes it.
+     */
+    fun cancelSignIn() {}
+
     /** Whether this build can delete the signed-in account (the store sign-in is configured). */
     fun accountDeletionAvailable(): Boolean = false
 

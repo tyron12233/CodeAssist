@@ -447,6 +447,7 @@ internal class StoreBackend(
      * account has never published.
      */
     private fun adoptAccount(account: dev.ide.store.StoreAccount): dev.ide.store.StoreAccount {
+        claimLegacyListings(account.userId)
         bindPushDevice(account.userId)
         // Likewise the host's: which build this account is being used from (see BuildAttestor).
         runCatching {
@@ -500,6 +501,20 @@ internal class StoreBackend(
         accountState.signOut()
     }
 
+    // The push binding needs no reset on a switch: it is remembered per (token, account), so adopting the other
+    // account binds the device to it, which is also why only the account in use gets review notifications.
+    override suspend fun switchAccount(userId: String): String? = withContext(storeIo) {
+        moderationState.forgetQueue()
+        accountState.switchAccount(userId)
+    }
+
+    override fun removeSavedAccount(userId: String) {
+        if (authState().value.account?.userId == userId) ctx.manager?.setPreference(PUSH_BOUND_PREF, "")
+        accountState.removeSavedAccount(userId)
+    }
+
+    override fun cancelSignIn() = accountState.cancelSignIn()
+
     override fun accountDeletionAvailable(): Boolean = accounts.authAvailable()
 
     override suspend fun deleteAccount(): String? = withContext(storeIo) { accountState.deleteAccount() }
@@ -530,7 +545,7 @@ internal class StoreBackend(
             // Remember which listing this project belongs to, so the next publish of it offers an update
             // rather than a second listing. Here because this is the only place that holds both halves:
             // the screen knows the project, the backend knows the slug it was published under.
-            ctx.manager?.setPreference(listingKey(packaged.rootPath), sub.itemId)
+            ctx.manager?.setPreference(listingKey(packaged.rootPath, authState().value.account?.userId), sub.itemId)
             // Keyed on the item and version, so re-submitting the same version updates the entry rather
             // than stacking a second one, and a later review decision replaces this with its outcome.
             notifications?.post(
@@ -587,17 +602,55 @@ internal class StoreBackend(
         withContext(storeIo) { submissionState.myItems() }
 
     override suspend fun listingSlugForProject(rootPath: String): String? = withContext(storeIo) {
-        ctx.manager?.preference(listingKey(rootPath))?.takeIf { it.isNotBlank() }
+        val manager = ctx.manager ?: return@withContext null
+        val auth = authState().value
+        val userId = auth.account?.userId
+        if (userId != null) {
+            manager.preference(listingKey(rootPath, userId))?.takeIf { it.isNotBlank() }?.let { return@withContext it }
+        }
+        // Remembered before accounts could be switched, so without saying whose listing it is. With one account
+        // on the device it can only be that one's, and it is moved under it; with several it is not offered,
+        // because offering one account another's listing to update ends in a refusal from the server.
+        val legacy = manager.preference(listingKey(rootPath, null))?.takeIf { it.isNotBlank() } ?: return@withContext null
+        when {
+            userId == null -> legacy
+            auth.saved.size <= 1 -> legacy.also {
+                manager.setPreference(listingKey(rootPath, userId), it)
+                manager.setPreference(listingKey(rootPath, null), "")
+            }
+            else -> null
+        }
     }
 
     /**
-     * Where a project's listing slug is remembered.
+     * Where a project's listing slug is remembered, per account: a project published by one account is not
+     * the next account's to update. Null [userId] is the key every build before saved accounts wrote.
      *
      * The path itself is the key. `Properties` escapes what it has to on the way out and reverses it on
      * the way in, so a path with spaces or a colon in it round-trips, and a readable preferences file is
      * worth more here than a hash nobody can trace back to a project.
      */
-    private fun listingKey(rootPath: String) = "store.project.listing.$rootPath"
+    private fun listingKey(rootPath: String, userId: String?) =
+        if (userId == null) "store.project.listing.$rootPath" else "store.project.listing.$userId.$rootPath"
+
+    /**
+     * Move the listings remembered before accounts could be switched under [userId], while it is the only account
+     * saved here: then they can only be its own. Once a second account is saved that is no longer certain, and
+     * [listingSlugForProject] stops offering them.
+     */
+    private fun claimLegacyListings(userId: String) {
+        val manager = ctx.manager ?: return
+        if (runCatching { accounts.savedAccounts().size }.getOrDefault(0) > 1) return
+        val prefix = "store.project.listing."
+        for (key in manager.preferenceKeys(prefix)) {
+            val rest = key.removePrefix(prefix)
+            if (ACCOUNT_KEYED.matches(rest)) continue
+            val slug = manager.preference(key)?.takeIf { it.isNotBlank() } ?: continue
+            val keyed = listingKey(rest, userId)
+            if (manager.preference(keyed).isNullOrBlank()) manager.setPreference(keyed, slug)
+            manager.setPreference(key, "")
+        }
+    }
 
     /** Blank out what this device remembers about [slug]: blank reads back as absent everywhere it is read. */
     private fun forgetListing(slug: String) {
@@ -1235,6 +1288,9 @@ internal class StoreBackend(
 
         /** The `token|userId` pair last bound on the server, so a restored session does not bind it again. */
         const val PUSH_BOUND_PREF = "store.push.bound"
+
+        /** A listing key written per account: `<account uuid>.<project path>`, as [listingKey] makes it. */
+        val ACCOUNT_KEYED = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\..*")
 
         /** The broadcast topic name, matched by `store_push_claim`'s topic join. */
         const val LAUNCH_TOPIC = "store-launch"

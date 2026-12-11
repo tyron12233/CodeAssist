@@ -31,6 +31,12 @@ import kotlinx.coroutines.withContext
  * - Whatever the account holds comes back and is merged in, which is how progress made on another phone
  *   appears here.
  * A failed sync keeps the queue for next time. The queue survives restarts and signing out.
+ *
+ * **Several accounts on one device.** The local progress belongs to one account at a time
+ * ([KEY_LOCAL_OWNER]). When a sync finds a different account signed in, the previous one's progress and queue
+ * are set aside on the device and the new one's are put back, before anything is sent. Without that, switching
+ * accounts would upload one account's progress (and the badges it earned) into the other, and the union on the
+ * server would make that permanent. Progress made before any account was used is still the first account's.
  */
 internal class LearnProgressSync(
     private val remote: LearnRemoteService,
@@ -116,6 +122,10 @@ internal class LearnProgressSync(
             account = null
             return false
         }
+        // Whose progress the device holds: an install from before saved accounts has only the last synced user.
+        val owner = pref(KEY_LOCAL_OWNER)?.takeIf { it.isNotBlank() } ?: pref(KEY_SYNCED_USER)?.takeIf { it.isNotBlank() }
+        if (owner != null && owner != user) switchLocalProgress(from = owner, to = user)
+        if (owner == null) setPref(KEY_LOCAL_OWNER, user)
         val pending = readPending()
         val firstTimeHere = pref(KEY_SYNCED_USER) != user
         val records = ArrayList<LearnStepRecord>()
@@ -145,6 +155,30 @@ internal class LearnProgressSync(
         account = result
         writeStreakCache(result.streak)
         return changed
+    }
+
+    /**
+     * Set the device's progress aside as [from]'s and put back [to]'s (none, if [to] has not been used here).
+     *
+     * Recorded as switched before anything is sent, so a sync that then fails offline does not run this again
+     * and file [to]'s progress under [from].
+     */
+    private fun switchLocalProgress(from: String, to: String) = synchronized(this) {
+        val lessons = catalog().tracks.flatMap { track -> track.lessons.map { it.id } }.distinct()
+        setPref(keyStash(from), lessons.mapNotNull { id ->
+            completedSteps(id).takeIf { it.isNotEmpty() }?.let { "$id=${it.joinToString(",")}" }
+        }.joinToString(";"))
+        setPref(keyStashPending(from), pref(KEY_PENDING).orEmpty())
+
+        val restored = pref(keyStash(to)).orEmpty().split(";").mapNotNull { entry ->
+            val eq = entry.indexOf('=')
+            if (eq <= 0) null else entry.substring(0, eq) to entry.substring(eq + 1)
+        }.toMap()
+        for (id in (lessons + restored.keys).distinct()) setPref(keyCompleted(id), restored[id].orEmpty())
+        setPref(KEY_PENDING, pref(keyStashPending(to)).orEmpty())
+        setPref(KEY_STREAK, "")
+        account = null
+        setPref(KEY_LOCAL_OWNER, to)
     }
 
     /** Add the account's steps to the device. True when anything was new here. */
@@ -206,6 +240,11 @@ internal class LearnProgressSync(
         fun keyCompleted(lessonId: String) = "learn.completed.$lessonId"
         const val KEY_PENDING = "learn.pending"
         const val KEY_SYNCED_USER = "learn.synced.user"
+
+        /** The account whose progress the device's `learn.completed.*` keys hold. See the class doc. */
+        const val KEY_LOCAL_OWNER = "learn.local.owner"
+        fun keyStash(userId: String) = "learn.account.$userId.completed"
+        fun keyStashPending(userId: String) = "learn.account.$userId.pending"
         const val KEY_STREAK = "learn.streak"
         const val MAX_PENDING = 2_000
         /** Under the server's 5000-step limit per call. */
