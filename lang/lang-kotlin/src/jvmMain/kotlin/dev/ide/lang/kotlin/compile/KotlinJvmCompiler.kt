@@ -161,7 +161,12 @@ class KotlinJvmCompiler : KotlinCompilerBackend {
             jdkHome = System.getProperty("java.home")
             // Compile against the module's release of the JDK API (`List.of` is an error at 8), as the
             // editor's JDK API-level check reports it. Needs the JDK's per-release signatures, `lib/ct.sym`.
-            if (hasCtSym) jdkRelease = jvmTargetOf(jvmTarget)
+            // A JDK only has the signatures of its own and older releases. Above that, leave the option unset
+            // and compile against the running JDK's API. Lowering it instead would disagree with jvmTarget.
+            val release = jvmTarget.removePrefix("1.").toIntOrNull()
+            if (hasCtSym && release != null && release <= Runtime.version().feature()) {
+                jdkRelease = jvmTargetOf(jvmTarget)
+            }
         }
         if (commonSources.isNotEmpty()) {
             // A collapsed KMP module. Multiplatform mode alone is NOT enough: the compiler rejects an
