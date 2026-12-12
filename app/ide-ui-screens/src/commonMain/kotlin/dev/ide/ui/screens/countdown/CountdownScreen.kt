@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -266,34 +267,52 @@ private fun SkyCard(stars: List<SkyStar>, auroraOut: Boolean, daysLeft: Int?, mo
  */
 @Composable
 fun NightSky(stars: List<SkyStar>, auroraOut: Boolean, modifier: Modifier = Modifier) {
-    val pop = remember { Animatable(0f) }
+    // The newest star swells in once, when it is new to this process: Home is composed afresh on every return
+    // to it, and replaying the pop each time ran it under the screen transition, on every visit.
+    val pop = remember { Animatable(if (stars.size <= poppedStars) 1f else 0f) }
     LaunchedEffect(stars.size) {
+        if (stars.size <= poppedStars) {
+            pop.snapTo(1f)
+            return@LaunchedEffect
+        }
+        poppedStars = stars.size
         pop.snapTo(0f)
         pop.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
     }
     val background = remember { faintStars(Random(2027)) }
-    Canvas(modifier.clip(RoundedCornerShape(20.dp))) {
-        drawRect(Brush.verticalGradient(listOf(WinterNavyTop, WinterNavy)))
-        if (auroraOut) drawAurora(top = 0f, height = size.height * 0.6f, phase = 0.9f, strength = 1f)
-        // The far stars, always there, so an empty sky is still a sky.
-        for ((x, y, r) in background) drawCircle(Color.White.copy(alpha = 0.18f), r * 1.dp.toPx(), Offset(x * size.width, y * size.height))
-        val slots = constellationSlots()
-        val lit = stars.size.coerceAtMost(slots.size)
-        val unit = size.minDimension
-        // Lines first, under the stars.
-        for (i in 1 until lit) {
-            val a = slots[i - 1]
-            val b = slots[i]
-            if (a.group == b.group) {
-                drawLine(SkyLine, a.at(size), b.at(size), strokeWidth = 1.dp.toPx())
+    androidx.compose.foundation.layout.Box(modifier.clip(RoundedCornerShape(20.dp))) {
+        // The sky, the aurora and the constellation lines on a layer of their own, so the pop below redraws
+        // only the stars, not ninety aurora gradients a frame.
+        Canvas(Modifier.matchParentSize().graphicsLayer()) {
+            drawRect(Brush.verticalGradient(listOf(WinterNavyTop, WinterNavy)))
+            if (auroraOut) drawAurora(top = 0f, height = size.height * 0.6f, phase = 0.9f, strength = 1f)
+            // The far stars, always there, so an empty sky is still a sky.
+            for ((x, y, r) in background) drawCircle(Color.White.copy(alpha = 0.18f), r * 1.dp.toPx(), Offset(x * size.width, y * size.height))
+            val slots = constellationSlots()
+            val lit = stars.size.coerceAtMost(slots.size)
+            // Lines first, under the stars.
+            for (i in 1 until lit) {
+                val a = slots[i - 1]
+                val b = slots[i]
+                if (a.group == b.group) {
+                    drawLine(SkyLine, a.at(size), b.at(size), strokeWidth = 1.dp.toPx())
+                }
             }
         }
-        for (i in 0 until lit) {
-            val grow = if (i == lit - 1) pop.value else 1f
-            drawSkyStar(slots[i].at(size), unit * 0.035f * grow, starColor(stars[i].activity))
+        Canvas(Modifier.matchParentSize().graphicsLayer()) {
+            val slots = constellationSlots()
+            val lit = stars.size.coerceAtMost(slots.size)
+            val unit = size.minDimension
+            for (i in 0 until lit) {
+                val grow = if (i == lit - 1) pop.value else 1f
+                drawSkyStar(slots[i].at(size), unit * 0.035f * grow, starColor(stars[i].activity))
+            }
         }
     }
 }
+
+/** How many stars a [NightSky] has already popped in this process. Main thread only. */
+private var poppedStars = 0
 
 /** One place a star can appear: [x], [y] as fractions of the sky, in constellation [group]. */
 private class Slot(val x: Float, val y: Float, val group: Int) {

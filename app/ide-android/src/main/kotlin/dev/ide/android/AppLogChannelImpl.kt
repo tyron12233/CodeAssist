@@ -21,7 +21,11 @@ import kotlinx.coroutines.flow.StateFlow
  * process keeps it. Records are gated by that session's pid, so only the connected app's lines append.
  * Emissions are coalesced (~10/s) so a chatty app can't thrash the UI or the flow.
  */
-class AppLogChannelImpl : AppLogChannel {
+class AppLogChannelImpl(
+    /** Called with true while this channel watches for logs and false once it stops, so the Android host can keep
+     *  the sink service created for the bridge to attach to (see [dev.ide.android.applog.AppLogSinkKeepAlive]). */
+    private val keepSinkAlive: (Boolean) -> Unit = {},
+) : AppLogChannel {
     private val _logs = MutableStateFlow(AppLogSnapshot())
     override val logs: StateFlow<AppLogSnapshot> get() = _logs
 
@@ -42,6 +46,7 @@ class AppLogChannelImpl : AppLogChannel {
     override fun watch(packages: Set<String>) {
         accepted = packages
         AppLogSinkRegistry.active = this
+        keepSinkAlive(true)
         ensureFlush()
     }
 
@@ -53,6 +58,7 @@ class AppLogChannelImpl : AppLogChannel {
     @Synchronized
     override fun stop() {
         if (AppLogSinkRegistry.active === this) AppLogSinkRegistry.active = null
+        keepSinkAlive(false)
         accepted = emptySet()
         sessionPackage = null
         sessionPid = -1

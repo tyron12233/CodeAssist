@@ -82,6 +82,14 @@ import dev.ide.ui.editor.core.EditorSession
 import dev.ide.ui.editor.core.MEASURER_CACHE_ENTRIES
 import dev.ide.ui.ext.AppCommandHost
 import dev.ide.ui.ext.KeymapHost
+import dev.ide.ui.ext.EditorKeyCaret
+import dev.ide.ui.ext.EditorKeyHandlerRegistry
+import dev.ide.ui.ext.EditorKeyHost
+import dev.ide.ui.ext.EditorControl
+import dev.ide.ui.editor.core.EditorSessionView
+import dev.ide.ui.editor.core.SessionEditorControl
+import dev.ide.ui.ext.EditorKeyInput
+import dev.ide.ui.ext.keymapKeyName
 import dev.ide.ui.editor.core.RangeEdit
 import dev.ide.ui.editor.core.isLarge
 import dev.ide.ui.editor.core.mapOffsetThroughEdits
@@ -286,6 +294,14 @@ private fun CodeEditorContent(
     onFocused: () -> Unit = {},
 ) {
     val passive = passiveSelection != null
+    // A plugin's key handler may ask for a caret shape of its own (a block in Vim's Normal mode); none keeps the
+    // user's. Read here, in composition, so a handler whose mode is Compose state redraws the caret on a change.
+    val effectiveCaretStyle = when (EditorKeyHandlerRegistry.caretShapeFor(path)) {
+        EditorKeyCaret.Bar -> CaretStyle.Line
+        EditorKeyCaret.Block -> CaretStyle.Block
+        EditorKeyCaret.Underline -> CaretStyle.Underline
+        null -> caretStyle
+    }
     val colors = Ca.colors
     val editorColors = Ide.editorColors
     val scope = rememberCoroutineScope()
@@ -331,7 +347,7 @@ private fun CodeEditorContent(
     val caretClip = remember { CaretClip() }
     val flameTime = remember { mutableFloatStateOf(0f) }
     val embers = remember { EmberField() }
-    CaretClockEffects(editorSession, interaction, metrics, caretStyle, isFocused, blink, flameTime, embers)
+    CaretClockEffects(editorSession, interaction, metrics, effectiveCaretStyle, isFocused, blink, flameTime, embers)
     // The seasonal overlays (Halloween's cobweb, ghost and slime drips; winter's snow, lights and icicles),
     // only during their season, with Seasonal touches on.
     val season = LocalSeason.current
@@ -610,6 +626,8 @@ private fun CodeEditorContent(
     val onToken = liveCompletion != null
     // The key whose press [onPreImeKey] took, so it takes the release too.
     val preImeSwallow = remember { PreImeSwallow() }
+    // What the plugins' key handlers have seen and taken (see offerToPlugins).
+    val pluginKeys = remember { PluginKeys() }
     val hasItems = displayed.isNotEmpty()
     LaunchedEffect(completion.dismissed, onToken, hasItems) {
         completion.updatePopupVisibility(onToken, hasItems)
@@ -1158,6 +1176,71 @@ private fun CodeEditorContent(
         return true
     }
 
+    // This editor, as the view its buffer's plugin handles drive (`EditorSession.view`): commands run through the
+    // editor's own runner, scrolling moves this viewport, focus asks for the keyboard. Cleared when this editor
+    // leaves, so a handle on a tab that is not shown does nothing for these rather than act on a dead view.
+    val commandRunner = rememberUpdatedState<(String) -> Boolean>({ id -> runEditorCommand(id) || AppCommandHost.run(id) })
+    DisposableEffect(editorSession, passive) {
+        if (passive) return@DisposableEffect onDispose { }
+        val view = object : EditorSessionView {
+            override fun runCommand(id: String): Boolean = commandRunner.value(id)
+            override fun scrollToLine(line: Int) {
+                val m = geometry.render.metrics
+                geometry.vOffset.floatValue =
+                    (m.padTop + geometry.vlayout.topRow(line) * m.lineHeight).coerceIn(0f, geometry.maxV())
+            }
+            override fun focus() {
+                runCatching { focus.requestFocus() }
+            }
+        }
+        editorSession.view = view
+        onDispose { if (editorSession.view === view) editorSession.view = null }
+    }
+
+    /**
+     * Offer [ev] to the plugins' key handlers (`EditorKeyHandlerRegistry`), which come before everything else the
+     * editor does with a key. Called from both key passes: before the soft keyboard ([onPreImeKey]), because on
+     * Android a keyboard that is up gets a hardware key first and may type it; and on the preview pass, for the
+     * platforms with no keyboard stage. The same press is offered once ([PluginKeys.asked]), and a press a
+     * handler took is consumed with its release, so no half of it types or reaches the keyboard.
+     */
+    fun offerToPlugins(ev: KeyEvent): Boolean {
+        if (ev.type == KeyEventType.KeyUp) return pluginKeys.down.remove(ev.key)
+        if (ev.type != KeyEventType.KeyDown || passive || EditorKeyHandlerRegistry.isEmpty) return false
+        // While the editor's own modal UI is up it owns the keys: the code-action menu needs its arrows and Enter,
+        // an inline rename and a live template need typing. A Normal-mode handler would swallow all of them.
+        if (acts.menuOpen || popups.inlineRename != null || snippet != null) return false
+        // Back is the system's (leave the screen, hide the keyboard), and a key with neither a name nor text is a
+        // system or media key (volume, play). A handler that takes every key must not be able to take these.
+        if (ev.key == Key.Back) return false
+        val name = keymapKeyName(ev.key)
+        val cp = textInputCodePoint(ev)
+        if (name == null && cp < 0) return false
+        val native: Any = ev.nativeKeyEvent
+        if (native === pluginKeys.asked) return false
+        pluginKeys.asked = native
+        val input = EditorKeyInput(
+            key = name,
+            text = if (cp >= 0) codePointToString(cp) else null,
+            ctrl = ev.isCtrlPressed,
+            shift = ev.isShiftPressed,
+            alt = ev.isAltPressed,
+            meta = ev.isMetaPressed,
+        )
+        // The same handle a plugin gets from `UiContext.activeEditor()`, over this buffer, plus the IDE around it.
+        // Commands, scrolling and focus reach this editor through `EditorSession.view` (set below).
+        val host = object : EditorKeyHost, EditorControl by SessionEditorControl(path, editorSession, readOnly, { true }) {
+            override val backend: IdeBackend get() = backend
+            override fun openFile(path: String, offset: Int) = onNavigate(path, offset)
+        }
+        val took = EditorKeyHandlerRegistry.dispatch(input, host)
+        if (took) {
+            pluginKeys.down.add(ev.key)
+            completion.dismiss()
+        }
+        return took
+    }
+
     // Escape and Back close the completion list while it is on screen, and are taken BEFORE the soft keyboard
     // sees them: with the keyboard up, Android hands an app's keys to the keyboard first, and the keyboard spends
     // Back on hiding itself (and many spend Escape too), so the list's own Escape and Back handling never ran.
@@ -1165,6 +1248,7 @@ private fun CodeEditorContent(
     // a key. Visibility as the popup computes it (keep-alive latch included), so a key is never eaten for a list
     // that is not showing.
     fun onPreImeKey(ev: KeyEvent): Boolean {
+        if (offerToPlugins(ev)) return true
         if (ev.key != Key.Escape && ev.key != Key.Back) return false
         if (ev.type == KeyEventType.KeyUp && preImeSwallow.key == ev.key) {
             preImeSwallow.key = null
@@ -1179,6 +1263,7 @@ private fun CodeEditorContent(
 
     // Editor commands, handled on the Preview pass so they win over the default key path + completion keys.
     fun onPreviewKey(ev: KeyEvent): Boolean {
+        if (offerToPlugins(ev)) return true
         if (ev.type != KeyEventType.KeyDown) return false
         // Any key hides a hover popup, as in IntelliJ; Escape is spent doing it.
         if (hover.info != null) {
@@ -1357,7 +1442,7 @@ private fun CodeEditorContent(
             colors = colors,
             drawColors = drawColors,
             season = season,
-            caretStyle = caretStyle,
+            caretStyle = effectiveCaretStyle,
             caretClip = caretClip,
             flameTime = flameTime,
             embers = embers,
@@ -2564,6 +2649,12 @@ private fun rememberOccurrences(
  *  answer (a lone use) holds only for the name it was asked about, which [word] no longer tells; drop it. */
 private fun OccurrenceResult.covers(start: Int): Boolean =
     tint.reads.any { start >= it.start && start < it.end } || tint.writes.any { start >= it.start && start < it.end }
+
+/** See CodeEditor's offerToPlugins: the press last offered, and the keys whose press a handler took. */
+private class PluginKeys {
+    var asked: Any? = null
+    val down: MutableSet<Key> = HashSet(2)
+}
 
 /** See CodeEditor's onPreImeKey: the key whose press it took, until its release arrives. */
 private class PreImeSwallow {

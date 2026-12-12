@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,16 +23,22 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ide.ui.backend.AdPlacement
@@ -130,8 +137,11 @@ fun ExploreFeed(
     /**
      * In-flight installs by item id. Drives the action labels, so a download reports itself wherever the
      * item appears rather than only on the screen the tap happened on.
+     *
+     * A reader rather than the map itself: each row calls it where it draws its own label, so a progress
+     * tick recomposes the row it belongs to, not the whole feed and every chart.
      */
-    installing: Map<String, dev.ide.ui.backend.UiInstallProgress> = emptyMap(),
+    installing: () -> Map<String, dev.ide.ui.backend.UiInstallProgress> = { emptyMap() },
     /** The signed-in account's in-flight submission, shown above the hero. Null hides the card. */
     submission: dev.ide.ui.backend.UiStoreSubmission? = null,
     onWithdrawSubmission: () -> Unit = {},
@@ -144,6 +154,8 @@ fun ExploreFeed(
     /** Opens the account sheet. Null hides the entry, for a host with no sign-in. */
     onAccount: (() -> Unit)? = null,
     signedIn: Boolean = false,
+    /** The signed-in account's profile picture, drawn on the account entry in place of the glyph. */
+    avatarUrl: String? = null,
     /**
      * Where a published screenshot is fetched from, for the cards that can show one.
      *
@@ -173,6 +185,8 @@ fun ExploreFeed(
             notifyMessage = notifyMessage,
             onAccount = onAccount,
             signedIn = signedIn,
+            avatarUrl = avatarUrl,
+            backend = backend,
             modifier = modifier,
         )
         return
@@ -193,6 +207,8 @@ fun ExploreFeed(
                     onOpenSearch = { onOpenSearch(null) },
                     onAccount = onAccount,
                     signedIn = signedIn,
+                    avatarUrl = avatarUrl,
+                    backend = backend,
                 )
             }
 
@@ -247,7 +263,7 @@ fun ExploreFeed(
                         // its own, three times taller and carrying eight text elements; one project is
                         // one project wherever it appears.
                         itemsIndexedKeyed(section.items, key = { _, it -> "cat_${it.id}" }) { i, item ->
-                            StoreItemRow(item, i, onOpenItem, onInstallItem, installing[item.id], backend)
+                            StoreItemRow(item, i, onOpenItem, onInstallItem, installing()[item.id], backend)
                         }
                     }
 
@@ -359,7 +375,17 @@ private fun ExploreHeader(
      */
     onAccount: (() -> Unit)? = null,
     signedIn: Boolean = false,
+    avatarUrl: String? = null,
+    backend: dev.ide.ui.backend.IdeBackend? = null,
 ) {
+    // The profile picture once it is on disk; until then (and if it never loads) the glyph below stands in.
+    val avatarFile by produceState<String?>(null, signedIn, avatarUrl, backend) {
+        value = if (signedIn && avatarUrl != null && backend != null) {
+            runCatching { backend.store.avatarFile(avatarUrl) }.getOrNull()
+        } else {
+            null
+        }
+    }
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -371,7 +397,18 @@ private fun ExploreHeader(
                 modifier = Modifier.weight(1f),
             )
             if (count != null) StoreCountBadge(count)
-            if (onAccount != null) {
+            val avatar = avatarFile
+            if (onAccount != null && avatar != null && backend != null) {
+                val label = stringResource(Res.string.store_signin_title)
+                Surface(
+                    onClick = onAccount,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.size(46.dp).semantics { contentDescription = label },
+                ) {
+                    ShotImage(backend, avatar, ContentScale.Crop, Modifier.fillMaxSize().clip(CircleShape))
+                }
+            } else if (onAccount != null) {
                 SquareToneButton(
                     // A filled account glyph once there is an identity behind it, an outline before.
                     glyph = if (signedIn) CaSymbols.accountCircle else CaSymbols.person,
@@ -437,7 +474,7 @@ private fun ChartsSection(
     section: UiFeedSection.Charts,
     onOpenItem: (UiStoreItem) -> Unit,
     onInstallItem: (UiStoreItem) -> Unit,
-    installing: Map<String, dev.ide.ui.backend.UiInstallProgress> = emptyMap(),
+    installing: () -> Map<String, dev.ide.ui.backend.UiInstallProgress> = { emptyMap() },
     /** Where a published app icon is fetched from. Null (the snapshot tests) keeps the glyph tiles. */
     backend: dev.ide.ui.backend.IdeBackend? = null,
 ) {
@@ -463,9 +500,9 @@ private fun ChartsSection(
             entries = tab.entries,
             // The tab says what it ranks on; the key is only a fallback for a server that predates it.
             metaFor = { chartMeta(it, tab.metric ?: tab.key) },
-            actionFor = { installActionLabel(it.item, installing[it.item.id]) },
+            actionFor = { installActionLabel(it.item, installing()[it.item.id]) },
             onOpen = { onOpenItem(it.item) },
-            onAction = { if (!installing[it.item.id].inFlight) onInstallItem(it.item) },
+            onAction = { if (!installing()[it.item.id].inFlight) onInstallItem(it.item) },
             iconFor = { rememberItemIcon(backend, it.item) },
         )
     }
@@ -544,7 +581,7 @@ private fun LazyListScope.shelfSection(
     section: UiFeedSection.Shelf,
     onOpenItem: (UiStoreItem) -> Unit,
     onInstallItem: (UiStoreItem) -> Unit,
-    installing: Map<String, dev.ide.ui.backend.UiInstallProgress>,
+    installing: () -> Map<String, dev.ide.ui.backend.UiInstallProgress>,
     backend: dev.ide.ui.backend.IdeBackend?,
 ) {
     item("head_${section.id}") { ShelfHeader(section) }
@@ -553,7 +590,7 @@ private fun LazyListScope.shelfSection(
         // One lazy item per row, so a long list is not composed all at once.
         UiShelfLayout.ROWS -> {
             itemsIndexedKeyed(section.items, key = { _, it -> "${section.id}_${it.id}" }) { i, item ->
-                StoreItemRow(item, i, onOpenItem, onInstallItem, installing[item.id], backend)
+                StoreItemRow(item, i, onOpenItem, onInstallItem, installing()[item.id], backend)
             }
         }
 
@@ -590,7 +627,7 @@ private fun LazyListScope.shelfSection(
                     EditorialCard(
                         title = item.title,
                         author = item.author.orEmpty(),
-                        blurb = remember(item.id, item.blurb, item.summary) {
+                        blurb = remember(item.id, item.blurb, item.description, item.title, item.summary) {
                             storeBlurb(item.blurb ?: item.description, item.title, fallback = item.summary)
                         },
                         pair = tonalPair(i),
@@ -638,9 +675,9 @@ private fun LazyListScope.shelfSection(
                     UiChartEntry(rank = i + 1, previousRank = null, item = it)
                 },
                 metaFor = { chartMeta(it, "installs") },
-                actionFor = { installActionLabel(it.item, installing[it.item.id]) },
+                actionFor = { installActionLabel(it.item, installing()[it.item.id]) },
                 onOpen = { onOpenItem(it.item) },
-                onAction = { if (!installing[it.item.id].inFlight) onInstallItem(it.item) },
+                onAction = { if (!installing()[it.item.id].inFlight) onInstallItem(it.item) },
                 showMovement = false,
                 iconFor = { rememberItemIcon(backend, it.item) },
             )
@@ -784,6 +821,8 @@ private fun ExploreEmpty(
     /** The same account entry the populated header carries. Its absence here was the whole bug. */
     onAccount: (() -> Unit)? = null,
     signedIn: Boolean = false,
+    avatarUrl: String? = null,
+    backend: dev.ide.ui.backend.IdeBackend? = null,
     modifier: Modifier = Modifier,
 ) {
     val accepting = feed.state.acceptingSubmissions
@@ -801,6 +840,8 @@ private fun ExploreEmpty(
                     onOpenSearch = { onOpenSearch(null) },
                     onAccount = onAccount,
                     signedIn = signedIn,
+                    avatarUrl = avatarUrl,
+                    backend = backend,
                 )
             }
 

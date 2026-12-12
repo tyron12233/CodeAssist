@@ -219,6 +219,22 @@ class EditorSession(
     var onLinesShifted: ((fromOldLine: Int, delta: Int) -> Unit)? = null
 
     /**
+     * Told about every edit, selection move and the tab closing, synchronously and on the main thread: the
+     * plugin editor handles' `onChange` (see `dev.ide.ui.ext.EditorControl`). Empty for nearly every buffer, so
+     * the cost on the typing path is one emptiness check. A listener that throws is skipped, not removed.
+     */
+    val changeListeners: MutableList<(SessionChange) -> Unit> = ArrayList(0)
+
+    /** The code editor showing this buffer, while one is composed: what only a view can do (scroll, focus). */
+    var view: EditorSessionView? = null
+
+    /** Tell [changeListeners] about [change]. */
+    fun fireChange(change: SessionChange) {
+        if (changeListeners.isEmpty()) return
+        for (listener in changeListeners.toTypedArray()) runCatching { listener(change) }
+    }
+
+    /**
      * The same hook for each editor surface showing this buffer. With the editor split, two panes can show one
      * file, each with its own render cache, and a single slot would leave the other pane's cache keyed to the
      * old lines. A surface adds itself while composed and removes itself when it leaves.
@@ -444,6 +460,12 @@ class EditorSession(
             for (e in parkedSelections.entries) e.setValue(shiftRange(e.value, edit).coercedIn(doc.length))
         }
         notifyImeText(edit)
+        // Last, once this edit's own bookkeeping and the keyboard are done with it: a listener may edit in
+        // response, and its edit has to start from a buffer this one has finished with.
+        if (changeListeners.isNotEmpty()) {
+            fireChange(SessionChange.Text)
+            if (selection != selBefore) fireChange(SessionChange.Selection)
+        }
     }
 
     /** Swap in a fresh authoritative analysis (aligned to the current text). The host calls this debounced. */
@@ -547,6 +569,7 @@ class EditorSession(
         val nc = comp?.coercedIn(doc.length)?.takeIf { it.min < it.max }
         if (ns == selection && nc == composing) return
         batchImeSpaceDeleteOffset = -1 // a caret/composition move breaks the swap-op adjacency
+        val moved = ns != selection
         selection = ns
         composing = nc
         if (typedPairs.isNotEmpty()) pruneTypedPairs()
@@ -554,6 +577,7 @@ class EditorSession(
         coalesceTyping = false // a caret/selection move ends the current typing run → next type is a new undo step
         editCount++
         notifyIme()
+        if (moved) fireChange(SessionChange.Selection)
     }
 
     /**
@@ -810,6 +834,10 @@ class EditorSession(
         editCount++
         textRevision++
         imeListener?.onRestartInput()
+        if (changeListeners.isNotEmpty()) {
+            fireChange(SessionChange.Text)
+            fireChange(SessionChange.Selection)
+        }
     }
 
     /**
@@ -1740,3 +1768,27 @@ data class FloatingCaret(val line: Float, val column: Float)
 
 /** How many lines either side bound how far past a line's end the floating cursor may go. */
 private const val FLOAT_NEIGHBOURHOOD = 12
+
+/** What changed in an [EditorSession], for its [EditorSession.changeListeners]. */
+enum class SessionChange {
+    /** The text was edited (typing, an undo, a reload). */
+    Text,
+
+    /** The caret or the selection moved. */
+    Selection,
+
+    /** The tab showing the buffer closed. Sent once, last; the listeners are then dropped. */
+    Closed,
+}
+
+/** What only a composed code editor can do for its [EditorSession]: see [EditorSession.view]. */
+interface EditorSessionView {
+    /** Run an editor or IDE command by its keymap id; false when nothing ran it. */
+    fun runCommand(id: String): Boolean
+
+    /** Scroll so [line] (0-based) is at the top, leaving the caret where it is. */
+    fun scrollToLine(line: Int)
+
+    /** Give this editor keyboard focus. */
+    fun focus()
+}

@@ -433,8 +433,11 @@ interface StoreSubmissionService {
      */
     fun myItems(): StoreResult<List<StorePublishedItem>> = StoreResult.Ok(emptyList())
 
-    /** Withdraw a still-pending submission. */
-    fun withdraw(itemSlug: String, version: String): StoreResult<Unit> =
+    /**
+     * Withdraw a still-pending submission. [reason] is the publisher's optional answer to "why", one of
+     * `fix`, `listing`, `slow`, `changed_mind` (null when they skipped it); the store drops any other value.
+     */
+    fun withdraw(itemSlug: String, version: String, reason: String? = null): StoreResult<Unit> =
         StoreResult.Unavailable("Submissions are not available in this build")
 
     /**

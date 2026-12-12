@@ -696,8 +696,8 @@ internal class StoreBackend(
         }
     }
 
-    override suspend fun withdrawSubmission(itemId: String, version: String): Boolean =
-        withContext(storeIo) { submissionState.withdraw(itemId, version) }
+    override suspend fun withdrawSubmission(itemId: String, version: String, reason: String?): Boolean =
+        withContext(storeIo) { submissionState.withdraw(itemId, version, reason) }
 
     /**
      * Delete a rejected or withdrawn submission.
@@ -828,19 +828,33 @@ internal class StoreBackend(
      * Counting happens last, and only on success. Counting a tap instead would inflate the very numbers
      * the trending chart ranks on, with the items that fail to install ranking highest.
      */
-    override suspend fun install(id: String, args: Map<String, String>): UiStoreInstallResult {
+    override suspend fun install(id: String, args: Map<String, String>): UiStoreInstallResult = outlivingCaller {
         // The feed's coordinates when this item was on it; otherwise the store's own row for the slug, so a
         // project opened from a search or a profile installs as well as one opened from Explore.
         val payload = feedCache.payload(id)
             ?: withContext(storeIo) { storeUpdates.current(id)?.let(StoreInstaller.Payload::of) }
-            ?: return UiStoreInstallResult(false, "That project has nothing to download yet")
+            ?: return@outlivingCaller UiStoreInstallResult(false, "That project has nothing to download yet")
         // The screens offer the plugin first; this is for any other way in (a link, an older screen). The
         // download would only be a project this IDE cannot open.
         missingPlugins(payload.requiredPlugins).firstOrNull()?.let { missing ->
-            return UiStoreInstallResult(false, "This project needs the '$missing' plugin. Get it under Plugins, then install.")
+            return@outlivingCaller UiStoreInstallResult(false, "This project needs the '$missing' plugin. Get it under Plugins, then install.")
         }
-        return installPayload(payload)
+        installPayload(payload)
     }
+
+    /**
+     * Where installs and updates run: on the backend's own lifetime, not the caller's. They are started from a
+     * listing's coroutine scope, and leaving the page cancelled the download itself, leaving the button on
+     * Downloading. Now leaving only stops the caller waiting for the answer; the work carries on, its progress
+     * still lands in [progressState], and coming back finds it running. Runs on the caller's dispatcher, as
+     * the work did when it ran in the caller.
+     */
+    private suspend fun <T> outlivingCaller(block: suspend kotlinx.coroutines.CoroutineScope.() -> T): T {
+        val dispatcher = kotlinx.coroutines.currentCoroutineContext()[kotlin.coroutines.ContinuationInterceptor] ?: storeIo
+        return installWork.async(dispatcher, block = block).await()
+    }
+
+    private val installWork = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob())
 
     /** Which of [ids] this device does not have, built in or installed, turned on or off. */
     private fun missingPlugins(ids: List<String>): List<String> {
@@ -876,7 +890,8 @@ internal class StoreBackend(
         //
         // ProjectManager.list() rescans on every call, so the unpacked project is already visible to the
         // picker; the UI only has to be told to ask again (CodeAssistAppState.refreshProjects).
-        return withContext(storeIo) {
+        val before = progressState.value[id]
+        return settleProgressOnAbort(id, before) { withContext(storeIo) {
             val result = installer.install(
                 payload = payload,
                 projectsRoot = projectsRoot.absolutePath,
@@ -901,6 +916,26 @@ internal class StoreBackend(
                 cachedUpdates = null
             }
             result
+        } }
+    }
+
+    /**
+     * Runs an install or update so that an abort (the screen that started it left, cancelling its scope, or
+     * the download threw) never leaves the item's button on Downloading for the rest of the session: the
+     * entry goes back to what it was before, which the installer's own FAILED and INSTALLED reports already
+     * do for every outcome it returns normally.
+     */
+    private suspend fun <T> settleProgressOnAbort(itemId: String, before: UiInstallProgress?, block: suspend () -> T): T {
+        var done = false
+        try {
+            return block().also { done = true }
+        } finally {
+            if (!done) {
+                val now = progressState.value[itemId]
+                if (now?.state == UiInstallState.DOWNLOADING || now?.state == UiInstallState.IMPORTING) {
+                    progressState.value = if (before == null) progressState.value - itemId else progressState.value + (itemId to before)
+                }
+            }
         }
     }
 
@@ -976,20 +1011,24 @@ internal class StoreBackend(
         return found
     }
 
-    override suspend fun mergeUpdate(itemId: String): dev.ide.ui.backend.UiStoreMergeResult {
+    override suspend fun mergeUpdate(itemId: String): dev.ide.ui.backend.UiStoreMergeResult = outlivingCaller {
         val root = installedRoot(itemId)
-            ?: return dev.ide.ui.backend.UiStoreMergeResult(false, "That project isn't installed on this device")
+            ?: return@outlivingCaller dev.ide.ui.backend.UiStoreMergeResult(false, "That project isn't installed on this device")
         releaseIfLoaded(root)
-        val result = withContext(storeIo) {
-            storeUpdates.merge(itemId, root) { p -> progressState.value = progressState.value + (p.itemId to p) }
+        // Back to Installed at the same folder whatever happened, a cancelled or thrown merge included.
+        val result = try {
+            withContext(storeIo) {
+                storeUpdates.merge(itemId, root) { p -> progressState.value = progressState.value + (p.itemId to p) }
+            }
+        } finally {
+            progressState.value = progressState.value +
+                (itemId to UiInstallProgress(itemId, UiInstallState.INSTALLED, 1f, rootPath = root))
         }
-        progressState.value = progressState.value +
-            (itemId to UiInstallProgress(itemId, UiInstallState.INSTALLED, 1f, rootPath = root))
         if (result.success) cachedUpdates = null
         if (result.success && result.conflicts.isNotEmpty()) {
             withContext(storeIo) { runCatching { openConflictsFirst(root, result.conflicts) } }
         }
-        return result
+        result
     }
 
     /**
@@ -1050,25 +1089,28 @@ internal class StoreBackend(
         }
     }
 
-    override suspend fun update(itemId: String, asCopy: Boolean): UiStoreInstallResult {
+    override suspend fun update(itemId: String, asCopy: Boolean): UiStoreInstallResult = outlivingCaller {
         val root = installedRoot(itemId)
-            ?: return UiStoreInstallResult(false, "That project isn't installed on this device")
+            ?: return@outlivingCaller UiStoreInstallResult(false, "That project isn't installed on this device")
         if (asCopy) {
             val payload = withContext(storeIo) { storeUpdates.current(itemId)?.let(StoreInstaller.Payload::of) }
-                ?: return UiStoreInstallResult(false, "The store can't be reached right now")
+                ?: return@outlivingCaller UiStoreInstallResult(false, "The store can't be reached right now")
             // The new copy becomes the install this listing tracks; the old one stays a project of its own.
-            return installPayload(payload)
+            return@outlivingCaller installPayload(payload)
         }
         releaseIfLoaded(root)
-        val result = withContext(storeIo) {
-            storeUpdates.applyInPlace(itemId, root) { p -> progressState.value = progressState.value + (p.itemId to p) }
+        // Back to Installed at the same folder whatever happened (a cancelled or thrown update included), so the
+        // button is Open again rather than stuck on a progress state from the attempt.
+        val result = try {
+            withContext(storeIo) {
+                storeUpdates.applyInPlace(itemId, root) { p -> progressState.value = progressState.value + (p.itemId to p) }
+            }
+        } finally {
+            progressState.value = progressState.value +
+                (itemId to UiInstallProgress(itemId, UiInstallState.INSTALLED, 1f, rootPath = root))
         }
-        // Back to Installed at the same folder whatever happened, so the button is Open again rather than stuck
-        // on a progress state from the attempt.
-        progressState.value = progressState.value +
-            (itemId to UiInstallProgress(itemId, UiInstallState.INSTALLED, 1f, rootPath = root))
         if (result.success) cachedUpdates = null
-        return result
+        result
     }
 
     override fun installProgress(): kotlinx.coroutines.flow.StateFlow<Map<String, UiInstallProgress>> =
@@ -1100,9 +1142,18 @@ internal class StoreBackend(
      * deleted folder, or what is left of it, as an empty project.
      */
     fun forgetDeletedInstalls() {
-        progressState.value = progressState.value.filterValues { p ->
+        val before = progressState.value
+        val after = before.filterValues { p ->
             p.state != UiInstallState.INSTALLED || p.rootPath?.let(::isProject) == true
         }
+        progressState.value = after
+        // The update baseline (`store/baselines/<slug>.baseline` and `.zip`) of every install that is gone.
+        // Keyed by slug, and an id tracks exactly one install, so a slug still in [after] is still in use and
+        // keeps its own. The ledger is read too: [progressState] is seeded lazily from it with deleted
+        // projects already left out, so a delete made before the store was ever opened shows up only there.
+        val gone = (before.keys - after.keys) +
+            history.installedPaths { true }.filterValues { !isProject(it) }.keys
+        gone.filter { it !in after }.forEach { id -> runCatching { baselines.forget(id) } }
     }
 
     private val installer = StoreInstaller(source)

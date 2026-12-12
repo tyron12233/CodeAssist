@@ -6,6 +6,9 @@ import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
 import platform.Foundation.NSData
+import platform.Foundation.NSDate
+import platform.Foundation.NSFileModificationDate
+import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSString
 import platform.Foundation.NSTemporaryDirectory
@@ -102,6 +105,13 @@ actual object StoreFs {
         val date = attributes["NSFileModificationDate"] as? platform.Foundation.NSDate ?: return 0
         return (date.timeIntervalSince1970 * 1000.0).toLong()
     }
+
+    actual fun setModifiedMillis(path: String, millis: Long): Boolean =
+        fm.setAttributes(
+            mapOf<Any?, Any?>(NSFileModificationDate to NSDate.dateWithTimeIntervalSince1970(millis / 1000.0)),
+            ofItemAtPath = path,
+            error = null,
+        )
 
     actual fun tempPath(prefix: String, suffix: String): String {
         var candidate: String

@@ -2908,6 +2908,8 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="plugin_consent_cap_ui_editor_decoration">Marcar o texto dos seus arquivos</string>
     <string name="plugin_consent_cap_ui_editor_layer">Colocar controles próprios dentro do editor</string>
     <string name="plugin_consent_cap_ui_editor_painter">Desenhar dentro do editor</string>
+    <string name="plugin_consent_cap_ui_editor_keys">Ver e tratar as teclas que você digita no editor</string>
+    <string name="plugin_consent_cap_ui_editor_control">Ler e alterar o código nos seus editores abertos</string>
     <string name="plugin_consent_cap_ui_editor_language">Colorir e comentar uma linguagem no editor, inclusive as que a IDE já conhece</string>
     <string name="plugin_consent_cap_ui_color_attribute">Adicionar entradas ao seu esquema de cores do editor e mudar a aparência das integradas</string>
     <string name="plugin_consent_cap_ui_color_scheme">Adicionar esquemas de cores que você pode escolher para o editor</string>

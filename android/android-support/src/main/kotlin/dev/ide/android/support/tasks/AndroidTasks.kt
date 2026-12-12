@@ -654,6 +654,11 @@ internal class Aapt2LinkTask(
      * ([dev.ide.android.support.tools.FrameworkTable]). Called when the task runs. The link's output is the same.
      */
     private val frameworkTable: ((Path) -> Path)? = null,
+    /**
+     * aapt2 `--non-final-ids`: the app's `R.java` with non-final ids, for a variant whose resources R8 shrinks. The
+     * Kotlin compile reads these sources, so a final id would be inlined there whatever R.jar holds (#1819).
+     */
+    private val nonFinalIds: Boolean = false,
 ) : Task {
     private fun archivesIn(dir: Path): List<Path> =
         if (Files.isDirectory(dir)) Files.list(dir).use { s ->
@@ -682,6 +687,7 @@ internal class Aapt2LinkTask(
             property("androidJar", androidJar.toString())
             property("proguard", proguardRules != null)
             property("proto", protoFormat)
+            property("nonFinalIds", nonFinalIds)
         }
     override val outputs: TaskOutputs
         get() = TaskOutputsImpl().apply {
@@ -709,6 +715,7 @@ internal class Aapt2LinkTask(
             versionCode,
             versionName,
             proguardRules = proguardRules,
+            nonFinalIds = nonFinalIds,
             protoFormat = protoFormat,
             overlays = overlays,
             rTxt = rTxt,
@@ -846,6 +853,8 @@ internal class GenerateRJarTask(
      * the cache after that. [outJar] stays the one jar the compiler and the preview read.
      */
     private val dexJars: RBytecodeGenerator.SplitJars? = null,
+    /** Non-final ids, for a variant whose resources R8 shrinks (see [RBytecodeGenerator.writeAppJar]). */
+    private val nonFinal: Boolean = false,
 ) : Task {
     private fun rSources(): List<Path> =
         if (!Files.isDirectory(genJavaDir)) emptyList()
@@ -858,6 +867,7 @@ internal class GenerateRJarTask(
         appRTxt?.let { filePaths("appRTxt", listOf(it)) }
         property("libraries", librarySymbols.joinToString(":") { it.first })
         property("wholeTable", wholeTablePackages.joinToString(":"))
+        property("nonFinal", nonFinal.toString())
         filePaths("libraryRTxt", librarySymbols.map { it.second }.filter { Files.exists(it) })
     }
     override val outputs: TaskOutputs get() = TaskOutputsImpl().apply {
@@ -869,7 +879,7 @@ internal class GenerateRJarTask(
         ctx.checkCanceled()
         val res = withContext(Dispatchers.IO) {
             runCatching {
-                if (appRTxt != null) RBytecodeGenerator.writeAppJar(rSources(), appRTxt, librarySymbols, outJar, wholeTablePackages, dexJars)
+                if (appRTxt != null) RBytecodeGenerator.writeAppJar(rSources(), appRTxt, librarySymbols, outJar, wholeTablePackages, dexJars, nonFinal)
                 else RBytecodeGenerator.writeJar(rSources(), outJar)
             }
         }

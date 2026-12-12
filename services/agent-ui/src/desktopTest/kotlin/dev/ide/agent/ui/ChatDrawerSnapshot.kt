@@ -90,7 +90,7 @@ class ChatDrawerSnapshot {
             UiAgentMessage(
                 4, UiAgentRole.ASSISTANT, streaming = true,
                 waitUntilMs = System.currentTimeMillis() + 42_000,
-                waitReason = "Rate limited by the provider. Retrying when the limit resets.",
+                waitReason = "Rate limited: 'gemini-3.8-flash' allows 10 requests per minute on this plan. Retrying when the limit resets (try 1 of 3).",
             ),
             UiAgentMessage(
                 5, UiAgentRole.ASSISTANT, isError = true, canRetry = true, suggestedModel = "gemini-3.8-flash",

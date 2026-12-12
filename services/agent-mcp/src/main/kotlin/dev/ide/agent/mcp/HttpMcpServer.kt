@@ -35,6 +35,9 @@ import java.util.concurrent.atomic.AtomicReference
  * mode); `GET` streams and `DELETE` session teardown follow the protocol (the SDK clients fall back to
  * request-response mode on the `GET` 405). Message handling is serialized per session, so the blocking
  * sync server never sees interleaved calls.
+ *
+ * MCP 2026-07-28 has no handshake and no session: such a request is answered on its own, through a session made
+ * for it alone (see [StatelessMcp]). So is a request under a session id this server does not know.
  */
 class HttpStreamableServerTransportProvider(
     private val mapper: McpJsonMapper = McpJson.mapper,
@@ -76,7 +79,12 @@ class HttpStreamableServerTransportProvider(
 
     // --- message routing (called from the socket server's per-connection threads) ---
 
-    internal fun handlePost(body: String, sessionIdHeader: String?): HttpResponse {
+    internal fun handlePost(body: String, header: (String) -> String?): HttpResponse {
+        val sessionId = header("mcp-session-id")?.trim()?.takeIf { it.isNotEmpty() }
+        if (sessionId == null) {
+            StatelessMcp.parse(body, header("mcp-protocol-version"))?.let { return handleStateless(it, body, header) }
+        }
+
         val message = try {
             McpSchema.deserializeJsonRpcMessage(mapper, body)
         } catch (e: Exception) {
@@ -87,12 +95,10 @@ class HttpStreamableServerTransportProvider(
             return handleInitialize(message)
         }
 
-        val sessionId = sessionIdHeader?.trim()?.takeIf { it.isNotEmpty() }
         if (sessionId == null) {
             return errorResponse(McpSchema.ErrorCodes.METHOD_NOT_FOUND, "Session ID required in mcp-session-id header")
         }
-        val session = sessions[sessionId]
-            ?: return errorResponse(McpSchema.ErrorCodes.INTERNAL_ERROR, "Session not found: $sessionId")
+        val session = sessions[sessionId] ?: return handleUnknownSession(message, header("mcp-protocol-version"))
 
         return synchronized(session) {
             when (message) {
@@ -108,6 +114,70 @@ class HttpStreamableServerTransportProvider(
                 else -> errorResponse(McpSchema.ErrorCodes.INVALID_REQUEST, "Unknown message type")
             }
         }
+    }
+
+    /**
+     * A request under a session id this server never handed out, or has forgotten (the app restarted). Nothing the
+     * tools do depends on the session, so it is answered as if the session were there, through one made for this
+     * request alone, instead of making the client start over. This is also what lets the relay answer `initialize`
+     * itself and hand out session ids of its own.
+     */
+    private fun handleUnknownSession(message: McpSchema.JSONRPCMessage, versionHeader: String?): HttpResponse {
+        val request = message as? McpSchema.JSONRPCRequest ?: return HttpResponse(202)
+        val version = versionHeader?.trim()?.takeIf { it.isNotEmpty() } ?: LATEST_HANDSHAKE_VERSION
+        val (session, _) = startTransientSession(version, null, null)
+            ?: return errorResponse(McpSchema.ErrorCodes.INTERNAL_ERROR, "Server not initialized")
+        return handleRequest(session, request)
+    }
+
+    /** A 2026-07-28 request: no session, its version and client in its own `_meta` (see [StatelessMcp]). */
+    private fun handleStateless(request: StatelessMcp.Request, body: String, header: (String) -> String?): HttpResponse {
+        if (request.version != StatelessMcp.VERSION) {
+            return HttpResponse(400, body = StatelessMcp.unsupportedVersion(request))
+        }
+        StatelessMcp.headerMismatch(request, header)?.let {
+            return HttpResponse(400, body = StatelessMcp.error(request.id, StatelessMcp.HEADER_MISMATCH, it))
+        }
+        // A notification: none is defined for a client to send in this version, and none needs an answer.
+        if (request.id == null) return HttpResponse(202)
+        if (request.method == "subscriptions/listen") {
+            // Change notifications need a stream held open, which this server does not keep.
+            return HttpResponse(404, body = StatelessMcp.error(request.id, StatelessMcp.METHOD_NOT_FOUND, "Method not found: subscriptions/listen"))
+        }
+        val (session, initResult) = startTransientSession(LATEST_HANDSHAKE_VERSION, request.clientName, request.clientVersion)
+            ?: return errorResponse(McpSchema.ErrorCodes.INTERNAL_ERROR, "Server not initialized")
+        if (request.method == "server/discover") {
+            return HttpResponse(200, body = StatelessMcp.discover(request.id, mapper.writeValueAsString(initResult)))
+        }
+        val message = try {
+            McpSchema.deserializeJsonRpcMessage(mapper, body) as? McpSchema.JSONRPCRequest
+        } catch (e: Exception) {
+            null
+        } ?: return HttpResponse(400, body = StatelessMcp.error(request.id, McpSchema.ErrorCodes.INVALID_REQUEST, "Invalid request"))
+        val answer = handleRequest(session, message)
+        if (answer.status != 200) return answer
+        val (status, reshaped) = StatelessMcp.reshape(request.method, answer.body)
+        return HttpResponse(status, body = reshaped)
+    }
+
+    /**
+     * A session for one request, never kept in [sessions] (so [notifyClients] does not reach it), with what the
+     * server answered to its `initialize`. Null before the server is built.
+     */
+    private fun startTransientSession(
+        version: String,
+        clientName: String?,
+        clientVersion: String?,
+    ): Pair<McpStreamableServerSession, McpSchema.InitializeResult?>? {
+        val factory = sessionFactory ?: return null
+        val init = factory.startSession(
+            McpSchema.InitializeRequest(
+                version,
+                McpSchema.ClientCapabilities.builder().build(),
+                McpSchema.Implementation(clientName ?: "client", clientVersion ?: "0"),
+            ),
+        )
+        return init.session() to init.initResult().block()
     }
 
     private fun handleInitialize(request: McpSchema.JSONRPCRequest): HttpResponse {
@@ -165,6 +235,11 @@ class HttpStreamableServerTransportProvider(
         val escaped = message.replace("\\", "\\\\").replace("\"", "\\\"")
         val body = """{"jsonrpc":"2.0","id":null,"error":{"code":$code,"message":"$escaped"}}"""
         return HttpResponse(status, body = body)
+    }
+
+    private companion object {
+        /** The newest version the SDK's handshake speaks; what a session made for one request is opened with. */
+        const val LATEST_HANDSHAKE_VERSION = "2025-11-25"
     }
 
     /** A per-request [McpStreamableServerTransport] that captures the response the session produces. */
@@ -259,7 +334,7 @@ private class HttpServerSocket(
                 val request = readRequest(it.getInputStream())
                 val response = when {
                     !request.isLocal() -> HttpResponse(403, body = "Forbidden")
-                    request.method == "POST" -> provider.handlePost(request.body, request.header("mcp-session-id"))
+                    request.method == "POST" -> provider.handlePost(request.body, request::header)
                     request.method == "DELETE" -> provider.handleDelete(request.header("mcp-session-id"))
                     else -> HttpResponse(405, body = "Method not allowed")
                 }

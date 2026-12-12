@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ide.ui.IdeUiState
+import dev.ide.ui.LocalPluginNavigator
 import dev.ide.ui.LeftPanelId
 import dev.ide.ui.ToolWindowSide
 import dev.ide.ui.backend.RunStatus
@@ -78,6 +79,7 @@ import dev.ide.ui.theme.Ide
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import dev.ide.ui.actions.dispatchAction
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
@@ -95,6 +97,7 @@ internal fun BoxScope.AppShortcutsHost(
 ) {
     val switcher = remember { FileSwitcherState() }
     val scope = rememberCoroutineScope()
+    val pluginNavigator = LocalPluginNavigator.current
     var toast by remember { mutableStateOf<String?>(null) }
     // The tool windows "Hide all" put away, to bring back on the second press.
     var hidden by remember { mutableStateOf<Map<ToolWindowSide, String>?>(null) }
@@ -348,7 +351,12 @@ internal fun BoxScope.AppShortcutsHost(
                         ?.takeIf { it.isNotEmpty() }
                     newFile(dir ?: state.backend.project.rootPath)
                 }
-                else -> return@Runner false
+                // Not a command of the IDE's own: a plugin's action, bound to a key with `KeyBinding` (or rebound
+                // by the user). The keymap only answers with an id a binding names, so it is run as the palette
+                // would run it, with the editor's context when a file is open. An id under the IDE's own prefixes
+                // that nothing ran stays unhandled, and its key goes on as before.
+                id.startsWith("app.") || id.startsWith("editor.") -> return@Runner false
+                else -> runPluginAction(state, id, scope, pluginNavigator)
             }
             true
         }
@@ -534,5 +542,36 @@ private fun SwitcherRow(item: SwitcherItem, selected: Boolean, onClick: () -> Un
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/**
+ * Run the plugin action [id] for its key binding, with what the palette would give it: the open file, its
+ * selection and text, and the caret's context, so an editor action behaves the same from its shortcut. The
+ * action decides from that context whether it applies; one that does not simply does nothing.
+ */
+private fun runPluginAction(
+    state: IdeUiState,
+    id: String,
+    scope: kotlinx.coroutines.CoroutineScope,
+    navigate: (String) -> Unit,
+) {
+    val active = state.active
+    scope.launch {
+        val ctx = if (active == null) {
+            dev.ide.ui.backend.UiActionContext(place = UiActionPlaces.COMMAND_PALETTE)
+        } else {
+            val text = active.session.doc.text
+            val sel = active.session.selection
+            dev.ide.ui.backend.UiActionContext(
+                place = UiActionPlaces.EDITOR,
+                activeFilePath = active.path,
+                selectionStart = sel.min,
+                selectionEnd = sel.max,
+                caret = runCatching { state.backend.editor.caretContext(active.path, text, sel.min) }.getOrNull(),
+                documentText = text,
+            )
+        }
+        state.dispatchAction(id, ctx, navigate = navigate)
     }
 }

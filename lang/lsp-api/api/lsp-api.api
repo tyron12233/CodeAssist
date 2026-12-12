@@ -1,6 +1,11 @@
-# The compiled surface of io.github.tyron12233:lsp-api, pinned at SPI 3.10.0.
+# The compiled surface of io.github.tyron12233:lsp-api, pinned at SPI 3.12.0.
 # A plugin links against these by name and descriptor; see :spi-compat.
 # Regenerate with: ./gradlew :spi-compat:test -Dspi.updateBaselines=true
+dev/ide/lsp/ChildProcesses
+	kind class
+	super java/lang/Object
+	field static INSTANCE Ldev/ide/lsp/ChildProcesses;
+	method find(Ljava/util/List;)J
 dev/ide/lsp/LanguageServerConnection
 	kind class
 	super java/lang/Object
@@ -13,6 +18,8 @@ dev/ide/lsp/LanguageServerConnection
 	method getErrors()Ljava/io/InputStream;
 	method getInput()Ljava/io/InputStream;
 	method getOutput()Ljava/io/OutputStream;
+	method getPid()J
+	method setPid(J)V
 	method static process(Ljava/util/List;)Ldev/ide/lsp/LanguageServerConnection;
 	method static process(Ljava/util/List;Ljava/nio/file/Path;)Ldev/ide/lsp/LanguageServerConnection;
 	method static process(Ljava/util/List;Ljava/nio/file/Path;Ljava/util/Map;)Ldev/ide/lsp/LanguageServerConnection;

@@ -361,6 +361,9 @@ class CodeAssistAppState(
     var storeItem: UiStoreItem? by mutableStateOf(null)
         private set
 
+    /** What the Explore feed last showed, so returning to it draws at once (see [StoreFeedMemory]). */
+    internal val storeFeedMemory = StoreFeedMemory()
+
     var configModule: String? by mutableStateOf(null)
         private set
     var modulesTab: ModulesTab by mutableStateOf(ModulesTab.Settings)

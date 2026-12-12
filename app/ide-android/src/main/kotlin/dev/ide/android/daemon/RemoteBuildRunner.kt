@@ -275,7 +275,7 @@ class RemoteBuildRunner(context: Context, private val services: IdeServices) : B
         //  - an APK ART has not compiled yet (just updated, or no room to compile): starting :build then means
         //    verifying ~200 MB of dex on its main thread, at the same moment this process is doing the same
         //    for the project open. That start is an ANR on slow phones (Play: "Executing service").
-        val compiled = ArtCompiledCode.present(appContext)
+        val compiled = ArtCompiledCode.compiled(appContext)
         if (!DeviceMemory.isLow && compiled) client.bind {}
         else log.info("ui: build daemon deferred to the first Run (lowMemory=${DeviceMemory.isLow}, compiled=$compiled)")
     }

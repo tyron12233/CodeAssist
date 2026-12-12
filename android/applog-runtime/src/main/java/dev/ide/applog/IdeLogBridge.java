@@ -70,8 +70,6 @@ public final class IdeLogBridge {
     private static final int QUEUE_CAPACITY = 4096;
     /** Max frames coalesced into one submit transaction (keeps each Binder payload well under the 1 MiB limit). */
     private static final int SUBMIT_BATCH_MAX = 256;
-    /** How long the sender waits for the IDE to bind before giving up (so it never spins when the IDE is absent). */
-    private static final long BIND_WAIT_MS = 8000L;
 
     private static volatile boolean started = false;
 
@@ -84,6 +82,8 @@ public final class IdeLogBridge {
     private final Object bindLock = new Object();
     /** The IDE's sink binder once bound; null before bind / after the binding drops. */
     private volatile IBinder sink;
+    /** Whether the binding was registered. False means the IDE is not installed or not visible: nothing will come. */
+    private volatile boolean bound;
 
     private IdeLogBridge(String packageName, int pid, String token) {
         this.packageName = packageName;
@@ -123,9 +123,18 @@ public final class IdeLogBridge {
         startLogcatReader();
     }
 
-    /** Resolve the IDE's exported sink service by [SINK_ACTION] and bind to it. A missing/invisible IDE (the
-     *  service isn't installed, or package visibility wasn't granted) simply leaves the bridge unbound — no
-     *  retries, no log spam. BIND_AUTO_CREATE lets the system re-deliver onServiceConnected after a drop. */
+    /**
+     * Resolve the IDE's exported sink service by [SINK_ACTION] and bind to it. A missing/invisible IDE (the
+     * service isn't installed, or package visibility wasn't granted) simply leaves the bridge unbound — no
+     * retries, no log spam.
+     *
+     * Bound WITHOUT {@code BIND_AUTO_CREATE}: the binding attaches only while the IDE is running (it keeps its own
+     * sink created while a project watches for logs), and is delivered whenever the IDE comes back. Auto-create
+     * made this app cold-start the whole IDE process when the system had killed it in the background, and that
+     * start, made on behalf of a foreground app, has 20 s before Android calls it an ANR — on a slow phone it
+     * took longer (Play: "Executing service ... AppLogSinkService"). A started IDE with no project open would drop
+     * every frame anyway.
+     */
     private void bindToIde() {
         if (appContext == null) return;
         try {
@@ -141,7 +150,7 @@ public final class IdeLogBridge {
                     synchronized (bindLock) { sink = null; }
                 }
             };
-            appContext.bindService(intent, conn, Context.BIND_AUTO_CREATE);
+            bound = appContext.bindService(intent, conn, 0);
         } catch (Throwable ignored) {
             // Can't bind (service gone, security, older-API quirk) — the bridge stays dark, the app is unaffected.
         }
@@ -240,15 +249,16 @@ public final class IdeLogBridge {
     // --- the single Binder writer ----------------------------------------------------------------
 
     private void runSender() {
+        if (!bound) return; // IDE not installed / not visible / bind refused — give up quietly
         IBinder binder = awaitSink();
-        if (binder == null) return; // IDE never bound (not installed / not visible / blocked) — give up quietly
+        if (binder == null) return;
         boolean helloSent = false;
         List<String> batch = new ArrayList<String>();
         while (true) {
             try {
                 IBinder b = sink;
                 if (b == null) {
-                    // Binding dropped — wait (bounded) for BIND_AUTO_CREATE to re-deliver it, then resend HELLO.
+                    // Binding dropped (the IDE stopped) — wait for it to come back, then resend HELLO.
                     b = awaitSink();
                     if (b == null) return;
                     helloSent = false;
@@ -267,21 +277,22 @@ public final class IdeLogBridge {
                 return;
             } catch (Throwable t) {
                 // The binding died mid-submit (DeadObjectException / RemoteException). Drop it and loop: the
-                // outer awaitSink waits for a reconnect (or gives up after BIND_WAIT_MS).
+                // outer awaitSink waits for the IDE to come back.
                 sink = null;
             }
         }
     }
 
-    /** Block (up to [BIND_WAIT_MS]) until the IDE's sink binder is available, or null if it never binds. */
+    /**
+     * Block until the IDE's sink binder is available, or null when interrupted. No deadline: the binding is
+     * delivered whenever the IDE is (or comes back) up, possibly long after this app started. This is a daemon
+     * thread parked on a lock, and the queue drops its oldest records meanwhile, so waiting costs nothing.
+     */
     private IBinder awaitSink() {
         synchronized (bindLock) {
-            long deadline = System.currentTimeMillis() + BIND_WAIT_MS;
             while (sink == null) {
-                long remaining = deadline - System.currentTimeMillis();
-                if (remaining <= 0) return null;
                 try {
-                    bindLock.wait(remaining);
+                    bindLock.wait();
                 } catch (InterruptedException e) {
                     return null;
                 }

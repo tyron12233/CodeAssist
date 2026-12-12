@@ -39,7 +39,7 @@ class OpenRouterProvider(private val transport: LlmTransport) : LlmProvider {
 
     override suspend fun listModels(config: ProviderConfig): List<LlmModelInfo> = runCatching {
         val base = OpenAiProvider.normalizeBase(config.baseUrl) ?: DEFAULT_BASE
-        val body = transport.get("$base/v1/models", OpenAiProvider.authHeaders(config.apiKey), config.caCertificatePem)
+        val body = transport.get("${OpenAiProvider.apiRoot(base)}/models", OpenAiProvider.authHeaders(config.apiKey), config.caCertificatePem)
         val data = AgentJson.parseToJsonElement(body).asObj()?.get("data").asArr() ?: return@runCatching models
         data.mapNotNull { it.asObj() }
             .mapNotNull { m ->

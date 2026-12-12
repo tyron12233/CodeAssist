@@ -135,6 +135,15 @@ interface UiRegistration {
      * `catch (LinkageError)` to support one. The default, a no-op, is what a host without themes answers.
      */
     fun appTheme(theme: AppTheme): UiHandle = UiHandle { }
+
+    /**
+     * Handle keys typed in the code editor before the editor does. See [EditorKeyHandler]. Declare
+     * `dev.ide.plugin.PluginCapabilities.UI_EDITOR_KEYS`.
+     *
+     * Since SPI 3.12.0. On an older host this throws `AbstractMethodError` or `NoSuchMethodError`; call it inside
+     * `catch (LinkageError)` to support one. The default, a no-op, is what a host with no code editor answers.
+     */
+    fun editorKeyHandler(handler: EditorKeyHandler): UiHandle = UiHandle { }
 }
 
 /** Removes one contribution. */

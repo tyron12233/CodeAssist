@@ -32,15 +32,21 @@ import dev.ide.ui.components.isPluginListing
 internal fun rememberItemIcon(
     backend: IdeBackend?,
     item: UiStoreItem,
+    /** A fixed square decode size; null decodes for the box the icon is drawn into. See [ShotImage]. */
+    coverPx: Int? = null,
 ): (@Composable (Modifier) -> Unit)? {
     val generated = remember(item.id, item.title, item.kind, item.category, item.tags) { generatedIconFor(item) }
     val remote = item.iconPath ?: return generated
     if (backend == null) return generated
-    val path by produceState<String?>(null, remote, backend) {
-        value = runCatching { backend.store.screenshotFile(remote) }.getOrNull()
+    // Seeded from the last lookup, so a card scrolling back in draws its icon at once instead of its glyph
+    // tile first and the icon a moment later.
+    val path by produceState(StoreImageCache.file(remote), remote, backend) {
+        if (value != null) return@produceState
+        value = runCatching { backend.store.screenshotFile(remote) }.getOrNull()?.also { StoreImageCache.rememberFile(remote, it) }
     }
     val file = path ?: return null
-    return { modifier -> ShotImage(backend, file, ContentScale.Crop, modifier) }
+    // Remembered so a card handed this slot can skip recomposing when nothing about the icon changed.
+    return remember(backend, file, coverPx) { { modifier -> ShotImage(backend, file, ContentScale.Crop, modifier, coverPx) } }
 }
 
 /**
@@ -95,8 +101,10 @@ internal fun generatedIconFor(item: UiStoreItem): (@Composable (Modifier) -> Uni
 /** One store media object: resolved to a cached file, then drawn. The chrome stands in until both land. */
 @Composable
 internal fun RemoteShot(backend: IdeBackend, storagePath: String, scale: ContentScale, modifier: Modifier) {
-    val file by produceState<String?>(null, storagePath, backend) {
+    val file by produceState(StoreImageCache.file(storagePath), storagePath, backend) {
+        if (value != null) return@produceState
         value = runCatching { backend.store.screenshotFile(storagePath) }.getOrNull()
+            ?.also { StoreImageCache.rememberFile(storagePath, it) }
     }
     val f = file
     if (f != null) ShotImage(backend, f, scale, modifier) else Box(modifier.background(CodeMotifColors.Chrome))

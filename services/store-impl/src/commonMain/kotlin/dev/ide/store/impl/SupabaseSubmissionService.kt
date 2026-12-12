@@ -271,10 +271,13 @@ class SupabaseSubmissionService(
      * work on a phone and silently report "offline" on desktop. Every store mutation therefore uses POST.
      * Do not add a PATCH call to this class.
      */
-    override fun withdraw(itemSlug: String, version: String): StoreResult<Unit> {
+    override fun withdraw(itemSlug: String, version: String, reason: String?): StoreResult<Unit> {
         if (!configured) return StoreResult.Unavailable("Submissions are not configured in this build")
         val token = accounts.bearer() ?: return StoreResult.Failed("Sign in first")
-        val body = """{"p_slug":${q(itemSlug)},"p_version":${q(version)}}"""
+        // p_reason only when there is one: the two-argument call is what every older build sends, so the
+        // function must keep answering it, and leaving the key out keeps this build's skip identical to it.
+        val why = reason?.let { ""","p_reason":${q(it)}""" }.orEmpty()
+        val body = """{"p_slug":${q(itemSlug)},"p_version":${q(version)}$why}"""
         return when (val r = rest("POST", "/rest/v1/rpc/store_withdraw_version", body, token)) {
             is StoreResult.Ok -> {
                 val json = JsonReader.parseOrNull(r.value)

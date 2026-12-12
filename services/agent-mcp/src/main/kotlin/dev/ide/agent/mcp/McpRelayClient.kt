@@ -335,8 +335,12 @@ class McpRelayClient(
         private const val FIRST_REFUSED_RETRY_MS = 60_000L
         private const val MIN_REFUSED_RETRY_MS = 30_000L
         private const val MAX_REFUSED_RETRY_MS = 30 * 60_000L
-        /** Sent when the socket opens: this app acknowledges each request as it arrives. */
-        internal const val HELLO = """{"t":"hello","acks":true}"""
+        /**
+         * Sent when the socket opens: this app acknowledges each request as it arrives, and (`stateless`) its server
+         * answers MCP 2026-07-28 requests and a request under any session id. The relay then answers `initialize`
+         * and `server/discover` from what it saw before, without waking the link or the phone.
+         */
+        internal const val HELLO = """{"t":"hello","acks":true,"stateless":true}"""
         private const val SLOW_RETRY_MS = 60_000L
         /** How long a connection must last before a drop starts the reconnect delay over. */
         internal const val STABLE_MS = 60_000L
@@ -348,7 +352,7 @@ class McpRelayClient(
         internal const val PONG_TIMEOUT_MS = 65_000L
         /** Under the relay's own wait, so a slow tool is answered as an error here before the relay gives up. */
         private const val LOCAL_TIMEOUT_S = 110L
-        private val REQUEST_HEADERS = setOf("accept", "content-type", "mcp-session-id", "mcp-protocol-version", "last-event-id")
+        private val REQUEST_HEADERS = setOf("accept", "content-type", "mcp-session-id", "mcp-protocol-version", "last-event-id", "mcp-method", "mcp-name")
         private val RESPONSE_HEADERS = listOf("content-type", "mcp-session-id")
 
         /** A new link's secret: 256 random bits, as the relay requires (base64url, 43 characters). */

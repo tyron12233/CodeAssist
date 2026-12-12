@@ -45,6 +45,7 @@ import dev.ide.ui.theme.Season
 import dev.ide.ui.backend.FileActions
 import dev.ide.ui.backend.ProjectInfo
 import dev.ide.ui.backend.VcsService
+import dev.ide.ui.backend.UiStoreItem
 import dev.ide.ui.backend.AgentService
 import dev.ide.ui.components.BetaInfo
 import dev.ide.ui.components.CircularProgressIndicator
@@ -146,7 +147,15 @@ internal fun AppNavGraph(
         // pane, not the screen, so the sidebar stays put instead of animating out and back in.
         val route = if (twoPane && app.isHubPane(app.screen)) Screen.Hub else app.screen
         // A plugin screen is one destination for every plugin page, so its page rides along as the sub-route.
-        val sub = if (route == Screen.PluginScreen) app.pluginScreenId to app.pluginScreenArgument else null
+        // A listing and a publisher page do the same: Back restores the previous page's arguments before the
+        // screen changes, and an outgoing page reading live state re-rendered as that previous page (its loads
+        // and image decodes restarting) for the whole slide out.
+        val sub = when (route) {
+            Screen.PluginScreen -> app.pluginScreenId to app.pluginScreenArgument
+            Screen.StoreItem -> app.storeItem
+            Screen.PublisherProfile -> app.publisherHandle
+            else -> null
+        }
         ScreenHost(route, back = app.navigatingBack, subRoute = sub, modifier = Modifier.fillMaxSize()) { s, page ->
             if (s == Screen.Hub && twoPane) {
                 HubPaneRoute(app, rememberHubSections(app, state), lastHubPane) { target ->
@@ -450,7 +459,7 @@ private fun AppRoute(
 
         Screen.PublisherProfile -> PublisherProfileScreen(
             backend = backend,
-            handle = app.publisherHandle.orEmpty(),
+            handle = ((page as? String) ?: app.publisherHandle).orEmpty(),
             onBack = app::navigateBack,
             onOpenItem = app::openStoreItem,
             // Following needs an account; null would hide the button, which is not the same as it
@@ -505,21 +514,23 @@ private fun AppRoute(
         )
 
         Screen.StoreItem -> {
+            // The page this instance shows, from the host: see the sub-route in AppNavGraph.
+            val shown = (page as? UiStoreItem) ?: app.storeItem
             val storeScope = rememberCoroutineScope()
             // The bookmark IS the like now: saving a project is the signal that you rate it, so the
             // store counts saves publicly rather than asking twice for one opinion. Server-backed, with
             // the device list as the offline answer (see StoreLikes), which is why a reinstall or a
             // second device keeps the list.
-            var saved by remember(app.storeItem?.id) {
-                mutableStateOf(app.storeItem?.let { backend.store.isLiked(it.id) } == true)
+            var saved by remember(shown?.id) {
+                mutableStateOf(shown?.let { backend.store.isLiked(it.id) } == true)
             }
             StoreItemScreen(
                 backend = backend,
-                item = app.storeItem,
+                item = shown,
                 onBack = app::navigateBack,
                 onCreateFromTemplate = { id -> app.createProject(id) },
                 isSaved = saved,
-                onToggleSaved = app.storeItem?.let { current ->
+                onToggleSaved = shown?.let { current ->
                     {
                         val next = !saved
                         // Flip first: the local write is what makes the tap feel like it landed, and a
@@ -1088,7 +1099,35 @@ private fun ProjectPickerRoute(
 private sealed interface StoreFeedState {
     data object Loading : StoreFeedState
     data object Unavailable : StoreFeedState
-    class Loaded(val feed: dev.ide.ui.backend.UiStoreFeed) : StoreFeedState
+    data class Loaded(val feed: dev.ide.ui.backend.UiStoreFeed) : StoreFeedState
+}
+
+/**
+ * The last feed and bundled shelf [StoreRoute] showed, for the epoch they came from. Held by the app state
+ * ([CodeAssistAppState.storeFeedMemory]), so it lives exactly as long as the backend it was read from.
+ *
+ * The home screen is discarded while a listing is open, and its `produceState` with it, so coming Back used to
+ * start at Loading: a spinner, then the whole feed composing in one frame in the middle of the slide. Starting
+ * from what was on screen a moment ago draws the feed in the first frame; the fresh answer still replaces it,
+ * and an equal one changes nothing. Main thread only.
+ */
+internal class StoreFeedMemory {
+    private var epoch: Int? = null
+    private var feed: dev.ide.ui.backend.UiStoreFeed? = null
+    private var bundled: List<dev.ide.ui.backend.UiStoreItem> = emptyList()
+
+    fun feedFor(epoch: Int): dev.ide.ui.backend.UiStoreFeed? = feed.takeIf { this.epoch == epoch }
+    fun bundledFor(epoch: Int): List<dev.ide.ui.backend.UiStoreItem> = if (this.epoch == epoch) bundled else emptyList()
+
+    fun keepFeed(epoch: Int, feed: dev.ide.ui.backend.UiStoreFeed) {
+        if (this.epoch != epoch) { this.epoch = epoch; bundled = emptyList() }
+        this.feed = feed
+    }
+
+    fun keepBundled(epoch: Int, bundled: List<dev.ide.ui.backend.UiStoreItem>) {
+        if (this.epoch != epoch) { this.epoch = epoch; feed = null }
+        this.bundled = bundled
+    }
 }
 
 @Composable
@@ -1111,9 +1150,15 @@ private fun StoreRoute(app: CodeAssistAppState, fileActions: FileActions) {
     // asking" into it as well is what made the tab open on the bundled catalog and then yank it away on
     // every single visit: the offline page was being used as a loading spinner, and the shelves a user had
     // started reading vanished as soon as the request landed.
-    val feed by produceState<StoreFeedState>(StoreFeedState.Loading, app.backend, app.epoch) {
+    val memory = app.storeFeedMemory
+    val seeded = memory.feedFor(app.epoch)?.let { StoreFeedState.Loaded(it) }
+    val feed by produceState<StoreFeedState>(seeded ?: StoreFeedState.Loading, app.backend, app.epoch) {
         val loaded = runCatching { app.backend.store.feed(seedItemId = null) }.getOrNull()
-        value = if (loaded != null) StoreFeedState.Loaded(loaded) else StoreFeedState.Unavailable
+        val next = if (loaded != null) StoreFeedState.Loaded(loaded) else StoreFeedState.Unavailable
+        // A feed that was on screen stays on screen when the refresh could not reach anything: going offline
+        // for a moment is not a reason to swap the shelves for the bundled catalogue mid-read.
+        if (next is StoreFeedState.Loaded || value !is StoreFeedState.Loaded) value = next
+        if (next is StoreFeedState.Loaded) memory.keepFeed(app.epoch, next.feed)
     }
     val current = when (val state = feed) {
         StoreFeedState.Loading -> {
@@ -1138,7 +1183,7 @@ private fun StoreRoute(app: CodeAssistAppState, fileActions: FileActions) {
     // The bundled scaffolds fill the "Bundled with your IDE" shelf in the empty and sparse states. They
     // come from the DEVICE, not the feed — that shelf's whole point is working with no network — so they
     // are read from the bundled catalog rather than from `feed`.
-    val bundledItems by produceState(emptyList<dev.ide.ui.backend.UiStoreItem>(), app.backend, app.epoch) {
+    val bundledItems by produceState(memory.bundledFor(app.epoch), app.backend, app.epoch) {
         value = runCatching {
             app.backend.store.catalog().sections
                 .firstOrNull { it.id == "templates" }?.items
@@ -1146,14 +1191,19 @@ private fun StoreRoute(app: CodeAssistAppState, fileActions: FileActions) {
                 ?.take(4)
                 .orEmpty()
         }.getOrDefault(emptyList())
+        memory.keepBundled(app.epoch, value)
     }
+    val installProgress = app.backend.store.installProgress().collectAsState()
+    // Read by each row where it draws its label (see ExploreFeed's `installing`), never here: a progress tick
+    // read at this level re-ran the whole feed's list builder.
+    val installing = remember(installProgress) { { installProgress.value } }
     // The search draws OVER the feed rather than replacing it: the feed stays composed, so coming back
     // from a search lands where the reader left off instead of at the top of the store.
     Box(Modifier.fillMaxSize()) {
         ExploreFeed(
             feed = current,
             onOpenItem = app::openStoreItem,
-            installing = app.backend.store.installProgress().collectAsState().value,
+            installing = installing,
             onInstallItem = { item -> app.installStoreItem(item) },
             onOpenSearch = { category ->
                 searchCategory = category
@@ -1192,6 +1242,7 @@ private fun StoreRoute(app: CodeAssistAppState, fileActions: FileActions) {
                 null
             },
             signedIn = app.backend.store.authState().collectAsState().value.signedIn,
+            avatarUrl = app.backend.store.authState().collectAsState().value.account?.avatarUrl,
             onHowItWorks = { app.openPublishingGuide() },
             // Where the cards fetch a published screenshot from. Without it every shelf draws the abstract
             // code motif, including for projects that shipped six screenshots.

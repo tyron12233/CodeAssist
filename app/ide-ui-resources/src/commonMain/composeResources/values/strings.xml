@@ -995,6 +995,7 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="submit_checks_own">It is your own work, with no secret keys or AI chat history in it.</string>
     <string name="submit_warn_english">Store listings must be in English, and this reads like another language. Write it in English; you can keep a translation below it.</string>
     <string name="submit_warn_summary">Say in one line what the project does. A summary that only repeats the name is the most common reason a listing is sent back.</string>
+    <string name="submit_template_icon">This app still has the default Android icon, and listings with it are sent back. Open the project, replace it in the App icon tool, then submit.</string>
     <string name="submit_warn_spam">Wording like “download free” or “mod apk” reads as spam, and listings with it are sent back.</string>
     <string name="submit_confirm_title">Before you send it</string>
     <string name="submit_confirm_body">A moderator is likely to send this back:</string>
@@ -1026,6 +1027,13 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="submit_screenshots_unavailable">A new listing needs at least one screenshot, and images cannot be picked here. Send it from CodeAssist on Android or desktop.</string>
     <string name="submit_mine_title">Your submissions</string>
     <string name="submit_withdraw">Withdraw</string>
+    <string name="you_withdraw_title">Withdraw this submission?</string>
+    <string name="you_withdraw_body">%1$s %2$s will leave the review queue. What made you withdraw it? Your answer helps us improve the store.</string>
+    <string name="you_withdraw_reason_fix">I found something to fix</string>
+    <string name="you_withdraw_reason_listing">I want to change the listing</string>
+    <string name="you_withdraw_reason_slow">The review is taking too long</string>
+    <string name="you_withdraw_reason_changed_mind">I don't want it in the store anymore</string>
+    <string name="you_withdraw_skip">Withdraw without saying</string>
     <string name="submit_unavailable">Publishing isn't available in this build.</string>
     <string name="submit_signin_first">Sign in to publish.</string>
     <string name="you_title">You</string>
@@ -2911,6 +2919,8 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="plugin_consent_cap_ui_editor_decoration">Mark up the text of your files</string>
     <string name="plugin_consent_cap_ui_editor_layer">Put controls of its own inside the editor</string>
     <string name="plugin_consent_cap_ui_editor_painter">Draw into the editor</string>
+    <string name="plugin_consent_cap_ui_editor_keys">See and handle the keys you type in the editor</string>
+    <string name="plugin_consent_cap_ui_editor_control">Read and change the code in your open editors</string>
     <string name="plugin_consent_cap_ui_editor_language">Color and comment a language in the editor, including ones the IDE already knows</string>
     <string name="plugin_consent_cap_ui_color_attribute">Add entries to your editor color scheme, and change what the built-in ones look like</string>
     <string name="plugin_consent_cap_ui_color_scheme">Add color schemes you can pick for the editor</string>

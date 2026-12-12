@@ -43,6 +43,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 /** The most of one thread's frames an ANR report carries: room for `AnrTrace.MAX_FRAMES` Compose-length frames. */
 private const val ANR_FRAMES_CHARS = 4_000
+/** The most of the render thread's native frames an ANR report carries. */
+private const val RENDER_NATIVE_CHARS = 1_500
 
 /**
  * On-device bootstrap for the IDE engine, the Android counterpart to :ide-desktop's wiring. ART has no
@@ -143,7 +145,9 @@ object AndroidIde {
         val crumbFile = File(if (sandbox) dev.ide.android.plugins.SandboxProcess.homeDir(home) else home, "last-engine-op.log")
         dev.ide.platform.EngineBreadcrumb.init(crumbFile.toPath())
         // Exit records are per app, not per process: in the sandbox they would be the real IDE's.
-        if (!sandbox) reportPreviousNativeCrash(context, manager, analytics, dev.ide.platform.EngineBreadcrumb.readLast())
+        // The screen trail the previous process left, read before this one's first write replaces it.
+        val trailFile = TrailFile(File(home, "last-trail.txt"))
+        if (!sandbox) reportPreviousNativeCrash(context, manager, analytics, dev.ide.platform.EngineBreadcrumb.readLast(), trailFile.readLast())
 
         // Start with no project open (the picker is shown); opening one from it creates that project's engine
         // on demand. The download cache is shared across projects via the ProjectManager (sharedCachesRoot).
@@ -252,8 +256,13 @@ object AndroidIde {
             notificationsAllowed = {
                 NotificationManagerCompat.from(appContext).areNotificationsEnabled()
             },
+            // Until ART compiles the APK (just updated, or no room to compile), `:build` would verify ~200 MB of
+            // dex on its main thread at start: an ANR on slow phones (Play: "Executing service ...
+            // BuildDaemonService"). Build in-process until then; the next project open re-decides.
+            separateProcessAffordable = { dev.ide.android.daemon.ArtCompiledCode.compiled(appContext) },
         )
         trailSource = backend::crashTrail
+        if (!sandbox) backend.onTrailChanged = trailFile::update
         // The owned layout renderer draws through Compose; the layout services hand its output to plugins as pixels.
         val layoutFonts = androidx.compose.ui.text.font.createFontFamilyResolver(appContext)
         backend.ownedLayoutRasterizer = dev.ide.core.backend.OwnedLayoutRasterizer { r, w, h ->
@@ -365,6 +374,8 @@ object AndroidIde {
         // The first dialog asks the window-layout library about folds; load it here instead.
         dev.ide.ui.platform.warmWindowFold(appContext)
         if (!sandbox) warmWebViewCheck()
+        // Whether ART has compiled the APK yet, which decides if builds and previews may start their own process.
+        dev.ide.android.daemon.ArtCompiledCode.warm(appContext)
 
         return Session(backend)
     }
@@ -449,7 +460,11 @@ object AndroidIde {
         val predexedJars = listOf("kotlin-stdlib", "applog-runtime").mapNotNull { name ->
             runCatching { name to copyAsset(context, "predexed/$name.dex.zip", File(home, "predexed/$name.dex.zip")).toPath() }.getOrNull()
         }.toMap()
-        val appLogChannel = AppLogChannelImpl()
+        // The sink is held created while a project watches for logs: the bridge binds without auto-create, so it
+        // attaches to a running IDE and never cold-starts one. Not from the plugin sandbox: the sink lives in the
+        // real IDE's process, and binding it from here would start that process.
+        val appLogChannel = if (dev.ide.android.plugins.SandboxProcess.isSandbox(context)) AppLogChannelImpl()
+        else AppLogChannelImpl(keepSinkAlive = dev.ide.android.applog.AppLogSinkKeepAlive(context)::set)
         // The legacy dex-based custom-view seam is gone (it D8-dexed the user's classes onto a DexClassLoader,
         // which Google Play's Device-and-Network-Abuse "DDL" scorer flags). Custom library AND project views are
         // now INTERPRETED by the real-view runtime's bytecode VM (see AndroidRealViewRuntime / VmViewFactory), so
@@ -560,8 +575,11 @@ object AndroidIde {
             androidJar.toPath(),
             File(context.cacheDir, "realview"),
             Build.VERSION.SDK_INT,
+            // ...and only once ART has compiled the APK: until then starting `:preview` verifies all of its dex on
+            // that process's main thread, an ANR on slow phones (Play: "Executing service ... PreviewRenderService").
             separateProcessEnabled = {
-                managerRef.get()?.preference(separateProcessKey)?.trim() != "false"
+                managerRef.get()?.preference(separateProcessKey)?.trim() != "false" &&
+                    dev.ide.android.daemon.ArtCompiledCode.compiled(context.applicationContext)
             },
         )
         // Project data left by previous app versions (same `com.tyron.code` package, so the same external
@@ -688,6 +706,7 @@ object AndroidIde {
         manager: ProjectManager,
         analytics: dev.ide.analytics.AnalyticsService,
         prev: dev.ide.platform.EngineBreadcrumb.Crumb?,
+        prevTrail: TrailFile.Saved? = null,
     ) {
         if (Build.VERSION.SDK_INT < 30) return
         runCatching {
@@ -752,7 +771,7 @@ object AndroidIde {
                 reportable += exit to tomb
             }
             reportable.asReversed().forEach { (exit, tomb) -> reportNativeExit(exit, tomb, analytics, prev) }
-            anrs.asReversed().forEach { (exit, trace) -> reportAnrExit(exit, trace, analytics, prev) }
+            anrs.asReversed().forEach { (exit, trace) -> reportAnrExit(exit, trace, analytics, prev, prevTrail) }
         }
     }
 
@@ -1014,6 +1033,7 @@ object AndroidIde {
         trace: dev.ide.platform.AnrTrace?,
         analytics: dev.ide.analytics.AnalyticsService,
         prev: dev.ide.platform.EngineBreadcrumb.Crumb?,
+        prevTrail: TrailFile.Saved?,
     ) {
         val sinceOp = prev?.let { exit.timestamp - it.epochMillis }
         val crumb = if (sinceOp != null && sinceOp > -60_000L && sinceOp < 10 * 60_000L) prev else null
@@ -1054,6 +1074,13 @@ object AndroidIde {
                         put("lock_holder_state", it.state)
                         put("lock_holder_frames", it.frames.joinToString("\n").take(ANR_FRAMES_CHARS))
                         it.firstOwnFrame?.let { v -> put("lock_holder_own_frame", v) }
+                    }
+                    // Which screen was showing: the trail the dead process kept on disk, matched by its pid.
+                    prevTrail?.takeIf { it.pid == exit.pid }?.let { put("trail", it.trail) }
+                    // What the render thread was doing: a main thread parked in syncAndDrawFrame waits on it.
+                    trace?.renderThread?.let {
+                        put("render_state", it.state)
+                        it.nativeFrames.ifEmpty { null }?.let { v -> put("render_native", v.joinToString(" < ").take(RENDER_NATIVE_CHARS)) }
                     }
                     crumb?.let {
                         put("engine_lane", it.op)

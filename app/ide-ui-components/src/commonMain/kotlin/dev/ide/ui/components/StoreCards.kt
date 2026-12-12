@@ -389,27 +389,37 @@ private fun StatLine(rating: Float, installs: Int, color: Color, modifier: Modif
  * project's name, "App Name: X / Version: 1.0" headers, a lone "1." left over from a numbered list. On a
  * two-line card all of that is noise standing where the actual sentence should be. This keeps the prose
  * and drops the scaffolding; when nothing survives, it falls back to [fallback] rather than to nothing.
+ *
+ * Runs on the main thread as a card scrolls in, with a whole README as input, so the patterns are compiled
+ * once and the scan stops once there is more prose than any card can show.
  */
 fun storeBlurb(text: String?, title: String, fallback: String = ""): String {
-    val header = Regex("""^(app\s*name|name|version|ver)\s*[:：].*$""", RegexOption.IGNORE_CASE)
-    val label = Regex("""^[\[【].*[\]】]$""")
-    val numbering = Regex("""^\d+[.)]?$""")
-    val cleaned = (text ?: "").lines().asSequence()
-        .map { line ->
-            line.trim()
-                .replace(Regex("""^#+\s*"""), "")
-                .replace(Regex("""^[-*•]\s+"""), "")
-                .replace("**", "").replace("__", "").replace("`", "")
-                .trim()
-        }
-        .filter { it.isNotEmpty() }
-        .filterNot { it.equals(title.trim(), ignoreCase = true) }
-        .filterNot { header.matches(it) || label.matches(it) || numbering.matches(it) }
-        .joinToString(" ")
-        .replace(Regex("""\s+"""), " ")
-        .trim()
+    val wanted = title.trim()
+    val out = StringBuilder()
+    for (raw in (text ?: "").lineSequence()) {
+        val line = raw.trim()
+            .replace(BLURB_HEADING, "")
+            .replace(BLURB_BULLET, "")
+            .replace("**", "").replace("__", "").replace("`", "")
+            .trim()
+        if (line.isEmpty() || line.equals(wanted, ignoreCase = true)) continue
+        if (BLURB_HEADER.matches(line) || BLURB_LABEL.matches(line) || BLURB_NUMBERING.matches(line)) continue
+        if (out.isNotEmpty()) out.append(' ')
+        out.append(line)
+        if (out.length >= BLURB_MAX_CHARS) break
+    }
+    val cleaned = out.replace(BLURB_SPACE, " ").trim()
     return cleaned.ifEmpty { fallback.trim() }
 }
+
+/** More than a card's few lines can show; a longer blurb is cut by the card, not read. */
+private const val BLURB_MAX_CHARS = 600
+private val BLURB_HEADER = Regex("""^(app\s*name|name|version|ver)\s*[:：].*$""", RegexOption.IGNORE_CASE)
+private val BLURB_LABEL = Regex("""^[\[【].*[\]】]$""")
+private val BLURB_NUMBERING = Regex("""^\d+[.)]?$""")
+private val BLURB_HEADING = Regex("""^#+\s*""")
+private val BLURB_BULLET = Regex("""^[-*•]\s+""")
+private val BLURB_SPACE = Regex("""\s+""")
 
 /** A 104 dp "browse by kind" tile: a glyph, the name, a count, and an oversized clipped watermark. */
 @Composable

@@ -2904,6 +2904,8 @@
     <string name="plugin_consent_cap_ui_editor_decoration">为你的文件文本添加标记</string>
     <string name="plugin_consent_cap_ui_editor_layer">在编辑器内放置自己的控件</string>
     <string name="plugin_consent_cap_ui_editor_painter">在编辑器中绘制内容</string>
+    <string name="plugin_consent_cap_ui_editor_keys">查看并处理你在编辑器中按下的按键</string>
+    <string name="plugin_consent_cap_ui_editor_control">读取并修改你打开的编辑器中的代码</string>
     <string name="plugin_consent_cap_ui_editor_language">在编辑器中为某种语言着色和添加注释，包括 IDE 已支持的语言</string>
     <string name="plugin_consent_cap_ui_color_attribute">向编辑器配色方案添加条目，并更改内置条目的外观</string>
     <string name="plugin_consent_cap_ui_color_scheme">添加可供编辑器选用的配色方案</string>

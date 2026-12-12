@@ -13,6 +13,12 @@ import dev.ide.plugin.ui.AppTheme as ExternalAppTheme
 import dev.ide.plugin.ui.Overlay
 import dev.ide.plugin.ui.EditorAnchor as ExternalAnchorPoint
 import dev.ide.plugin.ui.EditorLanguage as ExternalEditorLanguage
+import dev.ide.plugin.ui.EditorCaretShape as ExternalCaretShape
+import dev.ide.plugin.ui.EditorKeyContext as ExternalKeyContext
+import dev.ide.plugin.ui.EditorHandle as ExternalEditorHandle
+import dev.ide.plugin.ui.EditorChange as ExternalEditorChange
+import dev.ide.plugin.ui.EditorKeyEvent as ExternalKeyEvent
+import dev.ide.plugin.ui.EditorKeyHandler as ExternalKeyHandler
 import dev.ide.plugin.ui.FileIcon as ExternalFileIcon
 import dev.ide.plugin.ui.NewFileTemplate as ExternalNewFileTemplate
 import dev.ide.plugin.ui.EditorLayer as ExternalEditorLayer
@@ -142,6 +148,23 @@ private class BridgedRegistration(
                 // published and internal interfaces have the same members. The adapter is one object, built
                 // per frame by the caller either way.
                 painter.paint(this, PaintContextView(ctx))
+            },
+        )
+        return UiHandle { registration.dispose() }
+    }
+
+    override fun editorKeyHandler(handler: ExternalKeyHandler): UiHandle {
+        val registration = scope.editorKeyHandler(
+            EditorKeyHandlerContribution(
+                id = handler.id,
+                order = handler.order,
+                appliesTo = handler.appliesTo,
+                caretShape = { path -> handler.caretShape(path)?.internal() },
+            ) { input, host ->
+                handler.onKey(
+                    ExternalKeyEvent(input.key, input.text, input.ctrl, input.shift, input.alt, input.meta),
+                    KeyUiContext(host, services),
+                )
             },
         )
         return UiHandle { registration.dispose() }
@@ -354,6 +377,8 @@ private class LayerUiContext(private val ctx: EditorLayerContext, private val se
     override fun openScreen(id: String) = ctx.openScreen(id)
 
     override fun <T : Any> service(key: ServiceKey<T>): T? = services.getServiceOrNull(key)
+    override fun activeEditor(): ExternalEditorHandle? = activeHandle()
+    override fun editorFor(path: String): ExternalEditorHandle? = handleFor(path)
 }
 
 /**
@@ -377,6 +402,67 @@ private class PaintContextView(private val ctx: EditorPaintContext) : ExternalPa
     override fun isHidden(line: Int): Boolean = ctx.isHidden(line)
 }
 
+private fun ExternalCaretShape.internal(): EditorKeyCaret = when (this) {
+    ExternalCaretShape.Bar -> EditorKeyCaret.Bar
+    ExternalCaretShape.Block -> EditorKeyCaret.Block
+    ExternalCaretShape.Underline -> EditorKeyCaret.Underline
+}
+
+/** The published [ExternalKeyContext] over the editor's own [EditorKeyHost]: the handle on its file, plus the IDE. */
+private class KeyUiContext(
+    private val host: EditorKeyHost,
+    private val services: ServiceLookup,
+) : ExternalKeyContext, ExternalEditorHandle by HandleView(host) {
+    override val projectPath: String? get() = projectPathOf(host.backend)
+
+    /** The editor the key arrived in IS the focused tab, so both answer the same path. */
+    override val activeFilePath: String get() = host.path
+    override fun openFile(path: String, offset: Int) = host.openFile(path, offset)
+    override fun openScreen(id: String) {}
+
+    override fun <T : Any> service(key: ServiceKey<T>): T? = services.getServiceOrNull(key)
+    override fun activeEditor(): ExternalEditorHandle? = activeHandle()
+    override fun editorFor(path: String): ExternalEditorHandle? = handleFor(path)
+}
+
+/** The published [ExternalEditorHandle] over the host's [EditorControl]: every member a delegation. */
+private class HandleView(private val control: EditorControl) : ExternalEditorHandle {
+    override val path: String get() = control.path
+    override val isOpen: Boolean get() = control.isOpen
+    override val text: String get() = control.text
+    override val revision: Int get() = control.revision
+    override val caretOffset: Int get() = control.caretOffset
+    override val anchorOffset: Int get() = control.anchorOffset
+    override val visibleLines: IntRange get() = control.visibleLines
+    override val readOnly: Boolean get() = control.readOnly
+    override fun moveCaret(offset: Int) = control.setSelection(offset, offset)
+    override fun select(anchor: Int, caret: Int) = control.setSelection(anchor, caret)
+    override fun replaceText(start: Int, end: Int, newText: String) = control.replaceText(start, end, newText)
+    override fun editGroup(block: () -> Unit) = control.editGroup(block)
+    override fun undo(): Boolean = control.undo()
+    override fun redo(): Boolean = control.redo()
+    override fun runCommand(id: String): Boolean = control.runCommand(id)
+    override fun scrollToLine(line: Int) = control.scrollToLine(line)
+    override fun focus() = control.focus()
+    override fun onChange(listener: (ExternalEditorChange) -> Unit): UiHandle {
+        val registration = control.addChangeListener { change ->
+            listener(
+                when (change) {
+                    EditorControlChange.Text -> ExternalEditorChange.Text
+                    EditorControlChange.Selection -> ExternalEditorChange.Selection
+                    EditorControlChange.Closed -> ExternalEditorChange.Closed
+                },
+            )
+        }
+        return UiHandle { registration.dispose() }
+    }
+}
+
+/** The focused editor and an open tab by path, as every bridged context answers them. */
+private fun activeHandle(): ExternalEditorHandle? = EditorControls.active()?.let(::HandleView)
+
+private fun handleFor(path: String): ExternalEditorHandle? = EditorControls.forPath(path)?.let(::HandleView)
+
 private class ViewModeUiContext(private val ctx: ViewModeContext, private val services: ServiceLookup) : ExternalViewModeContext {
     override val projectPath: String? get() = projectPathOf(ctx.backend)
 
@@ -390,6 +476,8 @@ private class ViewModeUiContext(private val ctx: ViewModeContext, private val se
     override fun openScreen(id: String) {}
 
     override fun <T : Any> service(key: ServiceKey<T>): T? = services.getServiceOrNull(key)
+    override fun activeEditor(): ExternalEditorHandle? = activeHandle()
+    override fun editorFor(path: String): ExternalEditorHandle? = handleFor(path)
 }
 
 private class ToolWindowUiContext(private val ctx: ToolWindowContext, private val services: ServiceLookup) : UiContext {
@@ -399,6 +487,8 @@ private class ToolWindowUiContext(private val ctx: ToolWindowContext, private va
     override fun openScreen(id: String) = ctx.openScreen(id)
 
     override fun <T : Any> service(key: ServiceKey<T>): T? = services.getServiceOrNull(key)
+    override fun activeEditor(): ExternalEditorHandle? = activeHandle()
+    override fun editorFor(path: String): ExternalEditorHandle? = handleFor(path)
 }
 
 private class OverlayUiContext(private val ctx: OverlayContext, private val services: ServiceLookup) : UiContext {
@@ -410,6 +500,8 @@ private class OverlayUiContext(private val ctx: OverlayContext, private val serv
     override fun openScreen(id: String) = ctx.openScreen(id)
 
     override fun <T : Any> service(key: ServiceKey<T>): T? = services.getServiceOrNull(key)
+    override fun activeEditor(): ExternalEditorHandle? = activeHandle()
+    override fun editorFor(path: String): ExternalEditorHandle? = handleFor(path)
 }
 
 private class PreviewUiContext(private val ctx: EditorPreviewContext, private val services: ServiceLookup) : ExternalPreviewContext {
@@ -434,6 +526,8 @@ private class PreviewUiContext(private val ctx: EditorPreviewContext, private va
     override fun reportRendering(rendering: Boolean) = ctx.reportRendering(rendering)
 
     override fun <T : Any> service(key: ServiceKey<T>): T? = services.getServiceOrNull(key)
+    override fun activeEditor(): ExternalEditorHandle? = activeHandle()
+    override fun editorFor(path: String): ExternalEditorHandle? = handleFor(path)
 }
 
 private class HostScreenUiContext(private val ctx: ScreenContext, private val services: ServiceLookup) : ScreenUiContext {
@@ -447,4 +541,6 @@ private class HostScreenUiContext(private val ctx: ScreenContext, private val se
     override fun back() = ctx.back()
 
     override fun <T : Any> service(key: ServiceKey<T>): T? = services.getServiceOrNull(key)
+    override fun activeEditor(): ExternalEditorHandle? = activeHandle()
+    override fun editorFor(path: String): ExternalEditorHandle? = handleFor(path)
 }

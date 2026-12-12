@@ -39,7 +39,19 @@ object RBytecodeGenerator {
         val arrays = ArrayList<ArrayField>()   // R.styleable int[] arrays
     }
 
-    private class RModel(val pkg: String, val types: List<TypeClass>)
+    private class RModel(val pkg: String, val types: List<TypeClass>) {
+        /**
+         * The same classes with every field non-final, as aapt2's `--non-final-ids` writes them, so callers read
+         * the ids instead of inlining them. `styleable` indices included: R8 warns about any final field in an R
+         * class when it shrinks resources this way.
+         */
+        fun nonFinal(): RModel = RModel(pkg, types.map { t ->
+            TypeClass(t.name).also { c ->
+                t.ints.mapTo(c.ints) { IntField(it.name, it.value, isFinal = false) }
+                t.arrays.mapTo(c.arrays) { ArrayField(it.name, it.values, isFinal = false) }
+            }
+        })
+    }
 
     /**
      * Package every package's `R` classes from [rJavaFiles] into one jar — the AGP `R.jar` artifact
@@ -71,7 +83,8 @@ object RBytecodeGenerator {
      * ([libraries]: package to `R.txt`), with the final ids the app's link assigned them ([appRTxt], aapt2's
      * `--output-text-symbols`). What AGP's `android.nonTransitiveRClass` produces: each library `R` is small, where
      * aapt2's `--extra-packages` gave every library package the app's whole table (seconds to dex on a phone).
-     * Fields are final, as in any app `R`, so a `switch` on a library id still compiles. Returns the class count.
+     * Fields are final, as in any app `R`, so a `switch` on a library id still compiles, unless [nonFinal]. Returns
+     * the class count.
      */
     /** Where [writeAppJar] also writes the app's R and the libraries' R as jars of their own. */
     class SplitJars(val app: Path, val libraries: Path)
@@ -85,6 +98,14 @@ object RBytecodeGenerator {
          */
         wholeTablePackages: List<String> = emptyList(),
         split: SplitJars? = null,
+        /**
+         * Every id non-final, app's and libraries' alike, as AGP's `nonFinalResIds`: code then reads each id from
+         * its R field instead of carrying it as a literal. R8's optimized resource shrinking, which its command
+         * line runs, finds a used resource only through those reads; with final ids it removed the app's own
+         * layouts and the app crashed on start (#1819). R8 inlines the values afterwards. The cost, as in AGP: a
+         * Java `switch` on an id does not compile against such an R.
+         */
+        nonFinal: Boolean = false,
     ): Int {
         outJar.parent?.let { Files.createDirectories(it) }
         val appSymbols = HashMap<String, String>()
@@ -96,9 +117,10 @@ object RBytecodeGenerator {
         val libraryClasses = ArrayList<Pair<String, ByteArray>>()
         val appPackages = HashSet<String>()
         for (rj in rJavaFiles) {
-            val model = parse(read(rj))
-            if (model.pkg.isEmpty()) continue
-            appPackages += model.pkg
+            val parsed = parse(read(rj))
+            if (parsed.pkg.isEmpty()) continue
+            appPackages += parsed.pkg
+            val model = if (nonFinal) parsed.nonFinal() else parsed
             emit(model) { name, bytes -> appClasses += name to bytes }
         }
         val merged = LinkedHashMap<String, MutableList<Path>>()
@@ -108,14 +130,14 @@ object RBytecodeGenerator {
             // left out rather than given a placeholder id).
             val text = files.asSequence().flatMap { f -> runCatching { read(f) }.getOrDefault("").lineSequence() }
                 .mapNotNull { symbolKey(it.trim()) }.distinct().mapNotNull { appSymbols[it] }.joinToString("\n")
-            val model = parseSymbols(pkg, listOf(text), isFinal = true)
+            val model = parseSymbols(pkg, listOf(text), isFinal = true).let { if (nonFinal) it.nonFinal() else it }
             if (model.types.isNotEmpty()) emit(model) { name, bytes -> libraryClasses += name to bytes }
         }
         if (wholeTablePackages.isNotEmpty()) {
             val whole = appSymbols.values.joinToString("\n")
             for (pkg in wholeTablePackages.distinct()) {
                 if (pkg.isEmpty() || pkg in appPackages || pkg in merged) continue
-                val model = parseSymbols(pkg, listOf(whole), isFinal = true)
+                val model = parseSymbols(pkg, listOf(whole), isFinal = true).let { if (nonFinal) it.nonFinal() else it }
                 if (model.types.isNotEmpty()) emit(model) { name, bytes -> libraryClasses += name to bytes }
             }
         }

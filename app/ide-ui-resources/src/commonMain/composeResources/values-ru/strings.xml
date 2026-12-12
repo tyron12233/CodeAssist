@@ -2932,6 +2932,8 @@
     <string name="plugin_consent_cap_ui_editor_decoration">Размечать текст ваших файлов</string>
     <string name="plugin_consent_cap_ui_editor_layer">Размещать собственные элементы управления в редакторе</string>
     <string name="plugin_consent_cap_ui_editor_painter">Рисовать в редакторе</string>
+    <string name="plugin_consent_cap_ui_editor_keys">Видеть и обрабатывать клавиши, нажатые в редакторе</string>
+    <string name="plugin_consent_cap_ui_editor_control">Читать и изменять код в открытых редакторах</string>
     <string name="plugin_consent_cap_ui_editor_language">Подсвечивать и комментировать язык в редакторе, включая те, которые IDE уже знает</string>
     <string name="plugin_consent_cap_ui_color_attribute">Добавлять записи в цветовую схему редактора и менять вид встроенных</string>
     <string name="plugin_consent_cap_ui_color_scheme">Добавлять цветовые схемы, которые можно выбрать для редактора</string>

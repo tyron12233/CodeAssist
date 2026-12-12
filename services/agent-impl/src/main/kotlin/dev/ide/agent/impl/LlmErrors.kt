@@ -291,8 +291,8 @@ internal object LlmErrors {
 
     private fun endpointNotFound(url: String): String =
         "No API was found at ${url.substringBefore('?')} (HTTP 404). Check the base URL: it is the API server's " +
-            "address and port, not a web dashboard's, and /v1/chat/completions is added to it (for Ollama, " +
-            "http://127.0.0.1:11434)."
+            "address and port, not a web dashboard's, and /chat/completions is added to it, after /v1 when the URL " +
+            "names no API version (for Ollama, http://127.0.0.1:11434)."
 
     /**
      * OpenRouter's own limits on free models: `Rate limit exceeded: free-models-per-day` (or `-per-min`), with the

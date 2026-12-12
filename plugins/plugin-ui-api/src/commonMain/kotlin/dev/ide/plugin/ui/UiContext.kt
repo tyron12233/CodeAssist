@@ -64,6 +64,21 @@ interface UiContext {
      */
     fun <T : Any> service(key: ServiceKey<T>): T? = null
 
+    /**
+     * The focused code editor, to read and drive: its text, caret and selection, edits, scrolling. Null when no
+     * file is open, when no project's editor screen is showing, and in a preview. See [EditorHandle]; declare `dev.ide.plugin.PluginCapabilities.
+     * UI_EDITOR_CONTROL`.
+     *
+     * Ask when you act rather than holding the answer: the focused editor changes as the user switches tabs. A
+     * handle stays bound to its own tab, so holding one is right for a job about that file.
+     *
+     * Since SPI 3.12.0. Defaulted (null), so an older host, a preview and a test need nothing.
+     */
+    fun activeEditor(): EditorHandle? = null
+
+    /** The open tab for [path], on screen or not, or null when it is not open. See [activeEditor]. */
+    fun editorFor(path: String): EditorHandle? = null
+
     companion object {
 
         /**

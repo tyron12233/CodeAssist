@@ -29,12 +29,17 @@ import kotlin.test.assertTrue
  */
 class StoreSubmissionsTest {
 
+    /** A scratch directory per test instance, so the archives below are real files the submit can find. */
+    private val scratch = kotlin.io.path.createTempDirectory("store-submissions-test").toFile()
+        .also { it.deleteOnExit() }
+
     private fun archive(files: Int = 12) = PackagedProject(
         files = (1..files).map { PackagedFile("src/File$it.kt", 100L) },
         excluded = listOf("local.properties", "release.jks"),
         totalBytes = 4096,
         sha256 = "a".repeat(64),
-        archivePath = "/tmp/ca-submission-test.zip",
+        archivePath = java.io.File.createTempFile("ca-submission-", ".zip", scratch)
+            .also { it.writeBytes(byteArrayOf(1, 2, 3)); it.deleteOnExit() }.absolutePath,
     )
 
     // ---- adopting an account ---------------------------------------------------------------------
@@ -109,7 +114,7 @@ class StoreSubmissionsTest {
     }
 
     private class FakeSubmissions(
-        private val packResult: StoreResult<PackagedProject>,
+        private var packResult: StoreResult<PackagedProject>,
         private val submitResult: StoreResult<StoreSubmissionStatus> =
             StoreResult.Ok(StoreSubmissionStatus("my-app-ab12", "1.0.0", "pending")),
         private val mineResult: StoreResult<List<StoreSubmissionStatus>> = StoreResult.Ok(emptyList()),
@@ -123,6 +128,12 @@ class StoreSubmissionsTest {
         var withdrawn: Pair<String, String>? = null
         var deleted: Pair<String, String>? = null
         var deleteResult: StoreResult<Unit> = StoreResult.Ok(Unit)
+        /** The icon's bytes as the upload saw them: the temp file is gone once submit returns. */
+        var iconBytes: ByteArray? = null
+        /** Whether the archive was on disk when the upload read it. */
+        var archiveExisted = false
+        /** What the next [pack] answers, for tests that pack twice. */
+        fun nextPack(result: StoreResult<PackagedProject>) { packResult = result }
 
         override fun myProfile(): StoreResult<StorePublisherProfile?> = profileResult
 
@@ -134,11 +145,13 @@ class StoreSubmissionsTest {
         override fun submit(request: StoreSubmissionRequest, packaged: PackagedProject): StoreResult<StoreSubmissionStatus> {
             submitted = request
             uploaded = packaged
+            iconBytes = request.iconPath?.let { java.io.File(it).takeIf { f -> f.isFile }?.readBytes() }
+            archiveExisted = java.io.File(packaged.archivePath).isFile
             return submitResult
         }
         override fun mine() = mineResult
         override fun myItems() = itemsResult
-        override fun withdraw(itemSlug: String, version: String): StoreResult<Unit> {
+        override fun withdraw(itemSlug: String, version: String, reason: String?): StoreResult<Unit> {
             withdrawn = itemSlug to version
             return StoreResult.Ok(Unit)
         }
@@ -403,7 +416,8 @@ class StoreSubmissionsTest {
         subs.submit(draft().copy(iconBytes = png(9, 9, 9)), packed)
 
         val path = assertNotNull(fake.submitted?.iconPath, "an icon was rendered, so one should be uploaded")
-        assertContentEquals(png(9, 9, 9), java.io.File(path).readBytes(), "the on-disk raster won instead")
+        assertContentEquals(png(9, 9, 9), fake.iconBytes, "the on-disk raster won instead")
+        assertFalse(java.io.File(path).exists(), "the icon's temp file outlived the upload")
     }
 
     /** A project that ships a real raster icon and a screen that rendered nothing still publishes one. */
@@ -416,7 +430,8 @@ class StoreSubmissionsTest {
         subs.submit(draft(), packed)
 
         val path = assertNotNull(fake.submitted?.iconPath)
-        assertContentEquals(png(4, 5, 6), java.io.File(path).readBytes())
+        assertContentEquals(png(4, 5, 6), fake.iconBytes)
+        assertFalse(java.io.File(path).exists(), "the icon's temp file outlived the upload")
     }
 
     /** The upload names the published object after this file and reads its content type from the extension. */
@@ -445,6 +460,88 @@ class StoreSubmissionsTest {
 
     private fun draft() =
         UiSubmissionDraft(title = "My App", summary = "s", description = "d", category = "java")
+
+    // ---- temp files ---------------------------------------------------------------------------------
+
+    /** Every pack is a new temp zip; the one it replaces is not needed by anything any more. */
+    @Test
+    fun repackingDeletesTheZipItReplaces() {
+        val first = archive()
+        val fake = FakeSubmissions(StoreResult.Ok(first))
+        val subs = StoreSubmissions(fake)
+        subs.pack("/p")
+        val second = archive()
+        fake.nextPack(StoreResult.Ok(second))
+
+        subs.pack("/p")
+
+        assertFalse(java.io.File(first.archivePath).exists(), "the replaced zip was left behind")
+        assertTrue(java.io.File(second.archivePath).exists(), "the current zip must survive")
+    }
+
+    /** Sent means the zip has done its job, and the next submit of the project packs afresh. */
+    @Test
+    fun aSuccessfulSubmitDeletesItsZipAndTheNextOneRepacks() {
+        val fake = FakeSubmissions(StoreResult.Ok(archive()))
+        val subs = StoreSubmissions(fake)
+        val packed = assertNotNull(subs.pack("/p"))
+
+        assertTrue(subs.submit(draft(), packed).success)
+        assertTrue(fake.archiveExisted, "the zip was gone before the upload read it")
+        assertFalse(java.io.File(packed.archivePath).exists(), "a sent zip stays on disk for good")
+
+        val next = archive()
+        fake.nextPack(StoreResult.Ok(next))
+        assertTrue(subs.submit(draft(), packed).success)
+        assertEquals(2, fake.packCalls, "the deleted zip must be re-packed, not sent as a missing file")
+        assertEquals(next.archivePath, fake.uploaded?.archivePath)
+        assertTrue(fake.archiveExisted)
+    }
+
+    /** The screen's retry sends the same archive, so a failure must not delete it. */
+    @Test
+    fun aFailedSubmitKeepsItsZipForTheRetry() {
+        val fake = FakeSubmissions(
+            StoreResult.Ok(archive()),
+            submitResult = StoreResult.Unavailable("offline"),
+        )
+        val subs = StoreSubmissions(fake, launcherIcon = { png(1) })
+        val packed = assertNotNull(subs.pack("/p"))
+
+        assertFalse(subs.submit(draft(), packed).success)
+
+        assertTrue(java.io.File(packed.archivePath).exists(), "the retry would have to re-pack")
+        assertFalse(java.io.File(assertNotNull(fake.submitted?.iconPath)).exists(), "the icon leaked on failure")
+        subs.submit(draft(), packed)
+        assertEquals(1, fake.packCalls, "a retry reuses the packed zip")
+    }
+
+    /** What released builds left behind goes once it is a day old; anything younger or not ours stays. */
+    @Test
+    fun theSweepRemovesOnlyStaleSubmissionTempFiles() {
+        val dir = kotlin.io.path.createTempDirectory("store-sweep-test").toFile()
+        try {
+            val now = System.currentTimeMillis()
+            val day = 24L * 60 * 60 * 1000
+            fun file(name: String, age: Long) = java.io.File(dir, name).apply {
+                writeBytes(byteArrayOf(1))
+                setLastModified(now - age)
+            }
+            val oldZip = file("ca-submission-123.zip", 2 * day)
+            val oldIcon = file("ca-store-icon-456.png", 2 * day)
+            val freshZip = file("ca-submission-789.zip", 60_000)
+            val someoneElses = file("other-thing.zip", 5 * day)
+
+            assertEquals(2, StoreSubmissions.sweepStaleTemp(dir.absolutePath, now))
+
+            assertFalse(oldZip.exists())
+            assertFalse(oldIcon.exists())
+            assertTrue(freshZip.exists(), "a young zip may belong to a submit in flight")
+            assertTrue(someoneElses.exists(), "the sweep touched a file it did not write")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 
     @Test
     fun theVersionSuggestionRollsOverRatherThanSortingBelowWhatItFollows() {

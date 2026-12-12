@@ -59,6 +59,35 @@ class GatewayBaseUrlTest {
     }
 
     @Test
+    fun aBaseThatNamesAnotherApiVersionIsNotGivenV1() {
+        // #1816: Zhipu's base is /api/paas/v4, and /v4/v1/chat/completions answered 404.
+        val zhipu = "https://open.bigmodel.cn/api/paas/v4"
+        val cases = mapOf(
+            zhipu to "$zhipu/chat/completions",
+            "$zhipu/" to "$zhipu/chat/completions",
+            "$zhipu/chat/completions" to "$zhipu/chat/completions",
+            "https://ark.cn-beijing.volces.com/api/v3" to "https://ark.cn-beijing.volces.com/api/v3/chat/completions",
+            "https://generativelanguage.googleapis.com/v1beta/openai/" to
+                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+            // No version in the path: /v1 is still added, as before.
+            "http://127.0.0.1:11434" to "http://127.0.0.1:11434/v1/chat/completions",
+            "http://127.0.0.1:11434/v1" to "http://127.0.0.1:11434/v1/chat/completions",
+            "https://openrouter.ai/api" to "https://openrouter.ai/api/v1/chat/completions",
+            // A version-like host is not a version segment.
+            "https://v2.example.com" to "https://v2.example.com/v1/chat/completions",
+        )
+        for ((base, expected) in cases) {
+            val t = Recording()
+            send(t, ProviderConfig("k", baseUrl = base))
+            assertEquals(expected, t.url, base)
+        }
+
+        val t = Recording()
+        runBlocking { OpenAiProvider(t).listModels(ProviderConfig("k", baseUrl = zhipu)) }
+        assertEquals("$zhipu/models", t.getUrl)
+    }
+
+    @Test
     fun aPastedBlockKeepsOnlyTheUrl() {
         val pasted = "http://127.0.0.1:11434/v1\nAPI Key: llmp_secret"
         assertEquals("http://127.0.0.1:11434", OpenAiProvider.normalizeBase(pasted))

@@ -40,6 +40,15 @@ data class AnrTrace(
     val threadCount: Int,
 ) {
 
+    /**
+     * hwui's `RenderThread`, with up to [MAX_RENDER_NATIVE_FRAMES] native frames. A main thread parked in
+     * `HardwareRenderer.syncAndDrawFrame` is waiting on it, and only its own stack says why (freeing GPU
+     * resources, a driver call). Null when the dump has none. Outside the constructor so the class stays binary
+     * compatible for plugins.
+     */
+    var renderThread: ThreadDump? = null
+        internal set
+
     /** One thread of the dump, scrubbed. */
     data class ThreadDump(
         /** The thread's name, for example `main`, `ide-engine`, `DefaultDispatcher-worker-3`. */
@@ -69,6 +78,9 @@ data class AnrTrace(
          */
         const val MAX_FRAMES: Int = 40
         const val MAX_NATIVE_FRAMES: Int = 4
+        /** Native frames kept for [renderThread]: its Java stack is empty, so the native one is all there is. */
+        const val MAX_RENDER_NATIVE_FRAMES: Int = 16
+        private const val RENDER_THREAD = "RenderThread"
 
         /** Package prefixes whose frames are safe to report: this app, the platform, and bundled libraries. */
         val SAFE_PREFIXES: List<String> = listOf(
@@ -181,7 +193,8 @@ data class AnrTrace(
                     continue
                 }
                 val native = NATIVE_FRAME.find(line)
-                if (native != null && t.native.size < MAX_NATIVE_FRAMES) {
+                val nativeCap = if (t.name == RENDER_THREAD) MAX_RENDER_NATIVE_FRAMES else MAX_NATIVE_FRAMES
+                if (native != null && t.native.size < nativeCap) {
                     t.native += nativeFrame(native.groupValues[1], native.groupValues[2])
                 }
             }
@@ -190,7 +203,9 @@ data class AnrTrace(
 
             val main = threads.firstOrNull { it.tid == 1 } ?: threads.firstOrNull { it.name == "main" }
             val holder = main?.waitingOn?.let { tid -> threads.firstOrNull { it.tid == tid && it !== main } }
-            return AnrTrace(main?.toDump(), holder?.toDump(), threads.size)
+            return AnrTrace(main?.toDump(), holder?.toDump(), threads.size).also { trace ->
+                trace.renderThread = threads.firstOrNull { it.name == RENDER_THREAD }?.toDump()
+            }
         }
 
         private fun addJavaFrame(t: Raw, method: String, source: String) {

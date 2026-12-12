@@ -8,6 +8,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import dev.ide.ui.theme.Motion
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import dev.ide.ui.itemsKeyed
 import dev.ide.ui.joinMeta
 import dev.ide.ui.theme.LocalTonalCardFills
@@ -57,7 +60,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
@@ -137,6 +139,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import dev.ide.ui.editor.preview.decodeImageBytes
+import dev.ide.ui.editor.preview.decodeImageBytesSampled
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dev.ide.ui.components.RatingSummary
@@ -215,12 +221,18 @@ fun StoreItemScreen(
     /** Opens the Plugins screen's Get tab on this plugin id. Null where the host has no Plugins screen. */
     onGetPlugin: ((String) -> Unit)? = null,
 ) {
-    if (item == null) { onBack(); return }
+    if (item == null) {
+        // Navigating is a side effect, so it waits for the frame to commit rather than running mid-composition.
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
     val scope = rememberCoroutineScope()
     // The install's state belongs to the engine, not to this screen: leaving the page mid-download and
     // coming back has to find the same download still running, and the byte progress is only knowable
-    // where the bytes are.
-    val progress = backend.store.installProgress().collectAsState().value[item.id]
+    // where the bytes are. Only this item's entry is read here, so another item's download does not
+    // recompose the whole listing on every progress tick.
+    val allProgress = backend.store.installProgress().collectAsState()
+    val progress = remember(item.id, allProgress) { derivedStateOf { allProgress.value[item.id] } }.value
     val install = when (progress?.state) {
         UiInstallState.DOWNLOADING -> InstallState.Downloading(progress.fraction)
         // Unpacking has no meaningful fraction of its own, and it is brief; the bar stays full.
@@ -301,7 +313,10 @@ fun StoreItemScreen(
                         // and the first try (the first screenshot) went near-black on every project with a dark UI,
                         // which is most of them. A plugin's generated icon gives it a colour of its own the same way.
                         // Only a published item gets one: a bundled template's card stays tonal.
-                        val icon = rememberItemIcon(backend, item)
+                        // Decoded at the hero icon's own size: a 36 dp blur needs no detail, and the same decode then
+                        // serves both the backdrop and the icon on top of it.
+                        val iconPx = StoreImageCache.bucket(with(LocalDensity.current) { 64.dp.roundToPx() })
+                        val icon = rememberItemIcon(backend, item, coverPx = iconPx)
                         val first = shots.firstOrNull { !hasSamplePreview(it) }
                         DetailHero(
                             backend, item, pair, onOpenPublisher,
@@ -627,9 +642,24 @@ private fun DetailHero(
     ) {
         Box(Modifier.clipToBounds()) {
             if (backdrop != null) {
+                // The blur is the costliest thing on the page to draw (a large offscreen pass on Android 12+), and
+                // the page is composed in the first frame of a Motion.BASE slide, where it made a third of the
+                // slide's frames late. It fades in once the slide is over; the card's dark chrome stands in.
+                var backdropShown by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    kotlinx.coroutines.delay(Motion.BASE.toLong())
+                    backdropShown = true
+                }
+                val backdropAlpha by animateFloatAsState(if (backdropShown) 1f else 0f, tween(Motion.BASE))
                 // Scaled past the card's edges before the blur, so the blur has colour to spread at the
                 // rim instead of fading into the card's own background there.
-                backdrop(Modifier.matchParentSize().graphicsLayer { scaleX = 1.6f; scaleY = 1.6f }.blur(36.dp))
+                if (backdropShown) {
+                    backdrop(
+                        Modifier.matchParentSize()
+                            .graphicsLayer { scaleX = 1.6f; scaleY = 1.6f; alpha = backdropAlpha }
+                            .blur(36.dp),
+                    )
+                }
                 Box(
                     Modifier.matchParentSize().background(
                         Brush.verticalGradient(
@@ -649,7 +679,7 @@ private fun DetailHero(
             }
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = if (backdrop != null) 28.dp else 20.dp, bottom = 20.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    val appIcon = rememberItemIcon(backend, item)
+                    val appIcon = rememberItemIcon(backend, item, coverPx = StoreImageCache.bucket(with(LocalDensity.current) { 64.dp.roundToPx() }))
                     Box(
                         Modifier.size(64.dp)
                             .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 8.dp, bottomEnd = 22.dp, bottomStart = 8.dp))
@@ -1007,13 +1037,14 @@ private fun SpinningSymbol(glyph: Char, spinning: Boolean) {
         return
     }
     val transition = rememberInfiniteTransition(label = "installSpin")
-    val angle by transition.animateFloat(
+    // Read in the graphics layer only: a rotation read here recomposed the symbol every frame of the spin.
+    val angle = transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing)),
         label = "installSpinAngle",
     )
-    Symbol(glyph, contentDescription = null, size = 21.dp, modifier = Modifier.rotate(angle))
+    Symbol(glyph, contentDescription = null, size = 21.dp, modifier = Modifier.graphicsLayer { rotationZ = angle.value })
 }
 
 /** The one-line requirements note under the CTA — the only centred prose on the screen. */
@@ -1208,12 +1239,21 @@ private const val PHONE_ASPECT = 0.48f
 /** The decoded image behind a cached screenshot file, or null until it lands (and when it cannot be read). */
 @Composable
 private fun rememberShotBitmap(backend: IdeBackend, path: String): ImageBitmap? {
-    val bitmap by produceState<ImageBitmap?>(null, path) {
-        val bytes = backend.projects.imageBytes(path)
-        value = bytes?.let { withContext(Dispatchers.Default) { decodeImageBytes(it) } }
+    // The strip is a fixed height and each tile takes its image's own width, so only the height constrains
+    // the decode.
+    val cover = StoreImageCache.bucket(with(LocalDensity.current) { SHOT_TILE_HEIGHT.roundToPx() })
+    val bitmap by produceState(StoreImageCache.get(path, 0, cover), path, cover) {
+        if (value != null) return@produceState
+        val bytes = backend.projects.imageBytes(path) ?: return@produceState
+        val decoded = withContext(Dispatchers.Default) { decodeImageBytesSampled(bytes, 0, cover) } ?: return@produceState
+        StoreImageCache.put(path, 0, cover, decoded)
+        value = decoded
     }
     return bitmap
 }
+
+/** The cover box for an image drawn at its own size, where the layout cannot say how big it will be. */
+private const val UNSIZED_COVER = 1080
 
 /** The abstract editor stand-in: chrome bar, file-tree gutter, syntax-coloured bars. */
 @Composable
@@ -1796,15 +1836,29 @@ internal fun ShotImage(
     path: String,
     scale: ContentScale,
     modifier: Modifier = Modifier,
+    /** Decode for this square pixel box instead of the measured one; see the listing backdrop. */
+    coverPx: Int? = null,
 ) {
-    val bitmap by produceState<ImageBitmap?>(null, path) {
-        val bytes = backend.projects.imageBytes(path)
-        value = bytes?.let { withContext(Dispatchers.Default) { decodeImageBytes(it) } }
+    // The pixel size this image is drawn at, known after the first layout. The decode waits for it so it can
+    // be made at that size (see StoreImageCache for what a full-size decode cost).
+    var box by remember(path) { mutableStateOf<IntSize?>(null) }
+    val bitmap by produceState(StoreImageCache.any(path), path, box, coverPx) {
+        val size = coverPx?.let { IntSize(it, it) } ?: box ?: return@produceState
+        val w = StoreImageCache.bucket(size.width)
+        val h = StoreImageCache.bucket(size.height)
+        // An image sized by its own content measures to nothing before it has one: cap it instead.
+        val (cw, ch) = if (w == 0 && h == 0) UNSIZED_COVER to UNSIZED_COVER else w to h
+        StoreImageCache.get(path, cw, ch)?.let { value = it; return@produceState }
+        val bytes = backend.projects.imageBytes(path) ?: return@produceState
+        val decoded = withContext(Dispatchers.Default) { decodeImageBytesSampled(bytes, cw, ch) } ?: return@produceState
+        StoreImageCache.put(path, cw, ch, decoded)
+        value = decoded
     }
+    val measured = modifier.onSizeChanged { box = it }
     val bmp = bitmap
     if (bmp != null) {
-        Image(bmp, contentDescription = null, modifier = modifier, contentScale = scale)
+        Image(bmp, contentDescription = null, modifier = measured, contentScale = scale)
     } else {
-        Box(modifier.background(CodeMotifColors.Chrome))
+        Box(measured.background(CodeMotifColors.Chrome))
     }
 }

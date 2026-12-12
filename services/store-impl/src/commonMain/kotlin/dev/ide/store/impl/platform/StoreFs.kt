@@ -64,6 +64,14 @@ expect object StoreFs {
 
     /** When [path] was last written, epoch milliseconds, or 0 when there is no such file. */
     fun modifiedMillis(path: String): Long
+
+    /**
+     * Set [path]'s last-modified time to [millis] (epoch milliseconds). False when it could not.
+     *
+     * For the media cache, whose trim goes by age: a hit moves the file's clock forward so the age means
+     * "last used" rather than "first downloaded".
+     */
+    fun setModifiedMillis(path: String, millis: Long): Boolean
 }
 
 /** `parent/child`, with exactly one separator between them. */

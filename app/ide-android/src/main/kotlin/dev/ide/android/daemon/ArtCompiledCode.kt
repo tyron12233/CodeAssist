@@ -18,6 +18,27 @@ import java.io.File
  */
 object ArtCompiledCode {
 
+    /** The last answer from disk, null before the first. Compiled code never goes away while this process runs. */
+    @Volatile private var known: Boolean? = null
+
+    /**
+     * Whether to treat the APK as compiled when deciding to start another process (`:build`, `:preview`): a start
+     * while it is not compiled re-verifies all of its dex. Never reads the disk on the main thread: there it
+     * returns the last answer, or true before any (the behaviour before this check existed), so [warm] it early.
+     * Off the main thread a "not compiled" answer is checked again, because background dexopt can finish any time.
+     */
+    fun compiled(context: Context): Boolean {
+        val last = known
+        if (last == true) return true
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return last ?: true
+        return present(context).also { known = it }
+    }
+
+    /** Reads the answer from disk so later [compiled] calls on the main thread have it. Call off the main thread. */
+    fun warm(context: Context) {
+        known = present(context)
+    }
+
     fun present(context: Context): Boolean = runCatching {
         val apk = File(context.applicationInfo.sourceDir)
         val isa = instructionSet() ?: return false

@@ -1,6 +1,7 @@
 package dev.ide.ui.screens
 
 import dev.ide.ui.distinctKeys
+import dev.ide.ui.backend.UiWithdrawReason
 import dev.ide.ui.backend.localized
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -142,6 +143,8 @@ fun YouScreen(
     // first, and it names the version: a listing can have several here and the wrong one is the mistake
     // worth preventing.
     var pendingDelete by remember { mutableStateOf<UiStoreSubmission?>(null) }
+    // The submission whose Withdraw was tapped: the dialog both confirms it and asks why.
+    var pendingWithdraw by remember { mutableStateOf<UiStoreSubmission?>(null) }
     // Why a delete did not happen, from the backend. "That one is still in review" and "that one is
     // published" both name the next step, so they are shown as they were written.
     var deleteError by remember { mutableStateOf<String?>(null) }
@@ -202,12 +205,7 @@ fun YouScreen(
                     accountDeleteError = accountDeleteError,
                     onEdit = { editing = true },
                     onModerate = onModerate?.takeIf { current.isModerator },
-                    onWithdraw = { submission ->
-                        scope.launch {
-                            backend.store.withdrawSubmission(submission.itemId, submission.version)
-                            epoch++
-                        }
-                    },
+                    onWithdraw = { submission -> pendingWithdraw = submission },
                     onUpdate = onUpdateListing,
                     onDelete = { deleteError = null; pendingDelete = it },
                     listingError = listingError,
@@ -290,6 +288,45 @@ fun YouScreen(
 
     // Deleting takes the upload out of the store and can take the project row with it, so it asks. The
     // dialog is outside the list on purpose: the row it belongs to disappears the moment it succeeds.
+    pendingWithdraw?.let { target ->
+        val withdraw = { reason: UiWithdrawReason? ->
+            pendingWithdraw = null
+            scope.launch {
+                backend.store.withdrawSubmission(target.itemId, target.version, reason?.wire)
+                epoch++
+            }
+            Unit
+        }
+        AlertDialog(
+            onDismissRequest = { pendingWithdraw = null },
+            title = { Text(stringResource(Res.string.you_withdraw_title)) },
+            text = {
+                // Half of all withdrawn submissions never come back, and nothing said why. One tap answers it;
+                // the answer is optional, so withdrawing without one stays a single extra tap.
+                Column {
+                    Text(stringResource(Res.string.you_withdraw_body, target.projectName, target.version))
+                    Spacer(Modifier.height(8.dp))
+                    listOf(
+                        UiWithdrawReason.FIX to Res.string.you_withdraw_reason_fix,
+                        UiWithdrawReason.LISTING to Res.string.you_withdraw_reason_listing,
+                        UiWithdrawReason.SLOW to Res.string.you_withdraw_reason_slow,
+                        UiWithdrawReason.CHANGED_MIND to Res.string.you_withdraw_reason_changed_mind,
+                    ).forEach { (reason, label) ->
+                        TextButton(onClick = { withdraw(reason) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(label), modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { withdraw(null) }) { Text(stringResource(Res.string.you_withdraw_skip)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingWithdraw = null }) { Text(stringResource(Res.string.cancel)) }
+            },
+        )
+    }
+
     pendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },

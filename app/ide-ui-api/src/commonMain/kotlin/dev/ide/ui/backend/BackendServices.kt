@@ -830,6 +830,12 @@ interface ProjectService {
      */
     suspend fun projectIcon(rootPath: String): UiProjectIcon? = null
 
+    /**
+     * Whether the Android project at [rootPath] still launches with the new-project template's robot icon,
+     * which the store rejects. False when it is not Android, has its own icon, or cannot be read.
+     */
+    suspend fun projectUsesTemplateIcon(rootPath: String): Boolean = false
+
     /** The on-disk directory that holds every project, or null. */
     fun projectsRootPath(): String? = null
 
@@ -1317,8 +1323,8 @@ interface StoreService {
      */
     suspend fun listingSlugForProject(rootPath: String): String? = null
 
-    /** Withdraw a still-pending submission. */
-    suspend fun withdrawSubmission(itemId: String, version: String): Boolean = false
+    /** Withdraw a still-pending submission; [reason] is a [UiWithdrawReason.wire] value, or null when skipped. */
+    suspend fun withdrawSubmission(itemId: String, version: String, reason: String? = null): Boolean = false
 
     /**
      * Delete a submission that was rejected or withdrawn, and the files it uploaded.

@@ -115,6 +115,12 @@ class IdeServicesBackend(
      * `true` (desktop / tests, where it's not gated); the on-device host injects the live check.
      */
     private val notificationsAllowed: () -> Boolean = { true },
+    /**
+     * Whether starting another process is cheap enough to do now. On Android, false while ART has not compiled the
+     * APK yet: a new process then verifies all of its dex on its main thread before any code runs, which on a slow
+     * phone takes past the service-start ANR deadline. Builds stay in-process until then. Defaults to `true`.
+     */
+    private val separateProcessAffordable: () -> Boolean = { true },
 ) : IdeBackend, LayoutPreviewBackend, BackendContext {
 
     /** Opt-in usage analytics, resolved from the application service container (the on-device host registers a
@@ -138,6 +144,7 @@ class IdeServicesBackend(
             runnerCache.getOrPut(services) {
                 val factory = buildRunnerFactory
                 val runner = if (factory != null && separateBuildProcessEnabled()) factory(services) else services.buildRunner
+                if (factory != null && !separateProcessAffordable()) log.info("build runs in-process: the app is not compiled yet")
                 // Only the chosen runner warms its compiler: the in-process one here, the remote one in the
                 // `:build` process. Warming both would leave a second compiler resident that never compiles.
                 // Not straight away: the warm-up is seconds of CPU and heap (a forked compiler VM either way),
@@ -153,14 +160,14 @@ class IdeServicesBackend(
         }
 
     /** The app-global "Build in a separate process" setting (default ON; see [BuiltInSettingsPages]) AND-ed
-     *  with [notificationsAllowed]: the isolated process shows an ongoing foreground-service notification, so
+     *  with [separateProcessAffordable] and [notificationsAllowed]: the isolated process shows an ongoing foreground-service notification, so
      *  without the notification permission we run in-process instead (the user is asked at the first build —
      *  see BuildNotificationGate — and can re-enable it from Settings). Read once per engine (the cache above
      *  freezes the choice), so a change applies on the next project open, keeping the build-state flow and the
      *  build methods bound to one consistent runner. */
     private fun separateBuildProcessEnabled(): Boolean =
         (manager?.preference("settings.${dev.ide.core.settings.BuiltInSettingsPages.BUILD_RUNTIME}.${dev.ide.core.settings.BuiltInSettingsPages.SEPARATE_PROCESS}")
-            ?.toBooleanStrictOrNull() ?: true) && notificationsAllowed()
+            ?.toBooleanStrictOrNull() ?: true) && notificationsAllowed() && separateProcessAffordable()
 
     @Volatile
     private var activeServices: IdeServices? = initial
@@ -836,6 +843,7 @@ class IdeServicesBackend(
         if (!granted) {
             usage.clear()
             trail.clear()
+            onTrailChanged?.invoke(null)
         }
     }
 
@@ -850,10 +858,16 @@ class IdeServicesBackend(
     /** [trail] as the crash rows send it, for other reports (the analytics log sink's `error_logged`). */
     fun crashTrail(): String? = trail.render()
 
+    /** Told the trail after every change, so the Android host can keep it on disk for an ANR reported on the
+     *  next launch (an ANR kill runs none of our code). Called on the caller's thread: must not block. */
+    @Volatile
+    var onTrailChanged: ((String?) -> Unit)? = null
+
     override fun countFeature(feature: String) {
         if (consentCoversUsage()) {
             usage.count(feature)
             trail.note(feature)
+            onTrailChanged?.invoke(trail.render())
         }
     }
 

@@ -105,6 +105,14 @@ internal class ProjectBackend(
         }
     }
 
+    override suspend fun projectUsesTemplateIcon(rootPath: String): Boolean = withContext(Dispatchers.IO) {
+        // Asked when the icon may just have been replaced (the submit form re-checks after sending someone to
+        // the App icon tool), so the cached render is dropped too: the next projectIcon() reads the new one
+        // instead of uploading the robot as the listing's icon.
+        iconCache.remove(rootPath)
+        runCatching { ProjectIconLocator.usesTemplateIcon(Paths.get(rootPath)) }.getOrDefault(false)
+    }
+
     private fun toUiProjectIcon(icon: LauncherIcon?): UiProjectIcon? = when (icon) {
         is LauncherIcon.Raster ->
             runCatching { Files.readAllBytes(icon.path) }.getOrNull()?.let { UiProjectIcon.Raster(it) }

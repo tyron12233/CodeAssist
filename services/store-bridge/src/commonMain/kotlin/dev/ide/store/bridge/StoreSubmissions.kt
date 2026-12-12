@@ -10,6 +10,7 @@ import dev.ide.ui.backend.UiStoreSubmission
 import dev.ide.ui.backend.UiSubmissionDraft
 import dev.ide.ui.backend.UiSubmissionStatus
 import dev.ide.ui.backend.UiSubmitResult
+import kotlinx.coroutines.launch
 
 /**
  * Packaging and publishing, engine-side.
@@ -59,13 +60,19 @@ class StoreSubmissions(
      */
     private val packLock = dev.ide.store.impl.platform.StoreLock()
 
+    init {
+        sweepOnce()
+    }
+
     fun pack(rootPath: String): UiPackagedProject? =
         when (val result = submissions.pack(rootPath)) {
             is StoreResult.Ok -> {
-                packLock.withLock {
-                    packed[rootPath] = result.value
+                val replaced = packLock.withLock {
                     packErrors.remove(rootPath)
+                    packed.put(rootPath, result.value)
                 }
+                // Each pack is a new temp zip, so the one it replaces would otherwise stay on disk for good.
+                discardArchive(replaced, keep = result.value)
                 result.value.toUi(rootPath)
             }
             // Local and specific ("every file was excluded", "too large"), so the reason is kept rather
@@ -78,6 +85,24 @@ class StoreSubmissions(
     fun packError(rootPath: String): String? = packLock.withLock { packErrors[rootPath] }
 
     fun submit(draft: UiSubmissionDraft, packaged: UiPackagedProject, requiredPlugins: List<String> = emptyList()): UiSubmitResult {
+        // The archive the screen showed, not a reconstruction of it: same bytes, same manifest, same hash.
+        // Re-packing if it is missing keeps a submit working after the engine was rebuilt underneath the
+        // screen, or after a successful submit already deleted it, at the cost of a second zip.
+        val archive = packLock.withLock { packed[packaged.rootPath] }
+            ?.takeIf { dev.ide.store.impl.platform.StoreFs.isFile(it.archivePath) }
+            ?: when (val again = submissions.pack(packaged.rootPath)) {
+                is StoreResult.Ok -> again.value.also { fresh ->
+                    val replaced = packLock.withLock { packed.put(packaged.rootPath, fresh) }
+                    discardArchive(replaced, keep = fresh)
+                }
+                is StoreResult.Unavailable -> return UiSubmitResult(false, again.reason)
+                is StoreResult.Failed -> return UiSubmitResult(false, again.message)
+            }
+        // Read from the project, not asked for. The app already has an icon, and a form that made the
+        // publisher supply it again would mostly produce listings with no icon at all. The screen's
+        // rendering wins when it has one: most projects' launcher icons are XML, which only something with a
+        // canvas can turn into an image.
+        val iconPath = iconFileFor(draft.iconBytes ?: runCatching { launcherIcon(packaged.rootPath) }.getOrNull())
         val request = StoreSubmissionRequest(
             itemSlug = draft.itemSlug,
             title = draft.title.trim(),
@@ -92,39 +117,53 @@ class StoreSubmissions(
             // of it may say so. Everything else leaves the item's words exactly as they are.
             editsListing = draft.listingEdits && draft.itemSlug != null,
             screenshotPaths = draft.screenshotPaths,
-            // Read from the project, not asked for. The app already has an icon, and a form that made the
-            // publisher supply it again would mostly produce listings with no icon at all. The screen's
-            // rendering wins when it has one: most projects' launcher icons are XML, which only something
-            // with a canvas can turn into an image.
-            iconPath = iconFileFor(draft.iconBytes ?: runCatching { launcherIcon(packaged.rootPath) }.getOrNull()),
+            iconPath = iconPath,
             requiredPlugins = requiredPlugins,
         )
-        // The archive the screen showed, not a reconstruction of it: same bytes, same manifest, same hash.
-        // Re-packing if it is missing keeps a submit working after the engine was rebuilt underneath the
-        // screen, at the cost of a second zip.
-        val archive = packLock.withLock { packed[packaged.rootPath] }
-            ?: when (val again = submissions.pack(packaged.rootPath)) {
-                is StoreResult.Ok -> again.value.also { packLock.withLock { packed[packaged.rootPath] = it } }
-                is StoreResult.Unavailable -> return UiSubmitResult(false, again.reason)
-                is StoreResult.Failed -> return UiSubmitResult(false, again.message)
+        val result = try {
+            submissions.submit(request, archive)
+        } finally {
+            // Written for this one upload and read by nothing after it.
+            iconPath?.let { dev.ide.store.impl.platform.StoreFs.delete(it) }
+        }
+        return when (result) {
+            is StoreResult.Ok -> {
+                // Sent, so the zip has done its job. A failed submit keeps it: the screen's retry sends the
+                // same archive, and the next pack of this project or the startup sweep removes it otherwise.
+                val sent = packLock.withLock {
+                    if (packed[packaged.rootPath] === archive) packed.remove(packaged.rootPath)
+                    archive
+                }
+                discardArchive(sent, keep = null)
+                UiSubmitResult(
+                    success = true,
+                    message = "Submitted for review",
+                    submission = UiStoreSubmission(
+                        itemId = result.value.itemSlug,
+                        projectName = request.title,
+                        version = result.value.version,
+                        status = statusOf(result.value.status),
+                        note = result.value.reviewNote,
+                    ),
+                )
             }
-        return when (val result = submissions.submit(request, archive)) {
-            is StoreResult.Ok -> UiSubmitResult(
-                success = true,
-                message = "Submitted for review",
-                submission = UiStoreSubmission(
-                    itemId = result.value.itemSlug,
-                    projectName = request.title,
-                    version = result.value.version,
-                    status = statusOf(result.value.status),
-                    note = result.value.reviewNote,
-                ),
-            )
             // Both carry sentences meant for the user: quota refusals and duplicate titles come from the
             // database as readable text, and paraphrasing them would lose the only actionable part.
             is StoreResult.Unavailable -> UiSubmitResult(false, result.reason)
             is StoreResult.Failed -> UiSubmitResult(false, result.message)
         }
+    }
+
+    /**
+     * Delete [old]'s zip, unless it is the same file as [keep].
+     *
+     * The same path is possible: a pack that produced the same file, or a test double that hands back one
+     * archive every time. Deleting it then would delete the archive just stored.
+     */
+    private fun discardArchive(old: PackagedProject?, keep: PackagedProject?) {
+        val path = old?.archivePath ?: return
+        if (keep != null && keep.archivePath == path) return
+        runCatching { dev.ide.store.impl.platform.StoreFs.delete(path) }
     }
 
     /**
@@ -203,8 +242,8 @@ class StoreSubmissions(
             else -> emptyList()
         }
 
-    fun withdraw(itemId: String, version: String): Boolean =
-        submissions.withdraw(itemId, version) is StoreResult.Ok
+    fun withdraw(itemId: String, version: String, reason: String? = null): Boolean =
+        submissions.withdraw(itemId, version, reason) is StoreResult.Ok
 
     /** Null when the submission is gone; otherwise the sentence the backend wrote for the publisher. */
     fun delete(itemId: String, version: String): String? =
@@ -301,6 +340,49 @@ class StoreSubmissions(
     }
 
     companion object {
+        /** Prefixes of the temp files this class (and the packager behind it) writes. */
+        internal val TEMP_PREFIXES = listOf("ca-submission-", "ca-store-icon-")
+
+        /** How old a leftover temp file must be before the sweep removes it: no upload takes a day. */
+        internal const val STALE_TEMP_MS = 24L * 60 * 60 * 1000
+
+        /** Set once the startup sweep has been started, so a rebuilt engine does not start another. */
+        private var swept = false
+        private val sweepLock = dev.ide.store.impl.platform.StoreLock()
+
+        /**
+         * Remove what earlier runs left in the temp directory, once per process, off the caller's thread.
+         *
+         * Released builds never deleted a packed zip or an icon, so devices already carry some. Only files
+         * older than [STALE_TEMP_MS] go: a younger one may belong to a submit in flight right now.
+         */
+        private fun sweepOnce() {
+            val first = sweepLock.withLock { if (swept) false else { swept = true; true } }
+            if (!first) return
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + storeIo).launch {
+                runCatching {
+                    val dir = dev.ide.store.impl.platform.parentPath(
+                        dev.ide.store.impl.platform.StoreFs.tempPath("ca-sweep-", ""),
+                    ) ?: return@runCatching
+                    sweepStaleTemp(dir, dev.ide.store.impl.platform.nowMillis())
+                }
+            }
+        }
+
+        /** Delete this class's temp files in [dir] last modified more than [STALE_TEMP_MS] before [now]. */
+        internal fun sweepStaleTemp(dir: String, now: Long): Int {
+            var removed = 0
+            for (name in dev.ide.store.impl.platform.StoreFs.list(dir)) {
+                if (TEMP_PREFIXES.none { name.startsWith(it) }) continue
+                val path = dev.ide.store.impl.platform.joinPath(dir, name)
+                if (!dev.ide.store.impl.platform.StoreFs.isFile(path)) continue
+                val modified = dev.ide.store.impl.platform.StoreFs.modifiedMillis(path)
+                if (modified <= 0 || now - modified < STALE_TEMP_MS) continue
+                if (dev.ide.store.impl.platform.StoreFs.delete(path)) removed++
+            }
+            return removed
+        }
+
         /**
          * The newest submission per listing, by version code.
          *

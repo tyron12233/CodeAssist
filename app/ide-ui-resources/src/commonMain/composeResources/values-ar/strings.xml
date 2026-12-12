@@ -2905,6 +2905,8 @@
     <string name="plugin_consent_cap_ui_editor_decoration">تمييز نص ملفاتك</string>
     <string name="plugin_consent_cap_ui_editor_layer">وضع عناصر تحكم خاصة بها داخل المحرر</string>
     <string name="plugin_consent_cap_ui_editor_painter">الرسم داخل المحرر</string>
+    <string name="plugin_consent_cap_ui_editor_keys">رؤية المفاتيح التي تكتبها في المحرر والتعامل معها</string>
+    <string name="plugin_consent_cap_ui_editor_control">قراءة الشيفرة في المحررات المفتوحة وتغييرها</string>
     <string name="plugin_consent_cap_ui_editor_language">تلوين لغة في المحرر وتحديد صيغة تعليقاتها، بما في ذلك اللغات التي تعرفها بيئة التطوير مسبقًا</string>
     <string name="plugin_consent_cap_ui_color_attribute">إضافة إدخالات إلى النظام اللوني للمحرر، وتغيير مظهر الإدخالات المدمجة</string>
     <string name="plugin_consent_cap_ui_color_scheme">إضافة أنظمة ألوان يمكنك اختيارها للمحرر</string>

@@ -2774,6 +2774,8 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="plugin_consent_cap_ui_editor_decoration">Menandai teks file Anda</string>
     <string name="plugin_consent_cap_ui_editor_layer">Menempatkan kontrolnya sendiri di dalam editor</string>
     <string name="plugin_consent_cap_ui_editor_painter">Menggambar ke dalam editor</string>
+    <string name="plugin_consent_cap_ui_editor_keys">Melihat dan menangani tombol yang Anda ketik di editor</string>
+    <string name="plugin_consent_cap_ui_editor_control">Membaca dan mengubah kode di editor yang terbuka</string>
     <string name="plugin_consent_cap_ui_editor_language">Mewarnai dan mengomentari suatu bahasa di editor, termasuk yang sudah dikenal IDE</string>
     <string name="plugin_consent_cap_ui_color_attribute">Menambah entri ke skema warna editor Anda, dan mengubah tampilan entri bawaan</string>
     <string name="plugin_consent_cap_ui_color_scheme">Menambah skema warna yang dapat Anda pilih untuk editor</string>

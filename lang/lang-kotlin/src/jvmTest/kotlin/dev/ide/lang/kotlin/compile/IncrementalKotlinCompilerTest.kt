@@ -126,6 +126,61 @@ class IncrementalKotlinCompilerTest {
         }
     }
 
+    /**
+     * Issue #1818: kotlinc finds a binary package's top-level functions through `META-INF/<module>.kotlin_module`
+     * (package → facade class). The fast path's clean classpath held only `.class`, so a changed file calling a
+     * top-level (extension) function from an unchanged file failed with "Unresolved reference" and every edit
+     * fell back to a full module compile.
+     */
+    @Test
+    fun bodyEditCallingTopLevelFunctionOfAnUnchangedFileKeepsTheFastPath() {
+        withTempDir("kt-ic-toplevel") { dir ->
+            val src = dir.resolve("src"); val out = dir.resolve("out")
+            val util = write(src, "demo/ui/Util.kt", "package demo.ui\nfun Int.sceneButton(): Int = this + 1\nfun base(): Int = 40")
+            val card = write(src, "demo/Card.kt", "package demo\nimport demo.ui.sceneButton\nimport demo.ui.base\nclass Card {\n  fun compute(): Int = base().sceneButton()\n}")
+            val ic = IncrementalKotlinCompiler()
+            val cp = listOf(stdlib)
+
+            val first = ic.compile(listOf(util, card), emptyList(), cp, out)
+            assertTrue(first.success, "initial compile failed: ${first.messages}")
+            assertEquals(41, invoke(out, "demo.Card", "compute"))
+
+            write(src, "demo/Card.kt", "package demo\nimport demo.ui.sceneButton\nimport demo.ui.base\nclass Card {\n  fun compute(): Int { val local = base() + 1\n return local.sceneButton() }\n}")
+            val edit = ic.compile(listOf(util, card), emptyList(), cp, out)
+            assertTrue(edit.success, "incremental compile failed: ${edit.messages}")
+            assertEquals(IncrementalKotlinCompiler.Mode.INCREMENTAL, edit.mode, "calling an unchanged file's top-level function must not force a full recompile")
+            assertEquals(42, invoke(out, "demo.Card", "compute"))
+        }
+    }
+
+    /**
+     * A recompiled file that gains top-level declarations adds a facade the output's module mapping must list,
+     * or a later recompile of a dependent (or a downstream module) cannot resolve them.
+     */
+    @Test
+    fun newTopLevelFacadeIsKeptInTheModuleMapping() {
+        withTempDir("kt-ic-facade") { dir ->
+            val src = dir.resolve("src"); val out = dir.resolve("out")
+            val a = write(src, "demo/A.kt", "package demo\nclass A {\n  fun value(): Int = 1\n}")
+            val b = write(src, "demo/B.kt", "package demo\nclass B {\n  fun compute(): Int = A().value()\n}")
+            val ic = IncrementalKotlinCompiler()
+            val cp = listOf(stdlib)
+            assertTrue(ic.compile(listOf(a, b), emptyList(), cp, out).success)
+
+            // A brand-new file with a top-level function: a new class, so it does not trip the ABI check.
+            val helpers = write(src, "demo/Helpers.kt", "package demo\nfun helper(): Int = 7")
+            val added = ic.compile(listOf(a, b, helpers), emptyList(), cp, out)
+            assertTrue(added.success, "compile failed: ${added.messages}")
+
+            // Now a body edit in B that starts calling it: B is recompiled against the rest as binaries.
+            write(src, "demo/B.kt", "package demo\nclass B {\n  fun compute(): Int = A().value() + helper()\n}")
+            val edit = ic.compile(listOf(a, b, helpers), emptyList(), cp, out)
+            assertTrue(edit.success, "compile failed: ${edit.messages}")
+            assertEquals(IncrementalKotlinCompiler.Mode.INCREMENTAL, edit.mode, "a facade added by an earlier recompile must stay resolvable")
+            assertEquals(8, invoke(out, "demo.B", "compute"))
+        }
+    }
+
     /** Load [fqcn] from [outDir] (+ the stdlib) and invoke its no-arg [method], returning the result. */
     private fun invoke(outDir: Path, fqcn: String, method: String): Any? {
         val loader = URLClassLoader(arrayOf(outDir.toUri().toURL(), stdlib.toUri().toURL()), javaClass.classLoader)

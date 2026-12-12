@@ -75,6 +75,9 @@ interface UiContributionScope {
 
     /** Fill a slot of the home screen's tabs ([HomeTabContribution]). */
     fun homeTab(tab: HomeTabContribution): Registration = Registration { }
+
+    /** Handle keys typed in the code editor before it does ([EditorKeyHandlerContribution]). */
+    fun editorKeyHandler(handler: EditorKeyHandlerContribution): Registration = Registration { }
 }
 
 /**
@@ -252,5 +255,8 @@ object UiPluginHost {
             track(NewFileTemplateRegistry.register(template))
 
         override fun homeTab(tab: HomeTabContribution): Registration = track(HomeTabRegistry.register(tab))
+
+        override fun editorKeyHandler(handler: EditorKeyHandlerContribution): Registration =
+            track(EditorKeyHandlerRegistry.register(handler))
     }
 }
