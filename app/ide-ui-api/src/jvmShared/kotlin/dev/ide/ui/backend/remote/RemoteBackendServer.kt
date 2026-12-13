@@ -169,20 +169,19 @@ class RemoteBackendServer(private val backend: IdeBackend, scope: CoroutineScope
 
     private suspend fun s6(t: dev.ide.ui.backend.CustomizationService, member: Int, i: RemoteIn, o: RemoteOut) {
         when (member) {
-            0 -> { val a0 = i.str(); t.clearScopedSymbols(a0) }
-            1 -> { val r = t.defaultMacros(); o.list(r) { e98 -> w118(o, e98) } }
-            2 -> { val r = t.defaultSymbols(); o.list(r) { e99 -> w119(o, e99) } }
-            3 -> { val a0 = i.str(); val r = t.exportScope(a0); o.string(r) }
-            4 -> { val a0 = i.str(); val a1 = i.str(); val r = t.importScope(a0, a1); o.bool(r) }
-            5 -> { val r = t.macroVariables(); o.list(r) { e100 -> o.string(e100) } }
-            6 -> { val a0 = i.str(); val r = t.previewMacro(a0); o.string(r) }
-            7 -> { val a0 = i.str(); val r = t.scopeAvailable(a0); o.bool(r) }
-            8 -> { val a0 = i.str(); val r = t.scopedMacros(a0); o.list(r) { e101 -> w118(o, e101) } }
-            9 -> { val a0 = i.str(); val r = t.scopedSymbols(a0); o.opt(r) { n102 -> o.list(n102) { e103 -> w119(o, e103) } } }
-            10 -> { val a0 = i.str(); val a1 = i.list { r118(i) }; t.setScopedMacros(a0, a1) }
-            11 -> { val a0 = i.str(); val a1 = i.list { r119(i) }; t.setScopedSymbols(a0, a1) }
-            12 -> { val a0 = i.str(); val a1 = i.list { r119(i) }; val r = t.suggestSymbols(a0, a1); o.list(r) { e104 -> w119(o, e104) } }
-            13 -> { val r = t.symbolKeys(); o.list(r) { e105 -> w119(o, e105) } }
+            0 -> { val r = t.defaultMacros(); o.list(r) { e98 -> w118(o, e98) } }
+            1 -> { val r = t.defaultSymbols(); o.list(r) { e99 -> w119(o, e99) } }
+            2 -> { val a0 = i.str(); val r = t.exportScope(a0); o.string(r) }
+            3 -> { val a0 = i.str(); val a1 = i.str(); val r = t.importScope(a0, a1); o.bool(r) }
+            4 -> { val r = t.macroVariables(); o.list(r) { e100 -> o.string(e100) } }
+            5 -> { val a0 = i.str(); val r = t.previewMacro(a0); o.string(r) }
+            6 -> { val a0 = i.str(); val r = t.scopeAvailable(a0); o.bool(r) }
+            7 -> { val a0 = i.str(); val r = t.scopedMacros(a0); o.list(r) { e101 -> w118(o, e101) } }
+            8 -> { val a0 = i.str(); val r = t.scopedSymbols(a0); o.opt(r) { n102 -> o.list(n102) { e103 -> w119(o, e103) } } }
+            9 -> { val a0 = i.str(); val a1 = i.list { r118(i) }; t.setScopedMacros(a0, a1) }
+            10 -> { val a0 = i.str(); val a1 = i.list { r119(i) }; t.setScopedSymbols(a0, a1) }
+            11 -> { val a0 = i.str(); val a1 = i.list { r119(i) }; val r = t.suggestSymbols(a0, a1); o.list(r) { e104 -> w119(o, e104) } }
+            12 -> { val r = t.symbolKeys(); o.list(r) { e105 -> w119(o, e105) } }
             else -> error("CustomizationService has no member $member that is called")
         }
     }
@@ -550,7 +549,6 @@ class RemoteBackendServer(private val backend: IdeBackend, scope: CoroutineScope
             4 -> { val r = t.keystores(); o.list(r) { e247 -> w354(o, e247) } }
             5 -> { val r = t.signableModules(); o.list(r) { e248 -> o.string(e248) } }
             6 -> { val a0 = i.str(); val r = t.signingAssignments(a0); o.opt(r) { n249 -> w355(o, n249) } }
-            7 -> { val a0 = i.str(); val a1 = i.str(); val r = t.validateKeystore(a0, a1); w357(o, r) }
             else -> error("SigningService has no member $member that is called")
         }
     }
@@ -562,40 +560,40 @@ class RemoteBackendServer(private val backend: IdeBackend, scope: CoroutineScope
             2 -> { val a0 = i.str(); val a1 = i.opt { i.str() }; val a2 = i.bool(); val r = t.approveSubmission(a0, a1, a2); o.opt(r) { n251 -> o.string(n251) } }
             3 -> { val a0 = i.str(); val a1 = i.bool(); val a2 = i.opt { i.str() }; val r = t.archiveItem(a0, a1, a2); o.opt(r) { n252 -> o.string(n252) } }
             4 -> { val r = t.authProviders(); o.list(r) { e253 -> o.string(e253) } }
-            6 -> { val r = t.availableUpdates(); o.list(r) { e254 -> w361(o, e254) } }
+            6 -> { val r = t.availableUpdates(); o.list(r) { e254 -> w359(o, e254) } }
             7 -> { val a0 = i.str(); val r = t.avatarFile(a0); o.opt(r) { n255 -> o.string(n255) } }
             8 -> { val a0 = i.str(); val r = t.beginSignIn(a0); o.opt(r) { n256 -> o.string(n256) } }
             9 -> { val r = t.canCheckOutSubmissions(); o.bool(r) }
             10 -> { t.cancelSignIn() }
-            11 -> { val r = t.catalog(); w365(o, r) }
-            12 -> { val a0 = i.str(); val r = t.checkOutSubmission(a0); w367(o, r) }
+            11 -> { val r = t.catalog(); w363(o, r) }
+            12 -> { val a0 = i.str(); val r = t.checkOutSubmission(a0); w365(o, r) }
             13 -> { val a0 = i.str(); t.completeSignIn(a0) }
             14 -> { val r = t.deleteAccount(); o.opt(r) { n257 -> o.string(n257) } }
             15 -> { val a0 = i.str(); val r = t.deleteListing(a0); o.opt(r) { n258 -> o.string(n258) } }
             16 -> { val a0 = i.str(); val r = t.deleteMyReview(a0); o.bool(r) }
             17 -> { val a0 = i.str(); val a1 = i.str(); val r = t.deleteReply(a0, a1); o.opt(r) { n259 -> o.string(n259) } }
             18 -> { val a0 = i.str(); val a1 = i.str(); val r = t.deleteSubmission(a0, a1); o.opt(r) { n260 -> o.string(n260) } }
-            19 -> { val a0 = i.opt { i.str() }; val a1 = i.bool(); val r = t.feed(a0, a1); o.opt(r) { n261 -> w368(o, n261) } }
+            19 -> { val a0 = i.opt { i.str() }; val a1 = i.bool(); val r = t.feed(a0, a1); o.opt(r) { n261 -> w366(o, n261) } }
             20 -> { val a0 = i.str(); val r = t.handleAvailable(a0); o.opt(r) { n262 -> o.bool(n262) } }
-            21 -> { val a0 = i.str(); val a1 = i.bool(); val r = t.homeAnnouncements(a0, a1); o.list(r) { e263 -> w390(o, e263) } }
-            22 -> { val a0 = i.str(); val a1 = i.map({ i.str() }, { i.str() }); val r = t.install(a0, a1); w425(o, r) }
+            21 -> { val a0 = i.str(); val a1 = i.bool(); val r = t.homeAnnouncements(a0, a1); o.list(r) { e263 -> w388(o, e263) } }
+            22 -> { val a0 = i.str(); val a1 = i.map({ i.str() }, { i.str() }); val r = t.install(a0, a1); w423(o, r) }
             24 -> { val a0 = i.str(); val r = t.isLiked(a0); o.bool(r) }
             25 -> { val r = t.isModerator(); o.bool(r) }
             26 -> { val r = t.launchNotificationEnabled(); o.bool(r) }
             27 -> { val r = t.likedItems(); o.list(r.toList()) { e264 -> o.string(e264) } }
             28 -> { val a0 = i.str(); val r = t.listingSlugForProject(a0); o.opt(r) { n265 -> o.string(n265) } }
-            29 -> { val a0 = i.str(); val a1 = i.str(); val r = t.listingTranslation(a0, a1); o.opt(r) { n266 -> w427(o, n266) } }
-            30 -> { val a0 = i.str(); val r = t.localChanges(a0); o.opt(r) { n267 -> w428(o, n267) } }
-            31 -> { val a0 = i.str(); val r = t.mergeUpdate(a0); w429(o, r) }
-            32 -> { val a0 = i.str(); val r = t.moderatedItem(a0); o.opt(r) { n268 -> w430(o, n268) } }
+            29 -> { val a0 = i.str(); val a1 = i.str(); val r = t.listingTranslation(a0, a1); o.opt(r) { n266 -> w425(o, n266) } }
+            30 -> { val a0 = i.str(); val r = t.localChanges(a0); o.opt(r) { n267 -> w426(o, n267) } }
+            31 -> { val a0 = i.str(); val r = t.mergeUpdate(a0); w427(o, r) }
+            32 -> { val a0 = i.str(); val r = t.moderatedItem(a0); o.opt(r) { n268 -> w428(o, n268) } }
             33 -> { val r = t.moderationAvailable(); o.bool(r) }
-            34 -> { val r = t.myProfile(); o.opt(r) { n269 -> w433(o, n269) } }
-            35 -> { val r = t.myPublishedItems(); o.list(r) { e270 -> w434(o, e270) } }
-            36 -> { val r = t.mySubmissions(); o.list(r) { e271 -> w435(o, e271) } }
-            37 -> { val r = t.openReports(); o.list(r) { e272 -> w436(o, e272) } }
+            34 -> { val r = t.myProfile(); o.opt(r) { n269 -> w431(o, n269) } }
+            35 -> { val r = t.myPublishedItems(); o.list(r) { e270 -> w432(o, e270) } }
+            36 -> { val r = t.mySubmissions(); o.list(r) { e271 -> w433(o, e271) } }
+            37 -> { val r = t.openReports(); o.list(r) { e272 -> w434(o, e272) } }
             38 -> { val a0 = i.str(); val r = t.packFailure(a0); o.opt(r) { n273 -> o.string(n273) } }
-            39 -> { val a0 = i.str(); val r = t.packProject(a0); o.opt(r) { n274 -> w437(o, n274) } }
-            40 -> { val a0 = i.str(); val r = t.publisherProfile(a0); o.opt(r) { n275 -> w438(o, n275) } }
+            39 -> { val a0 = i.str(); val r = t.packProject(a0); o.opt(r) { n274 -> w435(o, n274) } }
+            40 -> { val a0 = i.str(); val r = t.publisherProfile(a0); o.opt(r) { n275 -> w436(o, n275) } }
             41 -> { val a0 = i.str(); val a1 = i.int(); val a2 = i.opt { i.str() }; val r = t.rate(a0, a1, a2); o.opt(r) { n276 -> o.string(n276) } }
             42 -> { val a0 = i.str(); t.recordInstall(a0) }
             43 -> { val r = t.refreshAuthProviders(); o.list(r) { e277 -> o.string(e277) } }
@@ -607,15 +605,15 @@ class RemoteBackendServer(private val backend: IdeBackend, scope: CoroutineScope
             49 -> { val a0 = i.str(); val a1 = dev.ide.ui.backend.UiReportReason.entries[i.int()]; val a2 = i.opt { i.str() }; val r = t.reportPublisher(a0, a1, a2); o.opt(r) { n282 -> o.string(n282) } }
             50 -> { val a0 = i.str(); val a1 = i.str(); val a2 = dev.ide.ui.backend.UiReportReason.entries[i.int()]; val a3 = i.opt { i.str() }; val r = t.reportReview(a0, a1, a2, a3); o.opt(r) { n283 -> o.string(n283) } }
             51 -> { val a0 = i.str(); val a1 = i.bool(); val r = t.resolveReport(a0, a1); o.opt(r) { n284 -> o.string(n284) } }
-            52 -> { val r = t.reviewQueue(); w439(o, r) }
-            53 -> { val a0 = i.str(); val a1 = dev.ide.ui.backend.UiReviewSort.entries[i.int()]; val a2 = i.int(); val a3 = i.int(); val r = t.reviews(a0, a1, a2, a3); w445(o, r) }
+            52 -> { val r = t.reviewQueue(); w437(o, r) }
+            53 -> { val a0 = i.str(); val a1 = dev.ide.ui.backend.UiReviewSort.entries[i.int()]; val a2 = i.int(); val a3 = i.int(); val r = t.reviews(a0, a1, a2, a3); w443(o, r) }
             54 -> { val r = t.reviewsAvailable(); o.bool(r) }
             55 -> { val a0 = i.str(); val a1 = i.int(); val a2 = i.str(); val r = t.rollbackItem(a0, a1, a2); o.opt(r) { n285 -> o.string(n285) } }
             56 -> { val a0 = i.str(); val a1 = i.str(); val a2 = i.opt { i.str() }; val a3 = i.opt { i.str() }; val a4 = i.opt { i.str() }; val r = t.saveProfile(a0, a1, a2, a3, a4); o.opt(r) { n286 -> o.string(n286) } }
             57 -> { val a0 = i.str(); val r = t.screenshotFile(a0); o.opt(r) { n287 -> o.string(n287) } }
-            58 -> { val a0 = i.str(); val a1 = i.opt { i.str() }; val r = t.search(a0, a1); o.list(r) { e288 -> w362(o, e288) } }
-            59 -> { val r = t.searchCategories(); o.list(r) { e289 -> w375(o, e289) } }
-            60 -> { val a0 = i.str(); val a1 = i.opt { i.str() }; val a2 = i.int(); val a3 = i.int(); val r = t.searchPage(a0, a1, a2, a3); w447(o, r) }
+            58 -> { val a0 = i.str(); val a1 = i.opt { i.str() }; val r = t.search(a0, a1); o.list(r) { e288 -> w360(o, e288) } }
+            59 -> { val r = t.searchCategories(); o.list(r) { e289 -> w373(o, e289) } }
+            60 -> { val a0 = i.str(); val a1 = i.opt { i.str() }; val a2 = i.int(); val a3 = i.int(); val r = t.searchPage(a0, a1, a2, a3); w445(o, r) }
             61 -> { val a0 = i.str(); val a1 = i.bool(); val r = t.setEditorsChoice(a0, a1); o.opt(r) { n290 -> o.string(n290) } }
             62 -> { val a0 = i.str(); val a1 = i.bool(); val r = t.setFollowing(a0, a1); o.opt(r) { n291 -> o.string(n291) } }
             63 -> { val a0 = i.bool(); val r = t.setLaunchNotification(a0); o.opt(r) { n292 -> o.string(n292) } }
@@ -628,15 +626,15 @@ class RemoteBackendServer(private val backend: IdeBackend, scope: CoroutineScope
             70 -> { val r = t.storeAvailable(); o.bool(r) }
             71 -> { val a0 = i.str(); val r = t.submissionImageFile(a0); o.opt(r) { n298 -> o.string(n298) } }
             72 -> { val r = t.submissionsAvailable(); o.bool(r) }
-            73 -> { val a0 = r448(i); val a1 = r437(i); val r = t.submit(a0, a1); w449(o, r) }
+            73 -> { val a0 = r446(i); val a1 = r435(i); val r = t.submit(a0, a1); w447(o, r) }
             74 -> { val r = t.submitCategories(); o.list(r) { e299 -> o.string(e299.first); o.string(e299.second) } }
             75 -> { val a0 = i.str(); val r = t.switchAccount(a0); o.opt(r) { n300 -> o.string(n300) } }
-            76 -> { val a0 = i.str(); val a1 = i.str(); val r = t.translateListing(a0, a1); w450(o, r) }
-            77 -> { val a0 = i.str(); val a1 = i.str(); val a2 = i.str(); val r = t.translateReview(a0, a1, a2); w450(o, r) }
+            76 -> { val a0 = i.str(); val a1 = i.str(); val r = t.translateListing(a0, a1); w448(o, r) }
+            77 -> { val a0 = i.str(); val a1 = i.str(); val a2 = i.str(); val r = t.translateReview(a0, a1, a2); w448(o, r) }
             78 -> { val r = t.translationAvailable(); o.bool(r) }
-            79 -> { val a0 = i.str(); val a1 = i.bool(); val r = t.update(a0, a1); w425(o, r) }
-            80 -> { val a0 = i.str(); val r = t.updateFor(a0); o.opt(r) { n301 -> w361(o, n301) } }
-            81 -> { val a0 = i.str(); val r = t.versionHistory(a0); o.list(r) { e302 -> w451(o, e302) } }
+            79 -> { val a0 = i.str(); val a1 = i.bool(); val r = t.update(a0, a1); w423(o, r) }
+            80 -> { val a0 = i.str(); val r = t.updateFor(a0); o.opt(r) { n301 -> w359(o, n301) } }
+            81 -> { val a0 = i.str(); val r = t.versionHistory(a0); o.list(r) { e302 -> w449(o, e302) } }
             82 -> { val a0 = i.str(); val a1 = i.str(); val a2 = i.bool(); val r = t.voteReview(a0, a1, a2); o.opt(r) { n303 -> o.string(n303) } }
             83 -> { val a0 = i.str(); val a1 = i.str(); val a2 = i.opt { i.str() }; val r = t.withdrawSubmission(a0, a1, a2); o.bool(r) }
             else -> error("StoreService has no member $member that is called")
@@ -645,55 +643,54 @@ class RemoteBackendServer(private val backend: IdeBackend, scope: CoroutineScope
 
     private suspend fun s22(t: dev.ide.ui.backend.VcsService, member: Int, i: RemoteIn, o: RemoteOut) {
         when (member) {
-            0 -> { val r = t.abortMerge(); w452(o, r) }
-            3 -> { val r = t.addDefaultIgnores(); w452(o, r) }
-            4 -> { val a0 = i.str(); val a1 = i.str(); val r = t.addRemote(a0, a1); w452(o, r) }
+            0 -> { val r = t.abortMerge(); w450(o, r) }
+            3 -> { val r = t.addDefaultIgnores(); w450(o, r) }
+            4 -> { val a0 = i.str(); val a1 = i.str(); val r = t.addRemote(a0, a1); w450(o, r) }
             5 -> { val a0 = i.str(); val r = t.baseText(a0); o.opt(r) { n304 -> o.string(n304) } }
-            6 -> { val a0 = i.str(); val r = t.blame(a0); o.list(r) { e305 -> o.opt(e305) { n306 -> w456(o, n306) } } }
-            7 -> { val a0 = i.bool(); val r = t.branches(a0); o.list(r) { e307 -> w457(o, e307) } }
+            6 -> { val a0 = i.str(); val r = t.blame(a0); o.list(r) { e305 -> o.opt(e305) { n306 -> w454(o, n306) } } }
+            7 -> { val a0 = i.bool(); val r = t.branches(a0); o.list(r) { e307 -> w455(o, e307) } }
             8 -> { t.cancelSignIn() }
-            9 -> { val a0 = i.str(); val r = t.checkoutBranch(a0); w452(o, r) }
-            10 -> { val a0 = i.str(); val r = t.clearHostCredentials(a0); w452(o, r) }
-            11 -> { val a0 = i.str(); val a1 = i.str(); val r = t.cloneRepository(a0, a1); w452(o, r) }
-            12 -> { val a0 = i.str(); val a1 = i.bool(); val r = t.commit(a0, a1); w452(o, r) }
-            13 -> { val a0 = i.str(); val r = t.commitDetail(a0); o.opt(r) { n308 -> w458(o, n308) } }
-            14 -> { val a0 = i.str(); val a1 = i.opt { i.str() }; val a2 = i.bool(); val r = t.createBranch(a0, a1, a2); w452(o, r) }
-            15 -> { val a0 = i.str(); val a1 = i.str(); val a2 = i.str(); val r = t.createPullRequest(a0, a1, a2); w452(o, r) }
+            9 -> { val a0 = i.str(); val r = t.checkoutBranch(a0); w450(o, r) }
+            10 -> { val a0 = i.str(); val r = t.clearHostCredentials(a0); w450(o, r) }
+            11 -> { val a0 = i.str(); val a1 = i.str(); val r = t.cloneRepository(a0, a1); w450(o, r) }
+            12 -> { val a0 = i.str(); val a1 = i.bool(); val r = t.commit(a0, a1); w450(o, r) }
+            13 -> { val a0 = i.str(); val r = t.commitDetail(a0); o.opt(r) { n308 -> w456(o, n308) } }
+            14 -> { val a0 = i.str(); val a1 = i.opt { i.str() }; val a2 = i.bool(); val r = t.createBranch(a0, a1, a2); w450(o, r) }
+            15 -> { val a0 = i.str(); val a1 = i.str(); val a2 = i.str(); val r = t.createPullRequest(a0, a1, a2); w450(o, r) }
             16 -> { val r = t.credentialHosts(); o.list(r) { e309 -> o.string(e309) } }
             17 -> { val r = t.defaultBranch(); o.opt(r) { n310 -> o.string(n310) } }
-            18 -> { val a0 = i.str(); val a1 = i.bool(); val r = t.deleteBranch(a0, a1); w452(o, r) }
+            18 -> { val a0 = i.str(); val a1 = i.bool(); val r = t.deleteBranch(a0, a1); w450(o, r) }
             19 -> { val r = t.deviceAuthSupported(); o.bool(r) }
-            20 -> { val a0 = i.str(); val a1 = i.bool(); val a2 = i.opt { i.str() }; val r = t.diff(a0, a1, a2); o.opt(r) { n311 -> w461(o, n311) } }
-            21 -> { val a0 = i.list { i.str() }; val r = t.discard(a0); w452(o, r) }
-            22 -> { val r = t.fetch(); w452(o, r) }
-            23 -> { val a0 = i.str(); val a1 = i.int(); val r = t.forgeRepositories(a0, a1); o.list(r) { e312 -> w462(o, e312) } }
-            24 -> { val r = t.identity(); w463(o, r) }
-            25 -> { val r = t.initRepository(); w452(o, r) }
-            26 -> { val a0 = i.int(); val a1 = i.int(); val a2 = i.opt { i.str() }; val r = t.log(a0, a1, a2); o.list(r) { e313 -> w459(o, e313) } }
-            27 -> { val a0 = i.list { i.str() }; val r = t.markResolved(a0); w452(o, r) }
-            28 -> { val a0 = i.str(); val r = t.mergeBranch(a0); w452(o, r) }
-            29 -> { val a0 = i.str(); val a1 = i.str(); val a2 = i.bool(); val r = t.publishToForge(a0, a1, a2); w452(o, r) }
-            30 -> { val r = t.pull(); w452(o, r) }
-            31 -> { val r = t.pullRequests(); o.list(r) { e314 -> w464(o, e314) } }
-            32 -> { val a0 = i.bool(); val r = t.push(a0); w452(o, r) }
+            20 -> { val a0 = i.str(); val a1 = i.bool(); val a2 = i.opt { i.str() }; val r = t.diff(a0, a1, a2); o.opt(r) { n311 -> w459(o, n311) } }
+            21 -> { val a0 = i.list { i.str() }; val r = t.discard(a0); w450(o, r) }
+            22 -> { val r = t.fetch(); w450(o, r) }
+            23 -> { val a0 = i.str(); val a1 = i.int(); val r = t.forgeRepositories(a0, a1); o.list(r) { e312 -> w460(o, e312) } }
+            24 -> { val r = t.identity(); w461(o, r) }
+            25 -> { val r = t.initRepository(); w450(o, r) }
+            26 -> { val a0 = i.int(); val a1 = i.int(); val a2 = i.opt { i.str() }; val r = t.log(a0, a1, a2); o.list(r) { e313 -> w457(o, e313) } }
+            27 -> { val a0 = i.list { i.str() }; val r = t.markResolved(a0); w450(o, r) }
+            28 -> { val a0 = i.str(); val r = t.mergeBranch(a0); w450(o, r) }
+            29 -> { val a0 = i.str(); val a1 = i.str(); val a2 = i.bool(); val r = t.publishToForge(a0, a1, a2); w450(o, r) }
+            30 -> { val r = t.pull(); w450(o, r) }
+            31 -> { val r = t.pullRequests(); o.list(r) { e314 -> w462(o, e314) } }
+            32 -> { val a0 = i.bool(); val r = t.push(a0); w450(o, r) }
             33 -> { t.refresh() }
-            34 -> { val r = t.remotes(); o.list(r) { e315 -> w465(o, e315) } }
-            35 -> { val a0 = i.str(); val r = t.removeRemote(a0); w452(o, r) }
-            36 -> { val a0 = i.str(); val a1 = i.str(); val r = t.renameBranch(a0, a1); w452(o, r) }
-            37 -> { val a0 = i.str(); val a1 = i.str(); val a2 = i.str(); val r = t.saveHostCredentials(a0, a1, a2); w452(o, r) }
-            38 -> { val a0 = i.str(); val r = t.setActiveAccount(a0); w452(o, r) }
-            39 -> { val a0 = i.str(); val a1 = i.str(); val r = t.setIdentity(a0, a1); w452(o, r) }
-            41 -> { val a0 = i.str(); val r = t.signInWithToken(a0); w452(o, r) }
-            42 -> { val a0 = i.str(); val r = t.signOut(a0); w452(o, r) }
-            43 -> { val a0 = i.list { i.str() }; val r = t.stage(a0); w452(o, r) }
-            44 -> { t.startSignIn() }
-            45 -> { val a0 = i.int(); val a1 = i.bool(); val r = t.stashApply(a0, a1); w452(o, r) }
-            46 -> { val a0 = i.int(); val r = t.stashDrop(a0); w452(o, r) }
-            47 -> { val a0 = i.str(); val a1 = i.bool(); val r = t.stashPush(a0, a1); w452(o, r) }
-            48 -> { val r = t.stashes(); o.list(r) { e316 -> w472(o, e316) } }
-            50 -> { val r = t.supported(); o.bool(r) }
-            51 -> { val r = t.underVersionControl(); o.bool(r) }
-            52 -> { val a0 = i.list { i.str() }; val r = t.unstage(a0); w452(o, r) }
+            34 -> { val r = t.remotes(); o.list(r) { e315 -> w463(o, e315) } }
+            35 -> { val a0 = i.str(); val a1 = i.str(); val r = t.renameBranch(a0, a1); w450(o, r) }
+            36 -> { val a0 = i.str(); val a1 = i.str(); val a2 = i.str(); val r = t.saveHostCredentials(a0, a1, a2); w450(o, r) }
+            37 -> { val a0 = i.str(); val r = t.setActiveAccount(a0); w450(o, r) }
+            38 -> { val a0 = i.str(); val a1 = i.str(); val r = t.setIdentity(a0, a1); w450(o, r) }
+            40 -> { val a0 = i.str(); val r = t.signInWithToken(a0); w450(o, r) }
+            41 -> { val a0 = i.str(); val r = t.signOut(a0); w450(o, r) }
+            42 -> { val a0 = i.list { i.str() }; val r = t.stage(a0); w450(o, r) }
+            43 -> { t.startSignIn() }
+            44 -> { val a0 = i.int(); val a1 = i.bool(); val r = t.stashApply(a0, a1); w450(o, r) }
+            45 -> { val a0 = i.int(); val r = t.stashDrop(a0); w450(o, r) }
+            46 -> { val a0 = i.str(); val a1 = i.bool(); val r = t.stashPush(a0, a1); w450(o, r) }
+            47 -> { val r = t.stashes(); o.list(r) { e316 -> w470(o, e316) } }
+            49 -> { val r = t.supported(); o.bool(r) }
+            50 -> { val r = t.underVersionControl(); o.bool(r) }
+            51 -> { val a0 = i.list { i.str() }; val r = t.unstage(a0); w450(o, r) }
             else -> error("VcsService has no member $member that is called")
         }
     }
@@ -776,8 +773,8 @@ class RemoteBackendServer(private val backend: IdeBackend, scope: CoroutineScope
         22 -> when (member) {
             1 -> backend.vcs.accounts
             2 -> backend.vcs.activity
-            40 -> backend.vcs.signIn
-            49 -> backend.vcs.status
+            39 -> backend.vcs.signIn
+            48 -> backend.vcs.status
             else -> null
         }
         else -> null
@@ -843,14 +840,14 @@ class RemoteBackendServer(private val backend: IdeBackend, scope: CoroutineScope
                 0 -> { val v = value as kotlin.collections.List<dev.ide.ui.backend.UiAutoDisabledInspection>; o.list(v) { e332 -> w330(o, e332) } }
             }
             21 -> when (member) {
-                5 -> { val v = value as dev.ide.ui.backend.UiStoreAuthState; w359(o, v) }
-                23 -> { val v = value as kotlin.collections.Map<kotlin.String, dev.ide.ui.backend.UiInstallProgress>; o.map(v, { k333 -> o.string(k333) }, { v334 -> w426(o, v334) }) }
+                5 -> { val v = value as dev.ide.ui.backend.UiStoreAuthState; w357(o, v) }
+                23 -> { val v = value as kotlin.collections.Map<kotlin.String, dev.ide.ui.backend.UiInstallProgress>; o.map(v, { k333 -> o.string(k333) }, { v334 -> w424(o, v334) }) }
             }
             22 -> when (member) {
-                1 -> { val v = value as kotlin.collections.List<dev.ide.ui.backend.UiVcsAccount>; o.list(v) { e335 -> w454(o, e335) } }
-                2 -> { val v = value as dev.ide.ui.backend.UiVcsActivity; w455(o, v) }
-                40 -> { val v = value as dev.ide.ui.backend.UiVcsSignIn; w466(o, v) }
-                49 -> { val v = value as dev.ide.ui.backend.UiVcsStatus; w473(o, v) }
+                1 -> { val v = value as kotlin.collections.List<dev.ide.ui.backend.UiVcsAccount>; o.list(v) { e335 -> w452(o, e335) } }
+                2 -> { val v = value as dev.ide.ui.backend.UiVcsActivity; w453(o, v) }
+                39 -> { val v = value as dev.ide.ui.backend.UiVcsSignIn; w464(o, v) }
+                48 -> { val v = value as dev.ide.ui.backend.UiVcsStatus; w471(o, v) }
             }
         }
     }

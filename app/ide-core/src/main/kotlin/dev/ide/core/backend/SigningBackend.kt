@@ -7,7 +7,6 @@ import dev.ide.ui.backend.UiConfigResult
 import dev.ide.ui.backend.UiKeystore
 import dev.ide.ui.backend.UiKeystoreResult
 import dev.ide.ui.backend.UiKeystoreSpec
-import dev.ide.ui.backend.UiKeystoreValidation
 import dev.ide.ui.backend.UiSigningAssignments
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,9 +36,6 @@ internal class SigningBackend(private val ctx: BackendContext) : SigningService 
             ctx.keystoreRegistry?.let { KeystoreRegistryOps.importKeystore(it, filePath, name, storePass, keyAlias, keyPass) }
                 ?: UiKeystoreResult(false, "No keystore registry available.")
         }
-
-    override suspend fun validateKeystore(filePath: String, storePass: String): UiKeystoreValidation =
-        withContext(Dispatchers.IO) { KeystoreRegistryOps.validateKeystore(filePath, storePass) }
 
     override fun deleteKeystore(id: String): Boolean = ctx.keystoreRegistry?.let { KeystoreRegistryOps.deleteKeystore(it, id) } ?: false
 

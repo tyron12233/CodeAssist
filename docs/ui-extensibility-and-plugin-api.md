@@ -395,7 +395,7 @@ follow-up for plugins built outside the app, which should not have to depend on 
 `IdeBackend` was a ~100-member fat port. It is now a thin aggregator of 13 concern-segmented services, each
 owning its own `StateFlow`s, reached as `backend.editor.complete(...)`, `backend.build.runBuild()`, etc.:
 `files`, `editor`, `blocks`, `preview`, `search`, `build`, `deps`, `modules`, `projects`, `sdk`, `settings`,
-`actions`, `diagnostics` (defined in `ide-ui/.../backend/BackendServices.kt`). Only `project` (the active-project
+`actions`, `diagnostics` (each defined in its own file under `ide-ui-api/.../backend/`). Only `project` (the active-project
 identity) stays on the root. Method defaults preserve the historical "unsupported" behaviour, so a partial
 backend or a test fake (`StubBackend`) overrides only what it implements.
 

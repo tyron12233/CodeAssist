@@ -45,11 +45,6 @@ internal class CustomizationBackend(private val ctx: BackendContext) : Customiza
         store.save(s, store.scopeSet(s).copy(symbols = symbols.map { it.toDef() }))
     }
 
-    override fun clearScopedSymbols(scope: String) {
-        val s = scope.toScope()
-        store.save(s, store.scopeSet(s).copy(symbols = null))
-    }
-
     override fun defaultSymbols(): List<UiSymbolKey> = DefaultCustomizations.SYMBOLS.toUi()
 
     override fun scopeAvailable(scope: String): Boolean = store.scopeAvailable(scope.toScope())

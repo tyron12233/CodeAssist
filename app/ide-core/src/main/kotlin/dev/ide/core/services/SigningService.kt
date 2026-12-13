@@ -6,7 +6,6 @@ import dev.ide.ui.backend.UiConfigResult
 import dev.ide.ui.backend.UiKeystore
 import dev.ide.ui.backend.UiKeystoreResult
 import dev.ide.ui.backend.UiKeystoreSpec
-import dev.ide.ui.backend.UiKeystoreValidation
 import dev.ide.ui.backend.UiSigningAssignment
 import dev.ide.ui.backend.UiSigningAssignments
 
@@ -30,9 +29,6 @@ internal class SigningService(private val ctx: EngineContext) {
     fun importKeystore(
         filePath: String, name: String, storePass: String, keyAlias: String, keyPass: String
     ): UiKeystoreResult = KeystoreRegistryOps.importKeystore(ctx.keystoreRegistry, filePath, name, storePass, keyAlias, keyPass)
-
-    fun validateKeystore(filePath: String, storePass: String): UiKeystoreValidation =
-        KeystoreRegistryOps.validateKeystore(filePath, storePass)
 
     fun deleteKeystore(id: String): Boolean = KeystoreRegistryOps.deleteKeystore(ctx.keystoreRegistry, id)
 

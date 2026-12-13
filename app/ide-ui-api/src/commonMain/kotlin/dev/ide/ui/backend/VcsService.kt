@@ -112,8 +112,6 @@ interface VcsService {
 
     suspend fun addRemote(name: String, url: String): UiVcsResult = UNSUPPORTED
 
-    suspend fun removeRemote(name: String): UiVcsResult = UNSUPPORTED
-
     suspend fun fetch(): UiVcsResult = UNSUPPORTED
 
     suspend fun pull(): UiVcsResult = UNSUPPORTED

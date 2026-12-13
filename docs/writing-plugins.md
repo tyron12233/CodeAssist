@@ -1792,7 +1792,7 @@ back through its codec.
 of `UI_ACTION_EP` / `ACTION_GROUP_EP`. It resolves a place into an ordered, visibility-filtered list
 (`actionsFor`), expands groups into a menu tree with separators collapsed (`menuFor`), and dispatches by id
 (`invoke`). The host exposes it across the boundary as `IdeBackend.actions`
-([`ActionService`](../ide-ui-api/src/commonMain/kotlin/dev/ide/ui/backend/BackendServices.kt)), and the UI
+([`ActionService`](../ide-ui-api/src/commonMain/kotlin/dev/ide/ui/backend/ActionService.kt)), and the UI
 renders `UiActionItem` / `UiMenuGroup` and applies `UiActionEffect`s.
 
 An unknown action id returns a message result rather than throwing, so a stale UI round trip degrades

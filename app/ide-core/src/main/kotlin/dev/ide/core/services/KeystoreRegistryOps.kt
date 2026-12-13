@@ -9,7 +9,6 @@ import dev.ide.ui.backend.UiKeystore
 import dev.ide.ui.backend.UiKeystoreCert
 import dev.ide.ui.backend.UiKeystoreResult
 import dev.ide.ui.backend.UiKeystoreSpec
-import dev.ide.ui.backend.UiKeystoreValidation
 import java.nio.file.Paths
 
 /**
@@ -50,11 +49,6 @@ internal object KeystoreRegistryOps {
             { UiKeystoreResult(true, "Imported ${it.name}", it.id) },
             { UiKeystoreResult(false, it.message ?: "Keystore import failed.") },
         )
-    }
-
-    fun validateKeystore(filePath: String, storePass: String): UiKeystoreValidation {
-        val v = KeystoreCrypto.validate(Paths.get(filePath), storePass)
-        return UiKeystoreValidation(v.valid, v.aliases, v.certs.map(::uiCert), v.error)
     }
 
     fun deleteKeystore(reg: KeystoreRegistry, id: String): Boolean = reg.delete(id)

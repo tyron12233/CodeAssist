@@ -328,9 +328,6 @@ internal class VcsBackend(private val ctx: BackendContext) : VcsService {
     override suspend fun addRemote(name: String, url: String): UiVcsResult =
         command { withRepository { it.addRemote(name.trim(), url.trim()) }; ok(VcsMessage.REMOTE_ADDED, name.trim()) }
 
-    override suspend fun removeRemote(name: String): UiVcsResult =
-        command { withRepository { it.removeRemote(name) }; ok(VcsMessage.REMOTE_REMOVED, name) }
-
     override suspend fun fetch(): UiVcsResult = busy(VcsMessage.ACTIVITY_FETCHING) {
         command {
             withRepository { repo ->
