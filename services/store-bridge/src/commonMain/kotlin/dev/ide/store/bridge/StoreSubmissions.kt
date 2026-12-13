@@ -116,6 +116,13 @@ class StoreSubmissions(
             // Only an update can edit a listing, and only a form that had the listing's own text in front
             // of it may say so. Everything else leaves the item's words exactly as they are.
             editsListing = draft.listingEdits && draft.itemSlug != null,
+            // The complete set for an update whose form showed the current one; for a new listing whatever was
+            // written. An update from a form that never loaded the listing leaves them as they are.
+            translations = when {
+                draft.itemSlug == null -> draft.translations.toListingTexts()
+                draft.listingEdits -> draft.translations.toListingTexts()
+                else -> null
+            },
             screenshotPaths = draft.screenshotPaths,
             iconPath = iconPath,
             requiredPlugins = requiredPlugins,
@@ -237,10 +244,22 @@ class StoreSubmissions(
                     tags = it.tags,
                     screenshots = it.screenshots,
                     hiddenByOwner = it.hiddenByOwner,
+                    translations = it.translations.mapValues { (_, t) ->
+                        dev.ide.ui.backend.UiListingText(t.title, t.summary, t.description)
+                    },
                 )
             }
             else -> emptyList()
         }
+
+    private fun Map<String, dev.ide.ui.backend.UiListingText>.toListingTexts(): Map<String, dev.ide.store.ListingText> =
+        mapValues { (_, t) ->
+            dev.ide.store.ListingText(
+                t.title?.trim()?.takeIf { it.isNotEmpty() },
+                t.summary?.trim()?.takeIf { it.isNotEmpty() },
+                t.description?.trim()?.takeIf { it.isNotEmpty() },
+            )
+        }.filterValues { !it.isEmpty }
 
     fun withdraw(itemId: String, version: String, reason: String? = null): Boolean =
         submissions.withdraw(itemId, version, reason) is StoreResult.Ok

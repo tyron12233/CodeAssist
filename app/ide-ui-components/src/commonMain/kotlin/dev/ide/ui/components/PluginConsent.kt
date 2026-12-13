@@ -32,6 +32,9 @@ import dev.ide.ui.generated.resources.plugin_consent_cap_build_task
 import dev.ide.ui.generated.resources.plugin_consent_cap_fs_read
 import dev.ide.ui.generated.resources.plugin_consent_cap_fs_write
 import dev.ide.ui.generated.resources.plugin_consent_cap_interp_run
+import dev.ide.ui.generated.resources.plugin_consent_cap_agent_context
+import dev.ide.ui.generated.resources.plugin_consent_cap_agent_provider
+import dev.ide.ui.generated.resources.plugin_consent_cap_agent_tool
 import dev.ide.ui.generated.resources.plugin_consent_cap_lang_backend
 import dev.ide.ui.generated.resources.plugin_consent_cap_lang_server
 import dev.ide.ui.generated.resources.plugin_consent_cap_model_facet
@@ -249,6 +252,9 @@ internal fun capabilityDescription(capability: String): StringResource? = when (
     "model.dependencies" -> Res.string.plugin_consent_cap_model_dependencies
     // Phrased as what it does to the user's own code, since that is the part worth deciding about.
     "interp.run" -> Res.string.plugin_consent_cap_interp_run
+    "agent.tool" -> Res.string.plugin_consent_cap_agent_tool
+    "agent.context" -> Res.string.plugin_consent_cap_agent_context
+    "agent.provider" -> Res.string.plugin_consent_cap_agent_provider
     "build.task" -> Res.string.plugin_consent_cap_build_task
     "build.sourceGenerator" -> Res.string.plugin_consent_cap_build_source_generator
     "build.runTask" -> Res.string.plugin_consent_cap_build_run_task

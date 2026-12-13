@@ -226,6 +226,8 @@ internal fun EditorCenter(
             }.getOrDefault(emptyList())
         }
     }
+    // What plugins placed in the ⋯ menu (`mainToolbar.overflow`); resolved the same way, per active file.
+    val overflowActions = rememberPlacedActions(state, UiActionPlaces.MAIN_OVERFLOW, active?.path)
     // The active build variant shown in the switcher chip. It targets the Android-app module being run
     // (derived from the run-task ids), so a non-Android project leaves it null and the chip is hidden. A
     // `variantEpoch` bump recomputes the label + re-analyzes open files after a switch.
@@ -335,6 +337,10 @@ internal fun EditorCenter(
                             navigate = pluginNavigator,
                         )
                     }
+                },
+                overflowPluginActions = overflowActions,
+                onOverflowPluginAction = { id ->
+                    state.launchPlacedAction(depsScope, id, UiActionPlaces.MAIN_OVERFLOW, active?.path, navigate = pluginNavigator)
                 },
                 compact = compact,
                 onZenMode = { state.setZen(true) },
@@ -489,7 +495,10 @@ internal fun EditorCenter(
                         backend = state.backend,
                         focused = focusedPane || !panes.isSplit,
                         dragPaneId = pane?.id,
-                        tabMenuActions = pane?.let { p -> { f -> splitTabActions(state, p, f) } },
+                        tabMenuActions = { f ->
+                            pane?.let { p -> splitTabActions(state, p, f) }.orEmpty() +
+                                placedTabActions(state, f, depsScope, pluginNavigator)
+                        },
                         trailing = if (state.zenMode && focusedPane) ({
                             // The breadcrumb row went with the rest of the chrome; its view switch stays, so a tab
                             // can still change between code, blocks and preview.
@@ -766,7 +775,8 @@ private fun rememberViewModeContext(state: IdeUiState, active: OpenFile): ViewMo
     // comparing it as a key walked it again.
     val revision = active.session.textRevision
     val caret = active.session.selection.min
-    return remember(active.path, revision, caret, state.backend) {
+    val navigator = LocalPluginNavigator.current
+    return remember(active.path, revision, caret, state.backend, navigator) {
         object : ViewModeContext {
             override val backend = state.backend
             override val filePath = active.path
@@ -783,6 +793,8 @@ private fun rememberViewModeContext(state: IdeUiState, active: OpenFile): ViewMo
             override fun openFile(path: String, offset: Int) {
                 state.openAt(path, offset)
             }
+
+            override fun openScreen(id: String) = navigator(id)
         }
     }
 }

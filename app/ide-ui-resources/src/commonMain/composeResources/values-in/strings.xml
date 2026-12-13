@@ -483,6 +483,8 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="store_translating">Menerjemahkan…</string>
     <string name="store_translated">Diterjemahkan otomatis</string>
     <string name="store_show_original">Lihat aslinya</string>
+    <string name="store_translated_by_publisher">Diterjemahkan oleh penerbit</string>
+    <string name="store_show_translation">Tampilkan terjemahan</string>
     <string name="store_update_to">Perbarui ke v%1$s</string>
     <string name="store_update_versions">v%1$s terpasang · v%2$s tersedia</string>
     <string name="store_update_conflict_title">Anda telah mengubah proyek ini</string>
@@ -1899,6 +1901,14 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="submit_field_title">Judul</string>
     <string name="submit_field_summary">Ringkasan satu baris</string>
     <string name="submit_field_description">Deskripsi</string>
+    <string name="submit_translations">Terjemahan</string>
+    <string name="submit_translations_hint">Opsional. Orang yang aplikasinya memakai salah satu bahasa ini melihat teks Anda alih-alih listing di atas. Kolom yang dibiarkan kosong menampilkan aslinya.</string>
+    <string name="submit_translation_add">Tambahkan bahasa</string>
+    <string name="submit_translation_remove">Hapus</string>
+    <string name="mod_translations_cleared">Menghapus semua terjemahan</string>
+    <string name="mod_translation_new">Baru</string>
+    <string name="mod_translations_removed">Menghapus: %1$s</string>
+    <string name="mod_translations_unchanged">Tidak berubah: %1$s</string>
     <string name="submit_markdown_hint">Markdown berfungsi di sini: **tebal**, *miring*, `code`, - daftar, ## judul.</string>
     <string name="submit_markdown_preview">Pratinjau</string>
     <string name="submit_markdown_hide">Sembunyikan pratinjau</string>
@@ -2787,6 +2797,9 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="plugin_consent_cap_model_facet">Menyimpan konfigurasinya sendiri di modul Anda</string>
     <string name="plugin_consent_cap_model_dependencies">Menambah pustaka dan repositori Maven ke proyek Anda</string>
     <string name="plugin_consent_cap_interp_run">Menjalankan kode proyek Anda di dalam IDE, untuk pratinjau atau menjalankannya</string>
+    <string name="plugin_consent_cap_agent_tool">Memberi agen AI alat yang menjalankan kode plugin</string>
+    <string name="plugin_consent_cap_agent_context">Menambahkan informasi yang diberikan kepada agen AI tentang proyek Anda</string>
+    <string name="plugin_consent_cap_agent_provider">Menambahkan penyedia model AI, yang melihat prompt dan kode Anda</string>
     <string name="plugin_consent_cap_build_task">Menambah langkah ke build Anda</string>
     <string name="plugin_consent_cap_build_source_generator">Menghasilkan kode sumber ke dalam modul Anda</string>
     <string name="plugin_consent_cap_build_run_task">Menambah entri ke pemilih Run</string>

@@ -99,6 +99,11 @@ class FakeLanguageServer {
         }
     }
 
+    /** Send a `$/progress` work-done report for [token]: [value] is its `begin`/`report`/`end` object. */
+    fun progress(token: String, value: JsonObject) {
+        connection?.notify("$/progress", buildJsonObject { put("token", token); put("value", value) })
+    }
+
     private fun words(text: String) = Regex("[A-Za-z_][A-Za-z0-9_]*").findAll(text)
 
     private fun declarations(text: String): Map<String, IntRange> =
@@ -135,6 +140,8 @@ class FakeLanguageServer {
                         put("full", true)
                     }
                     put("inlayHintProvider", true)
+                    put("workspaceSymbolProvider", true)
+                    put("selectionRangeProvider", true)
                     putJsonObject("executeCommandProvider") { putJsonArray("commands") { add("toy.fix") } }
                 }
                 putJsonObject("serverInfo") { put("name", "toy"); put("version", "1") }
@@ -219,6 +226,35 @@ class FakeLanguageServer {
                     put("range", lines.range(dev.ide.lang.dom.TextRange(range.first - 4, end)))
                     put("selectionRange", lines.range(dev.ide.lang.dom.TextRange(range.first, range.last + 1)))
                 }
+            }
+            // Every declaration in every open document whose name contains the query, in no particular order.
+            "workspace/symbol" -> buildJsonArray {
+                val query = params?.str("query").orEmpty()
+                for ((docUri, docText) in texts) for ((name, range) in declarations(docText)) {
+                    if (!name.contains(query, ignoreCase = true)) continue
+                    addJsonObject {
+                        put("name", name)
+                        put("kind", 12)
+                        put("containerName", "toy")
+                        putJsonObject("location") {
+                            put("uri", docUri)
+                            put("range", LineIndex(docText).range(dev.ide.lang.dom.TextRange(range.first, range.last + 1)))
+                        }
+                    }
+                }
+            }
+            // The word at the position, then its line, then the whole document.
+            "textDocument/selectionRange" -> buildJsonArray {
+                val at = lines.toOffset(params!!.arr("positions")!!.first()) ?: 0
+                val w = wordAt(text, at)
+                val lineStart = text.lastIndexOf('\n', (at - 1).coerceAtLeast(0)).let { if (it < 0 || at == 0) 0 else it + 1 }
+                val lineEnd = text.indexOf('\n', at).let { if (it < 0) text.length else it }
+                val whole = buildJsonObject { put("range", lines.range(dev.ide.lang.dom.TextRange(0, text.length))) }
+                val line = buildJsonObject { put("range", lines.range(dev.ide.lang.dom.TextRange(lineStart, lineEnd))); put("parent", whole) }
+                add(if (w == null) line else buildJsonObject {
+                    put("range", lines.range(dev.ide.lang.dom.TextRange(w.range.first, w.range.last + 1)))
+                    put("parent", line)
+                })
             }
             "textDocument/foldingRange" -> buildJsonArray {
                 val open = text.indexOf('{')

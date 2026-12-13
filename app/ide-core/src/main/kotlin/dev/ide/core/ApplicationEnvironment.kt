@@ -1,5 +1,7 @@
 package dev.ide.core
 
+import dev.ide.core.plugins.ConsentGrant
+import dev.ide.core.plugins.reviewConsents
 import dev.ide.model.template.ProjectTemplateExtensionPoint
 import dev.ide.platform.PluginId
 import dev.ide.core.lsp.LanguageServerBridge
@@ -106,6 +108,13 @@ class ApplicationEnvironment(
      * not tell which code did it. Built-ins load as usual; each installed plugin's row says why it did not.
      */
     safeMode: Boolean = false,
+    /**
+     * What the user agreed to for each consented installed plugin ([ConsentGrant]). Null leaves consent as bare
+     * ids, which is what tests and hosts without a preference store want. With grants, a consented plugin whose
+     * build now declares a capability the user was not shown, or is signed by someone else, is not consented
+     * any more: it waits for the question again ([revokedConsents]).
+     */
+    consentGrants: Map<String, ConsentGrant>? = null,
 ) : AutoCloseable {
 
     /** The app substrate: app-global extension registry + message bus + model lock. */
@@ -245,6 +254,24 @@ class ApplicationEnvironment(
     /** Crash-suspended plugins that load again this launch because their installed version changed. */
     val liftedCrashSuspensions: Set<String>
 
+    /** Null when the host keeps no grants (consent is by id alone). */
+    private var grants: MutableMap<String, ConsentGrant>? = consentGrants?.let { LinkedHashMap(it) }
+
+    /** The grants as they stand now, for the host to persist; empty when it keeps none. */
+    val consentGrants: Map<String, ConsentGrant>
+        @Synchronized get() = grants?.toMap() ?: emptyMap()
+
+    /**
+     * Consented plugins that were not consented any more at launch, because their installed build declares a
+     * capability the user was not shown or is signed by someone else. The host takes them out of its saved
+     * consented set, so the Plugins screen asks again.
+     */
+    val revokedConsents: Set<String>
+
+    /** The same, for a plugin updated while the app runs ([pluginAppeared]); set by the host to persist it. */
+    @Volatile
+    var onConsentRevoked: ((id: String) -> Unit)? = null
+
     /** True when [safeMode] was asked for AND there were installed plugins it kept from loading. */
     val safeModeApplied: Boolean
 
@@ -284,12 +311,22 @@ class ApplicationEnvironment(
                 "It turns back on when a new version is installed, or turn it on here to try again."
         }
         savedDisabled = disabledPluginIds - liftedCrashSuspensions
-        savedConsented = consentedPluginIds
+        val review = grants?.let { reviewConsents(consentedPluginIds, it, discovered) }
+        if (review != null) {
+            grants = LinkedHashMap(review.grants)
+            review.revoked.forEach { id ->
+                val now = discoveredById[id]?.manifest?.capabilities.orEmpty()
+                log.info("installed plugin '$id' changed since it was allowed (capabilities now $now); asking again")
+            }
+        }
+        revokedConsents = review?.revoked.orEmpty()
+        val consentedNow = review?.consented ?: consentedPluginIds
+        savedConsented = consentedNow
         pluginCatalog = PluginCatalog(
             all = builtIns.map { it.engine.manifest } + discovered.map { it.manifest },
             disabledIds = disabledPluginIds - liftedCrashSuspensions,
             externalIds = discovered.mapTo(HashSet()) { it.manifest.id },
-            consentedIds = consentedPluginIds,
+            consentedIds = consentedNow,
         )
 
         val enabledBuiltIns = builtIns.filter { pluginCatalog.isEnabled(it.engine.manifest.id) }
@@ -488,7 +525,16 @@ class ApplicationEnvironment(
         if (known != null && known.origin.label != plugin.origin.label) {
             return PluginArrival.NeedsRestart("the plugin id '$id' is already in use by ${known.origin.label}")
         }
-        if (isPluginRunning(id)) {
+        // An update the user did not agree to: a capability they were not shown, or another signer. Stop the
+        // running build and list the new one as waiting for consent, rather than reloading it in place.
+        val grant = grants?.get(id)
+        if (id in savedConsented && grant != null && !grant.covers(plugin)) {
+            log.info("installed plugin '$id' changed since it was allowed (capabilities now ${manifest.capabilities}); asking again")
+            if (isPluginRunning(id)) unloadPluginNow(id)?.let { return PluginArrival.NeedsRestart(it) }
+            savedConsented = savedConsented - id
+            grants?.remove(id)
+            onConsentRevoked?.invoke(id)
+        } else if (isPluginRunning(id)) {
             return when (val r = reloadInstalledPlugin(plugin)) {
                 is PluginReload.Reloaded -> PluginArrival.Reloaded(r.manifest, r.ui)
                 is PluginReload.Failed -> PluginArrival.NeedsRestart(r.reason)
@@ -520,11 +566,23 @@ class ApplicationEnvironment(
         return id
     }
 
+    /**
+     * Record that the user allowed installed plugin [id] as it is installed now. Returns the grant to persist, or
+     * null when the host keeps no grants or the plugin is not installed.
+     */
+    @Synchronized
+    fun grantConsent(id: String): ConsentGrant? {
+        val g = grants ?: return null
+        val plugin = discoveredById[id] ?: return null
+        return ConsentGrant.of(plugin).also { g[id] = it }
+    }
+
     /** Apply the user's current disabled and consented sets to [pluginCatalog]. Loads and unloads nothing. */
     @Synchronized
     fun setPluginChoices(disabled: Set<String>, consented: Set<String>) {
         savedDisabled = disabled
         savedConsented = consented
+        grants?.let { g -> g.keys.retainAll(consented) }
         val c = pluginCatalog
         pluginCatalog = PluginCatalog(c.all, disabled, c.externalIds, consented)
     }

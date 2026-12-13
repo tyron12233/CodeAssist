@@ -130,8 +130,8 @@ internal class IdeAgentWorkspace(private val ctx: BackendContext) : AgentWorkspa
 
     override suspend fun findSymbol(query: String, limit: Int): List<SymbolHit> = ctx.background {
         val search = engine().search
-        val symbols = search.searchSymbols(query, limit).map {
-            SymbolHit(it.name, it.kind, search.symbolFilePath(it.fileId), 0)
+        val symbols = search.findSymbols(query, limit).map {
+            SymbolHit(it.name, it.kind, it.path, 0)
         }
         val members = search.searchMembers(query, (limit - symbols.size).coerceAtLeast(0)).map {
             SymbolHit(it.name, it.kind, null, 0)

@@ -422,6 +422,9 @@ class SupabaseModerationService(
                 screenshotPaths = JsonReader.strings(value, "screenshotPaths"),
                 iconPath = JsonReader.str(value, "iconPath"),
                 listingPatch = parsePatch(JsonReader.obj(value)?.get("listingPatch")),
+                proposedTranslations = JsonReader.obj(JsonReader.obj(value)?.get("listingPatch"))
+                    ?.takeIf { it.containsKey("translations") }
+                    ?.let { patch -> parseListingTexts(patch["translations"]) },
                 submitter = JsonReader.obj(value)?.get("submitter")?.let { s ->
                     JsonReader.str(s, "id")?.let { uid ->
                         SubmissionSubmitter(
@@ -445,9 +448,17 @@ class SupabaseModerationService(
                     iconPath = JsonReader.str(listingJson, "iconPath"),
                     screenshots = JsonReader.strings(listingJson, "screenshots"),
                     installs = JsonReader.int(listingJson, "installs"),
+                    translations = parseListingTexts(JsonReader.obj(listingJson)?.get("translations")),
                 ),
             )
         }
+
+        /** Language -> text, dropping a language whose every field is blank (the server reads that as "none"). */
+        private fun parseListingTexts(value: Any?): Map<String, dev.ide.store.ListingText> =
+            JsonReader.obj(value).orEmpty().mapNotNull { (lang, t) ->
+                dev.ide.store.ListingText(JsonReader.str(t, "title"), JsonReader.str(t, "summary"), JsonReader.str(t, "description"))
+                    .takeIf { !it.isEmpty }?.let { lang to it }
+            }.toMap()
 
         /**
          * The proposed listing text, flattened to strings.

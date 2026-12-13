@@ -664,6 +664,7 @@ class ExternalUiPluginTest {
         override fun redo() = false
         override fun runCommand(id: String) = false
         override fun openFile(path: String, offset: Int) {}
+        override fun openScreen(id: String) { calls += "screen $id" }
         override val isOpen = true
         override val revision = 0
         override val readOnly = false
@@ -724,6 +725,27 @@ class ExternalUiPluginTest {
 
         ctx.replaceText(1, 4, "\"y\"")
         assertEquals(listOf(Triple(1, 4, "\"y\"")), host.edits, "an edit lands on the tab's shared buffer")
+
+        ctx.openScreen("com.example.scene.settings")
+        assertEquals("com.example.scene.settings", host.navigatedTo, "openScreen reaches the IDE, not a no-op")
+    }
+
+    /** A key handler can open its own screen (a Vim plugin's `:help`); it used to be silently dropped. */
+    @Test
+    fun aKeyHandlerCanOpenAScreen() {
+        val facet = facet { ui ->
+            ui.editorKeyHandler(
+                dev.ide.plugin.ui.EditorKeyHandler(id = "com.example.vim") { _, editor ->
+                    editor.openScreen("com.example.vim.help")
+                    true
+                },
+            )
+        }
+        val scope = RecordingScope("com.example.x")
+        facet.asUiPlugin("com.example.x").contributeUi(scope)
+        val host = RecordingKeyHost("abc")
+        scope.editorKeyHandlers.single().onKey(EditorKeyInput("F1", null, ctrl = false, shift = false, alt = false, meta = false), host)
+        assertEquals(listOf("screen com.example.vim.help"), host.calls)
     }
 
     /** A preview pane's declaration, including the predicate that decides which files it claims. */
@@ -812,6 +834,8 @@ class ExternalUiPluginTest {
 
     private class FakeViewModeContext : ViewModeContext {
         val edits = mutableListOf<Triple<Int, Int, String>>()
+        var navigatedTo: String? = null
+        override fun openScreen(id: String) { navigatedTo = id }
         override val backend: IdeBackend = StubBackend()
         override val filePath = "/stub/src/Level.scene"
         override val text = "{\"x\":1}"

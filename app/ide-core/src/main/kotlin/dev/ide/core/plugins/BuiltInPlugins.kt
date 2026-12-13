@@ -239,7 +239,7 @@ object BuiltInPlugins {
         BuiltInPlugin(MissingLibraryPlugin(env)),
         BuiltInPlugin(XmlAnalysisPlugin(env)),
         BuiltInPlugin(AndroidXmlPlugin(env)),
-        BuiltInPlugin(IdeCoreServicesPlugin()),
+        BuiltInPlugin(IdeCoreServicesPlugin(env)),
         BuiltInPlugin(InterpreterPlugin(env)),
         BuiltInPlugin(IdeCoreActionsPlugin(env)),
         BuiltInPlugin(EditorTextActionsPlugin()),
@@ -898,7 +898,7 @@ private class AndroidXmlPlugin(private val env: ApplicationEnvironment) : Plugin
  * workspace container in `registerScopedServices`), so this single app-global registration serves every
  * opened project.
  */
-private class IdeCoreServicesPlugin : Plugin {
+private class IdeCoreServicesPlugin(private val env: ApplicationEnvironment) : Plugin {
     override val manifest = PluginManifest(
         id = "ide-core-services", name = "IDE Core Services", essential = true,
         description = "The engine's scoped services (analyzers, build, module, search, dependencies, signing).",
@@ -921,11 +921,11 @@ private class IdeCoreServicesPlugin : Plugin {
             )
         }
         reg.service(SEARCH_SERVICE, ServiceScopeLevel.WORKSPACE) {
-            SearchService(
-                getService(
-                    ENGINE_CONTEXT
-                )
-            )
+            SearchService(getService(ENGINE_CONTEXT)) { query, limit, cancel ->
+                env.languageServers.workspaceSymbols(query, limit, cancel).map {
+                    SearchService.FoundSymbol(it.name, it.kind, it.container, it.path.toString(), it.offset)
+                }
+            }
         }
         reg.service(BLOCK_SERVICE, ServiceScopeLevel.WORKSPACE) {
             BlockService(

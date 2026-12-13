@@ -48,6 +48,9 @@ import dev.ide.ui.components.EditorTabDragState
 import dev.ide.ui.components.IconButtonCa
 import dev.ide.ui.components.LocalEditorTabDrag
 import dev.ide.ui.components.TabMenuAction
+import dev.ide.ui.icons.actionIcon
+import dev.ide.ui.backend.UiActionPlaces
+import kotlinx.coroutines.CoroutineScope
 import dev.ide.ui.components.editorPaneDropArea
 import dev.ide.ui.ext.AppCommands
 import dev.ide.ui.generated.resources.Res
@@ -223,6 +226,23 @@ internal fun splitTabActions(state: IdeUiState, pane: EditorPane, file: OpenFile
         if (panes.isSplit) add(TabMenuAction(CaIcons.splitNone, unsplit, AppCommands.UNSPLIT) { panes.unsplit() })
     }
 }
+
+/**
+ * What plugins placed in a tab's context menu (`ActionPlaces.EDITOR_TAB`), resolved for that tab's file as the
+ * menu opens. [scope] is the editor's, not the menu's: the menu closes as a row runs.
+ */
+@Composable
+internal fun placedTabActions(
+    state: IdeUiState,
+    file: OpenFile,
+    scope: CoroutineScope,
+    navigate: (String) -> Unit,
+): List<TabMenuAction> =
+    rememberPlacedActions(state, UiActionPlaces.EDITOR_TAB, file.path).map { a ->
+        TabMenuAction(actionIcon(a.iconId), a.text, enabled = a.enabled) {
+            state.launchPlacedAction(scope, a.id, UiActionPlaces.EDITOR_TAB, file.path, navigate = navigate)
+        }
+    }
 
 /**
  * The layout picker at the end of a pane's tab strip: Split Right / Down for the pane's file, the ready-made

@@ -1,5 +1,15 @@
 package dev.ide.ui.screens
 
+import dev.ide.ui.generated.resources.submit_field_description
+
+import dev.ide.ui.generated.resources.submit_field_summary
+
+import dev.ide.ui.generated.resources.submit_field_title
+
+import dev.ide.ui.generated.resources.mod_translations_cleared
+
+import dev.ide.ui.generated.resources.submit_translations
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +64,7 @@ import dev.ide.ui.distinctKeys
 import dev.ide.ui.itemsKeyed
 import dev.ide.ui.backend.StoreService
 import dev.ide.ui.backend.UiListingEdit
+import dev.ide.ui.backend.UiListingText
 import dev.ide.ui.backend.UiPendingSubmission
 import dev.ide.ui.backend.UiStoreItem
 import dev.ide.ui.backend.UiStoreItemKind
@@ -313,6 +324,13 @@ internal fun submissionChecks(submission: UiPendingSubmission, item: UiStoreItem
             ListingIssue.Spammy -> SubmissionCheck(CheckLevel.High, stringResource(Res.string.mod_check_spam))
         }
     }
+    // Translations are written in other languages on purpose, so only the spam rule applies to them.
+    if (submission.translations.orEmpty().values.any { t ->
+            ListingIssue.Spammy in listingIssues(t.title.orEmpty(), t.summary.orEmpty(), t.description.orEmpty())
+        }
+    ) {
+        out += SubmissionCheck(CheckLevel.High, stringResource(Res.string.mod_check_spam))
+    }
     if (item.screenshots.isEmpty()) {
         out += SubmissionCheck(CheckLevel.Mid, stringResource(Res.string.mod_check_no_shots), stringResource(Res.string.mod_check_no_shots_why))
     }
@@ -444,6 +462,17 @@ private fun DetailsTab(submission: UiPendingSubmission, checks: List<SubmissionC
                 }
             }
         }
+        // The owner's translations against the listing's: a new language in full, a changed one field by field,
+        // and the languages the version removes, which are visible only against what the listing has now.
+        submission.translations?.let { proposed -> translationChanges(proposed, submission.listing.translations) }
+            ?.takeIf { !it.isEmpty }
+            ?.let { changes ->
+                item("translations") {
+                    ReviewCard(stringResource(Res.string.submit_translations)) {
+                        TranslationChangesBody(changes)
+                    }
+                }
+            }
         submission.changelog?.takeIf { it.isNotBlank() }?.let { log ->
             item("changelog") {
                 ReviewCard(stringResource(Res.string.moderation_changelog)) {
@@ -452,6 +481,87 @@ private fun DetailsTab(submission: UiPendingSubmission, checks: List<SubmissionC
             }
         }
     } }
+}
+
+/** What a submission's translations change against the listing's, language by language. */
+internal data class TranslationChanges(
+    val added: List<Pair<String, UiListingText>>,
+    /** Language, what it says now, what it will say. */
+    val changed: List<Triple<String, UiListingText, UiListingText>>,
+    val removed: List<String>,
+    val unchanged: List<String>,
+) {
+    val isEmpty: Boolean get() = added.isEmpty() && changed.isEmpty() && removed.isEmpty()
+}
+
+/**
+ * [proposed] is the COMPLETE set the listing will have, so a language in [current] that it lacks, or sends
+ * with every field blank, is removed. Fields compare trimmed, with blank as absent, because that is how the
+ * server stores them. Languages come in the publish form's order.
+ */
+internal fun translationChanges(proposed: Map<String, UiListingText>, current: Map<String, UiListingText>): TranslationChanges {
+    fun String?.clean() = this?.trim()?.takeIf { it.isNotEmpty() }
+    fun UiListingText.clean() = UiListingText(title.clean(), summary.clean(), description.clean())
+        .takeIf { it.title != null || it.summary != null || it.description != null }
+    val next = proposed.mapNotNull { (lang, t) -> t.clean()?.let { lang to it } }.toMap()
+    val now = current.mapNotNull { (lang, t) -> t.clean()?.let { lang to it } }.toMap()
+    val order = LISTING_LANGUAGE_NAMES.keys.toList()
+    fun sorted(langs: Collection<String>) = langs.sortedWith(compareBy({ order.indexOf(it).let { i -> if (i < 0) Int.MAX_VALUE else i } }, { it }))
+    val (same, differs) = sorted(next.keys.filter { it in now }).partition { next[it] == now[it] }
+    return TranslationChanges(
+        added = sorted(next.keys.filter { it !in now }).map { it to next.getValue(it) },
+        changed = differs.map { Triple(it, now.getValue(it), next.getValue(it)) },
+        removed = sorted(now.keys.filter { it !in next }),
+        unchanged = same,
+    )
+}
+
+@Composable
+private fun TranslationChangesBody(changes: TranslationChanges) {
+    val c = MaterialTheme.colorScheme
+    val nothing = stringResource(Res.string.moderation_edit_nothing)
+    val fields = listOf(
+        stringResource(Res.string.submit_field_title) to UiListingText::title,
+        stringResource(Res.string.submit_field_summary) to UiListingText::summary,
+        stringResource(Res.string.submit_field_description) to UiListingText::description,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (changes.removed.isNotEmpty()) {
+            val everything = changes.added.isEmpty() && changes.changed.isEmpty() && changes.unchanged.isEmpty()
+            Text(
+                if (everything) stringResource(Res.string.mod_translations_cleared)
+                else stringResource(Res.string.mod_translations_removed, changes.removed.joinToString { listingLanguageName(it) }),
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.error,
+            )
+        }
+        changes.added.forEach { (lang, t) ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("${listingLanguageName(lang)} · ${stringResource(Res.string.mod_translation_new)}", style = MaterialTheme.typography.labelLarge, color = c.onSurface)
+                fields.forEach { (label, get) ->
+                    get(t)?.let { DiffSide(label, it, c.primaryContainer.copy(alpha = 0.6f), c.onSurface) }
+                }
+            }
+        }
+        changes.changed.forEach { (lang, was, now) ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(listingLanguageName(lang), style = MaterialTheme.typography.labelLarge, color = c.onSurface)
+                fields.forEach { (label, get) ->
+                    if (get(was) != get(now)) {
+                        DiffSide("$label · ${stringResource(Res.string.mod_edit_now)}", get(was) ?: nothing, c.errorContainer.copy(alpha = 0.45f), c.onSurfaceVariant)
+                        DiffSide("$label · ${stringResource(Res.string.mod_edit_proposed)}", get(now) ?: nothing, c.primaryContainer.copy(alpha = 0.6f), c.onSurface)
+                    }
+                }
+            }
+        }
+        if (changes.unchanged.isNotEmpty()) {
+            Text(
+                stringResource(Res.string.mod_translations_unchanged, changes.unchanged.joinToString { listingLanguageName(it) }),
+                style = MaterialTheme.typography.bodySmall,
+                color = c.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 /** One proposed field change: what the store says now, struck through in tone, over what it will say. */

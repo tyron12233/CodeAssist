@@ -239,6 +239,35 @@ class SupabaseStoreSource(
         }
     }
 
+    /**
+     * One language of a listing's translations, read straight off `store_item_translations` through the listing's
+     * slug. A plain table read: the table's read policy is the listing's own, so a pending listing's text is
+     * not served to anyone but its owner and the moderators.
+     */
+    override fun listingTranslation(slug: String, lang: String): StoreResult<dev.ide.store.ListingText?> {
+        if (!configured) return StoreResult.Unavailable("No store endpoint configured")
+        if (lang !in dev.ide.store.LISTING_TRANSLATION_LANGUAGES || !SLUG.matches(slug)) return StoreResult.Ok(null)
+        val path = "/rest/v1/store_items?slug=eq.$slug&select=store_item_translations(title,summary,description)" +
+            "&store_item_translations.lang=eq.$lang" // both checked above: nothing to escape
+        return when (val body = get(path)) {
+            is StoreResult.Ok -> {
+                val row = JsonReader.arr(JsonReader.parseOrNull(body.value)).firstOrNull()
+                val t = JsonReader.arr(JsonReader.obj(row)?.get("store_item_translations")).firstOrNull()
+                StoreResult.Ok(
+                    t?.let {
+                        dev.ide.store.ListingText(
+                            title = JsonReader.str(it, "title"),
+                            summary = JsonReader.str(it, "summary"),
+                            description = JsonReader.str(it, "description"),
+                        )
+                    }?.takeIf { !it.isEmpty },
+                )
+            }
+            is StoreResult.Unavailable -> StoreResult.Unavailable(body.reason)
+            is StoreResult.Failed -> StoreResult.Failed(body.message, body.status)
+        }
+    }
+
     override fun authProviders(): StoreResult<List<String>> =
         when (val r = rpc("store_auth_providers", "{}")) {
             is StoreResult.Ok -> {
@@ -409,8 +438,23 @@ class SupabaseStoreSource(
                 screenshots = JsonReader.strings(v, "screenshots"),
                 iconPath = JsonReader.str(v, "iconPath"),
                 requiredPlugins = JsonReader.strings(v, "requiredPlugins"),
+                translations = parseTranslationPreviews(JsonReader.obj(v)?.get("translations")),
             )
         }
+
+        /** `{lang: {title, summary, hasDescription}}`; an entry with nothing in it is dropped. */
+        internal fun parseTranslationPreviews(v: Any?): Map<String, dev.ide.store.ListingTranslationPreview> =
+            JsonReader.obj(v).orEmpty().mapNotNull { (lang, entry) ->
+                val preview = dev.ide.store.ListingTranslationPreview(
+                    title = JsonReader.str(entry, "title")?.takeIf { it.isNotBlank() },
+                    summary = JsonReader.str(entry, "summary")?.takeIf { it.isNotBlank() },
+                    hasDescription = JsonReader.bool(entry, "hasDescription"),
+                )
+                if (preview.title == null && preview.summary == null && !preview.hasDescription) null else lang to preview
+            }.toMap()
+
+        /** A listing slug, as `store_items` constrains it; anything else is never sent in a URL. */
+        private val SLUG = Regex("^[a-z0-9][a-z0-9-]{1,60}$")
 
         /** A screenshot larger than this is not cached; see `downloadMedia`. */
         private const val MAX_MEDIA_BYTES = 8L * 1024 * 1024

@@ -52,6 +52,8 @@ import dev.ide.ui.generated.resources.reviews_reader
 import dev.ide.ui.generated.resources.reviews_reply
 import dev.ide.ui.generated.resources.reviews_yours
 import dev.ide.ui.generated.resources.store_show_original
+import dev.ide.ui.generated.resources.store_show_translation
+import dev.ide.ui.generated.resources.store_translated_by_publisher
 import dev.ide.ui.generated.resources.store_translate
 import dev.ide.ui.generated.resources.store_translated
 import dev.ide.ui.generated.resources.store_translating
@@ -429,3 +431,29 @@ fun TranslateToggle(
     }
 }
 
+/**
+ * "Translated by the publisher · Show original", and once the original is shown, "Show translation".
+ *
+ * The owner's own translation, which the listing shows by default for a reader in that language. Worded apart
+ * from [TranslateToggle]'s "Translated automatically" because the difference is who wrote it.
+ */
+@Composable
+fun OwnerTranslationToggle(showingOriginal: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (!showingOriginal) {
+            Text(
+                stringResource(Res.string.store_translated_by_publisher),
+                style = MaterialTheme.typography.labelMedium,
+                color = c.outline,
+            )
+            Text(" · ", style = MaterialTheme.typography.labelMedium, color = c.outline)
+        }
+        Text(
+            stringResource(if (showingOriginal) Res.string.store_show_translation else Res.string.store_show_original),
+            style = MaterialTheme.typography.labelLarge,
+            color = c.primary,
+            modifier = Modifier.clickable(role = Role.Button, onClick = onToggle).padding(vertical = 10.dp),
+        )
+    }
+}

@@ -208,4 +208,34 @@ class ModerationQueueParserTest {
         assertEquals("steals tokens", item.openReports.single().detail)
         assertNull(SupabaseModerationService.parseModeratedItem(null), "store_mod_item answers null for no project")
     }
+
+    @Test
+    fun proposedTranslationsAreReadApartFromTheFlatFields() {
+        val withTranslations = dev.ide.platform.JsonReader.parseOrNull(
+            """{"id":"v1","version":"1.0.1","status":"pending","item":{"slug":"app","title":"App"},
+               "listingPatch":{"title":"App 2","translations":{"es":{"title":"Aplicación"},"fr":{}}}}""",
+        )
+        val s = SupabaseModerationService.parseSubmission(withTranslations)!!
+        kotlin.test.assertEquals(mapOf("title" to "App 2"), s.listingPatch, "the nested object is not flattened into a field")
+        kotlin.test.assertEquals(mapOf("es" to dev.ide.store.ListingText(title = "Aplicación")), s.proposedTranslations)
+
+        val untouched = SupabaseModerationService.parseSubmission(
+            dev.ide.platform.JsonReader.parseOrNull("""{"id":"v2","version":"1.0.2","status":"pending","item":{"slug":"app","title":"App"},"listingPatch":{"title":"X"}}"""),
+        )!!
+        kotlin.test.assertNull(untouched.proposedTranslations)
+        kotlin.test.assertEquals(emptyMap(), untouched.listing.translations, "a listing with no translations has none")
+
+        val current = SupabaseModerationService.parseSubmission(
+            dev.ide.platform.JsonReader.parseOrNull(
+                """{"id":"v3","version":"1.0.3","status":"pending","listingPatch":{"translations":{}},
+                   "item":{"slug":"app","title":"App","translations":{"de":{"title":"Anwendung","description":"Lang"},"ja":{}}}}""",
+            ),
+        )!!
+        kotlin.test.assertEquals(
+            mapOf("de" to dev.ide.store.ListingText(title = "Anwendung", description = "Lang")),
+            current.listing.translations,
+            "the listing's current translations, an empty language dropped",
+        )
+        kotlin.test.assertEquals(emptyMap(), current.proposedTranslations)
+    }
 }

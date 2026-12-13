@@ -883,6 +883,8 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="store_translating">Translating…</string>
     <string name="store_translated">Translated automatically</string>
     <string name="store_show_original">Show original</string>
+    <string name="store_translated_by_publisher">Translated by the publisher</string>
+    <string name="store_show_translation">Show translation</string>
     <string name="store_update_to">Update to v%1$s</string>
     <string name="store_update_versions">v%1$s installed · v%2$s available</string>
     <string name="store_update_conflict_title">You've changed this project</string>
@@ -972,6 +974,14 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="submit_field_title">Title</string>
     <string name="submit_field_summary">One-line summary</string>
     <string name="submit_field_description">Description</string>
+    <string name="submit_translations">Translations</string>
+    <string name="submit_translations_hint">Optional. People whose app is set to one of these languages see your text instead of the listing above. A field left blank shows the original.</string>
+    <string name="submit_translation_add">Add a language</string>
+    <string name="submit_translation_remove">Remove</string>
+    <string name="mod_translations_cleared">Removes every translation</string>
+    <string name="mod_translation_new">New</string>
+    <string name="mod_translations_removed">Removes: %1$s</string>
+    <string name="mod_translations_unchanged">Unchanged: %1$s</string>
     <string name="submit_markdown_hint">Markdown works here: **bold**, *italic*, `code`, - lists, ## headings.</string>
     <string name="submit_markdown_preview">Preview</string>
     <string name="submit_markdown_hide">Hide preview</string>
@@ -2946,6 +2956,9 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="plugin_consent_cap_model_facet">Keep configuration of its own in your modules</string>
     <string name="plugin_consent_cap_model_dependencies">Add libraries and Maven repositories to your projects</string>
     <string name="plugin_consent_cap_interp_run">Run your project's code inside the IDE, to preview or run it</string>
+    <string name="plugin_consent_cap_agent_tool">Give the AI agent tools that run the plugin's code</string>
+    <string name="plugin_consent_cap_agent_context">Add to what the AI agent is told about your project</string>
+    <string name="plugin_consent_cap_agent_provider">Add AI model providers, which see your prompts and code</string>
     <string name="plugin_consent_cap_build_task">Add steps to your builds</string>
     <string name="plugin_consent_cap_build_source_generator">Generate source code into your modules</string>
     <string name="plugin_consent_cap_build_run_task">Add an entry to the Run picker</string>

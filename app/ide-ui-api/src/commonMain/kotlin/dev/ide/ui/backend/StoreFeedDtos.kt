@@ -391,6 +391,19 @@ data class UiSubmissionDraft(
      * empty fields that read as "remove everything".
      */
     val listingEdits: Boolean = false,
+    /**
+     * The owner's translations, by language tag, as the complete set the listing should have. For an update
+     * it is sent only with [listingEdits] (the form showed the current set, so a language missing here is a
+     * deletion); for a new listing only when there are some.
+     */
+    val translations: Map<String, UiListingText> = emptyMap(),
+)
+
+/** A listing's text in one language, written by its owner. A null or blank field falls back to the original's. */
+data class UiListingText(
+    val title: String? = null,
+    val summary: String? = null,
+    val description: String? = null,
 )
 
 /**
@@ -421,6 +434,8 @@ data class UiPublishedItem(
     val screenshots: List<String> = emptyList(),
     /** The publisher hid it from the store themselves, so they can show it again. */
     val hiddenByOwner: Boolean = false,
+    /** The listing's translations as the store has them now, by language tag. */
+    val translations: Map<String, UiListingText> = emptyMap(),
 )
 
 /**
@@ -493,6 +508,8 @@ data class UiSubmissionListing(
     val iconPath: String? = null,
     val screenshots: List<String> = emptyList(),
     val installs: Int = 0,
+    /** The listing's translations as they are now, by language: what a submission's translations replace. */
+    val translations: Map<String, UiListingText> = emptyMap(),
 )
 
 /** One field a submission proposes to change, with what the listing says now beside it. */
@@ -520,6 +537,11 @@ data class UiPendingSubmission(
     val screenshotPaths: List<String> = emptyList(),
     val iconPath: String? = null,
     val edits: List<UiListingEdit> = emptyList(),
+    /**
+     * The translations this version proposes, by language, as the complete set the listing will have (a language
+     * the listing has and this lacks is removed). Null when the version does not touch them.
+     */
+    val translations: Map<String, UiListingText>? = null,
     val submitter: UiSubmissionSubmitter? = null,
     val listing: UiSubmissionListing,
 )

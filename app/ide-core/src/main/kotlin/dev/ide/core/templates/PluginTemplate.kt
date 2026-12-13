@@ -73,9 +73,10 @@ class CodeAssistPluginTemplate(
     )
 
     /**
-     * The SPI is served by JitPack, as `com.github.tyron12233.CodeAssist:<module>:<tag>`, not by Maven Central,
-     * which stops at 3.4.0: the version [PLUGIN_SPI_VERSION] names is never published there. The tag is the IDE's
-     * own version, since a release is tagged with the SPI it carries. A build without one asks for the branch head.
+     * The SPI is served by JitPack, as `com.github.tyron12233.CodeAssist:<module>:<tag>`, rather than by Maven
+     * Central: Central gets an SPI release about once a month (its upload limit), so the version
+     * [PLUGIN_SPI_VERSION] names is often not there yet, while JitPack builds every tag. The tag is the IDE's own
+     * version, since a release is tagged with the SPI it carries. A build without one asks for the branch head.
      */
     private fun spiRef(): String = hostVersion()?.takeIf { it.isNotBlank() } ?: "main-SNAPSHOT"
 

@@ -1,5 +1,9 @@
 package dev.ide.ui.screens
 
+import androidx.compose.foundation.clickable
+
+import dev.ide.ui.backend.UiListingText
+
 import androidx.compose.runtime.produceState
 import dev.ide.ui.distinctKeys
 import androidx.compose.foundation.horizontalScroll
@@ -76,6 +80,10 @@ import dev.ide.ui.generated.resources.submit_field_description
 import dev.ide.ui.generated.resources.submit_field_summary
 import dev.ide.ui.generated.resources.submit_field_tags
 import dev.ide.ui.generated.resources.submit_field_title
+import dev.ide.ui.generated.resources.submit_translation_remove
+import dev.ide.ui.generated.resources.submit_translation_add
+import dev.ide.ui.generated.resources.submit_translations_hint
+import dev.ide.ui.generated.resources.submit_translations
 import dev.ide.ui.generated.resources.submit_field_version
 import dev.ide.ui.generated.resources.submit_included
 import dev.ide.ui.generated.resources.submit_markdown_hide
@@ -248,6 +256,8 @@ fun SubmitProjectScreen(
             category = listing.category,
             tags = listing.tags,
             version = listing.suggestedVersion,
+            // The current set, so the form shows what readers see and a language removed here is removed.
+            translations = listing.translations,
             // Set only here: the fields above came from the listing, so what is sent back is a change to
             // it rather than a blank form overwriting what the store has.
             listingEdits = true,
@@ -407,6 +417,8 @@ fun SubmitProjectScreen(
                                         version = "1.0.0",
                                         changelog = null,
                                         listingEdits = false,
+                                        // Borrowed from the listing like its title: a new one starts with none.
+                                        translations = emptyMap(),
                                     )
                                 },
                             )
@@ -483,6 +495,7 @@ fun SubmitProjectScreen(
                         if (ListingIssue.Spammy in issues) {
                             ListingWarning(stringResource(Res.string.submit_warn_spam))
                         }
+                        ListingTranslations(draft.translations) { draft = draft.copy(translations = it) }
                         Field(stringResource(Res.string.submit_field_version), draft.version) {
                             draft = draft.copy(version = it)
                         }
@@ -607,7 +620,12 @@ fun SubmitProjectScreen(
                         // answered here and not by a raw "violates check constraint" from the server.
                         val lengthsOk = draft.title.trim().length <= MAX_TITLE &&
                             draft.summary.trim().length <= MAX_SUMMARY &&
-                            draft.description.trim().length <= MAX_DESCRIPTION
+                            draft.description.trim().length <= MAX_DESCRIPTION &&
+                            draft.translations.values.all { t ->
+                                t.title.orEmpty().trim().length <= MAX_TITLE &&
+                                    t.summary.orEmpty().trim().length <= MAX_SUMMARY &&
+                                    t.description.orEmpty().trim().length <= MAX_DESCRIPTION
+                            }
                         val complete = versionOk && fieldsDone && lengthsOk && !needsScreenshot && !templateIcon
                         formError?.let {
                             Text(
@@ -983,3 +1001,90 @@ private val SCREENSHOT_EXTENSIONS = listOf("png", "jpg", "jpeg", "webp")
 
 /** The store's own `version ~ '^[0-9]+.[0-9]+.[0-9]+$'` check, so the form refuses what the column would. */
 private val VERSION_FORMAT = Regex("^\\d+\\.\\d+\\.\\d+$")
+
+/**
+ * The owner's translations of the listing: one block of title, summary and description per language, and a
+ * way to add one. Optional. A reader whose app language has one sees it instead of the listing's own text; a
+ * field left blank keeps the original for that field. They travel with the version and a moderator reads them,
+ * like every other edit to the listing.
+ */
+@Composable
+private fun ListingTranslations(
+    translations: Map<String, UiListingText>,
+    onChange: (Map<String, UiListingText>) -> Unit,
+) {
+    var adding by remember { mutableStateOf(false) }
+    val c = MaterialTheme.colorScheme
+    Spacer(Modifier.height(18.dp))
+    Eyebrow(stringResource(Res.string.submit_translations))
+    Spacer(Modifier.height(6.dp))
+    Body(stringResource(Res.string.submit_translations_hint))
+    Spacer(Modifier.height(12.dp))
+    val order = LISTING_LANGUAGE_NAMES.keys.toList()
+    for ((lang, t) in translations.entries.sortedBy { order.indexOf(it.key) }) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                listingLanguageName(lang),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                stringResource(Res.string.submit_translation_remove),
+                style = MaterialTheme.typography.labelLarge,
+                color = c.primary,
+                modifier = Modifier
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { onChange(translations - lang) }
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+            )
+        }
+        Field(stringResource(Res.string.submit_field_title), t.title.orEmpty(), maxLength = MAX_TITLE) {
+            onChange(translations + (lang to t.copy(title = it)))
+        }
+        Field(stringResource(Res.string.submit_field_summary), t.summary.orEmpty(), maxLength = MAX_SUMMARY) {
+            onChange(translations + (lang to t.copy(summary = it)))
+        }
+        Field(stringResource(Res.string.submit_field_description), t.description.orEmpty(), lines = 4, maxLength = MAX_DESCRIPTION) {
+            onChange(translations + (lang to t.copy(description = it)))
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+    val remaining = order.filter { it !in translations }
+    if (remaining.isNotEmpty()) {
+        PillChip(
+            label = stringResource(Res.string.submit_translation_add),
+            selected = adding,
+            onClick = { adding = !adding },
+        )
+        if (adding) {
+            Spacer(Modifier.height(10.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                remaining.forEach { lang ->
+                    PillChip(
+                        label = listingLanguageName(lang),
+                        selected = false,
+                        onClick = {
+                            onChange(translations + (lang to UiListingText()))
+                            adding = false
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The languages a listing can be translated into, by tag, each named in itself so a publisher finds their own
+ * whatever language the app is in. Mirrors `LISTING_TRANSLATION_LANGUAGES` (store-api) and the server's
+ * `store_translation_languages()`.
+ */
+internal val LISTING_LANGUAGE_NAMES: Map<String, String> = linkedMapOf(
+    "en" to "English", "es" to "Español", "pt" to "Português", "pt-BR" to "Português (Brasil)", "fr" to "Français",
+    "de" to "Deutsch", "it" to "Italiano", "nl" to "Nederlands", "pl" to "Polski", "tr" to "Türkçe",
+    "ru" to "Русский", "uk" to "Українська", "ar" to "العربية", "fa" to "فارسی", "ur" to "اردو", "hi" to "हिन्दी",
+    "bn" to "বাংলা", "ta" to "தமிழ்", "id" to "Bahasa Indonesia", "ms" to "Bahasa Melayu", "fil" to "Filipino",
+    "vi" to "Tiếng Việt", "th" to "ไทย", "zh" to "简体中文", "zh-TW" to "繁體中文", "ja" to "日本語", "ko" to "한국어",
+    "sw" to "Kiswahili", "ha" to "Hausa", "yo" to "Yorùbá", "am" to "አማርኛ",
+)
+
+internal fun listingLanguageName(tag: String): String = LISTING_LANGUAGE_NAMES[tag] ?: tag

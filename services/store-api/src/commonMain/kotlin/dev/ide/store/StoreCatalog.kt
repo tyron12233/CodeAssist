@@ -88,6 +88,8 @@ data class RemoteStoreItem(
     val iconPath: String? = null,
     /** Ids of the plugins the project needs to open, from its latest version. Empty for nearly every item. */
     val requiredPlugins: List<String> = emptyList(),
+    /** The owner's translations, by language tag (`es`, `pt-BR`). Empty for nearly every item. */
+    val translations: Map<String, ListingTranslationPreview> = emptyMap(),
 )
 
 /** A filter tile on the Explore screen. */
@@ -207,6 +209,14 @@ interface StoreCatalogSource {
      * user is [signedIn]; the client only draws it.
      */
     fun homeAnnouncementsDocument(locale: String, signedIn: Boolean): StoreResult<String> =
+        StoreResult.Unavailable("No store endpoint")
+
+    /**
+     * The owner's [lang] translation of listing [slug], description included, or `Ok(null)` when it has none.
+     * The feed carries only the title and summary ([RemoteStoreItem.translations]); the detail screen asks for
+     * the rest when it opens a listing that has one.
+     */
+    fun listingTranslation(slug: String, lang: String): StoreResult<ListingText?> =
         StoreResult.Unavailable("No store endpoint")
 
     /**

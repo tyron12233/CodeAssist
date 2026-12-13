@@ -357,6 +357,12 @@ internal class StoreBackend(
     override suspend fun translateListing(itemId: String, target: String): dev.ide.ui.backend.UiTranslation =
         withContext(storeIo) { reviewState.translateListing(itemId, target) }
 
+    override suspend fun listingTranslation(itemId: String, lang: String): dev.ide.ui.backend.UiListingText? =
+        withContext(storeIo) {
+            (source.listingTranslation(itemId, lang) as? dev.ide.store.StoreResult.Ok)?.value
+                ?.let { dev.ide.ui.backend.UiListingText(it.title, it.summary, it.description) }
+        }
+
     override suspend fun translateReview(
         itemId: String,
         authorId: String,

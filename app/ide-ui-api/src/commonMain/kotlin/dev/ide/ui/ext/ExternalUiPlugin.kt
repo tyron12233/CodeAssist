@@ -418,7 +418,7 @@ private class KeyUiContext(
     /** The editor the key arrived in IS the focused tab, so both answer the same path. */
     override val activeFilePath: String get() = host.path
     override fun openFile(path: String, offset: Int) = host.openFile(path, offset)
-    override fun openScreen(id: String) {}
+    override fun openScreen(id: String) = host.openScreen(id)
 
     override fun <T : Any> service(key: ServiceKey<T>): T? = services.getServiceOrNull(key)
     override fun activeEditor(): ExternalEditorHandle? = activeHandle()
@@ -476,7 +476,7 @@ private class ViewModeUiContext(private val ctx: ViewModeContext, private val se
     override val caretOffset: Int get() = ctx.caretOffset
     override fun replaceText(start: Int, end: Int, newText: String) = ctx.replaceText(start, end, newText)
     override fun openFile(path: String, offset: Int) = ctx.openFile(path, offset)
-    override fun openScreen(id: String) {}
+    override fun openScreen(id: String) = ctx.openScreen(id)
 
     override fun <T : Any> service(key: ServiceKey<T>): T? = services.getServiceOrNull(key)
     override fun activeEditor(): ExternalEditorHandle? = activeHandle()

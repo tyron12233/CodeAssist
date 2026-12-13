@@ -84,7 +84,7 @@ published coordinates:
 ```kotlin
 dependencies {
     // One version for every coordinate below, including the Compose the IDE bundles.
-    compileOnly(platform("io.github.tyron12233:plugin-bom:3.1.0"))
+    compileOnly(platform("io.github.tyron12233:plugin-bom:3.12.0"))
 
     compileOnly("io.github.tyron12233:plugin-api")
     compileOnly("io.github.tyron12233:platform-core")

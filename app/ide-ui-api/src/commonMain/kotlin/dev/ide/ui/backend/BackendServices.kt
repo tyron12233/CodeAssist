@@ -1493,6 +1493,13 @@ interface StoreService {
     suspend fun translateListing(itemId: String, target: String): UiTranslation =
         UiTranslation(error = "Translation is not available in this build")
 
+    /**
+     * The owner's own [lang] translation of listing [itemId], description included, or null when it has none
+     * (or this build cannot ask). Cards already carry the title and summary; the detail screen asks for this
+     * when [UiStoreItem.translations] says there is a description.
+     */
+    suspend fun listingTranslation(itemId: String, lang: String): UiListingText? = null
+
     /** One review and the publisher's reply to it in [target], keyed "review" and "reply". */
     suspend fun translateReview(itemId: String, authorId: String, target: String): UiTranslation =
         UiTranslation(error = "Translation is not available in this build")

@@ -287,6 +287,32 @@ data class UiStoreItem(
      * offers the install: without the plugin the download would be a project the IDE cannot open.
      */
     val requiredPlugins: List<String> = emptyList(),
+    /**
+     * The owner's translations, by language tag (`es`, `pt-BR`): the title and summary a card shows, and
+     * whether a translated description can be fetched ([StoreService.listingTranslation]). Empty for nearly
+     * every listing. The UI picks the reader's language (see `localizedFor`); the item itself stays original.
+     */
+    val translations: Map<String, UiListingTranslation> = emptyMap(),
+    /**
+     * Set on a copy the UI made to show the reader's language: which language, and the original text it
+     * replaced, so the listing can be shown as published again. Null on an item as the store sent it.
+     */
+    val localized: UiLocalizedFrom? = null,
+)
+
+/** What a localized [UiStoreItem] replaced: the original title, summary and blurb, and the language shown. */
+data class UiLocalizedFrom(
+    val lang: String,
+    val title: String,
+    val summary: String,
+    val blurb: String? = null,
+)
+
+/** One language of a listing as a feed carries it. A null field means "show the original's". */
+data class UiListingTranslation(
+    val title: String? = null,
+    val summary: String? = null,
+    val hasDescription: Boolean = false,
 )
 
 /** A titled shelf of store items (e.g. "Starter templates", "Sample projects"). */

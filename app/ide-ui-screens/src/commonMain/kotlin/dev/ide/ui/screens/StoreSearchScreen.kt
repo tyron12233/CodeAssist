@@ -258,6 +258,8 @@ internal class StoreSearchState(
     private val scope: CoroutineScope,
     initialCategory: String?,
     initialQuery: String = "",
+    /** The reader's language, for the owners' translations of each result (see localizedFor). */
+    private val readerLanguage: String = storeReaderLanguage(),
 ) {
     var query: String by mutableStateOf(initialQuery)
         private set
@@ -295,7 +297,7 @@ internal class StoreSearchState(
                 loading = true
                 error = null
                 val page = runCatching { backend.store.searchPage(text, cat) }.getOrNull()
-                results = page?.items.orEmpty().distinctBy { it.id }
+                results = page?.items.orEmpty().distinctBy { it.id }.map { it.localizedFor(readerLanguage) }
                 hasMore = page?.hasMore == true
                 error = page?.error
                 offset = page?.items?.size ?: 0
@@ -314,7 +316,7 @@ internal class StoreSearchState(
         paging = scope.launch {
             loadingMore = true
             val page = runCatching { backend.store.searchPage(query, category, offset) }.getOrNull()
-            val fetched = page?.items.orEmpty()
+            val fetched = page?.items.orEmpty().map { it.localizedFor(readerLanguage) }
             if (fetched.isNotEmpty()) {
                 results = (results + fetched).distinctBy { it.id }
                 // Counted from what was asked for, not from what survived deduplication: the offset is a

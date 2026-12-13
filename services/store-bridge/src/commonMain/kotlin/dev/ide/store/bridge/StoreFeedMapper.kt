@@ -241,6 +241,9 @@ object StoreFeedMapper {
             screenshots = screenshots.ifEmpty { local?.screenshots.orEmpty() },
             iconPath = iconPath,
             requiredPlugins = requiredPlugins,
+            translations = translations.mapValues { (_, t) ->
+                dev.ide.ui.backend.UiListingTranslation(t.title, t.summary, t.hasDescription)
+            },
         )
     }
 

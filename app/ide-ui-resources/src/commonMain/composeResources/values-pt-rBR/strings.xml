@@ -503,6 +503,8 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="store_translating">Traduzindo…</string>
     <string name="store_translated">Traduzido automaticamente</string>
     <string name="store_show_original">Ver original</string>
+    <string name="store_translated_by_publisher">Traduzido pelo editor</string>
+    <string name="store_show_translation">Mostrar tradução</string>
     <string name="store_update_to">Atualizar para v%1$s</string>
     <string name="store_update_versions">v%1$s instalada · v%2$s disponível</string>
     <string name="store_update_conflict_title">Você alterou este projeto</string>
@@ -2009,6 +2011,14 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="submit_field_title">Título</string>
     <string name="submit_field_summary">Resumo de uma linha</string>
     <string name="submit_field_description">Descrição</string>
+    <string name="submit_translations">Traduções</string>
+    <string name="submit_translations_hint">Opcional. Quem usa o app em um destes idiomas vê o seu texto no lugar da listagem acima. Um campo em branco mostra o original.</string>
+    <string name="submit_translation_add">Adicionar idioma</string>
+    <string name="submit_translation_remove">Remover</string>
+    <string name="mod_translations_cleared">Remove todas as traduções</string>
+    <string name="mod_translation_new">Nova</string>
+    <string name="mod_translations_removed">Remove: %1$s</string>
+    <string name="mod_translations_unchanged">Sem alteração: %1$s</string>
     <string name="submit_markdown_hint">Markdown funciona aqui: **negrito**, *itálico*, `code`, - listas, ## títulos.</string>
     <string name="submit_markdown_preview">Visualizar</string>
     <string name="submit_markdown_hide">Ocultar visualização</string>
@@ -2921,6 +2931,9 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="plugin_consent_cap_model_facet">Manter configurações próprias nos seus módulos</string>
     <string name="plugin_consent_cap_model_dependencies">Adicionar bibliotecas e repositórios Maven aos seus projetos</string>
     <string name="plugin_consent_cap_interp_run">Executar o código do seu projeto dentro da IDE, para visualizá-lo ou executá-lo</string>
+    <string name="plugin_consent_cap_agent_tool">Dar ao agente de IA ferramentas que executam o código do plugin</string>
+    <string name="plugin_consent_cap_agent_context">Acrescentar ao que o agente de IA sabe sobre o seu projeto</string>
+    <string name="plugin_consent_cap_agent_provider">Adicionar provedores de modelos de IA, que veem seus prompts e seu código</string>
     <string name="plugin_consent_cap_build_task">Adicionar etapas às suas compilações</string>
     <string name="plugin_consent_cap_build_source_generator">Gerar código-fonte nos seus módulos</string>
     <string name="plugin_consent_cap_build_run_task">Adicionar uma entrada ao seletor de Executar</string>

@@ -299,14 +299,22 @@ data class RejectedPlugin(                     // found, and not loadable
 with the built-ins into the one `PluginCatalog`, applies the user's disabled set, and only then asks a
 surviving plugin for a classloader. A plugin the user turned off never gets one, let alone a `register` call.
 
-**Discovery happens once, so a change to the plugin apps is a restart.** The set is read while the process
-starts, and an installed plugin's code comes off the APK as the system had it then. `PluginPackageWatcher`
-(`:ide-android`) therefore watches the package manager and records an install, an install over an existing
-plugin, or an uninstall on `PluginChanges` (`ide-core`), together with the enable and consent answers given
-in the Plugins screen. The screen names what is waiting and restarts the app to apply it, through the
-`APP_RESTARTER` platform port. An update in place is the reason this exists: the loaded classloader keeps
-reading the install path from before the update, so without a report the plugin looks unchanged for no
-visible reason.
+**Changes to installed plugins apply while the app runs.** `PluginPackageWatcher` (`:ide-android`) watches the
+package manager and hands an install, an install over an existing plugin, or an uninstall to
+`ApplicationEnvironment.pluginAppeared` / `pluginRemoved`: a new plugin is listed (it runs once the user
+consents), a running one is reloaded in place from its new install path, and an uninstalled one is unloaded.
+An enable, disable or consent answer on the Plugins screen is applied the same way
+(`ProjectManager.applyPluginChoicesLive`). What cannot be taken up live stays on `PluginChanges` (`ide-core`)
+for the screen to offer a restart through the `APP_RESTARTER` platform port: a plugin another running plugin
+depends on, a load that fails, and any built-in. An open project keeps the contributions it took when it
+opened (a plugin language, a build system) until it is opened again.
+
+**Consent covers what the user was shown.** Allowing a plugin records a grant: the capabilities its manifest
+declared and its signing certificate (`ConsentGrant`, `ide-core`). A later build that declares a capability
+outside the grant, or is signed by someone else, is not consented any more: at launch it is left out
+(`ApplicationEnvironment.revokedConsents`), and an update installed while the app runs is stopped rather than
+reloaded. Either way the Plugins screen asks again. A consent given before grants existed is kept, and a grant
+is recorded for the plugin as installed then.
 
 **A plugin that cannot be read is reported, not dropped.** A missing or malformed packaged manifest, and an id
 a built-in or an earlier plugin already holds, produce a `RejectedPlugin` rather than a silent skip. Such a
@@ -417,7 +425,8 @@ the `minHostVersion` comparison, so the editor's verdict and the loader's cannot
 
 **Isolation.** An installed plugin runs in the IDE's process, under its UID and its granted permissions.
 Classloader separation is a versioning boundary, not a security one. The capability field in the manifest is
-declared and shown at the consent gate, but nothing enforces it yet.
+declared, shown at the consent gate and bound into the consent grant (so a build that asks for more is asked
+about again), but nothing stops a running plugin from doing what it did not declare.
 
 ## Future work
 
@@ -430,9 +439,11 @@ declared and shown at the consent gate, but nothing enforces it yet.
   runtime permission broker modelled on the run sandbox's. See `docs/ui-extensibility-and-plugin-api.md`.
 - **A desktop plugin source:** the same SPI over a plugins directory (`URLClassLoader`, parent = app
   classloader), plus install and uninstall for both hosts.
-- **The rest of the UI surface for installed plugins:** editor view modes, UI host actions and tab decorations
-  are built-in-only, because their contexts carry `IdeBackend`. Tool windows, screens, overlays and editor
-  preview panes are reachable (see [Installed plugins](#installed-plugins)).
+- **The rest of the UI surface for installed plugins:** UI host actions (the stripe and More-menu rows that
+  drive the running UI), tab decorations and home tabs are built-in-only, because their contexts carry
+  `IdeBackend`. Tool windows, screens, overlays, editor previews, view modes, editor layers and painters, key
+  handlers, languages, themes and New-file templates are reachable (see [Installed plugins](#installed-plugins)).
+  An engine action placed in `MORE_MENU`, `EDITOR_TAB` or `MAIN_OVERFLOW` is listed there too.
 - **UI contribution unification:** an `ide-ui-api` module homing the Compose-bearing registries (tool windows,
   screens, editor view modes, UI actions, tree icons) so UI contributions flow through the same plugin model.
 - **Remaining host capabilities:** the `IdeServicesBackend`-layer ports (analytics, the build-runner factory,
@@ -448,7 +459,8 @@ declared and shown at the consent gate, but nothing enforces it yet.
   promoted members are frozen as plugin API while the rest of each service stays `internal`. What is left is
   case-by-case: the remaining keys in Appendix C are still built-in-only, the public platform ports
   (`ANALYTICS_SERVICE`, `NOTIFICATION_PRESENTER`, the Store ports) still sit in an unpublished module, and
-  a plugin still has no way to raise a notification, ask a question or report progress. Reading a plugin's
+  a plugin can raise a notification and report progress through `USER_MESSAGES` (published `platform-core`) but
+still cannot ask a question from an engine action. Reading a plugin's
   own settings outside a callback is no longer among these: `SETTINGS_ACCESS` (published `platform-core`)
   answers it. Promote each the same way, or grow the host facade that
   `PluginRegistration.hostVersion` starts, which is also where `capabilities` enforcement would land. The

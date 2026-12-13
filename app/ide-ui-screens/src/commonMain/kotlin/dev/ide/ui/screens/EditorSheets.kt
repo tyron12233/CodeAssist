@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.alpha
+import dev.ide.ui.backend.UiActionItem
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -138,6 +141,9 @@ internal fun DestinationSheets(
     /** The phone shows the Logs viewer as a sheet; the wide layout docks it in the bottom pane instead. */
     logsAsSheet: Boolean,
 ) {
+    // Outlives the sheet: a plugin row closes the sheet as it runs, and a scope inside it would cancel the run.
+    val actionScope = rememberCoroutineScope()
+    val navigator = LocalPluginNavigator.current
     BottomSheet(visible = state.moreOpen, onDismiss = { state.moreOpen = false }, heightFraction = 0.45f) {
         // The rows are UI-side actions resolved from the registry; the host bridges them to the app's
         // navigation callbacks. Adding a row is a registration (see BuiltInUiActions), not an edit here.
@@ -148,8 +154,15 @@ internal fun DestinationSheets(
             )
         }
         val unread by state.backend.notifications.unreadCount().collectAsState()
+        val activePath = state.active?.path
+        val placed = rememberPlacedActions(state, UiActionPlaces.MORE_MENU, activePath, refreshKey = state.moreOpen)
         MoreSheetContent(
             host = moreHost,
+            placedActions = placed,
+            onPlacedAction = { id ->
+                state.moreOpen = false
+                state.launchPlacedAction(actionScope, id, UiActionPlaces.MORE_MENU, activePath, navigate = navigator)
+            },
             modifier = Modifier.fillMaxWidth().weight(1f),
             // The phone has no right stripe, so the notification center opens from here.
             notificationsUnread = unread,
@@ -184,6 +197,10 @@ internal fun MoreSheetContent(
     notificationsUnread: Int = 0,
     /** Opens the Notifications tool window; null leaves its row out. */
     onOpenNotifications: (() -> Unit)? = null,
+    /** What an installed or built-in plugin placed here through `UI_ACTION_EP` (`ActionPlaces.MORE_MENU`), listed
+     *  after the registry's rows. */
+    placedActions: List<UiActionItem> = emptyList(),
+    onPlacedAction: (String) -> Unit = {},
 ) {
     UiPluginHost.ensureLoaded()
     val actions = UiActionRegistry.forPlace(UiActionPlaces.MORE_MENU, host)
@@ -199,6 +216,9 @@ internal fun MoreSheetContent(
         actions.forEach { a ->
             MoreRow(actionIcon(a.iconId), localizedUiActionText(a), localizedUiActionDescription(a) ?: "") { a.perform(host) }
         }
+        placedActions.forEach { a ->
+            MoreRow(actionIcon(a.iconId), a.text, "", enabled = a.enabled) { onPlacedAction(a.id) }
+        }
     }
 }
 
@@ -208,11 +228,13 @@ private fun MoreRow(
     title: String,
     subtitle: String,
     badge: Int = 0,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(Ca.radius.md))
-            .clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 10.dp),
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 6.dp, vertical = 10.dp)
+            .alpha(if (enabled) 1f else 0.38f),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
@@ -221,7 +243,7 @@ private fun MoreRow(
         ) { androidx.compose.material3.Icon(icon, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary) }
         Column(Modifier.weight(1f)) {
             Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelSmall)
+            if (subtitle.isNotEmpty()) Text(subtitle, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelSmall)
         }
         if (badge > 0) dev.ide.ui.components.CountBadge(badge)
         androidx.compose.material3.Icon(CaIcons.chevronRight, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.outline)

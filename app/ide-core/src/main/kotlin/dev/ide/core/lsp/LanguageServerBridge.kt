@@ -114,6 +114,9 @@ class LanguageServerBridge internal constructor(private val env: ApplicationEnvi
             val plugin = pluginOf[definition.id] ?: return
             runCatching { onServerStats?.invoke(ServerStats(plugin, definition.id, "start", startMs = startMs)) }
         }
+
+        override fun startProgress(definition: LanguageServerDefinition, title: String) =
+            env.userMessages.startProgress(title)
     })
 
     private val supports = ArrayList<LspLanguageSupport>()
@@ -121,6 +124,29 @@ class LanguageServerBridge internal constructor(private val env: ApplicationEnvi
     /** The registered support serving [language], or null when no language server does. */
     fun supportFor(language: dev.ide.lang.LanguageId): LspLanguageSupport? =
         synchronized(this) { supports.firstOrNull { language in it.definition.languages } }
+
+    /**
+     * Go to Symbol's language-server half: `workspace/symbol` for [query] from every server already running, at
+     * most [limit] in all. A server that is not running is not started for it; see
+     * [LspLanguageSupport.workspaceSymbols].
+     */
+    fun workspaceSymbols(query: String, limit: Int, cancel: () -> Unit = {}): List<LspLanguageSupport.WorkspaceSymbolHit> {
+        if (!hasServers || limit <= 0) return emptyList()
+        val all = synchronized(this) { supports.toList() }
+        val out = ArrayList<LspLanguageSupport.WorkspaceSymbolHit>()
+        for (support in all) {
+            if (out.size >= limit) break
+            cancel()
+            out += try {
+                support.workspaceSymbols(query, limit - out.size, cancel)
+            } catch (e: Exception) {
+                cancel() // a cancel is the caller's to see, not one server's failure
+                log.debug("workspace/symbol from ${support.definition.id} failed: ${e.message}")
+                emptyList()
+            }
+        }
+        return out
+    }
 
     /** Whether any plugin registered a language server: the engine skips the bookkeeping otherwise. */
     val hasServers: Boolean get() = supports.isNotEmpty()

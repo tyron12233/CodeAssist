@@ -1,6 +1,21 @@
-# The compiled surface of io.github.tyron12233:agent-api, pinned at SPI 3.12.0.
+# The compiled surface of io.github.tyron12233:agent-api, pinned at SPI 3.13.0.
 # A plugin links against these by name and descriptor; see :spi-compat.
 # Regenerate with: ./gradlew :spi-compat:test -Dspi.updateBaselines=true
+dev/ide/agent/AgentContextProvider
+	kind interface
+	field static Companion Ldev/ide/agent/AgentContextProvider$Companion;
+	field static MAX_CHARS I
+	method instructions()Ljava/lang/String;
+	method turnContext()Ljava/lang/String;
+dev/ide/agent/AgentContextProvider$Companion
+	kind class
+	super java/lang/Object
+	field static MAX_CHARS I
+dev/ide/agent/AgentContextProvider$DefaultImpls
+	kind class
+	super java/lang/Object
+	method static instructions(Ldev/ide/agent/AgentContextProvider;)Ljava/lang/String;
+	method static turnContext(Ldev/ide/agent/AgentContextProvider;)Ljava/lang/String;
 dev/ide/agent/AgentEvent
 	kind interface
 dev/ide/agent/AgentEvent$AssistantTextDelta
@@ -432,6 +447,12 @@ dev/ide/agent/DiagnosticSeverity
 	method static getEntries()Lkotlin/enums/EnumEntries;
 	method static valueOf(Ljava/lang/String;)Ldev/ide/agent/DiagnosticSeverity;
 	method static values()[Ldev/ide/agent/DiagnosticSeverity;
+dev/ide/agent/ExtensionsKt
+	kind class
+	super java/lang/Object
+	method static getAGENT_CONTEXT_EP()Ldev/ide/platform/ExtensionPoint;
+	method static getAGENT_TOOL_EP()Ldev/ide/platform/ExtensionPoint;
+	method static getLLM_PROVIDER_EP()Ldev/ide/platform/ExtensionPoint;
 dev/ide/agent/FileChange
 	kind class
 	super java/lang/Object

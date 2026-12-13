@@ -802,6 +802,78 @@ class LspLanguageSupport(
         }
     }
 
+    // ---------------------------------------------------------------------------------------------- workspace symbols
+
+    /** One `workspace/symbol` answer, placed in its file. [kind] is spelled as the index spells it (`class`, `method`). */
+    class WorkspaceSymbolHit(val name: String, val kind: String, val container: String?, val path: Path, val offset: Int)
+
+    /**
+     * `workspace/symbol` for [query] from every running session of this definition that serves it, in each
+     * server's own order, at most [limit] in all. A session that is not running is not started: this is asked
+     * per keystroke in Go to Symbol, and a server is started by opening one of its files, not by searching.
+     *
+     * A server gives line/column positions, so each result's file is read to place it; past
+     * [MAX_SYMBOL_FILES] files a result is placed at its file's start rather than reading more.
+     */
+    fun workspaceSymbols(query: String, limit: Int, cancel: () -> Unit = {}): List<WorkspaceSymbolHit> {
+        if (query.isBlank() || limit <= 0) return emptyList()
+        val out = ArrayList<WorkspaceSymbolHit>()
+        for (session in manager.liveSessions()) {
+            if (out.size >= limit) break
+            if (session.definition.id != definition.id) continue
+            if (!session.supports("workspaceSymbolProvider") && !session.registered("workspace/symbol")) continue
+            val result = session.request(
+                "workspace/symbol", buildJsonObject { put("query", query) }, Budgets.WORKSPACE_SYMBOL, cancel,
+            ).arr() ?: continue
+            val indexes = HashMap<Path, LineIndex?>()
+            for (e in result) {
+                if (out.size >= limit) break
+                val o = e.obj() ?: continue
+                val name = o.str("name")?.takeIf { it.isNotBlank() } ?: continue
+                val location = o.obj("location") ?: continue
+                val path = pathOf(location.str("uri") ?: continue) ?: continue
+                val range = location["range"]
+                val offset = if (range == null) 0 else {
+                    val lines = if (path in indexes || indexes.size < MAX_SYMBOL_FILES) {
+                        indexes.getOrPut(path) { textOf(session, path)?.let(::LineIndex) }
+                    } else null
+                    lines?.toRange(range)?.start ?: 0
+                }
+                out += WorkspaceSymbolHit(
+                    name,
+                    LspConvert.symbolKind(o.int("kind")).name.lowercase(),
+                    o.str("containerName")?.takeIf { it.isNotBlank() },
+                    path,
+                    offset,
+                )
+            }
+        }
+        return out
+    }
+
+    // ---------------------------------------------------------------------------------------------- selection
+
+    /**
+     * One step of expand selection in [path]: the smallest range in the server's `textDocument/selectionRange`
+     * chain at [selStart] that contains `[selStart, selEnd)` and is larger than it. Null when the server does not
+     * answer selection ranges or nothing larger encloses the selection, and the host falls back to its own.
+     */
+    fun expandSelection(path: Path, text: CharSequence, selStart: Int, selEnd: Int): TextRange? {
+        val (session, doc) = synced(path, text, "selectionRangeProvider") ?: return null
+        val result = session.request("textDocument/selectionRange", buildJsonObject {
+            put("textDocument", textDocument(doc.uri))
+            putJsonArray("positions") { add(doc.lines.position(selStart)) }
+        }, Budgets.SELECTION, cancel)
+        var node = result.arr()?.firstOrNull()?.obj()
+        var depth = 0
+        while (node != null && depth++ < MAX_SELECTION_DEPTH) {
+            val r = doc.lines.toRange(node["range"])
+            if (r != null && r.start <= selStart && r.end >= selEnd && (r.start < selStart || r.end > selEnd)) return r
+            node = node.obj("parent")
+        }
+        return null
+    }
+
     // ---------------------------------------------------------------------------------------------- navigation
 
     private fun navigate(target: AnalysisTarget, offset: Int, method: String, provider: String): List<NavigationTarget> {
@@ -948,10 +1020,19 @@ class LspLanguageSupport(
         const val HIGHLIGHT = 1_500L
         const val REFERENCES = 10_000L
         const val RENAME = 15_000L
+        /** Asked per keystroke in Go to Symbol, alongside the index, whose hits wait for it: kept short. */
+        const val WORKSPACE_SYMBOL = 600L
+        const val SELECTION = 1_500L
     }
 
     companion object {
         const val MAX_COMPLETION_ITEMS = 1_000
+
+        /** Files read to place one query's `workspace/symbol` results; see [workspaceSymbols]. */
+        const val MAX_SYMBOL_FILES = 40
+
+        /** A `selectionRange` parent chain longer than this is a server bug (a cycle), not a document. */
+        private const val MAX_SELECTION_DEPTH = 256
 
         /** Answers kept for [prefetch]: a few files' worth of passes, the next one in a row reuses the slot. */
         private const val MAX_CACHED_ANSWERS = 64

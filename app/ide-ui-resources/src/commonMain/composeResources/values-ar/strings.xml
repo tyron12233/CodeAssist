@@ -955,6 +955,8 @@
     <string name="store_translating">جارٍ الترجمة…</string>
     <string name="store_translated">مترجم تلقائيًا</string>
     <string name="store_show_original">عرض الأصل</string>
+    <string name="store_translated_by_publisher">ترجمة الناشر</string>
+    <string name="store_show_translation">عرض الترجمة</string>
     <string name="store_update_to">التحديث إلى v%1$s</string>
     <string name="store_update_versions">v%1$s مثبّتة · v%2$s متاحة</string>
     <string name="store_update_conflict_title">لقد غيّرت هذا المشروع</string>
@@ -1043,6 +1045,14 @@
     <string name="submit_field_title">العنوان</string>
     <string name="submit_field_summary">ملخص من سطر واحد</string>
     <string name="submit_field_description">الوصف</string>
+    <string name="submit_translations">الترجمات</string>
+    <string name="submit_translations_hint">اختياري. يرى من يستخدم التطبيق بإحدى هذه اللغات نصك بدلًا من القائمة أعلاه. الحقل الفارغ يعرض النص الأصلي.</string>
+    <string name="submit_translation_add">إضافة لغة</string>
+    <string name="submit_translation_remove">إزالة</string>
+    <string name="mod_translations_cleared">يزيل كل الترجمات</string>
+    <string name="mod_translation_new">جديدة</string>
+    <string name="mod_translations_removed">يزيل: %1$s</string>
+    <string name="mod_translations_unchanged">دون تغيير: %1$s</string>
     <string name="submit_markdown_hint">‏Markdown يعمل هنا: ‎**عريض**‎، ‎*مائل*‎، ‎`كود`‎، ‎- قوائم، ‎## عناوين.</string>
     <string name="submit_markdown_preview">معاينة</string>
     <string name="submit_markdown_hide">إخفاء المعاينة</string>
@@ -2918,6 +2928,9 @@
     <string name="plugin_consent_cap_model_facet">حفظ إعدادات خاصة بها في وحداتك</string>
     <string name="plugin_consent_cap_model_dependencies">إضافة مكتبات ومستودعات Maven إلى مشاريعك</string>
     <string name="plugin_consent_cap_interp_run">تشغيل كود مشروعك داخل بيئة التطوير لمعاينته أو تشغيله</string>
+    <string name="plugin_consent_cap_agent_tool">منح وكيل الذكاء الاصطناعي أدوات تشغّل كود الإضافة</string>
+    <string name="plugin_consent_cap_agent_context">الإضافة إلى ما يُخبَر به وكيل الذكاء الاصطناعي عن مشروعك</string>
+    <string name="plugin_consent_cap_agent_provider">إضافة مزوّدي نماذج ذكاء اصطناعي يرون طلباتك وكودك</string>
     <string name="plugin_consent_cap_build_task">إضافة خطوات إلى عمليات البناء</string>
     <string name="plugin_consent_cap_build_source_generator">توليد كود مصدري داخل وحداتك</string>
     <string name="plugin_consent_cap_build_run_task">إضافة خيار إلى قائمة التشغيل</string>

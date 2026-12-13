@@ -147,6 +147,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dev.ide.ui.components.RatingSummary
 import dev.ide.ui.components.ReviewCard
+import dev.ide.ui.components.OwnerTranslationToggle
 import dev.ide.ui.components.TranslateToggle
 import dev.ide.ui.generated.resources.notif_days
 import dev.ide.ui.generated.resources.notif_hours
@@ -225,6 +226,27 @@ fun StoreItemScreen(
         // Navigating is a side effect, so it waits for the frame to commit rather than running mid-composition.
         LaunchedEffect(Unit) { onBack() }
         return
+    }
+    // The owner's own translation for the reader's language, shown unless the reader asked for the original.
+    // The card already had its title and summary; the description is fetched here, once per opening.
+    val published = remember(item) { item.asPublished() }
+    val ownerLang = remember(published) { pickListingLanguage(published.translations.keys, translationTarget()) }
+    var showOriginal by remember(item.id) { mutableStateOf(false) }
+    val ownerFull by produceState<dev.ide.ui.backend.UiListingText?>(null, item.id, ownerLang) {
+        if (ownerLang != null && published.translations[ownerLang]?.hasDescription == true) {
+            value = runCatching { backend.store.listingTranslation(item.id, ownerLang) }.getOrNull()
+        }
+    }
+    @Suppress("NAME_SHADOWING")
+    val item = remember(published, ownerLang, showOriginal, ownerFull) {
+        if (ownerLang == null || showOriginal) published else published.withOwnerText(ownerLang, ownerFull)
+    }
+    val ownerToggle = ownerLang?.let {
+        OwnerToggleState(
+            showingOriginal = showOriginal,
+            translatesDescription = published.translations[it]?.hasDescription == true,
+            onToggle = { showOriginal = !showOriginal },
+        )
     }
     val scope = rememberCoroutineScope()
     // The install's state belongs to the engine, not to this screen: leaving the page mid-download and
@@ -384,7 +406,7 @@ fun StoreItemScreen(
                     }
 
                     when (tab) {
-                        StoreTab.Overview -> overview(backend, item, shots, whatsNew, now) { lightbox = it }
+                        StoreTab.Overview -> overview(backend, item, shots, whatsNew, now, ownerToggle) { lightbox = it }
                         StoreTab.Readme -> item("readme") { ProseCard(item.readme.orEmpty()) }
                         StoreTab.Changelog -> item("changelog") {
                             if (history.any { !it.changelog.isNullOrBlank() }) VersionHistoryList(history, now) else ChangelogCard(item)
@@ -523,7 +545,7 @@ internal fun LazyListScope.storeListingPreview(
     }
     item("pv_cta") { InstallRow(item = item, state = InstallState.Idle, onRate = null, onPrimary = {}) }
     item("pv_hint") { InstallHint(item, null) }
-    overview(backend, item, shots, whatsNew(item, emptyList(), null), now, onOpenShot)
+    overview(backend, item, shots, whatsNew(item, emptyList(), null), now, null, onOpenShot)
 }
 
 /** [item]'s screenshots as local files, in order: the resolver [StoreItemScreen] itself uses. */
@@ -1107,6 +1129,7 @@ private fun LazyListScope.overview(
     shots: List<String>,
     whatsNew: WhatsNew?,
     now: Long,
+    ownerToggle: OwnerToggleState?,
     onOpenShot: (Int) -> Unit,
 ) {
     // Above the screenshots: for a project someone already has, what changed is the news; for one they do
@@ -1127,7 +1150,13 @@ private fun LazyListScope.overview(
             // Markdown rather than a plain Text: this is publisher-written prose. See ListingProse. A
             // translation keeps the Markdown, so it is drawn the same way.
             ListingProse(translation.shown("description") ?: item.description, Modifier.padding(top = 8.dp))
-            if (backend.store.translationAvailable() && offerTranslation(item.description, target)) {
+            ownerToggle?.let {
+                OwnerTranslationToggle(showingOriginal = it.showingOriginal, onToggle = it.onToggle)
+            }
+            // The machine translation is for text the publisher did not translate themselves.
+            if (ownerToggle?.translatesDescription != true &&
+                backend.store.translationAvailable() && offerTranslation(item.description, target)
+            ) {
                 TranslateToggle(
                     showingTranslation = translation.showing,
                     busy = translation.busy,
@@ -1862,3 +1891,11 @@ internal fun ShotImage(
         Box(measured.background(CodeMotifColors.Chrome))
     }
 }
+
+/** The owner-translation switch the overview draws under the description; see OwnerTranslationToggle. */
+internal class OwnerToggleState(
+    val showingOriginal: Boolean,
+    /** Whether the owner translated the description, in which case the machine Translate is not offered. */
+    val translatesDescription: Boolean,
+    val onToggle: () -> Unit,
+)

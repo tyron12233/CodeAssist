@@ -77,6 +77,12 @@ class LanguageServerPluginTest {
         assertEquals(Severity.ERROR, error.severity)
         assertEquals("bad", text.substring(error.range.start, error.range.end))
 
+        // Go to Symbol hears from the running server next to the index, and expand selection climbs its ranges.
+        val symbol = s.search.findSymbols("gree", 10).single { Path.of(it.path!!) == file.toAbsolutePath().normalize() }
+        assertEquals("greet" to text.indexOf("greet"), symbol.name to symbol.offset)
+        val inBad = text.indexOf("bad") + 1
+        assertEquals(TextRange(text.indexOf("bad"), text.indexOf("bad") + 3), s.expandSelection(file, text, inBad, inBad))
+
         val call = text.lastIndexOf("greet")
         val declaration = s.navigationTargets(file, text, call, NavKind.DECLARATION).single()
         assertEquals(text.indexOf("greet"), declaration.offset)
@@ -185,6 +191,8 @@ class LanguageServerPluginTest {
                         put("documentHighlightProvider", true)
                         put("renameProvider", true)
                         put("foldingRangeProvider", true)
+                        put("workspaceSymbolProvider", true)
+                        put("selectionRangeProvider", true)
                     }
                 }
                 "shutdown" -> null
@@ -204,6 +212,26 @@ class LanguageServerPluginTest {
                         putJsonArray(uri!!) {
                             for (r in occurrences()) addJsonObject { put("range", range(r)); put("newText", p!!.s("newName")!!) }
                         }
+                    }
+                }
+                "workspace/symbol" -> buildJsonArray {
+                    for ((u, t) in texts) for (m in Regex("\\bfun\\s+(\\w+)").findAll(t)) {
+                        val name = m.groups[1]!!
+                        if (!name.value.contains(p!!.s("query")!!)) continue
+                        addJsonObject {
+                            put("name", name.value); put("kind", 12)
+                            putJsonObject("location") {
+                                put("uri", u); put("range", LineIndex(t).range(TextRange(name.range.first, name.range.last + 1)))
+                            }
+                        }
+                    }
+                }
+                "textDocument/selectionRange" -> buildJsonArray {
+                    val at = lines.toOffset(p!!["positions"]!!.jsonArray.first()) ?: 0
+                    val w = Regex("\\w+").findAll(text).first { at in it.range.first..it.range.last + 1 }
+                    addJsonObject {
+                        put("range", range(w.range))
+                        putJsonObject("parent") { put("range", lines.range(TextRange(0, text.length))) }
                     }
                 }
                 "textDocument/foldingRange" -> buildJsonArray {

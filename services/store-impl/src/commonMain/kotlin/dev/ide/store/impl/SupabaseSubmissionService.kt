@@ -1,6 +1,8 @@
 package dev.ide.store.impl
 
 import dev.ide.platform.JsonReader
+import dev.ide.store.LISTING_TRANSLATION_LANGUAGES
+import dev.ide.store.ListingText
 import dev.ide.store.PackagedProject
 import dev.ide.store.StoreResult
 import dev.ide.store.impl.platform.ProjectArchiver
@@ -223,7 +225,8 @@ class SupabaseSubmissionService(
             // The listing's own text comes back too: an update form that cannot show what the listing says
             // is a form that asks for it to be typed again.
             "&select=slug,title,status,owner_hidden_at,icon_path,summary,description,category,tags,screenshots," +
-            "store_item_versions!store_items_latest_version_id_fkey(version)" +
+            "store_item_versions!store_items_latest_version_id_fkey(version)," +
+            "store_item_translations(lang,title,summary,description)" +
             "&order=updated_at.desc"
         val rows = when (val r = rest("GET", path, null, token)) {
             is StoreResult.Ok -> JsonReader.arr(JsonReader.parseOrNull(r.value))
@@ -257,6 +260,7 @@ class SupabaseSubmissionService(
                     tags = JsonReader.strings(row, "tags"),
                     screenshots = JsonReader.strings(row, "screenshots"),
                     hiddenByOwner = JsonReader.str(row, "owner_hidden_at") != null,
+                    translations = parseTranslations(JsonReader.obj(row)?.get("store_item_translations")),
                 )
             },
         )
@@ -758,7 +762,14 @@ class SupabaseSubmissionService(
          * a submission should not claim to propose a title it does not have.
          */
         internal fun listingPatchJson(r: StoreSubmissionRequest): String? {
-            if (r.itemSlug == null || !r.editsListing) return null
+            val translations = r.translations?.let(::translationsJson)
+            if (r.itemSlug == null || !r.editsListing) {
+                // A new listing writes its text into the item row, but its translations have nowhere to go until
+                // it is approved: they ride on the first version, alone, and are applied with it. Sent only
+                // when there are some, since there is nothing to remove yet.
+                val any = r.translations.orEmpty().any { (lang, t) -> lang in LISTING_TRANSLATION_LANGUAGES && !t.isEmpty }
+                return if (r.itemSlug == null && any && translations != null) "{\"translations\":$translations}" else null
+            }
             val parts = buildList {
                 r.title.trim().takeIf { it.isNotEmpty() }?.let { add(""""title":${q(it)}""") }
                 r.summary.trim().takeIf { it.isNotEmpty() }?.let { add(""""summary":${q(it)}""") }
@@ -767,9 +778,36 @@ class SupabaseSubmissionService(
                 // Sent even when empty: a publisher removing their last tag is an edit, and an absent key
                 // would be read as "leave the tags alone".
                 add(""""tags":${strArray(r.tags.map { it.trim() }.filter { it.isNotEmpty() }.take(MAX_TAGS))}""")
+                // The complete set, empty included: removing the last translation is an edit too.
+                translations?.let { add("\"translations\":$it") }
             }
             return parts.joinToString(",", "{", "}")
         }
+
+        /**
+         * `{lang: {title, summary, description}}` for the patch: languages the server would refuse are left out,
+         * and so are blank fields and entries with nothing in them, which the server would remove anyway.
+         */
+        internal fun translationsJson(translations: Map<String, ListingText>): String =
+            translations.entries
+                .filter { (lang, t) -> lang in LISTING_TRANSLATION_LANGUAGES && !t.isEmpty }
+                .sortedBy { it.key }
+                .joinToString(",", "{", "}") { (lang, t) ->
+                    val fields = listOfNotNull(
+                        t.title?.trim()?.takeIf { it.isNotEmpty() }?.let { "\"title\":" + q(it) },
+                        t.summary?.trim()?.takeIf { it.isNotEmpty() }?.let { "\"summary\":" + q(it) },
+                        t.description?.trim()?.takeIf { it.isNotEmpty() }?.let { "\"description\":" + q(it) },
+                    )
+                    q(lang) + ":" + fields.joinToString(",", "{", "}")
+                }
+
+        /** `store_item_translations` rows embedded in a read, by language. */
+        internal fun parseTranslations(v: Any?): Map<String, ListingText> =
+            JsonReader.arr(v).mapNotNull { row ->
+                val lang = JsonReader.str(row, "lang") ?: return@mapNotNull null
+                val t = ListingText(JsonReader.str(row, "title"), JsonReader.str(row, "summary"), JsonReader.str(row, "description"))
+                if (t.isEmpty) null else lang to t
+            }.toMap()
 
         /** Matches the CHECK on `store_item_versions.screenshot_paths`. */
         const val MAX_SCREENSHOTS = 6

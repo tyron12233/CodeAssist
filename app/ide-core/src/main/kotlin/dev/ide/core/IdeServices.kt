@@ -3359,6 +3359,10 @@ class IdeServices private constructor(
      * passed selection, repeated invocations climb the tree one level at a time.
      */
     fun expandSelection(file: Path, text: String, selStart: Int, selEnd: Int): TextRange? {
+        // A language whose backend is a server's parses to one text node here, so the server's selectionRange is
+        // the only structure there is; a language with a native backend keeps its DOM walk below.
+        // Not wrapped: a request that fails answers null by itself, and a cancel has to reach the caller.
+        languageServerFor(file)?.takeIf { it.servesBackend }?.expandSelection(file.toAbsolutePath().normalize(), text, selStart, selEnd)?.let { return it }
         val parsed = parse(file, text) ?: return null
         return dev.ide.lang.dom.expandSelection(parsed, selStart, selEnd, text.length)
     }

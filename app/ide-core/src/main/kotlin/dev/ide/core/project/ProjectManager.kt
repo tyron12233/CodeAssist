@@ -242,7 +242,32 @@ class ProjectManager private constructor(
         preferences = { key -> preference(key) },
         crashSuspended = pluginCrashGuard.crashSuspended(),
         safeMode = pluginCrashGuard.safeModeRequested(),
+        consentGrants = savedConsentGrants(),
     )
+
+    init {
+        // Consents the environment found no longer cover what is installed (an update declared a capability the
+        // user was not shown, or another signer took the id): out of the saved set, so the Plugins screen asks
+        // again. And the grants as they stand, including the ones just recorded for consents that predate them.
+        // Before [pluginChanges] reads the consented set as this launch's starting point.
+        // Written only when something changed: this runs on every launch, on the main thread.
+        val revoked = env.revokedConsents
+        val grants = env.consentGrants
+        val changes = buildMap {
+            if (revoked.isNotEmpty()) put(CONSENTED_PLUGINS_KEY, (consentedPlugins() - revoked).sorted().joinToString(","))
+            if (grants != savedConsentGrants()) put(CONSENT_GRANTS_KEY, dev.ide.core.plugins.ConsentGrantCodec.encode(grants))
+        }
+        if (changes.isNotEmpty()) setPreferences(changes)
+        // An update installed while the app runs that the grant does not cover: through [setConsentedPlugins], so
+        // [pluginChanges] stops counting it as allowed too. The arrival is then settled as a plugin that is off.
+        env.onConsentRevoked = { id ->
+            setPreference(CONSENT_GRANTS_KEY, dev.ide.core.plugins.ConsentGrantCodec.encode(env.consentGrants))
+            setConsentedPlugins(consentedPlugins() - id)
+        }
+    }
+
+    private fun savedConsentGrants(): Map<String, dev.ide.core.plugins.ConsentGrant> =
+        dev.ide.core.plugins.ConsentGrantCodec.decode(preference(CONSENT_GRANTS_KEY))
 
     init {
         // Named while installed, so a plugin uninstalled later reads as itself under "left behind".
@@ -918,6 +943,16 @@ class ProjectManager private constructor(
         preference(CONSENTED_PLUGINS_KEY)?.split(",")?.mapNotNull { it.trim().ifEmpty { null } }?.toSet()
             ?: emptySet()
 
+    /**
+     * Record that the user allowed installed plugin [id] as it is installed now (its capabilities and signer), so
+     * a later build that asks for more, or comes from someone else, is asked about again. Call before
+     * [setConsentedPlugins] adds it.
+     */
+    fun recordConsentGrant(id: String) {
+        if (env.grantConsent(id) == null) return
+        setPreference(CONSENT_GRANTS_KEY, dev.ide.core.plugins.ConsentGrantCodec.encode(env.consentGrants))
+    }
+
     /** Persist [ids] as the accepted installed plugins; takes effect on the next launch. */
     fun setConsentedPlugins(ids: Set<String>) {
         setPreference(CONSENTED_PLUGINS_KEY, ids.sorted().joinToString(","))
@@ -1442,6 +1477,9 @@ class ProjectManager private constructor(
         private const val PLATFORM_DIR = ".platform"
         private const val DISABLED_PLUGINS_KEY = "plugins.disabled"
         private const val CONSENTED_PLUGINS_KEY = "plugins.consented"
+        /** Where [recordConsentGrant] keeps each allowed plugin's capabilities and signer. Also read by the
+         *  plugin sandbox's setup, which re-allows the plugin under development on every launch. */
+        const val CONSENT_GRANTS_KEY = "plugins.consentGrants"
 
         /** Desktop host: an installed Android SDK if present (so `android.*` resolves), else a detected JDK; Java 17. */
         fun desktop(

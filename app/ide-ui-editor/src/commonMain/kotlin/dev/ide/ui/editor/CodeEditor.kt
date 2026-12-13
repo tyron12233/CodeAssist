@@ -1204,6 +1204,7 @@ private fun CodeEditorContent(
      * platforms with no keyboard stage. The same press is offered once ([PluginKeys.asked]), and a press a
      * handler took is consumed with its release, so no half of it types or reaches the keyboard.
      */
+    val pluginNavigator = dev.ide.ui.LocalPluginNavigator.current
     fun offerToPlugins(ev: KeyEvent): Boolean {
         if (ev.type == KeyEventType.KeyUp) return pluginKeys.down.remove(ev.key)
         if (ev.type != KeyEventType.KeyDown || passive || EditorKeyHandlerRegistry.isEmpty) return false
@@ -1232,6 +1233,7 @@ private fun CodeEditorContent(
         val host = object : EditorKeyHost, EditorControl by SessionEditorControl(path, editorSession, readOnly, { true }) {
             override val backend: IdeBackend get() = backend
             override fun openFile(path: String, offset: Int) = onNavigate(path, offset)
+            override fun openScreen(id: String) = pluginNavigator(id)
         }
         val took = EditorKeyHandlerRegistry.dispatch(input, host)
         if (took) {

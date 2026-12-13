@@ -1260,6 +1260,11 @@ object AndroidIde {
             if (pluginId != null) {
                 val consented = props.getProperty("plugins.consented").orEmpty().split(',').filter { it.isNotBlank() }.toSet()
                 props.setProperty("plugins.consented", (consented + pluginId).sorted().joinToString(","))
+                // The plugin under development is allowed as it is now, every launch: an author adding a
+                // capability should see it run, not a consent prompt in a sandbox that has no one to ask.
+                val grantsKey = dev.ide.core.project.ProjectManager.CONSENT_GRANTS_KEY
+                val grants = dev.ide.core.plugins.ConsentGrantCodec.decode(props.getProperty(grantsKey)) - pluginId
+                props.setProperty(grantsKey, dev.ide.core.plugins.ConsentGrantCodec.encode(grants))
             }
             file.outputStream().use { props.store(it, "CodeAssist plugin sandbox") }
         }

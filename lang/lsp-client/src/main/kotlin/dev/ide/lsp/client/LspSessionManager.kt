@@ -53,6 +53,9 @@ class LspSessionManager(
 
         /** A session of [definition] finished its handshake after [startMs]; see [LspSession.Events.started]. */
         fun sessionStarted(definition: LanguageServerDefinition, startMs: Long) {}
+
+        /** Show long work a server of [definition] reported (`$/progress`) as a row titled [title]; null shows none. */
+        fun startProgress(definition: LanguageServerDefinition, title: String): dev.ide.platform.notify.ProgressHandle? = null
     }
 
     private data class Key(val definition: String, val root: Path)
@@ -250,6 +253,9 @@ class LspSessionManager(
         override fun started(session: LspSession, startMs: Long) {
             host.sessionStarted(session.definition, startMs)
         }
+
+        override fun startProgress(session: LspSession, title: String) =
+            host.startProgress(session.definition, "${session.definition.displayName}: $title")
     }
 
     private class Context(

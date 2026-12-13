@@ -468,6 +468,8 @@
     <string name="store_translating">Перевод…</string>
     <string name="store_translated">Переведено автоматически</string>
     <string name="store_show_original">Показать оригинал</string>
+    <string name="store_translated_by_publisher">Перевод от автора</string>
+    <string name="store_show_translation">Показать перевод</string>
     <string name="store_update_to">Обновить до v%1$s</string>
     <string name="store_update_versions">Установлена v%1$s · доступна v%2$s</string>
     <string name="store_update_conflict_title">Вы изменили этот проект</string>
@@ -2021,6 +2023,14 @@
     <string name="submit_field_title">Название</string>
     <string name="submit_field_summary">Краткое описание одной строкой</string>
     <string name="submit_field_description">Описание</string>
+    <string name="submit_translations">Переводы</string>
+    <string name="submit_translations_hint">Необязательно. Пользователи, у которых приложение на одном из этих языков, увидят ваш текст вместо описания выше. Пустое поле показывает оригинал.</string>
+    <string name="submit_translation_add">Добавить язык</string>
+    <string name="submit_translation_remove">Удалить</string>
+    <string name="mod_translations_cleared">Удаляет все переводы</string>
+    <string name="mod_translation_new">Новый</string>
+    <string name="mod_translations_removed">Удаляет: %1$s</string>
+    <string name="mod_translations_unchanged">Без изменений: %1$s</string>
     <string name="submit_markdown_hint">Здесь работает Markdown: **жирный**, *курсив*, `код`, - списки, ## заголовки.</string>
     <string name="submit_markdown_preview">Предпросмотр</string>
     <string name="submit_markdown_hide">Скрыть предпросмотр</string>
@@ -2945,6 +2955,9 @@
     <string name="plugin_consent_cap_model_facet">Хранить собственную конфигурацию в ваших модулях</string>
     <string name="plugin_consent_cap_model_dependencies">Добавлять библиотеки и репозитории Maven в ваши проекты</string>
     <string name="plugin_consent_cap_interp_run">Выполнять код вашего проекта внутри IDE для предпросмотра или запуска</string>
+    <string name="plugin_consent_cap_agent_tool">Давать ИИ-агенту инструменты, выполняющие код плагина</string>
+    <string name="plugin_consent_cap_agent_context">Дополнять то, что ИИ-агент знает о вашем проекте</string>
+    <string name="plugin_consent_cap_agent_provider">Добавлять поставщиков ИИ-моделей, которые видят ваши запросы и код</string>
     <string name="plugin_consent_cap_build_task">Добавлять шаги в ваши сборки</string>
     <string name="plugin_consent_cap_build_source_generator">Генерировать исходный код в ваших модулях</string>
     <string name="plugin_consent_cap_build_run_task">Добавлять пункт в меню запуска</string>

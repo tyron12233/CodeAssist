@@ -310,6 +310,13 @@ data class StoreSubmissionRequest(
      * moderator approves it. Left false, the item keeps every word it has.
      */
     val editsListing: Boolean = false,
+    /**
+     * The owner's translations of the listing, by language tag, as the COMPLETE set: a language missing here is
+     * removed when the version is approved. Null leaves the listing's translations as they are, which is what
+     * a form that never loaded them must send. Travels with the version and is applied on approval, like
+     * every other listing edit, so a moderator sees it first.
+     */
+    val translations: Map<String, ListingText>? = null,
 )
 
 /**
@@ -384,6 +391,8 @@ data class StorePublishedItem(
      * A listing a moderator took down is also `unpublished`, but without this, and stays down.
      */
     val hiddenByOwner: Boolean = false,
+    /** The listing's translations as the store has them now, by language tag; prefilled into an update. */
+    val translations: Map<String, ListingText> = emptyMap(),
 )
 
 /**

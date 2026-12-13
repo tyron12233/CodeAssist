@@ -108,6 +108,7 @@ fun PublisherProfileScreen(
     val profile by produceState<UiPublisherProfile?>(null, handle, backend) {
         value = UiPublisherProfile(handle, handle, loading = true)
         value = runCatching { backend.store.publisherProfile(handle) }.getOrNull()
+            ?.let { p -> storeReaderLanguage().let { lang -> p.copy(items = p.items.map { it.localizedFor(lang) }) } }
     }
     val current = profile
     // What this person has learned. Null (nothing to show) leaves the section out entirely.

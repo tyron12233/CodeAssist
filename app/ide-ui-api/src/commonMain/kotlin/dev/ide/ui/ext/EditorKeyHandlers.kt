@@ -37,6 +37,9 @@ interface EditorKeyHost : EditorControl {
     val backend: IdeBackend
 
     fun openFile(path: String, offset: Int)
+
+    /** Open the contributed screen [id]: a key handler's command (`:help` in a Vim plugin) can open its own page. */
+    fun openScreen(id: String) {}
 }
 
 /**

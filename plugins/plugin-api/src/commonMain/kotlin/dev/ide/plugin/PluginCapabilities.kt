@@ -185,15 +185,30 @@ object PluginCapabilities {
      */
     const val INTERP_RUN = "interp.run"
 
+    /**
+     * Gives the IDE's AI agent tools (`dev.ide.agent.AGENT_TOOL_EP`): the plugin's code runs whenever the model
+     * calls one. A tool that changes anything is still approved by the user per call. Engine facet.
+     */
+    const val AGENT_TOOL = "agent.tool"
+
+    /** Adds to the AI agent's prompt (`dev.ide.agent.AGENT_CONTEXT_EP`). Engine facet. */
+    const val AGENT_CONTEXT = "agent.context"
+
+    /**
+     * Adds AI model providers (`dev.ide.agent.LLM_PROVIDER_EP`). A provider is sent every prompt it completes,
+     * the user's code included, which is the part worth deciding about. Engine facet.
+     */
+    const val AGENT_PROVIDER = "agent.provider"
+
     /** Every capability this build understands. A manifest naming anything else is flagged as a typo. */
     val KNOWN: Set<String> = linkedSetOf(
         UI_ACTION, UI_SETTINGS_PAGE, UI_EDITOR_ACTION, UI_KEY_BINDING,
         UI_TOOL_WINDOW, UI_SCREEN, UI_OVERLAY, UI_EDITOR_PREVIEW, UI_EDITOR_DECORATION,
         UI_EDITOR_LAYER, UI_EDITOR_PAINTER, UI_EDITOR_KEYS, UI_EDITOR_CONTROL, UI_EDITOR_LANGUAGE, UI_COLOR_ATTRIBUTE,
-        UI_NEW_FILE_TEMPLATE,
+        UI_NEW_FILE_TEMPLATE, UI_COLOR_SCHEME, UI_APP_THEME,
         BUILD_TASK, BUILD_SOURCE_GENERATOR, BUILD_RUN_TASK,
-        LANG_BACKEND, LANG_SERVER, MODEL_MODULE_TYPE, MODEL_FACET,
-        INTERP_RUN,
+        LANG_BACKEND, LANG_SERVER, MODEL_MODULE_TYPE, MODEL_FACET, MODEL_DEPENDENCIES,
+        INTERP_RUN, AGENT_TOOL, AGENT_CONTEXT, AGENT_PROVIDER,
         FS_READ, FS_WRITE, NET,
     )
 
@@ -201,6 +216,7 @@ object PluginCapabilities {
     val NEEDS_UI_FACET: Set<String> = linkedSetOf(
         UI_TOOL_WINDOW, UI_SCREEN, UI_OVERLAY, UI_EDITOR_PREVIEW, UI_EDITOR_LAYER, UI_EDITOR_PAINTER,
         UI_EDITOR_KEYS, UI_EDITOR_CONTROL, UI_EDITOR_LANGUAGE, UI_COLOR_ATTRIBUTE, UI_NEW_FILE_TEMPLATE,
+        UI_COLOR_SCHEME, UI_APP_THEME,
     )
 
     /**
@@ -217,5 +233,6 @@ object PluginCapabilities {
         // The interpreter is resolved through `PluginRegistration.appServices`, which only an engine facet
         // has. A UI facet reaches it the way it reaches everything else: through its own engine facet.
         INTERP_RUN,
+        AGENT_TOOL, AGENT_CONTEXT, AGENT_PROVIDER,
     )
 }

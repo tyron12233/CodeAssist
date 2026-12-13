@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 /**
  * The `listing_patch` a version carries, as JSON.
  *
- * This is a wire contract with a CHECK constraint: the column accepts only `title`, `summary`,
+ * This is a wire contract with a CHECK constraint: the column accepts only `title`, `summary`, (and `translations`, see ListingTranslationsWireTest)
  * `description`, `category` and `tags`, so a sixth key here is not a harmless extra field, it is an insert
  * the database refuses after the archive has already been uploaded.
  */

@@ -236,6 +236,9 @@ fun EditorTopBar(
      *  default — built-in chrome stays native; this is the seam a plugin adds a button through. */
     pluginActions: List<UiActionItem> = emptyList(),
     onPluginAction: (String) -> Unit = {},
+    /** Plugin actions for the ⋯ menu (the `mainToolbar.overflow` place), in both the compact and the wide bar. */
+    overflowPluginActions: List<UiActionItem> = emptyList(),
+    onOverflowPluginAction: (String) -> Unit = {},
     compact: Boolean = false,
     /** Enters zen mode from the ⋯ menu; null leaves the item out. */
     onZenMode: (() -> Unit)? = null,
@@ -333,6 +336,8 @@ fun EditorTopBar(
                     onPickVariant = onPickVariant,
                     onZenMode = onZenMode,
                     onUseWithClaude = onUseWithClaude,
+                    pluginActions = overflowPluginActions,
+                    onPluginAction = onOverflowPluginAction,
                 )
             } else {
                 // IntelliJ-lean: the bar keeps what has no other home. Undo/redo stay inline only where there may
@@ -348,10 +353,10 @@ fun EditorTopBar(
                 if (rightToolInBar && rightToolIconId != null) {
                     IconButtonCa(actionIcon(rightToolIconId), rightToolTitle, onToggleRightTool, Modifier.busyRing(rightToolBusy), active = rightToolOpen)
                 }
-                if (hasActiveFile) {
+                if (hasActiveFile || overflowPluginActions.isNotEmpty()) {
                     EditorOverflowMenu(
                         onOpenPalette = onOpenPalette,
-                        hasActiveFile = true,
+                        hasActiveFile = hasActiveFile,
                         onFind = onFind,
                         onReformat = onReformat,
                         onOptimizeImports = onOptimizeImports,
@@ -372,6 +377,8 @@ fun EditorTopBar(
                         editOnly = true,
                         onZenMode = onZenMode,
                         onUseWithClaude = onUseWithClaude,
+                        pluginActions = overflowPluginActions,
+                        onPluginAction = onOverflowPluginAction,
                     )
                 }
             }
@@ -500,6 +507,9 @@ private fun EditorOverflowMenu(
     onZenMode: (() -> Unit)? = null,
     /** Opens the "Use with Claude" screen. Kept in the wide menu too: the editor has no other way there. */
     onUseWithClaude: (() -> Unit)? = null,
+    /** What plugins placed in this menu (`mainToolbar.overflow`), as their own group after the tools. */
+    pluginActions: List<UiActionItem> = emptyList(),
+    onPluginAction: (String) -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
     // The variant list scans the module, so it's fetched only when its submenu opens. Both the menu and the
@@ -529,6 +539,12 @@ private fun EditorOverflowMenu(
             }
             if (onUseWithClaude != null) OverflowItem(CaIcons.share, stringResource(Res.string.edchrome_use_with_claude)) {
                 open = false; onUseWithClaude()
+            }
+            if (pluginActions.isNotEmpty()) {
+                if (hasActiveFile || toolsShown) OverflowMenuDivider()
+                pluginActions.forEach { a ->
+                    OverflowItem(actionIcon(a.iconId), a.text, enabled = a.enabled) { open = false; onPluginAction(a.id) }
+                }
             }
             if (hasActiveFile || toolsShown) OverflowMenuDivider()
             OverflowItem(

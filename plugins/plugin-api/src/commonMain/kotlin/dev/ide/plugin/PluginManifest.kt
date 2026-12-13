@@ -476,8 +476,14 @@ const val PLUGIN_API_VERSION: Int = 4
  * `UiContext.editorFor(path)` return a `dev.ide.plugin.ui.EditorHandle` (capability `ui.editorControl`) to read the
  * text and selection, edit, select, scroll, focus, run commands and listen for changes, from any thread. Both are
  * defaulted to null, so an older host answers that no editor is open.
+ *
+ * `3.13.0` opens the AI agent to plugins: `dev.ide.agent.AGENT_TOOL_EP` (tools the model can call, gated like the
+ * built-in ones), `AGENT_CONTEXT_EP` (an `AgentContextProvider` adding to the prompt) and `LLM_PROVIDER_EP` (model
+ * providers in the provider sheet), with capabilities `agent.tool`, `agent.context` and `agent.provider`.
+ * `agent-api` now depends on `model-api`, for `ExtensionPoint`. An older host has no such extension points, so a
+ * registration there throws a `LinkageError` a plugin can catch.
  */
-const val PLUGIN_SPI_VERSION: String = "3.12.0"
+const val PLUGIN_SPI_VERSION: String = "3.13.0"
 
 /**
  * A plugin's identity and load-order metadata. Built-ins construct this as a Kotlin literal on their entry

@@ -1,6 +1,7 @@
 package dev.ide.ui
 
 import dev.ide.ui.screens.HomeAiTab
+import dev.ide.ui.screens.localizedFor
 import dev.ide.ui.ext.HomeTabContext
 import dev.ide.ui.ext.HomeTabContribution
 import dev.ide.ui.ext.HomeTabRegistry
@@ -1180,7 +1181,12 @@ private fun StoreRoute(app: CodeAssistAppState, fileActions: FileActions) {
             return
         }
 
-        is StoreFeedState.Loaded -> state.feed
+        // The owner's translations for the reader's language, where a listing has one (see localizedFor).
+        is StoreFeedState.Loaded -> {
+            // Keyed on the language too, so changing the app's language re-picks without a refetch.
+            val reader = dev.ide.ui.screens.storeReaderLanguage()
+            remember(state.feed, reader) { state.feed.localizedFor(reader) }
+        }
     }
     // The bundled scaffolds fill the "Bundled with your IDE" shelf in the empty and sparse states. They
     // come from the DEVICE, not the feed — that shelf's whole point is working with no network — so they

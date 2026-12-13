@@ -93,6 +93,7 @@ import dev.ide.ui.backend.PackageSegment
 import dev.ide.ui.backend.RunStatus
 import dev.ide.ui.backend.TreeNode
 import dev.ide.ui.backend.UiActionContext
+import dev.ide.ui.backend.UiActionItem
 import dev.ide.ui.backend.UiActionPlaces
 import dev.ide.ui.backend.AdPlacement
 import dev.ide.ui.components.ActivityRail
@@ -482,6 +483,11 @@ internal fun ExpandedLayout(
     // Settings & Tools is left out: it is the stripe's own gear.
     val pluginMoreActions = UiActionRegistry.forPlace(UiActionPlaces.MORE_MENU, stripeHost)
         .filter { UiActionPlaces.TOOL_STRIPE !in it.places && it.id != "ui.hub" }
+    // And what a plugin placed in the More menu through `UI_ACTION_EP`, which the same stripe menu lists.
+    val placedActivePath = state.active?.path
+    val placedMoreActions = rememberPlacedActions(state, UiActionPlaces.MORE_MENU, placedActivePath)
+    val placedScope = rememberCoroutineScope()
+    val placedNavigator = LocalPluginNavigator.current
     CompositionLocalProvider(LocalToolWindowDrag provides drag) {
     Box(Modifier.fillMaxSize()) {
         // The top bar spans the whole window (IntelliJ's main toolbar); the stripes, panes and editor all sit
@@ -504,7 +510,13 @@ internal fun ExpandedLayout(
                             stripeActions.forEach { a ->
                                 RailActionItem(actionIcon(a.iconId), localizedUiActionText(a)) { a.perform(stripeHost) }
                             }
-                            if (pluginMoreActions.isNotEmpty()) StripeMoreMenu(moreLabel, pluginMoreActions, stripeHost)
+                            if (pluginMoreActions.isNotEmpty() || placedMoreActions.isNotEmpty()) {
+                                StripeMoreMenu(moreLabel, pluginMoreActions, stripeHost, placedMoreActions) { id ->
+                                    state.launchPlacedAction(
+                                        placedScope, id, UiActionPlaces.MORE_MENU, placedActivePath, navigate = placedNavigator,
+                                    )
+                                }
+                            }
                             RailActionItem(CaIcons.gear, settingsLabel, onClick = onOpenHub)
                         },
                     ) }
@@ -760,7 +772,13 @@ private fun consoleWindows(
 
 /** The stripe's ⋯ button: a menu of the More-menu rows a UI plugin contributed, for the wide layout. */
 @Composable
-private fun StripeMoreMenu(label: String, actions: List<UiHostAction>, host: UiActionHost) {
+private fun StripeMoreMenu(
+    label: String,
+    actions: List<UiHostAction>,
+    host: UiActionHost,
+    placed: List<UiActionItem> = emptyList(),
+    onPlaced: (String) -> Unit = {},
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         RailActionItem(CaIcons.ellipsis, label, active = open) { open = true }
@@ -770,6 +788,14 @@ private fun StripeMoreMenu(label: String, actions: List<UiHostAction>, host: UiA
                     text = { Text(localizedUiActionText(a)) },
                     leadingIcon = { Icon(actionIcon(a.iconId), null, Modifier.size(18.dp)) },
                     onClick = { open = false; a.perform(host) },
+                )
+            }
+            placed.forEach { a ->
+                DropdownMenuItem(
+                    text = { Text(a.text) },
+                    leadingIcon = { Icon(actionIcon(a.iconId), null, Modifier.size(18.dp)) },
+                    enabled = a.enabled,
+                    onClick = { open = false; onPlaced(a.id) },
                 )
             }
         }

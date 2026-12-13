@@ -22,7 +22,41 @@ import kotlin.io.path.readText
  * editor overlay. Index *lifecycle* (the `reindex()` control + the `indexStatus` flow) stays on the engine
  * — it backs more than search — so this service holds only the read-side queries.
  */
-internal class SearchService(private val ctx: EngineContext) : SymbolSearch {
+internal class SearchService(
+    private val ctx: EngineContext,
+    /** `workspace/symbol` from the running language servers, polling `cancel`; see [findSymbols]. */
+    private val servers: (query: String, limit: Int, cancel: () -> Unit) -> List<FoundSymbol> = { _, _, _ -> emptyList() },
+) : SymbolSearch {
+
+    /** A Go to Symbol result from either source: the project index or a language server. */
+    data class FoundSymbol(val name: String, val kind: String, val container: String?, val path: String?, val offset: Int)
+
+    /**
+     * Go to Symbol: the index's declarations ([searchSymbols]) and the language servers' `workspace/symbol`
+     * answers together, ranked by how [query] matches the name (exact, then prefix, then the rest), each source's
+     * own order kept within a rank. The index alone can't hold a plugin language's symbols: it is built by
+     * the host's Java and Kotlin indexers, and a language served by a server has none.
+     */
+    fun findSymbols(query: String, limit: Int, cancel: () -> Unit = {}): List<FoundSymbol> =
+        mergeSymbols(query, indexedSymbols(query, limit), serverSymbols(query, limit, cancel), limit)
+
+    /** [findSymbols]' index half. */
+    fun indexedSymbols(query: String, limit: Int): List<FoundSymbol> = searchSymbols(query, limit).map {
+        FoundSymbol(it.name, it.kind, it.container, symbolFilePath(it.fileId), it.offset)
+    }
+
+    /**
+     * [findSymbols]' language-server half: blocks on the servers (each within its own short budget), so the
+     * palette runs it alongside [indexedSymbols] and passes a [cancel] that throws once the query is dropped.
+     */
+    fun serverSymbols(query: String, limit: Int, cancel: () -> Unit = {}): List<FoundSymbol> = servers(query, limit, cancel)
+
+    /** [indexed] and [served] as one list: duplicates dropped, ranked by how [query] matches, at most [limit]. */
+    fun mergeSymbols(query: String, indexed: List<FoundSymbol>, served: List<FoundSymbol>, limit: Int): List<FoundSymbol> {
+        if (served.isEmpty()) return indexed.take(limit)
+        val seen = indexed.mapTo(HashSet()) { it.path to it.offset }
+        return rankByName(query, indexed + served.filter { seen.add(it.path to it.offset) }).take(limit)
+    }
 
     /** Go-to-symbol over project declarations (navigable). */
     override fun searchSymbols(query: String, limit: Int): List<SymbolValue> =
@@ -84,6 +118,16 @@ internal class SearchService(private val ctx: EngineContext) : SymbolSearch {
             }
         }
         return out
+    }
+
+    private fun rankByName(query: String, hits: List<FoundSymbol>): List<FoundSymbol> {
+        val q = query.trim()
+        fun rank(name: String) = when {
+            name.equals(q, ignoreCase = true) -> 0
+            name.startsWith(q, ignoreCase = true) -> 1
+            else -> 2
+        }
+        return hits.withIndex().sortedWith(compareBy({ rank(it.value.name) }, { it.index })).map { it.value }
     }
 
     private fun buildSearchRegex(query: String, options: UiSearchOptions): Regex? {

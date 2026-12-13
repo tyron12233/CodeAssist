@@ -7,6 +7,10 @@ import dev.ide.ui.backend.SymbolHit
 import dev.ide.ui.backend.UiSearchOptions
 import dev.ide.ui.backend.UiTextMatch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
@@ -18,15 +22,16 @@ internal class SearchBackend(private val ctx: BackendContext) : SearchService {
     override fun reindex() = ctx.services.reindex()
 
     // Both query on-disk index segments: off the caller's dispatcher, which is the UI's for the command palette.
-    override suspend fun searchSymbols(query: String, limit: Int): List<SymbolHit> = withContext(Dispatchers.Default) {
-        ctx.services.search.searchSymbols(query, limit).map {
-            SymbolHit(
-                it.name,
-                it.container ?: it.kind,
-                it.kind,
-                ctx.services.search.symbolFilePath(it.fileId),
-                it.offset
-            )
+    // The language servers are asked at the same time on IO (they block on another process), and a query the
+    // palette drops cancels their requests rather than holding a thread until the budget runs out.
+    override suspend fun searchSymbols(query: String, limit: Int): List<SymbolHit> = coroutineScope {
+        val search = ctx.services.search
+        val job = coroutineContext[Job]
+        val cancel = { job?.ensureActive() ?: Unit }
+        val served = async(Dispatchers.IO) { runCatching { search.serverSymbols(query, limit, cancel) }.getOrDefault(emptyList()) }
+        val indexed = withContext(Dispatchers.Default) { search.indexedSymbols(query, limit) }
+        search.mergeSymbols(query, indexed, served.await(), limit).map {
+            SymbolHit(it.name, it.container ?: it.kind, it.kind, it.path, it.offset)
         }
     }
 

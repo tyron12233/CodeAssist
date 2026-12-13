@@ -52,6 +52,11 @@ data class SubmissionListing(
     /** The listing's published screenshots, in the public media bucket. */
     val screenshots: List<String> = emptyList(),
     val installs: Int = 0,
+    /**
+     * The listing's translations as they are now, by language. Against this a reviewer sees what a version's
+     * [PendingSubmission.proposedTranslations] changes, and which languages it removes.
+     */
+    val translations: Map<String, ListingText> = emptyMap(),
 )
 
 /**
@@ -87,6 +92,11 @@ data class PendingSubmission(
      * predates listing edits.
      */
     val listingPatch: Map<String, String> = emptyMap(),
+    /**
+     * The translations this version proposes, by language, as the complete set the listing will have once it
+     * is approved (a language missing here is removed). Null when the version does not touch them.
+     */
+    val proposedTranslations: Map<String, ListingText>? = null,
     val submitter: SubmissionSubmitter? = null,
     val listing: SubmissionListing,
 )

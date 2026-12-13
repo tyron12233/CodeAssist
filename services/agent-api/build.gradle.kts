@@ -12,5 +12,7 @@ plugins {
 // to be the one the IDE bundles: a plugin's suspend code binds to the IDE's copy at runtime.
 dependencies {
     api(libs.kotlinx.coroutines.core)
+    // ExtensionPoint, for the extension points a plugin contributes tools, prompt context and providers through.
+    api(project(":model-api"))
     testImplementation(libs.kotlinx.coroutines.test)
 }

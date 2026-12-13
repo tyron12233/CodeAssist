@@ -245,6 +245,7 @@ class StoreModeration(
         screenshotPaths = screenshotPaths,
         iconPath = iconPath,
         edits = editsAgainst(listingPatch, listing),
+        translations = proposedTranslations?.mapValues { (_, t) -> dev.ide.ui.backend.UiListingText(t.title, t.summary, t.description) },
         submitter = submitter?.let {
             UiSubmissionSubmitter(
                 userId = it.userId,
@@ -266,6 +267,7 @@ class StoreModeration(
             iconPath = listing.iconPath,
             screenshots = listing.screenshots,
             installs = listing.installs,
+            translations = listing.translations.mapValues { (_, t) -> dev.ide.ui.backend.UiListingText(t.title, t.summary, t.description) },
         ),
     )
 

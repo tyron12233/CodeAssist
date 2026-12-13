@@ -86,19 +86,26 @@ fun capabilityGroup(capability: String): CapabilityGroup = when {
     capability.startsWith("ui.editor") || capability == "ui.colorAttribute" || capability == "ui.colorScheme" || capability == "ui.appTheme" || capability == "ui.keyBinding" -> CapabilityGroup.Editor
     capability.startsWith("ui.") -> CapabilityGroup.Screens
     capability.startsWith("lang.") -> CapabilityGroup.Languages
-    capability.startsWith("model.") || capability.startsWith("build.") || capability == "interp.run" -> CapabilityGroup.Projects
+    capability.startsWith("model.") || capability.startsWith("build.") || capability == "interp.run" ||
+        capability.startsWith("agent.") -> CapabilityGroup.Projects
     capability.startsWith("fs.") || capability == "net" -> CapabilityGroup.Access
     else -> CapabilityGroup.Other
 }
 
 /**
- * The capabilities worth a second look: changing the user's files, reaching the network, and running code or
- * programs (a language server, a build step, the user's own code). Marked, not hidden: every plugin runs with
- * the IDE's full access whatever it declares, and these are where that matters most.
+ * The capabilities worth a second look: changing the user's files, reaching the network, running code or
+ * programs (a language server, a build step, the user's own code), and the editor ones that see every key
+ * typed or can rewrite any open file. Marked, not hidden: every plugin runs with the IDE's full access whatever
+ * it declares, and these are where that matters most.
  */
 fun isSensitiveCapability(capability: String): Boolean = capability in SENSITIVE
 
-private val SENSITIVE = setOf("fs.write", "model.dependencies", "net", "interp.run", "build.task", "build.runTask", "build.sourceGenerator", "lang.server")
+private val SENSITIVE = setOf(
+    "fs.write", "model.dependencies", "net", "interp.run", "build.task", "build.runTask", "build.sourceGenerator",
+    "lang.server", "ui.editorKeys", "ui.editorControl",
+    // A tool runs the plugin's code whenever the model calls it; a provider is sent every prompt, code included.
+    "agent.tool", "agent.provider",
+)
 
 /** [capabilities] grouped in [CapabilityGroup] order; an unknown one lands in Other, verbatim. */
 fun groupCapabilities(capabilities: List<String>): List<Pair<CapabilityGroup, List<String>>> =

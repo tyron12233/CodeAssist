@@ -238,6 +238,8 @@ internal class SettingsBackend(private val ctx: BackendContext) : SettingsServic
         val consented = manager.consentedPlugins().toMutableSet()
         val disabled = manager.disabledPlugins().toMutableSet()
         if (granted) {
+            // What was on the consent screen is what was agreed to: a later build that asks for more asks again.
+            manager.recordConsentGrant(id)
             // Accepting also clears an earlier refusal, so a change of mind does not leave it disabled.
             consented.add(id)
             disabled.remove(id)

@@ -69,6 +69,12 @@ class LspSession(
 
         /** The handshake finished after [startMs]: reported at once, since a session often never ends cleanly. */
         fun started(session: LspSession, startMs: Long) {}
+
+        /**
+         * The server began work it reports through `$/progress` and the work has run long enough to show:
+         * open a row titled [title], or answer null to show nothing. The session updates and finishes it.
+         */
+        fun startProgress(session: LspSession, title: String): dev.ide.platform.notify.ProgressHandle? = null
     }
 
     enum class State { NEW, STARTING, READY, UNAVAILABLE, FAILED, CLOSED }
@@ -94,6 +100,9 @@ class LspSession(
     @Volatile var startMs: Long? = null
         private set
     private val statsReported = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** The server's `$/progress` work, shown once it has run for a while; ended whenever the session ends. */
+    private val progress = LspProgress({ title -> events.startProgress(this, title) })
 
     /** Reports [Events.stats] the first time the session ends, however it ends. */
     private fun reportStats(ok: Boolean) {
@@ -237,6 +246,7 @@ class LspSession(
             r
         }
         ready.countDown()
+        progress.finishAll()
         // Before `exit`: the process has to still exist for its peak memory to be read.
         reportStats(ok = true)
         val connection = rpc
@@ -260,6 +270,7 @@ class LspSession(
         }
         if (newState == State.UNAVAILABLE) log.info("$name: $reason") else log.warn("$name: $reason", cause)
         if (newState == State.FAILED) reportStats(ok = false)
+        progress.finishAll()
         rpc?.close()
         server?.close()
     }
@@ -274,6 +285,7 @@ class LspSession(
             }
         }
         ready.countDown()
+        progress.finishAll()
         if (!wasLive) return
         log.warn("$name exited unexpectedly", failure)
         reportStats(ok = false)
@@ -725,7 +737,8 @@ class LspSession(
                 }
             }
             "window/showMessage" -> p?.str("message")?.let { events.message(this, p.int("type") ?: 3, it) }
-            else -> Unit // $/progress, telemetry/event, $/logTrace: nothing to show
+            "$/progress" -> p?.let(progress::onProgress)
+            else -> Unit // telemetry/event, $/logTrace: nothing to show
         }
     }
 
@@ -811,6 +824,10 @@ class LspSession(
                 putJsonObject("semanticTokens") { put("refreshSupport", true) }
                 putJsonObject("inlayHint") { put("refreshSupport", true) }
                 putJsonObject("diagnostics") { put("refreshSupport", true) }
+                // No resolveSupport: a server may then answer with a bare URI and no range, to be resolved later.
+                putJsonObject("symbol") {
+                    putJsonObject("symbolKind") { putJsonArray("valueSet") { for (k in 1..26) add(k) } }
+                }
             }
             putJsonObject("textDocument") {
                 putJsonObject("synchronization") { put("didSave", true) }
@@ -885,6 +902,7 @@ class LspSession(
                     put("augmentsSyntaxTokens", true)
                 }
                 putJsonObject("inlayHint") {}
+                putJsonObject("selectionRange") {}
                 putJsonObject("diagnostic") { put("relatedDocumentSupport", false) }
             }
             putJsonObject("window") {

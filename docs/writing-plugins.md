@@ -139,10 +139,12 @@ Two rules follow from that table:
    that need the open project take `ApplicationEnvironment` and read `env.activeEngine` **lazily at callback
    time**. Every capturing built-in does exactly this. See `CompletionBuiltinsPlugin`, `AndroidXmlPlugin`,
    and `IdeCoreActionsPlugin` in `BuiltInPlugins.kt`.
-2. **Enable/disable is applied on restart.** The manager loads once and does not hot-swap. The catalog
-   reflects persisted intent, not a live toggle. The same holds for the plugin apps on the device: the IDE
-   records what changed about them while it was running (installed, updated, uninstalled) and the Plugins
-   screen applies the lot with one restart. See §13.1.
+2. **Installed plugins change live; built-ins on restart.** Enabling, disabling or allowing an installed
+   plugin, and installing, updating or uninstalling its app, is applied while the IDE runs: it is loaded,
+   reloaded in place, or unloaded. Your `dispose` runs on unload, so stop what you started there. A plugin
+   another running plugin depends on, a failed live load, and any built-in wait for a restart, which the
+   Plugins screen offers. An open project keeps what it took from your plugin (a language, a build system)
+   until it is opened again. See §13.1.
 
 ### 2.4 The substrate (`platform-core`)
 
@@ -987,6 +989,13 @@ each capability the server advertises into the editor feature that matches it:
 | `definition`, `implementation`, `typeDefinition` | Go to Declaration, Implementation and Type Declaration |
 | `references`, `documentHighlight`, `prepareRename` + `rename` | Find Usages, highlight usages at the caret, Rename across the project |
 | `semanticTokens/full`, `foldingRange`, `documentSymbol`, `formatting` | Semantic colouring, folding, the structure view and breadcrumbs, Reformat Code (and Optimize Imports through `source.organizeImports`) |
+| `workspace/symbol` | Go to Symbol (and the AI agent's symbol search), next to the project index. Asked only of servers already running: a search never starts one |
+| `selectionRange` | Expand Selection |
+| `$/progress` (work-done progress) | A progress row with the server's title, message and percentage, for work that runs longer than half a second. Rows still open when the server stops are closed with it |
+
+Not wired yet: `completionItem/resolve` (documentation must come with the completion list), `codeLens`, and
+the action buttons of `window/showMessageRequest` (it is treated as `showMessage`, so an error or warning is
+shown, and the request is answered with no choice). The client does not advertise them, so a server falls back to what it does without them.
 
 Three things are still yours to register, because the protocol does not cover them: the file-type mapping, the
 editor's **lexical** colouring (`ui.editorLanguage`, which shows before the server has answered and wherever
@@ -1500,7 +1509,7 @@ An **installed** plugin declares only `plugin-api` and `platform-core` by defaul
 `EditorTopics`. Subscribing to any of the others means adding that artifact, which the BOM already versions:
 
 ```kotlin
-compileOnly(platform("io.github.tyron12233:plugin-bom:3.1.0"))
+compileOnly(platform("io.github.tyron12233:plugin-bom:3.12.0"))
 compileOnly("io.github.tyron12233:build-api")     // BuildTopics
 ```
 
@@ -2480,6 +2489,45 @@ Because the RIGHT surfaces are fully plugin-derived, disabling the agent leaves 
 drawer rendering nothing at all, because the host has no chat-specific chrome to hide. See
 [agentic-coding.md](agentic-coding.md).
 
+### 12.1 Give the agent tools, context and providers (SPI 3.13.0)
+
+Any plugin, built in or installed, can extend the agent through three extension points in `agent-api`
+(`dev.ide.agent`). They are read on every request, so a plugin installed while a chat is open is used from the
+chat's next step.
+
+```kotlin
+override fun register(reg: PluginRegistration) {
+    reg.register(AGENT_TOOL_EP, CMakeBuildTool())        // agent.tool
+    reg.register(AGENT_CONTEXT_EP, NdkAgentContext())    // agent.context
+    reg.register(LLM_PROVIDER_EP, CorpGatewayProvider()) // agent.provider
+}
+
+class CMakeBuildTool : AgentTool {
+    override val spec = ToolSpec(
+        "cmake_build",
+        "Configure and build the project's native code with CMake. Returns the compiler output.",
+        ToolSchemaBuilder().string("target", "The CMake target; omit for all", required = false).build(),
+    )
+    override val mutating = true // it writes build outputs: the user approves each call in Ask mode
+    override fun summarize(args: ToolArgs) = "Build ${args.optString("target") ?: "all targets"} with CMake"
+    override suspend fun execute(args: ToolArgs): ToolExecutionResult = ToolExecutionResult.ok(runCMake(args))
+}
+
+class NdkAgentContext : AgentContextProvider {
+    override fun instructions() = "Native code is under app/src/main/cpp and builds with CMake; use cmake_build, not Gradle."
+    override fun turnContext() = toolchain.statusLine() // "NDK r27 unpacked" / "NDK still downloading (40%)"
+}
+```
+
+| Extension point | Capability | What the host does with it |
+| --- | --- | --- |
+| `AGENT_TOOL_EP` (`AgentTool`) | `agent.tool` (Sensitive) | Offered next to the built-in tools. A tool whose name a built-in already uses, starts with `mcp__`, is not 1 to 64 of `[A-Za-z0-9_-]`, or was registered first by another plugin, is left out and logged. A `mutating` tool goes through the same permission prompt as the built-in edit tools, with `preview`'s diff in Ask mode. An exception becomes an error result the model sees; cancellation (the user's Stop) is passed through |
+| `AGENT_CONTEXT_EP` (`AgentContextProvider`) | `agent.context` | `instructions()` joins the system prompt under "Notes from the *id* plugin". That prompt is cached by the providers, so return the same text each time. `turnContext()` is asked before every request and rides after the conversation, so it may change freely. Each is capped at 4,000 characters; one that throws adds nothing |
+| `LLM_PROVIDER_EP` (`LlmProvider`) | `agent.provider` (Sensitive) | Listed in the provider sheet after the built-ins; its key is stored like theirs. Ids the IDE uses (`codeassist`, `anthropic`, `openai`, `gemini`, `openrouter`, `gateway`) are refused. A provider whose `credentials` are both empty needs no key and is ready once picked. It is sent every prompt, the user's code included |
+
+On a host older than 3.13.0 these extension points do not exist: the registration throws a `LinkageError`, which
+a plugin that also targets older hosts catches.
+
 ---
 
 ## 13. Enable, disable, and dependencies
@@ -2492,13 +2540,18 @@ and each of those rows also carries the package it came from and, if it did not 
 tab label carries its count, so an installed plugin is visible without switching tabs.
 Essential plugins show a locked "Required" pill, which never applies to an installed plugin.
 
-Nothing on this screen is live, because plugins are loaded once per process. So the screen carries a hint
-naming everything a restart would apply, and a **Restart now** button that applies it. What lands in that
-list is both the answers given here and what has happened to the plugin apps on the device since launch:
-`PluginPackageWatcher` (in `:ide-android`) watches the package manager and records an install, an install over
-an existing plugin, or an uninstall on
-[`PluginChanges`](../ide-core/src/main/kotlin/dev/ide/core/plugins/PluginChanges.kt). A change is listed only
-when a restart would load something different, so toggling a plugin off and back on leaves nothing waiting.
+An installed plugin's answers here apply at once (`ProjectManager.applyPluginChoicesLive`), and so does what
+happens to the plugin apps on the device: `PluginPackageWatcher` (in `:ide-android`) watches the package
+manager and passes an install, an install over an existing plugin, or an uninstall to the running
+environment. What cannot be applied live (a built-in's toggle, a plugin others depend on, a load that failed)
+is recorded on [`PluginChanges`](../ide-core/src/main/kotlin/dev/ide/core/plugins/PluginChanges.kt), and the
+screen names it with a **Restart now** button. A change is listed only when a restart would load something
+different, so toggling a plugin off and back on leaves nothing waiting.
+
+Allowing an installed plugin records what it was allowed with: its declared capabilities and its signing
+certificate. An update that declares a capability it did not have, or an app signed by someone else under the
+same id, comes back to this screen asking again rather than running. Declare every capability your plugin
+uses from its first release, and add new ones knowing your users will be asked.
 The restart takes every process of the app down, including the `:build` daemon and `:preview`, since each one
 loaded the installed plugins for itself; modified editor buffers are written to disk first.
 
@@ -3151,7 +3204,7 @@ the IDE's own runtime:
 ```kotlin
 dependencies {
     // The BOM carries the versions, including the Compose the IDE provides.
-    compileOnly(platform("io.github.tyron12233:plugin-bom:3.1.0"))
+    compileOnly(platform("io.github.tyron12233:plugin-bom:3.12.0"))
 
     compileOnly("io.github.tyron12233:plugin-ui-api")
     compileOnly("androidx.compose.runtime:runtime")
@@ -3209,7 +3262,7 @@ not part of it, so an id or an anchor that is wrong still shows up only once the
 The engine SPI is published, so the extension points in these modules are available to a plugin app:
 
 ```kotlin
-compileOnly(platform("io.github.tyron12233:plugin-bom:3.1.0")) // one version for everything below
+compileOnly(platform("io.github.tyron12233:plugin-bom:3.12.0")) // one version for everything below
 
 compileOnly("io.github.tyron12233:plugin-api")        // actions, menus, palette commands, editor events
 compileOnly("io.github.tyron12233:platform-core")     // scoped services, settings pages, logging
@@ -3243,7 +3296,7 @@ The SPI is published, so it is an ordinary dependency:
 
 ```kotlin
 dependencies {
-    compileOnly(platform("io.github.tyron12233:plugin-bom:3.1.0"))
+    compileOnly(platform("io.github.tyron12233:plugin-bom:3.12.0"))
     compileOnly("io.github.tyron12233:plugin-api")
     compileOnly("io.github.tyron12233:platform-core")
 }

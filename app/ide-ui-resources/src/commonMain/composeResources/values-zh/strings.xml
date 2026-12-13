@@ -871,6 +871,8 @@
     <string name="store_translating">正在翻译…</string>
     <string name="store_translated">自动翻译</string>
     <string name="store_show_original">查看原文</string>
+    <string name="store_translated_by_publisher">由发布者翻译</string>
+    <string name="store_show_translation">显示译文</string>
     <string name="store_update_to">更新到 v%1$s</string>
     <string name="store_update_versions">已安装 v%1$s · 可用 v%2$s</string>
     <string name="store_update_conflict_title">你修改过这个项目</string>
@@ -960,6 +962,14 @@
     <string name="submit_field_title">标题</string>
     <string name="submit_field_summary">一句话简介</string>
     <string name="submit_field_description">描述</string>
+    <string name="submit_translations">翻译</string>
+    <string name="submit_translations_hint">可选。应用语言为这些语言之一的用户将看到你的译文，而不是上面的内容。留空的字段显示原文。</string>
+    <string name="submit_translation_add">添加语言</string>
+    <string name="submit_translation_remove">移除</string>
+    <string name="mod_translations_cleared">移除所有翻译</string>
+    <string name="mod_translation_new">新增</string>
+    <string name="mod_translations_removed">移除：%1$s</string>
+    <string name="mod_translations_unchanged">未变更：%1$s</string>
     <string name="submit_markdown_hint">支持 Markdown：**粗体**、*斜体*、`代码`、- 列表、## 标题。</string>
     <string name="submit_markdown_preview">预览</string>
     <string name="submit_markdown_hide">隐藏预览</string>
@@ -2917,6 +2927,9 @@
     <string name="plugin_consent_cap_model_facet">在你的模块中保存自己的配置</string>
     <string name="plugin_consent_cap_model_dependencies">向你的项目添加库和 Maven 仓库</string>
     <string name="plugin_consent_cap_interp_run">在 IDE 内运行你的项目代码，用于预览或运行</string>
+    <string name="plugin_consent_cap_agent_tool">为 AI 助手提供运行插件代码的工具</string>
+    <string name="plugin_consent_cap_agent_context">补充 AI 助手了解到的项目信息</string>
+    <string name="plugin_consent_cap_agent_provider">添加 AI 模型提供方，它们会看到你的提示和代码</string>
     <string name="plugin_consent_cap_build_task">向你的构建添加步骤</string>
     <string name="plugin_consent_cap_build_source_generator">在你的模块中生成源代码</string>
     <string name="plugin_consent_cap_build_run_task">向“运行”选择器添加条目</string>
