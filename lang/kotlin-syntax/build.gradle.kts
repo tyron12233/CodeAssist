@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// kotlin-syntax (EXPERIMENTAL) — a portable Kotlin lexer + parser that mirrors the compiler's PSI shape.
+// kotlin-syntax — a portable Kotlin lexer + parser that mirrors the compiler's PSI shape.
 //
 // Why this exists: the editor backend (:lang-kotlin) reaches the Kotlin compiler ONLY to parse, and then
 // walks the resulting PSI directly — 130 distinct `Kt*` types over ~3,000 references. That parse is the one
@@ -15,8 +15,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // token stream and our tree against the real compiler's, over this repository's own sources.
 //
 // `:lang-kotlin` DEPENDS ON THIS: it is the editor's parser, and the IntelliJ PSI parse is gone from that path.
-// The module stays under `experimental` because its iOS half is still unproven in an app, not because nothing
-// uses it. CI runs its jvmTest by name (a multiplatform module has no `test` task, so the aggregate
+// The iOS app parses through it too. CI runs its jvmTest by name (a multiplatform module has no `test` task, so the aggregate
 // `./gradlew test` walks past it); the iOS suites need a Mac and run locally. See docs/kotlin-syntax.md.
 //
 // Multiplatform with an iOS target from the first commit, on purpose: whether `commonMain` is portable is

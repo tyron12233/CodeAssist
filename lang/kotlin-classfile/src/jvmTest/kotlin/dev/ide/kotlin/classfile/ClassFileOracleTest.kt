@@ -60,7 +60,7 @@ class ClassFileOracleTest {
         val candidates = listOf(
             // This build's own Kotlin output: real classes, current compiler, metadata in the modern
             // UTF-8 encoding.
-            File(root, "experimental/kotlin-syntax/build/classes/kotlin/jvm/main"),
+            File(root, "lang/kotlin-syntax/build/classes/kotlin/jvm/main"),
             File(root, "lang/lang-kotlin-index/build/classes/kotlin/main"),
             File(root, "platform/platform-core/build/classes/kotlin/main"),
         )

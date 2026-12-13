@@ -17,9 +17,11 @@ plugins {
 }
 
 // R8 runs in its own JVM with its own heap, so the Gradle daemon keeps its 3 GB (gradle.properties) and the
-// extra memory exists only while a minified build shrinks. 5 GB held R8 with the toolchain outside its
-// input (dev.ide.toolchain-split: measured 154s, 11% of it GC, peak 4.7 GB); that split is off since
-// 3.48.2 (see app/ide-android/build.gradle.kts), so R8 reads the whole app again and gets 9 GB. The root build script turns
+// extra memory exists only while a minified build shrinks. R8 reads the whole app, bundled toolchain
+// included, and gets 9 GB. (Dexing the toolchain outside R8 held it in 5 GB and 154s, but shipped a `j$`
+// library missing what the toolchain needed, so it was switched off in 3.48.2 and later removed; the
+// plugin is in history at 6d119afbc, and bringing it back means getting D8's desugared-library keep rules
+// to L8 first.) The root build script turns
 // horizontal class merging off with a system property of the daemon, which a separate JVM never sees, so
 // it is passed again here.
 android {
@@ -115,7 +117,7 @@ include(
     ":index-impl",
     ":analysis-api",
     ":analysis-impl",
-    ":lang-jdt",
+    ":lang-jdt", // Eclipse JDT as the Java compiler (ecj) and formatter, plus a syntax-only parse; not an editor backend
     ":lang-java", // IntelliJ-PSI Java LanguageBackend: IntelliJ Java parser + native resolution/inference (replaces lang-jdt in the editor)
     ":lang-xml",
     ":lsp-api", // the SPI a plugin declares a Language Server Protocol server through (published)
@@ -131,7 +133,7 @@ include(
     ":interp-core", // on-device Kotlin interpreter: tree-walks lang-kotlin's ResolvedTree (Compose interpreter, step 3)
     ":interp-api",  // published SPI: the narrowed interpreter surface a plugin runs project code through
     ":interp-impl", // the engine behind it: source sessions over :interp-core, bytecode sessions over :jvm-interp
-    ":jvm-interp", // PoC: standalone .class bytecode-interpreting VM + Android/native bridge seam (Play dynamic-code compliance spike)
+    ":jvm-interp", // .class bytecode-interpreting VM that bridges the JDK/Android to the host: console runs, previews and Swing on desktop + Android
     ":jvm-vm", // closed-world multiplatform bytecode VM: interprets every library class, the JDK floor is Kotlin (iOS previews)
     ":jvm-vm-fixtures", // compiled fixtures :jvm-vm's tests interpret (Compose runtime drivers, plain Kotlin programs)
     ":deps-api",
@@ -169,16 +171,10 @@ include(
     ":bench-support", // test-only: shared regression/benchmark harness (consumed via testImplementation)
     ":test-support",  // test-only: shared fixtures/infrastructure (temp dirs, stubs, jars, contexts) — auto-wired
 
-    // EXPERIMENTAL, and depended on by nothing. A portable Kotlin lexer/parser that mirrors the
-    // compiler's own token + element vocabulary and PSI shape, so the editor backend could one day parse
-    // without the JVM-only compiler. It stays out of every other module's dependency list until its
-    // differential suites (ours vs. the real compiler, over this repo's sources) are green.
+    // A portable Kotlin lexer/parser that mirrors the compiler's own token + element vocabulary and PSI
+    // shape, so the editor backend parses without the JVM-only compiler. :lang-kotlin and the iOS app
+    // parse through it.
     ":kotlin-syntax",
-    // And the question those two exist to answer: does :lang-kotlin-index actually port? A portable
-    // rewrite of its bytecode-to-symbol layer on top of :kotlin-classfile, diffed symbol for symbol
-    // against the real one over android.jar. A decoder agreeing with ASM's API is not the same claim as
-    // the CONSUMER producing the same symbols.
-    ":kotlin-symbols",
 )
 
 // The IDE shells (Compose Multiplatform + AGP). These apply the Android Gradle plugin / Compose KMP plugin,
@@ -260,7 +256,7 @@ val layers = mapOf(
     // Everything that reads source: the language SPI, indexes, analysis, the per-language backends,
     // the compiler/PSI hosts they parse against, and the block (projectional) editor over them.
     "lang" to listOf(
-        "kotlin-classfile",
+        "kotlin-classfile", "kotlin-syntax",
         "language-api", "index-api", "index-impl", "analysis-api", "analysis-impl",
         "lang-jdt", "lang-java", "lang-kotlin", "lang-kotlin-index", "lang-ksp", "lang-xml", "lsp-api", "lsp-client",
         "kotlin-compiler-deps", "intellij-psi-host", "decompiler", "block-api", "block-impl",
@@ -295,8 +291,6 @@ val layers = mapOf(
     ),
     // Test-only harnesses, consumed via testImplementation.
     "tools" to listOf("test-support", "bench-support"),
-    // Work that is not part of the product yet: built and tested by CI, imported by nothing.
-    "experimental" to listOf("kotlin-syntax", "kotlin-symbols"),
 )
 
 // `samples` holds plugins built as their own apps; it is already a directory, so it needs no mapping.

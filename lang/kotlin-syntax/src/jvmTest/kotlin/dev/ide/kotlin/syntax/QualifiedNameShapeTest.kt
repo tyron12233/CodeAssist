@@ -16,7 +16,7 @@ class QualifiedNameShapeTest {
     @Test
     fun theShapeAnswerAgreesWithBuildingTheName() {
         val root = File(System.getProperty("kotlinSyntax.corpusRoot")!!)
-        val files = (File(root, "experimental/kotlin-syntax/testData/kotlin-psi").walkTopDown() +
+        val files = (File(root, "lang/kotlin-syntax/testData/kotlin-psi").walkTopDown() +
             File(root, "lang/lang-kotlin/src/commonMain").walkTopDown())
             .filter { it.isFile && (it.extension == "kt" || it.extension == "kts") }.sortedBy { it.path }.toList()
         val diverged = ArrayList<String>()

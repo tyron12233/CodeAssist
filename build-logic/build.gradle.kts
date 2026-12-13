@@ -46,9 +46,5 @@ gradlePlugin {
             id = "dev.ide.kotlinc-art"
             implementationClass = "dev.ide.build.kotlinc.KotlincArtPlugin"
         }
-        create("toolchainSplit") {
-            id = "dev.ide.toolchain-split"
-            implementationClass = "dev.ide.build.split.ToolchainSplitPlugin"
-        }
     }
 }

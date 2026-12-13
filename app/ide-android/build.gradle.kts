@@ -24,8 +24,6 @@ plugins {
     // ALL — see buildSrc dev.ide.build.kotlinc). No-op until the device spike (KotlinCompilerArtSpikeTest)
     // discovers the first breakage and a pass is added to ArtPatchPasses.
     id("dev.ide.kotlinc-art")
-    // Takes the bundled toolchain out of R8's input for minified builds (see the toolchainSplit block).
-    id("dev.ide.toolchain-split")
     // Firebase, for push notifications. Declared but NOT applied here: the plugin fails the build when
     // google-services.json is missing, and a contributor cloning this repo has no reason to hold our
     // Firebase config. It is applied below only when that file exists; with it absent FirebaseApp never
@@ -637,36 +635,6 @@ gradle.taskGraph.whenReady {
     )
 }
 
-// --- Toolchain outside R8 ------------------------------------------------------------------------------
-// The minified builds keep the bundled toolchain out of R8: R8 only sees it on its classpath, and it is
-// dexed on its own. These packages are kept by name anyway (proguard-rules.pro), so R8 had little to do to
-// them, but reading and tracing them was about half of R8's time and more heap than a 3 GB daemon has.
-// Generated keep rules protect what the toolchain uses in the rest of the app.
-// OFF since 3.48.2: D8 desugared the toolchain against the core-library config, but the app's `j$` library
-// is shrunk (L8) to what R8 saw, so `j$.util.stream.Stream`, `DesugarCollectors`, `DesugarDuration` and
-// `Collection$-EL` were referenced and never shipped. StreamEx failed to load, IntelliJ's class-file stubs
-// with it, and no JDK class resolved in a Java file (3.48.0/3.48.1). Before turning this back on, the
-// toolchain's desugared-library keep rules (D8 --desugared-lib-pg-conf-output) must reach L8, and every
-// `Lj$/` type the APK references must be defined in it.
-toolchainSplit {
-    // buildTypes.addAll("release", "profile")
-    d8Version.set("9.5.29") // = the root build script's R8 pin, which AGP shrinks the rest of the app with
-    desugarConfigVersion.set(libs.versions.desugarJdkLibs)
-    packages.addAll(
-        "org/jetbrains/kotlin/",      // the unshaded K2 compiler, Analysis API and compiler plugins
-        "com/intellij/",              // the IntelliJ platform it runs on
-        "org/intellij/",
-        "org/jetbrains/org/",         // IntelliJ's relocated ASM
-        "org/jetbrains/concurrency/",
-        "one/util/streamex/",
-        "it/unimi/dsi/fastutil/",
-        "org/eclipse/",               // JDT/ecj, Eclipse core, OSGi, JGit
-        "com/android/tools/r8/",      // the in-process D8/R8
-        "org/benf/cfr/",              // the decompiler
-        "com/sun/jna/",
-    )
-}
-
 android {
     namespace = "dev.ide.android"
     compileSdk = 36
@@ -812,7 +780,7 @@ android {
     // reads the SAME bytes the JVM suite recorded from. Two directories rather than a copy task: nothing is
     // transformed, and a copy would be one more place for the two sides to drift apart.
     // See :lang-kotlin's KotlinAnalysisDigestTest and KotlinAnalysisArtParityTest here.
-    sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("experimental/kotlin-syntax/testData"))
+    sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("lang/kotlin-syntax/testData"))
     sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("lang/lang-kotlin/parity"))
 
     // Release signing, never committed. Resolution order per field: keystore.properties (gitignored,
@@ -1233,8 +1201,8 @@ dependencies {
     // isTransitive = false: take only the jobs jar; its core.runtime/equinox.common deps are the relocated
     // copies added above, and osgi is already present via core.resources.
     implementation(libs.eclipse.jobs) { isTransitive = false }
-    // Layout-preview live custom-view runtime: the Bridge classes + DexClassLoader factory live here and
-    // need the contracts (api), the CustomViewRuntime/StyledAttrResolver seam (impl), and D8InProcessDexer.
+    // The layout preview on device: the render contracts (api), the owned engine and the real-view runtime
+    // seam the device renderer implements (impl), and the Android tooling behind it.
     implementation(project(":layout-preview-api"))
     implementation(project(":layout-preview-impl"))
     implementation(project(":android-support"))

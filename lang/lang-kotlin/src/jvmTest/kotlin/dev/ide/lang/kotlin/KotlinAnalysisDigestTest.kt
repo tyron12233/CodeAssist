@@ -124,7 +124,7 @@ class KotlinAnalysisDigestTest {
     private fun kotlinTestData(): List<File> =
         corpusRoot().walkTopDown().filter { it.isFile && it.extension == "kt" }.sortedBy { it.invariantSeparatorsPath }.toList()
 
-    private fun corpusRoot() = File(repoRoot(), "experimental/kotlin-syntax/testData")
+    private fun corpusRoot() = File(repoRoot(), "lang/kotlin-syntax/testData")
 
     private fun parityDir() = File(repoRoot(), "lang/lang-kotlin/parity")
 

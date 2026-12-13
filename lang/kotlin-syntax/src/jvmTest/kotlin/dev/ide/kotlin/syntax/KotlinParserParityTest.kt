@@ -361,7 +361,7 @@ class KotlinParserParityTest {
     private fun corpusRoot(): File {
         val root = System.getProperty("kotlinSyntax.corpusRoot")?.let(::File)
             ?: error("kotlinSyntax.corpusRoot is not set; see the module's build.gradle.kts")
-        return File(root, "experimental/kotlin-syntax/testData/kotlin-psi").also {
+        return File(root, "lang/kotlin-syntax/testData/kotlin-psi").also {
             assertTrue(it.isDirectory, "vendored corpus missing at $it")
         }
     }
@@ -369,7 +369,7 @@ class KotlinParserParityTest {
     private fun readBaseline(): Set<String> {
         val file = File(
             System.getProperty("kotlinSyntax.corpusRoot")!!,
-            "experimental/kotlin-syntax/baselines/parser-parity.txt",
+            "lang/kotlin-syntax/baselines/parser-parity.txt",
         )
         if (!file.isFile) return emptySet()
         return file.readLines()
@@ -381,7 +381,7 @@ class KotlinParserParityTest {
     private fun writeBaseline(paths: Set<String>, clusters: Map<String, Int>) {
         val file = File(
             System.getProperty("kotlinSyntax.corpusRoot")!!,
-            "experimental/kotlin-syntax/baselines/parser-parity.txt",
+            "lang/kotlin-syntax/baselines/parser-parity.txt",
         )
         file.parentFile.mkdirs()
         file.writeText(

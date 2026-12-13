@@ -19,7 +19,7 @@ class LazyBlockParityTest {
     @Test
     fun expandedLazyBodiesMatchTheFullParse() {
         val root = File(System.getProperty("kotlinSyntax.corpusRoot")!!)
-        val corpus = File(root, "experimental/kotlin-syntax/testData/kotlin-psi").walkTopDown()
+        val corpus = File(root, "lang/kotlin-syntax/testData/kotlin-psi").walkTopDown()
             .filter { it.isFile && (it.extension == "kt" || it.extension == "kts") }
         val repo = root.walkTopDown()
             .onEnter { it.name !in setOf("build", ".git", ".gradle", "node_modules", ".claude", "testData") && !it.name.startsWith(".") }
@@ -99,7 +99,7 @@ class LazyBlockParityTest {
         // walked through the facade, has the type and range of the full parse's element, and names the
         // element that listed it as its parent.
         val root = File(System.getProperty("kotlinSyntax.corpusRoot")!!)
-        val files = (File(root, "experimental/kotlin-syntax/testData/kotlin-psi").walkTopDown() +
+        val files = (File(root, "lang/kotlin-syntax/testData/kotlin-psi").walkTopDown() +
             File(root, "lang/lang-kotlin/src/commonMain").walkTopDown())
             .filter { it.isFile && (it.extension == "kt" || it.extension == "kts") }.sortedBy { it.path }.toList()
         val diverged = ArrayList<String>()
@@ -127,7 +127,7 @@ class LazyBlockParityTest {
         val sources = File(root, "lang/lang-kotlin/src/commonMain").walkTopDown()
             .filter { it.isFile && it.extension == "kt" }.sortedBy { it.path }.toList()
         // The compiler's parser corpus: every error-recovery shape it pins, scripts included.
-        val corpus = File(root, "experimental/kotlin-syntax/testData/kotlin-psi").walkTopDown()
+        val corpus = File(root, "lang/kotlin-syntax/testData/kotlin-psi").walkTopDown()
             .filter { it.isFile && (it.extension == "kt" || it.extension == "kts") }.sortedBy { it.path }.toList()
         val (typedCases, typedApplied) = reparseRun(sources, typing, deletes = true, steps = 30)
         val (brokenCases, brokenApplied) = reparseRun(sources, disruptive, deletes = false, steps = 30)

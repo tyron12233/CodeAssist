@@ -1,4 +1,4 @@
-# kotlin-syntax (experimental)
+# kotlin-syntax
 
 The Kotlin compiler's own multiplatform parser, vendored and built for iOS, with a parity suite that checks it
 against the PSI parser this IDE used to ship. **`:lang-kotlin` now parses through it**: the editor backend no
