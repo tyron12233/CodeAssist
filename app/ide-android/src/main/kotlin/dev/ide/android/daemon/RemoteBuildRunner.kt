@@ -336,6 +336,9 @@ class RemoteBuildRunner(context: Context, private val services: IdeServices) : B
         client.warmCompiler()
     }
 
+    /** The heap peak and start kind the `:build` process recorded for its last build (an IPC: off main only). */
+    override fun buildFacts(): Map<String, String> = client.lastBuildFacts()
+
     /** Task list is a pure model query — answer it locally; only execution crosses to the daemon. */
     override fun runTasks(): List<RunTaskOption> = runCatching { services.buildRunner.runTasks() }.getOrDefault(emptyList())
 

@@ -45,6 +45,15 @@ interface BuildRunner {
     /** Warm the compiler this runner builds with, so the first Run does not pay its cold start. Called once,
      *  when the runner is chosen for a project; a runner whose compiler lives elsewhere forwards it there. */
     fun warmCompiler() {}
+
+    /**
+     * Facts about the last finished build that only this runner can see, for the `build_result` event: its heap
+     * peak (`peak_heap_mb`, `min_headroom_mb`, `heap_max_mb`) in whichever process ran it, and for a runner in
+     * another process how that process started for it (`daemon_start`). Keys and values from closed sets and
+     * numbers only. Empty when there is nothing to say. May block briefly (a runner elsewhere asks over IPC), so
+     * never call it on the main thread.
+     */
+    fun buildFacts(): Map<String, String> = emptyMap()
 }
 
 /**
@@ -57,6 +66,13 @@ internal class InProcessBuildRunner(
     private val warm: () -> Unit = {},
 ) : BuildRunner {
     override fun warmCompiler() = warm()
+    override fun buildFacts(): Map<String, String> = build.lastBuildPeak?.let {
+        mapOf(
+            "peak_heap_mb" to it.usedMb.toString(),
+            "min_headroom_mb" to it.headroomMb.toString(),
+            "heap_max_mb" to it.maxMb.toString(),
+        )
+    } ?: emptyMap()
     override val buildState: StateFlow<BuildState> get() = build.buildState
     override val runConsole: StateFlow<RunConsoleUi?> get() = build.runConsole
     override val permissionRequest: StateFlow<UiPermissionRequest?> get() = build.permissionRequest

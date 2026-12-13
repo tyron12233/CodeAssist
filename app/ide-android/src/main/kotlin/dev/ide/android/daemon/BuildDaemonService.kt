@@ -92,6 +92,24 @@ class BuildDaemonService : Service() {
     private var currentGeneration: Int = -1
     private var streamJob: Job? = null
 
+    // How this process started for the build that is running or last ran (`daemon_start` on build_result): the
+    // first build since the process came up, the first after the project was (re)opened into a new engine, or a
+    // build that found both already in place. The first build of a session is about twice as slow as later ones,
+    // and this says whether starting the process and loading the project is the part that grows.
+    @Volatile private var buildsInProcess = 0
+    @Volatile private var openedSinceBuild = false
+    @Volatile private var lastStart = "warm"
+
+    private fun noteBuildStart() {
+        lastStart = when {
+            buildsInProcess == 0 -> "new_process"
+            openedSinceBuild -> "reopened"
+            else -> "warm"
+        }
+        openedSinceBuild = false
+        buildsInProcess++
+    }
+
     // Serializes open() requests — see the comment inside it. One engine open at a time, ever.
     private val openMutex = Mutex()
 
@@ -136,6 +154,7 @@ class BuildDaemonService : Service() {
                             services = it
                             currentDir = dir
                             currentGeneration = modelGeneration
+                            openedSinceBuild = true
                             startStreaming(it)
                         }
                     }.onSuccess {
@@ -161,6 +180,12 @@ class BuildDaemonService : Service() {
             }
         }
 
+        override fun lastBuildFacts(): String {
+            val facts = runCatching { services?.buildRunner?.buildFacts() }.getOrNull().orEmpty() +
+                ("daemon_start" to lastStart)
+            return facts.entries.joinToString("\n") { "${it.key}=${it.value}" }
+        }
+
         override fun runTasks(): Array<String> {
             val svc = services ?: return emptyArray()
             return runCatching {
@@ -171,6 +196,7 @@ class BuildDaemonService : Service() {
         override fun runTask(id: String?) {
             id ?: return
             buildActive = true; refreshForeground() // promote before work starts, so :build is protected at once
+            noteBuildStart()
             // startTask, not runTask: preparing the run (saving, the task graph, the main-class scan) takes seconds,
             // and the oneway calls behind this one on the binder (Stop among them) wait until it returns.
             services?.buildRunner?.startTask(id)
@@ -179,6 +205,7 @@ class BuildDaemonService : Service() {
 
         override fun runBuild() {
             buildActive = true; refreshForeground()
+            noteBuildStart()
             services?.buildRunner?.startBuild() // see runTask
                 ?: runCatching { callback?.onLog("Build process: no project open — press Run to try again.") }
         }

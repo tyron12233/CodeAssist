@@ -151,6 +151,11 @@ class BuildDaemonClient(
         runCatching { daemon?.open(workspaceDir, modelGeneration, requestId) }
     fun warmCompiler() = runCatching { daemon?.warmCompiler() }
     fun runTasks(): List<String> = runCatching { daemon?.runTasks()?.toList() }.getOrNull().orEmpty()
+
+    /** The daemon's facts about its last build ([IBuildDaemon.lastBuildFacts]), or empty when it cannot say. */
+    fun lastBuildFacts(): Map<String, String> = runCatching { daemon?.lastBuildFacts() }.getOrNull().orEmpty()
+        .lineSequence().mapNotNull { line -> line.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }
+        .toMap()
     fun runTask(id: String) = runCatching { daemon?.runTask(id) }
     fun runBuild() = runCatching { daemon?.runBuild() }
     fun stopBuild() = runCatching { daemon?.stopBuild() }

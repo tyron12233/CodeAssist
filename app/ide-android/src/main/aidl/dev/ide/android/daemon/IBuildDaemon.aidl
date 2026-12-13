@@ -54,4 +54,8 @@ interface IBuildDaemon {
     // AppLogSinkRegistry.active is the channel started for the run. oneway — never block the sink's binder thread.
     oneway void submitAppLogFrames(in String[] frames); // a batch of AppLogWire payloads from the built app
     oneway void appLogClientGone();                      // the built app unbound the sink (its process went away)
+    // Facts about the last finished build for the build_result event, "key=value" lines: this process's heap peak
+    // for it and how the process started for it (daemon_start: new_process, reopened or warm). Numbers and closed
+    // sets only. Called off the main thread once a build has finished.
+    String lastBuildFacts();
 }
