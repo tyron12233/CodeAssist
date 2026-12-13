@@ -23,9 +23,6 @@ actual fun decodeImageBytesSampled(bytes: ByteArray, coverWidth: Int, coverHeigh
     }.getOrNull()
 }
 
-actual fun nativeImageToBitmap(handle: Any?): ImageBitmap? =
-    (handle as? android.graphics.Bitmap)?.let { runCatching { it.asImageBitmap() }.getOrNull() }
-
 actual fun encodeImagePng(image: ImageBitmap): ByteArray? = runCatching {
     java.io.ByteArrayOutputStream().use { out ->
         // PNG ignores the quality argument, and lossless is what an icon needs.

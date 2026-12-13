@@ -48,9 +48,7 @@
     <string name="jetpack_compose_title">基于 Jetpack Compose 全新重构</string>
     <string name="jetpack_compose_content">CodeAssist 运行更快、操作更流畅，全界面原生搭载 Jetpack Compose，支持 @Preview 实时预览。</string>
     <string name="create_your_first_project">创建你的第一个项目</string>
-    <string name="open_a_project">打开现有项目或创建一个新的项目</string>
     <string name="new_project">新建项目</string>
-    <string name="new_project_content">Android应用、Java控制台程序、代码库…</string>
     <!-- Project import / export (.caproj packages) -->
     <string name="import_project">导入打开现有项目</string>
     <string name="import_action">导入</string>
@@ -70,8 +68,6 @@
     <string name="import_hide_files">隐藏文件</string>
     <!-- Gradle project import (best-effort compatibility mode) -->
     <string name="import_gradle_title">导入 Gradle 项目</string>
-    <string name="clone_repository_title">从 Git 克隆</string>
-    <string name="clone_repository_subtitle">从 GitHub 或任何 Git 服务器复制仓库到新项目。</string>
     <string name="import_gradle_subtitle">打开现有的 Gradle 构建（尽力而为）</string>
     <string name="import_gradle_busy">正在导入 Gradle 项目…</string>
     <string name="import_gradle_failed">该文件夹不是可导入的 Gradle 项目。</string>
@@ -146,12 +142,6 @@
     <string name="share_type_java_lib">Java 库</string>
     <string name="join_the_community">加入交流社区</string>
     <string name="join_the_community_content">可在Discord内交流、寻求帮助、分享你开发的项目</string>
-    <string name="support_title">支持 CodeAssist</string>
-    <string name="support_content">本项目由我业余独立开发的，坚持免费开源。如果它帮助到了你，赞助或收藏项目仓库便是极大的鼓励支持</string>
-    <string name="support_chip_free">100% 免费</string>
-    <string name="support_chip_open_source">开源</string>
-    <string name="support_sponsor">赞助</string>
-    <string name="support_star">前往Github收藏项目</string>
     <string name="support_show_ads">展示广告</string>
     <string name="support_show_ads_desc">应用内可能会展示广告，但你可以随时关闭</string>
     <string name="support_show_interstitials">全屏广告</string>
@@ -167,8 +157,6 @@
     <string name="support_ad_privacy_desc">查看或更改你的广告隐私选择。</string>
     <string name="support_ad_privacy_button">管理</string>
     <string name="ad_label">广告</string>
-    <string name="no_project_yet">还没有项目哦~新建项目即可开始开发</string>
-    <string name="your_projects">你的项目</string>
     <string name="project_kind_android">Android</string>
     <string name="project_kind_files">文件</string>
     <!-- Short forms for the compact project row, where "4 modules · Android · Opened 2 hours ago"
@@ -216,9 +204,6 @@
     <string name="beta_notice">您当前使用的是 %1$s 版本</string>
     <string name="beta_notice_content">部分功能尚未完善，后续可能调整。欢迎反馈问题，告诉我们缺失或异常的功能。</string>
     <string name="submit_suggestion">提交建议</string>
-    <string name="your_codeassist_files">你的 CodeAssist 文件</string>
-    <string name="your_codeassist_files_content">可使用文件管理器打开该目录管理项目（存放在Projects目录的旧版项目也包含在内），可添加图标、资源文件，或在电脑端编辑文件。</string>
-    <string name="open_in_the_file_manager">在文件管理器中打开</string>
     <string name="choose_start_point">选择起始位置</string>
     <string name="templates_search">搜索模板</string>
     <string name="templates_all">全部</string>
@@ -238,11 +223,6 @@
     <string name="create_project">创建项目</string>
     <string name="no_templates_available">没有找到可用的模板</string>
     <string name="compatibility">兼容性</string>
-    <plurals name="recovered_projects">
-        <item quantity="one">从旧版本恢复了 %1$d 个项目</item>
-        <item quantity="other">从旧版本恢复了 %1$d 个项目</item>
-    </plurals>
-    <string name="recovered_projects_content">旧版Gradle项目以兼容模式打开，部分功能受限，重新配置依赖后可完整构建；原始文件完整保留，不会丢失。</string>
 
 
     <!-- ============================================================ -->
@@ -253,34 +233,21 @@
     <!-- block (BlockEditor) -->
     <string name="block_cannot_project">该文件暂不支持转换为积木视图</string>
     <string name="block_projecting">正在生成积木视图…</string>
-    <string name="block_fold">折叠</string>
     <string name="block_keyword_to">到</string>
     <string name="block_edit_expression">编辑表达式</string>
     <string name="block_focus_hint">点击插槽即可编辑，点击内嵌子块进入下层编辑</string>
-    <string name="block_add_block">添加积木块</string>
-    <string name="block_trash">回收站</string>
     <string name="block_drop_to_delete">拖到这里删除</string>
-    <string name="block_button">积木</string>
-    <string name="block_live_projection">实时视图，源码双向同步</string>
-    <string name="block_add_a_block">新增积木</string>
-    <string name="block_statement_slot">语句插槽</string>
     <string name="block_searching_index">搜索索引中…</string>
     <string name="block_no_matches">没找到</string>
-    <string name="block_no_index_matches">没找到索引，无结果</string>
     <string name="block_search_placeholder">搜索积木、类和方法…</string>
     <string name="block_wrap_if">用if包裹</string>
     <string name="block_duplicate">复制</string>
-    <plurals name="block_import_count">
-        <item quantity="one">· %1$d 个导入</item>
-        <item quantity="other">· %1$d 个导入</item>
-    </plurals>
     <plurals name="block_block_count">
         <item quantity="one">· %1$d 个积木</item>
         <item quantity="other">· %1$d 个积木</item>
     </plurals>
 
     <!-- edview (EditorCenter) -->
-    <string name="edview_open_a_file_from_navigator">从导航栏打开文件</string>
     <string name="edview_no_file_open_title">还没打开任何文件</string>
     <string name="edview_no_file_open_hint">在导航栏选择文件即可开始编辑</string>
     <string name="edview_action_search">全局搜索</string>
@@ -386,7 +353,6 @@
     <string name="buildc_notice_details">详情</string>
     <string name="buildc_notice_less">收起</string>
     <string name="buildc_notice_dismiss">关闭</string>
-    <string name="buildc_collapse">收起</string>
     <string name="buildc_fullscreen">全屏</string>
     <string name="buildc_exit_fullscreen">退出全屏</string>
     <string name="buildc_status_idle">空闲</string>
@@ -501,7 +467,6 @@
     <string name="symed_macro_preview">预览</string>
     <string name="symed_macro_syntax">$1 $2 制表符占位 · ${1:default} · $END$ 光标 · $FILE$ $DATE$ $USER$</string>
     <string name="symed_save">保存</string>
-    <string name="symed_all_languages">全部</string>
     <string name="symed_edit_key">编辑键</string>
     <string name="symed_key_label">标签（显示内容）</string>
     <string name="symed_key_inserts">插入内容</string>
@@ -691,10 +656,8 @@
     <string name="home_good_afternoon">下午好</string>
     <string name="home_good_evening">晚上好</string>
     <string name="home_new_project">新建项目</string>
-    <string name="home_new_project_subtitle">骨架在本地生成，无需联网。</string>
     <string name="home_import_project">导入项目</string>
     <string name="home_clone_repository">从 Git 克隆</string>
-    <string name="home_from_store">从商店模板开始</string>
     <string name="home_seg_projects">项目</string>
     <string name="home_seg_updates">更新</string>
     <string name="home_seg_saved">收藏</string>
@@ -860,8 +823,6 @@
     <string name="home_feedback">发送反馈</string>
     <string name="home_legacy_recovery">旧版本的项目可以恢复。</string>
     <string name="store_title">发现</string>
-    <string name="store_subtitle">从模板和示例项目快速开始</string>
-    <string name="store_settings_and_tools">设置与工具</string>
     <string name="store_search_hint">搜索模板和示例</string>
     <!-- Explore tab, Material 3 Expressive redesign -->
     <string name="store_search_placeholder">模板、示例应用、插件</string>
@@ -895,14 +856,9 @@
     <string name="store_open">打开</string>
     <string name="store_no_results">没有与"%1$s"匹配的项目</string>
     <string name="store_search_all">商店中还没有发布任何项目。</string>
-    <string name="store_all">全部</string>
     <string name="store_unavailable">发现页暂不可用</string>
     <string name="store_unavailable_content">当前构建版本不支持发现页。</string>
     <string name="store_coming_soon">即将开放投稿</string>
-    <string name="store_community_content">开放投稿后，社区项目将显示在这里。</string>
-    <string name="store_no_matches">没有匹配项</string>
-    <string name="store_soon">即将推出</string>
-    <string name="store_by_author">作者：%1$s</string>
     <string name="store_use_template">使用此模板</string>
     <string name="store_create">创建项目</string>
     <string name="store_item_about">简介</string>
@@ -929,7 +885,6 @@
     <string name="store_whats_new_no_notes">此版本没有更新说明。</string>
     <string name="store_item_type">类型</string>
     <string name="store_item_language">语言</string>
-    <string name="store_item_publisher">发布者</string>
     <string name="store_item_downloads">下载量</string>
     <string name="store_installing">正在安装…</string>
     <string name="store_downloading_pct">%1$d%%</string>
@@ -958,7 +913,6 @@
     <string name="submit_excluded_title">未包含在上传中</string>
     <string name="submit_excluded_why">密钥和构建输出绝不会被上传。以下文件已被识别并剔除：</string>
     <string name="submit_excluded_none">无需剔除任何内容。</string>
-    <string name="submit_details">列表信息</string>
     <string name="submit_field_title">标题</string>
     <string name="submit_field_summary">一句话简介</string>
     <string name="submit_field_description">描述</string>
@@ -1002,8 +956,6 @@
     <string name="submit_target">发布为</string>
     <string name="submit_target_new">新上架项目</string>
     <string name="submit_target_update">更新 %1$s</string>
-    <string name="submit_update_live">当前上架：%1$s</string>
-    <string name="submit_update_unreviewed">尚未发布</string>
     <string name="submit_update_note">这是该上架项目的新版本。下方文字是商店当前展示的内容，你在此修改的任何内容都会与新版本一起接受审核。</string>
     <string name="submit_screenshots_kept">这些是上架页面当前的截图。提交时，这里的截图会整体替换原有截图，因此请删除要更换的，保留其余的。</string>
     <string name="submit_screenshots_offline">无法加载此上架项目的截图，商店将保留原有截图。你在此添加的任何截图都会替换全部现有截图。</string>
@@ -1022,10 +974,7 @@
     <string name="submit_send_update">提交 %1$s 审核</string>
     <string name="you_new_version">新版本</string>
     <string name="submit_screenshots_unavailable">新作品至少需要一张截图，但这里无法选择图片。请在 Android 或桌面版 CodeAssist 中提交。</string>
-    <string name="submit_mine_title">你的提交</string>
     <string name="submit_withdraw">撤回</string>
-    <string name="submit_unavailable">此构建版本不支持发布。</string>
-    <string name="submit_signin_first">登录后才能发布。</string>
     <string name="you_title">我的</string>
     <string name="you_signed_out">登录后可查看个人主页、提交记录以及你发布的所有内容。</string>
     <string name="you_sign_in">登录</string>
@@ -1045,7 +994,6 @@
     <string name="you_stat_followers">粉丝</string>
     <string name="you_stat_installs">安装量</string>
     <string name="you_submissions">提交记录</string>
-    <string name="you_submissions_none">暂无审核中的提交。你发布的项目会在这里等待，直到审核员给出答复。</string>
     <string name="you_published">已发布</string>
     <string name="you_published_none">商店里还没有你上架的项目。</string>
     <string name="you_view_public">查看公开主页</string>
@@ -1089,14 +1037,8 @@
     <string name="moderation_tab_queue">待审核</string>
     <string name="moderation_tab_reports">举报</string>
     <string name="moderation_queue_clear">没有待审核的内容。</string>
-    <string name="moderation_recent">最近的审核决定</string>
-    <string name="moderation_version_by">%1$s · 作者 %2$s</string>
     <string name="moderation_view_publisher">发布者</string>
     <string name="moderation_flag_banned">已封禁的发布者</string>
-    <string name="moderation_files">%1$d 个文件</string>
-    <string name="moderation_show_files">显示全部 %1$d 个文件</string>
-    <string name="moderation_hide_files">隐藏文件</string>
-    <string name="moderation_files_more">以及另外 %1$d 个</string>
     <string name="moderation_changelog">变更内容</string>
     <string name="moderation_listing_edit">拟议的列表信息变更</string>
     <string name="moderation_edit_nothing">无变更</string>
@@ -1105,8 +1047,6 @@
     <string name="moderation_reject_title">拒绝 %1$s？</string>
     <string name="moderation_reject_body">发布者只会收到这条备注，请写明需要修改什么。</string>
     <string name="moderation_reject_note">给发布者的备注</string>
-    <string name="moderation_icon_title">此版本没有应用图标</string>
-    <string name="moderation_icon_body">%1$s %2$s 没有图标，但列表信息中有图标。若发布者已删除自己的图标，请清除；若这是无法上传图标的旧应用，请保留。</string>
     <string name="moderation_icon_clear">清除图标</string>
     <string name="moderation_icon_keep">保留当前图标</string>
     <string name="moderation_reports_none">暂无举报。</string>
@@ -1124,7 +1064,6 @@
     <string name="notif_empty_body">审核结果、更新和完成的构建会显示在这里。</string>
     <string name="notif_mark_all">全部标为已读</string>
     <string name="notif_clear">清除</string>
-    <string name="notif_open">打开</string>
     <string name="notif_dismiss">关闭</string>
     <string name="notif_section_new">新通知</string>
     <string name="notif_view">查看</string>
@@ -1155,14 +1094,11 @@
     <string name="reviews_loading_more">加载中…</string>
     <string name="reviews_helpful">有帮助</string>
     <string name="reviews_helpful_count">有帮助（%1$d）</string>
-    <string name="reviews_count">%1$d 条评价</string>
-    <string name="reviews_count_one">1 条评价</string>
     <string name="reviews_reader">一位 CodeAssist 用户</string>
     <string name="reviews_reply">发布者已回复</string>
     <string name="reviews_on_version">于 v%1$s</string>
     <string name="reviews_delete">删除</string>
     <string name="reviews_signin_to_write">登录后写评价</string>
-    <string name="reviews_signin_to_vote">登录后投票</string>
     <string name="reviews_stars_label">%1$d 星（满分 5 星）</string>
     <string name="reviews_your_rating">你的评分</string>
     <string name="reviews_optional_text">有什么想告诉下一位用户的吗？（可选）</string>
@@ -1193,9 +1129,6 @@
     <string name="guide_limits_body">每个压缩包 10 MB，最多 2000 个文件。每个账号可发布十个项目，同时最多三份提交等待审核。</string>
     <string name="guide_own_title">你的权益</string>
     <string name="guide_own_body">项目始终属于你。提交等待审核期间可以撤回，已发布的也可以申请下架。</string>
-    <string name="notify_launch_saved">项目上架时会通知你。</string>
-    <string name="notify_launch_cleared">你将不会收到通知。</string>
-    <string name="notify_launch_failed">刚才未能保存此设置。</string>
     <string name="review_actions">评价管理</string>
     <string name="review_report">举报</string>
     <string name="review_copy">复制文字</string>
@@ -1213,7 +1146,6 @@
     <string name="review_reply_edit">编辑回复</string>
     <string name="review_reply_delete">删除回复</string>
     <string name="review_hide">隐藏评价</string>
-    <string name="review_unhide">恢复评价</string>
     <string name="review_reported">已举报。审核员会查看。</string>
     <string name="review_hidden_done">已隐藏。该评价不再计入评分。</string>
     <string name="report_title">举报此评价</string>
@@ -1241,7 +1173,6 @@
     <string name="profile_none">还没有发布任何内容</string>
     <string name="profile_missing">没有这个名称的发布者</string>
     <string name="profile_unrated">未评分</string>
-    <string name="profile_signin_to_follow">登录后关注</string>
     <string name="profile_highlights">亮点</string>
     <string name="profile_award_installs">安装最多</string>
     <string name="profile_award_liked">最受喜爱</string>
@@ -1251,39 +1182,18 @@
     <string name="profile_group_projects">应用和项目</string>
     <string name="profile_group_plugins">插件</string>
     <string name="profile_joined">%1$s加入</string>
-    <plurals name="profile_ratings">
-        <item quantity="other">%1$d 个评分</item>
-    </plurals>
     <plurals name="profile_age_months">
         <item quantity="other">%1$d 个月前</item>
     </plurals>
     <plurals name="profile_age_years">
         <item quantity="other">%1$d 年前</item>
     </plurals>
-    <string name="like_action">点赞</string>
-    <string name="like_liked">已点赞</string>
-    <string name="like_signin">登录后点赞</string>
-    <string name="store_get">获取</string>
     <string name="store_kind_template">模板</string>
     <string name="store_kind_sample">示例</string>
     <string name="store_kind_community">社区</string>
     <string name="learn_title">学习</string>
-    <string name="learn_subtitle">指南、示例和社区资源</string>
     <string name="learn_documentation">文档</string>
-    <string name="learn_documentation_content">架构、构建和语言指南。</string>
-    <string name="learn_browse_samples">浏览示例</string>
-    <string name="learn_browse_samples_content">打开“发现”中的示例项目，阅读并运行。</string>
-    <string name="learn_community_content">提问并分享你的作品。</string>
-    <string name="learn_tutorials">交互式教程</string>
-    <string name="learn_tutorials_content">直接在编辑器中完成分步课程。</string>
-    <string name="learn_soon">即将推出</string>
-    <string name="learn_continue_learning">继续学习</string>
-    <string name="learn_tracks">学习路径</string>
     <string name="learn_all">全部</string>
-    <string name="learn_more_resources">更多</string>
-    <string name="learn_resume">继续</string>
-    <string name="learn_start">开始</string>
-    <string name="learn_review">复习</string>
     <string name="learn_continue">继续</string>
     <string name="learn_completed">已完成</string>
     <!-- Learn tab, Material 3 Expressive redesign -->
@@ -1316,12 +1226,6 @@
     <string name="learn_submit">提交</string>
     <string name="learn_quiz_correct">回答正确！</string>
     <string name="learn_quiz_incorrect">还不对，再试一次。</string>
-    <string name="learn_lesson_complete">课程完成！</string>
-    <string name="learn_lesson_complete_content">继续保持这个节奏。</string>
-    <plurals name="learn_lesson_count">
-        <item quantity="one">%1$d 课</item>
-        <item quantity="other">%1$d 课</item>
-    </plurals>
     <string name="search_tab_symbols">符号</string>
     <string name="search_tab_members">成员</string>
     <string name="search_tab_text">文本</string>
@@ -1445,7 +1349,6 @@
     <string name="edoverlay_paste">粘贴</string>
     <string name="edoverlay_select_all">全选</string>
     <string name="edoverlay_quick_documentation">快速文档</string>
-    <string name="edoverlay_quick_actions">快速操作</string>
     <string name="nav_go_to">转到</string>
     <string name="nav_declaration">声明</string>
     <string name="nav_implementations">实现</string>
@@ -1718,7 +1621,6 @@
     <string name="plugins_required">必需</string>
     <string name="plugins_review">审核</string>
     <string name="plugins_logs">日志</string>
-    <string name="plugins_requires">需要 %1$s</string>
     <string name="plugins_tab_builtin">内置</string>
     <string name="plugins_tab_installed">已安装</string>
     <string name="plugins_installed_empty">还没有安装任何插件。从应用商店安装的 CodeAssist 插件会显示在这里。</string>
@@ -1752,7 +1654,6 @@
 
     <!-- sdk (SdkManagerScreen) -->
     <string name="sdk_manager_title">SDK 管理器</string>
-    <string name="sdk_could_not_load">无法加载软件包。</string>
     <string name="sdk_intro">安装模块编译所需的 Android 平台，以及让编辑器显示文档并跳转到 SDK 源代码的源代码包。下载会在后台继续，你可以离开此页面。</string>
     <string name="sdk_show_all_versions">显示所有版本 (%1$d)</string>
     <string name="sdk_show_fewer">收起</string>
@@ -1788,7 +1689,6 @@
     <string name="sdk_no_packages">没有可用软件包。请检查网络连接后刷新。</string>
     <string name="sdk_downloading">正在下载</string>
     <string name="sdk_downloading_detail">正在下载 · %1$s</string>
-    <string name="sdk_download_failed">下载失败</string>
     <string name="sdk_download_extracting">正在解压…</string>
     <string name="sdk_download_installing">正在安装…</string>
     <string name="sdk_installed">已安装</string>
@@ -2021,7 +1921,6 @@
     <string name="modcfg_add_source_root">添加源根目录</string>
     <string name="modcfg_no_source_sets">尚无源集。</string>
     <string name="modcfg_save">保存</string>
-    <string name="modcfg_save_changes">保存更改</string>
     <string name="modcfg_unsaved_changes">未保存的更改</string>
     <string name="modcfg_discard">放弃</string>
     <string name="modcfg_missing_keep_rule_files">缺少 keep 规则文件</string>
@@ -2289,10 +2188,7 @@
     <!-- Localization pass: assorted on-screen strings previously hardcoded in composables -->
     <!-- Generic toggle chips -->
     <string name="toggle_on">开</string>
-    <string name="toggle_off">关</string>
     <!-- Accessibility / content descriptions -->
-    <string name="picker_delete_project">删除项目</string>
-    <string name="storage_copy_path">复制路径</string>
     <string name="symbolbar_tab">Tab</string>
     <!-- Editor fallbacks -->
     <string name="rename_failed">重命名失败</string>
@@ -2320,14 +2216,6 @@
     <!-- Module config: keep-rule file build-type descriptor -->
     <string name="modcfg_consumer_suffix">%1$s · 消费者</string>
     <!-- Block editor palette items -->
-    <string name="block_palette_if">如果</string>
-    <string name="block_palette_if_else">如果 / 否则</string>
-    <string name="block_palette_for_each">遍历</string>
-    <string name="block_palette_while">循环</string>
-    <string name="block_palette_return">返回</string>
-    <string name="block_palette_variable">变量</string>
-    <string name="block_palette_call">调用</string>
-    <string name="block_palette_comment">注释</string>
     <!-- Icon Manager -->
     <string name="icons_title">图标管理器</string>
     <string name="icons_tab_project">项目</string>
@@ -2341,7 +2229,6 @@
     <string name="icons_load_set">加载 %1$s 个图标</string>
     <string name="icons_loading_set">正在下载图标列表…</string>
     <string name="icons_license">许可证：%1$s</string>
-    <string name="icons_style">样式</string>
     <string name="icons_style_outlined">线性</string>
     <string name="icons_style_rounded">圆角</string>
     <string name="icons_style_sharp">锐利</string>
@@ -2381,7 +2268,6 @@
     <string name="appicon_scale">缩放</string>
     <string name="appicon_offset_x">水平移动</string>
     <string name="appicon_offset_y">垂直移动</string>
-    <string name="appicon_outputs">写入内容</string>
     <string name="appicon_gen_rasters">密度 PNG（Android 8 前）</string>
     <string name="appicon_gen_round">圆形图标</string>
     <string name="appicon_gen_playstore">Play Store 图片 (512px)</string>
@@ -2577,9 +2463,6 @@
     <string name="block_palette_hint">长按积木并拖到页面上。</string>
     <string name="block_palette_no_variables">当前作用域中还没有变量。</string>
     <string name="block_canvas_description">积木画布</string>
-    <string name="block_zoom_in">放大</string>
-    <string name="block_zoom_out">缩小</string>
-    <string name="block_zoom_reset">实际大小</string>
     <string name="block_palette">积木</string>
     <string name="block_pick_function">选择一个函数，以积木方式编辑。</string>
     <string name="block_modifier_title">修饰符</string>
@@ -2605,7 +2488,6 @@
     <string name="block_scope_title">在此作用域中</string>
     <string name="block_scope_loading">正在查找此作用域可调用的函数…</string>
     <string name="block_scope_none">此作用域没有可调用的内容。</string>
-    <string name="block_lambda_page">Lambda</string>
     <string name="sdk_platform_tools">平台工具</string>
     <string name="sdk_platform_tools_desc">adb：“运行”通过它把应用安装并启动到连接此电脑的手机或模拟器上。</string>
     <string name="you_delete_account">删除账号</string>
@@ -2639,12 +2521,6 @@
     <string name="project_kind_codeassist">CodeAssist</string>
     <string name="color_opacity">不透明度</string>
     <string name="symbolbar_hide_keyboard">隐藏键盘</string>
-    <plurals name="layout_preview_resource_errors">
-        <item quantity="one">有一个资源错误导致此布局无法渲染</item>
-        <item quantity="other">%1$d 个资源错误导致此布局无法渲染</item>
-    </plurals>
-    <string name="layout_preview_resource_errors_last_render">在此之前，预览会保留上一次成功渲染的结果。</string>
-    <string name="layout_preview_resource_error_open">打开此错误所在的文件</string>
     <string name="plugins_tab_get">获取插件</string>
     <string name="plugins_search">搜索插件</string>
     <string name="plugins_search_none">没有与“%1$s”匹配的插件。</string>

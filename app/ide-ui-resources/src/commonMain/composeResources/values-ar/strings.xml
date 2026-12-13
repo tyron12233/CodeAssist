@@ -48,9 +48,7 @@
     <string name="jetpack_compose_title">إعادة البناء على Jetpack Compose.</string>
     <string name="jetpack_compose_content">تجربة CodeAssist أسرع وأسلس، مع Compose الأصلي في كل مكان مع المعاينة المباشرة.</string>
     <string name="create_your_first_project">أنشئ مشروعك الأول</string>
-    <string name="open_a_project">افتح مشروعًا أو ابدأ مشروعًا جديدًا.</string>
     <string name="new_project">مشروع جديد</string>
-    <string name="new_project_content">تطبيق Android، تطبيق وحدة تحكم Java، مكتبة…</string>
     <!-- Project import / export (.caproj packages) -->
     <string name="import_project">استيراد مشروع</string>
     <string name="import_action">استيراد</string>
@@ -70,8 +68,6 @@
     <string name="import_hide_files">إخفاء الملفات</string>
     <!-- Gradle project import (best-effort compatibility mode) -->
     <string name="import_gradle_title">استيراد مشروع</string>
-    <string name="clone_repository_title">استنساخ من Git</string>
-    <string name="clone_repository_subtitle">انسخ مستودعًا من GitHub أو أي خادم Git إلى مشروع جديد.</string>
     <string name="import_gradle_subtitle">افتح مجلد مشروع CodeAssist، أو بناء Gradle موجودًا</string>
     <string name="import_gradle_busy">جاري استيراد مشروع Gradle…</string>
     <string name="import_gradle_failed">هذا المجلد ليس مشروع CodeAssist ولا بناء Gradle.</string>
@@ -149,12 +145,6 @@
     <string name="share_type_java_lib">مكتبة Java</string>
     <string name="join_the_community">الانضمام إلى المجتمع</string>
     <string name="join_the_community_content">دردش واحصل على المساعدة وشارك ما تبنيه على Discord.</string>
-    <string name="support_title">دعم CodeAssist</string>
-    <string name="support_content">تم بناؤه في وقت فراغي وهو مجاني للجميع. إذا كان يساعدك، فإن الرعاية أو النجمة تعني الكثير.</string>
-    <string name="support_chip_free">100% مجاني</string>
-    <string name="support_chip_open_source">مفتوح المصدر</string>
-    <string name="support_sponsor">رعاية</string>
-    <string name="support_star">نجمة على GitHub</string>
     <string name="support_show_ads">إظهار الإعلانات</string>
     <string name="support_show_ads_desc">إظهار الإعلانات في التطبيق. يمكنك إيقاف تشغيلها في أي وقت.</string>
     <string name="support_show_interstitials">إعلانات ملء الشاشة</string>
@@ -175,8 +165,6 @@
     <string name="support_ad_privacy_desc">راجع خياراتك بشأن خصوصية الإعلانات أو غيّرها.</string>
     <string name="support_ad_privacy_button">إدارة</string>
     <string name="ad_label">إعلان</string>
-    <string name="no_project_yet">لا توجد مشاريع بعد. أنشئ واحدًا للبدء.</string>
-    <string name="your_projects">مشاريعك</string>
     <string name="project_kind_android">أندرويد</string>
     <string name="project_kind_gradle">Gradle</string>
     <string name="project_kind_files">ملفات</string>
@@ -253,9 +241,6 @@
     <string name="beta_notice">أنت على %1$s</string>
     <string name="beta_notice_content">قد تكون بعض الميزات غير مكتملة أو تتغير. نود الحصول على ملاحظاتك، أخبرنا بما هو مفقود أو مكسور.</string>
     <string name="submit_suggestion">إرسال الاقتراحات</string>
-    <string name="your_codeassist_files">ملفات CodeAssist الخاصة بك</string>
-    <string name="your_codeassist_files_content">افتح هذا المجلد في أي مدير ملفات لتصفح مشاريعك، أو إضافة أيقونات أو أصول، أو التعديل من جهاز كمبيوتر.</string>
-    <string name="open_in_the_file_manager">الفتح في مدير الملفات</string>
     <string name="choose_start_point">اختر نقطة البداية.</string>
     <string name="templates_search">ابحث في القوالب</string>
     <string name="templates_all">الكل</string>
@@ -275,14 +260,6 @@
     <string name="create_project">إنشاء مشروع</string>
     <string name="no_templates_available">لا توجد قوالب متاحة.</string>
     <string name="compatibility">التوافق</string>
-    <plurals name="recovered_projects">
-        <item quantity="one">تم استرداد مشروع واحد من إصدار أقدم</item>
-        <item quantity="two">تم استرداد مشروعين من إصدار أقدم</item>
-        <item quantity="few">تم استرداد %1$d مشاريع من إصدار أقدم</item>
-        <item quantity="many">تم استرداد %1$d مشروعًا من إصدار أقدم</item>
-        <item quantity="other">تم استرداد %1$d مشروع من إصدار أقدم</item>
-    </plurals>
-    <string name="recovered_projects_content">تستخدم هذه المشاريع Gradle وتُفتح في وضع توافق محدود، وقد لا تعمل بعض الميزات، وقد لا تُبنى حتى يُعاد إضافة التبعيات. تظل ملفاتك الأصلية آمنة في مجلد التخزين الخاص بك.</string>
 
 
     <!-- ============================================================ -->
@@ -293,30 +270,15 @@
     <!-- block (BlockEditor) -->
     <string name="block_cannot_project">لا يمكن عرض هذا الملف ككتل بعد.</string>
     <string name="block_projecting">جاري عرض الكتل…</string>
-    <string name="block_fold">طي</string>
     <string name="block_keyword_to">إلى</string>
     <string name="block_edit_expression">تحرير التعبير</string>
     <string name="block_focus_hint">انقر على مقبس لتحريره؛ انقر على شريحة متداخلة للتعمق أكثر.</string>
-    <string name="block_add_block">إضافة كتلة</string>
-    <string name="block_trash">حذف</string>
     <string name="block_drop_to_delete">أفلِت للحذف</string>
-    <string name="block_button">كتلة</string>
-    <string name="block_live_projection">عرض مباشر · متزامن مع الكود</string>
-    <string name="block_add_a_block">إضافة كتلة</string>
-    <string name="block_statement_slot">مقبس عبارة</string>
     <string name="block_searching_index">جاري البحث في الفهرس…</string>
     <string name="block_no_matches">لا توجد نتائج مطابقة</string>
-    <string name="block_no_index_matches">لا توجد نتائج مطابقة في الفهرس</string>
     <string name="block_search_placeholder">ابحث في الكتل والأصناف والدوال…</string>
     <string name="block_wrap_if">تغليف بـ if</string>
     <string name="block_duplicate">تكرار</string>
-    <plurals name="block_import_count">
-        <item quantity="one">· عملية استيراد واحدة</item>
-        <item quantity="two">· عمليتا استيراد</item>
-        <item quantity="few">· %1$d عمليات استيراد</item>
-        <item quantity="many">· %1$d عملية استيراد</item>
-        <item quantity="other">· %1$d عملية استيراد</item>
-    </plurals>
     <plurals name="block_block_count">
         <item quantity="one">· كتلة واحدة</item>
         <item quantity="two">· كتلتان</item>
@@ -326,7 +288,6 @@
     </plurals>
 
     <!-- edview (EditorCenter) -->
-    <string name="edview_open_a_file_from_navigator">افتح ملفًا من المتصفح</string>
     <string name="edview_no_file_open_title">لا يوجد ملف مفتوح</string>
     <string name="edview_no_file_open_hint">اختر ملفًا من المتصفح لبدء التحرير</string>
     <string name="edview_action_search">البحث في كل مكان</string>
@@ -452,7 +413,6 @@
     <string name="buildc_notice_details">التفاصيل</string>
     <string name="buildc_notice_less">أقل</string>
     <string name="buildc_notice_dismiss">تجاهل</string>
-    <string name="buildc_collapse">طي</string>
     <string name="buildc_fullscreen">ملء الشاشة</string>
     <string name="buildc_exit_fullscreen">إنهاء ملء الشاشة</string>
     <string name="buildc_status_idle">خامل</string>
@@ -570,7 +530,6 @@
     <string name="symed_macro_preview">معاينة</string>
     <string name="symed_macro_syntax">‏$1 $2 مواضع توقّف · ‎${1:default} · $END$ المؤشر · $FILE$ $DATE$ $USER$</string>
     <string name="symed_save">حفظ</string>
-    <string name="symed_all_languages">الكل</string>
     <string name="symed_edit_key">تحرير المفتاح</string>
     <string name="symed_key_label">التسمية (ما يظهر)</string>
     <string name="symed_key_inserts">يُدرِج</string>
@@ -765,10 +724,8 @@
     <string name="home_good_afternoon">طاب يومك</string>
     <string name="home_good_evening">مساء الخير</string>
     <string name="home_new_project">مشروع جديد</string>
-    <string name="home_new_project_subtitle">تُولَّد الهياكل محليًا، دون حاجة إلى شبكة.</string>
     <string name="home_import_project">استيراد مشروع</string>
     <string name="home_clone_repository">استنساخ من Git</string>
-    <string name="home_from_store">ابدأ من قالب في المتجر</string>
     <string name="home_seg_projects">المشاريع</string>
     <string name="home_seg_updates">التحديثات</string>
     <string name="home_seg_saved">المحفوظة</string>
@@ -944,8 +901,6 @@
     <string name="home_feedback">إرسال ملاحظات</string>
     <string name="home_legacy_recovery">يمكن استرجاع المشاريع من إصدار أقدم.</string>
     <string name="store_title">استكشاف</string>
-    <string name="store_subtitle">قوالب ومشاريع نموذجية للبدء منها</string>
-    <string name="store_settings_and_tools">الإعدادات والأدوات</string>
     <string name="store_search_hint">ابحث في القوالب والنماذج</string>
     <!-- Explore tab, Material 3 Expressive redesign -->
     <string name="store_search_placeholder">قوالب وتطبيقات نموذجية وإضافات</string>
@@ -978,14 +933,9 @@
     <string name="store_use">استخدام</string>
     <string name="store_open">فتح</string>
     <string name="store_no_results">لا توجد مشاريع تطابق «%1$s»</string>
-    <string name="store_all">الكل</string>
     <string name="store_unavailable">الاستكشاف غير متاح</string>
     <string name="store_unavailable_content">الاستكشاف غير متاح في هذا الإصدار.</string>
     <string name="store_coming_soon">قريبًا</string>
-    <string name="store_community_content">ستظهر مشاريع المجتمع هنا بمجرد فتح باب الإرسال.</string>
-    <string name="store_no_matches">لا توجد نتائج مطابقة</string>
-    <string name="store_soon">قريبًا</string>
-    <string name="store_by_author">بواسطة %1$s</string>
     <string name="store_use_template">استخدام هذا القالب</string>
     <string name="store_create">إنشاء مشروع</string>
     <string name="store_item_about">حول</string>
@@ -1012,7 +962,6 @@
     <string name="store_whats_new_no_notes">لا توجد ملاحظات إصدار لهذا الإصدار.</string>
     <string name="store_item_type">النوع</string>
     <string name="store_item_language">اللغة</string>
-    <string name="store_item_publisher">الناشر</string>
     <string name="store_item_downloads">التنزيلات</string>
     <string name="store_installing">جاري التثبيت…</string>
     <string name="store_downloading_pct">%1$d%%</string>
@@ -1041,7 +990,6 @@
     <string name="submit_excluded_title">مستبعَد من الرفع</string>
     <string name="submit_excluded_why">لا تُرفع الأسرار ولا مخرجات البناء أبدًا. هذه ما عُثر عليه واستُبعد:</string>
     <string name="submit_excluded_none">لم يكن هناك ما يستدعي الاستبعاد.</string>
-    <string name="submit_details">بطاقة المتجر</string>
     <string name="submit_field_title">العنوان</string>
     <string name="submit_field_summary">ملخص من سطر واحد</string>
     <string name="submit_field_description">الوصف</string>
@@ -1085,8 +1033,6 @@
     <string name="submit_target">النشر بصفة</string>
     <string name="submit_target_new">بطاقة متجر جديدة</string>
     <string name="submit_target_update">تحديث %1$s</string>
-    <string name="submit_update_live">منشور: %1$s</string>
-    <string name="submit_update_unreviewed">لم يُنشر بعد</string>
     <string name="submit_update_note">إصدار جديد من هذه البطاقة. النص أدناه هو ما يعرضه المتجر الآن، وأي شيء تغيّره هنا يُراجَع مع الإصدار الجديد.</string>
     <string name="submit_screenshots_kept">هذه هي لقطات الشاشة الموجودة في البطاقة الآن. ما يكون هنا عند الإرسال يحل محلها، لذا احذف ما تريد تغييره واترك الباقي.</string>
     <string name="submit_screenshots_offline">تعذّر تحميل لقطات شاشة هذه البطاقة، لذا يُبقي المتجر على ما لديه. أي شيء تضيفه هنا سيحل محلها جميعًا.</string>
@@ -1105,10 +1051,7 @@
     <string name="submit_send_update">أرسل %1$s للمراجعة</string>
     <string name="you_new_version">إصدار جديد</string>
     <string name="submit_screenshots_unavailable">تحتاج القائمة الجديدة إلى لقطة شاشة واحدة على الأقل، ولا يمكن اختيار الصور هنا. أرسلها من CodeAssist على أندرويد أو سطح المكتب.</string>
-    <string name="submit_mine_title">إرسالاتك</string>
     <string name="submit_withdraw">سحب</string>
-    <string name="submit_unavailable">النشر غير متاح في هذا الإصدار.</string>
-    <string name="submit_signin_first">سجّل الدخول للنشر.</string>
     <string name="you_title">حسابك</string>
     <string name="you_signed_out">سجّل الدخول لترى ملفك الشخصي وإرسالاتك وكل ما نشرته.</string>
     <string name="you_sign_in">تسجيل الدخول</string>
@@ -1128,7 +1071,6 @@
     <string name="you_stat_followers">المتابعون</string>
     <string name="you_stat_installs">عمليات التثبيت</string>
     <string name="you_submissions">الإرسالات</string>
-    <string name="you_submissions_none">لا شيء قيد المراجعة. المشروع الذي تنشره ينتظر هنا حتى يردّ مشرف.</string>
     <string name="you_published">منشور</string>
     <string name="you_published_none">لا شيء من أعمالك منشور في المتجر بعد.</string>
     <string name="you_view_public">عرض الملف الشخصي العام</string>
@@ -1177,14 +1119,8 @@
     <string name="moderation_tab_queue">قائمة الانتظار</string>
     <string name="moderation_tab_reports">البلاغات</string>
     <string name="moderation_queue_clear">لا شيء ينتظر المراجعة.</string>
-    <string name="moderation_recent">القرارات الأخيرة</string>
-    <string name="moderation_version_by">‏%1$s بواسطة %2$s</string>
     <string name="moderation_view_publisher">الناشر</string>
     <string name="moderation_flag_banned">ناشر محظور</string>
-    <string name="moderation_files">‏%1$d ملف</string>
-    <string name="moderation_show_files">عرض الملفات (%1$d)</string>
-    <string name="moderation_hide_files">إخفاء الملفات</string>
-    <string name="moderation_files_more">و%1$d غيرها</string>
     <string name="moderation_changelog">ما الذي تغيّر</string>
     <string name="moderation_listing_edit">تغيير مقترح على البطاقة</string>
     <string name="moderation_edit_nothing">لا شيء</string>
@@ -1193,8 +1129,6 @@
     <string name="moderation_reject_title">رفض %1$s؟</string>
     <string name="moderation_reject_body">الملاحظة هي الشيء الوحيد الذي يصل ناشره، فوضّح ما الذي كان يجب تغييره.</string>
     <string name="moderation_reject_note">ملاحظة إلى الناشر</string>
-    <string name="moderation_icon_title">هذا الإصدار لا يتضمن أيقونة تطبيق</string>
-    <string name="moderation_icon_body">ليس لـ %1$s %2$s أيقونة، لكن للبطاقة أيقونة. امسحها إن كان الناشر قد أزال أيقونته، أو أبقِها إن كان هذا تطبيقًا أقدم لم يستطع رفع واحدة.</string>
     <string name="moderation_icon_clear">مسح الأيقونة</string>
     <string name="moderation_icon_keep">الإبقاء على الأيقونة الحالية</string>
     <string name="moderation_reports_none">لم يُبلَّغ عن أي شيء.</string>
@@ -1212,7 +1146,6 @@
     <string name="notif_empty_body">تظهر هنا المراجعات والتحديثات وعمليات البناء المنتهية.</string>
     <string name="notif_mark_all">تعليم الكل كمقروء</string>
     <string name="notif_clear">مسح</string>
-    <string name="notif_open">فتح</string>
     <string name="notif_dismiss">تجاهل</string>
     <string name="notif_section_new">الجديدة</string>
     <string name="notif_view">عرض</string>
@@ -1241,14 +1174,11 @@
     <string name="reviews_sort_recent">الأحدث</string>
     <string name="reviews_helpful">مفيدة</string>
     <string name="reviews_helpful_count">مفيدة (%1$d)</string>
-    <string name="reviews_count">‏%1$d مراجعة</string>
-    <string name="reviews_count_one">مراجعة واحدة</string>
     <string name="reviews_reader">أحد مستخدمي CodeAssist</string>
     <string name="reviews_reply">ردّ الناشر</string>
     <string name="reviews_on_version">على الإصدار %1$s</string>
     <string name="reviews_delete">حذف</string>
     <string name="reviews_signin_to_write">سجّل الدخول لترك مراجعة</string>
-    <string name="reviews_signin_to_vote">سجّل الدخول للتصويت</string>
     <string name="reviews_stars_label">‏%1$d من 5 نجوم</string>
     <string name="reviews_your_rating">تقييمك</string>
     <string name="reviews_optional_text">هل من شيء يستحق أن يعرفه القادم؟ (اختياري)</string>
@@ -1279,9 +1209,6 @@
     <string name="guide_limits_body">‏10 ميغابايت لكل أرشيف، وحتى 2000 ملف. عشرة مشاريع منشورة لكل حساب، وثلاثة إرسالات تنتظر المراجعة في الوقت نفسه.</string>
     <string name="guide_own_title">ما يبقى لك</string>
     <string name="guide_own_body">يظل مشروعك ملكك. يمكنك سحب إرسال ما دام قيد الانتظار، وطلب إزالة مشروع منشور.</string>
-    <string name="notify_launch_saved">سنُعلمك عند وصول المشاريع.</string>
-    <string name="notify_launch_cleared">لن تصلك إشعارات.</string>
-    <string name="notify_launch_failed">تعذّر حفظ ذلك الآن.</string>
     <string name="review_actions">إجراءات المراجعة</string>
     <string name="review_report">إبلاغ</string>
     <string name="review_copy">نسخ النص</string>
@@ -1299,7 +1226,6 @@
     <string name="review_reply_edit">تحرير الرد</string>
     <string name="review_reply_delete">حذف الرد</string>
     <string name="review_hide">إخفاء المراجعة</string>
-    <string name="review_unhide">استعادة المراجعة</string>
     <string name="review_reported">تم الإبلاغ. سينظر فيها مشرف.</string>
     <string name="review_hidden_done">أُخفيت. لم تعد تُحتسب في التقييم.</string>
     <string name="report_title">الإبلاغ عن هذه المراجعة</string>
@@ -1327,7 +1253,6 @@
     <string name="profile_none">لا شيء منشور بعد</string>
     <string name="profile_missing">لا يوجد ناشر بهذا الاسم</string>
     <string name="profile_unrated">بلا تقييم</string>
-    <string name="profile_signin_to_follow">سجّل الدخول للمتابعة</string>
     <string name="profile_highlights">أبرز المشاريع</string>
     <string name="profile_award_installs">الأكثر تثبيتًا</string>
     <string name="profile_award_liked">الأكثر إعجابًا</string>
@@ -1337,14 +1262,6 @@
     <string name="profile_group_projects">التطبيقات والمشاريع</string>
     <string name="profile_group_plugins">الإضافات</string>
     <string name="profile_joined">انضم %1$s</string>
-    <plurals name="profile_ratings">
-        <item quantity="zero">لا تقييمات</item>
-        <item quantity="one">تقييم واحد</item>
-        <item quantity="two">تقييمان</item>
-        <item quantity="few">%1$d تقييمات</item>
-        <item quantity="many">%1$d تقييمًا</item>
-        <item quantity="other">%1$d تقييم</item>
-    </plurals>
     <plurals name="profile_age_months">
         <item quantity="zero">منذ أقل من شهر</item>
         <item quantity="one">منذ شهر</item>
@@ -1361,30 +1278,12 @@
         <item quantity="many">منذ %1$d سنة</item>
         <item quantity="other">منذ %1$d سنة</item>
     </plurals>
-    <string name="like_action">إعجاب</string>
-    <string name="like_liked">أعجبك</string>
-    <string name="like_signin">سجّل الدخول للإعجاب</string>
-    <string name="store_get">الحصول عليه</string>
     <string name="store_kind_template">قالب</string>
     <string name="store_kind_sample">نموذج</string>
     <string name="store_kind_community">المجتمع</string>
     <string name="learn_title">تعلّم</string>
-    <string name="learn_subtitle">أدلة ونماذج والمجتمع</string>
     <string name="learn_documentation">التوثيق</string>
-    <string name="learn_documentation_content">أدلة البنية والبناء واللغات.</string>
-    <string name="learn_browse_samples">تصفح النماذج</string>
-    <string name="learn_browse_samples_content">افتح المشاريع النموذجية في الاستكشاف لقراءتها وتشغيلها.</string>
-    <string name="learn_community_content">اطرح الأسئلة وشارك ما تبنيه.</string>
-    <string name="learn_tutorials">دروس تفاعلية</string>
-    <string name="learn_tutorials_content">دروس خطوة بخطوة داخل المحرر.</string>
-    <string name="learn_soon">قريبًا</string>
-    <string name="learn_continue_learning">متابعة التعلّم</string>
-    <string name="learn_tracks">مسارات التعلّم</string>
     <string name="learn_all">الكل</string>
-    <string name="learn_more_resources">المزيد</string>
-    <string name="learn_resume">استئناف</string>
-    <string name="learn_start">بدء</string>
-    <string name="learn_review">مراجعة</string>
     <string name="learn_continue">متابعة</string>
     <string name="learn_completed">مكتمل</string>
     <!-- Learn tab, Material 3 Expressive redesign -->
@@ -1417,15 +1316,6 @@
     <string name="learn_submit">إرسال</string>
     <string name="learn_quiz_correct">صحيح!</string>
     <string name="learn_quiz_incorrect">ليس تمامًا. حاول مرة أخرى.</string>
-    <string name="learn_lesson_complete">اكتمل الدرس!</string>
-    <string name="learn_lesson_complete_content">عمل رائع! حافظ على هذا الزخم.</string>
-    <plurals name="learn_lesson_count">
-        <item quantity="one">درس واحد</item>
-        <item quantity="two">درسان</item>
-        <item quantity="few">%1$d دروس</item>
-        <item quantity="many">%1$d درسًا</item>
-        <item quantity="other">%1$d درس</item>
-    </plurals>
     <string name="search_tab_symbols">الرموز</string>
     <string name="search_tab_members">الأعضاء</string>
     <string name="search_tab_text">النص</string>
@@ -1552,7 +1442,6 @@
     <string name="edoverlay_paste">لصق</string>
     <string name="edoverlay_select_all">تحديد الكل</string>
     <string name="edoverlay_quick_documentation">توثيق سريع</string>
-    <string name="edoverlay_quick_actions">إجراءات سريعة</string>
     <string name="nav_go_to">الانتقال إلى</string>
     <string name="nav_declaration">التصريح</string>
     <string name="nav_implementations">التطبيقات</string>
@@ -1875,7 +1764,6 @@
     <string name="plugins_required">مطلوب</string>
     <string name="plugins_review">مراجعة</string>
     <string name="plugins_logs">السجلات</string>
-    <string name="plugins_requires">يتطلب %1$s</string>
     <string name="plugins_tab_builtin">مضمَّنة</string>
     <string name="plugins_tab_installed">مثبّتة</string>
     <string name="plugins_installed_empty">لا شيء مثبّت بعد. تظهر هنا إضافة CodeAssist التي تثبّتها من متجر التطبيقات لديك.</string>
@@ -1909,7 +1797,6 @@
 
     <!-- sdk (SdkManagerScreen) -->
     <string name="sdk_manager_title">مدير SDK</string>
-    <string name="sdk_could_not_load">تعذّر تحميل الحزم.</string>
     <string name="sdk_intro">ثبّت منصات Android التي تُترجَم وحداتك مقابلها، والمصادر حتى يعرض المحرر التوثيق وينتقل إلى مصدر SDK. تستمر التنزيلات في الخلفية، لذا يمكنك مغادرة هذه الشاشة.</string>
     <string name="sdk_show_all_versions">عرض كل الإصدارات (%1$d)</string>
     <string name="sdk_show_fewer">عرض أقل</string>
@@ -1945,7 +1832,6 @@
     <string name="sdk_no_packages">لا توجد حزم. تحقق من اتصالك، ثم حدّث.</string>
     <string name="sdk_downloading">جاري التنزيل</string>
     <string name="sdk_downloading_detail">جاري التنزيل · %1$s</string>
-    <string name="sdk_download_failed">فشل</string>
     <string name="sdk_download_extracting">جاري الاستخراج…</string>
     <string name="sdk_download_installing">جاري التثبيت…</string>
     <string name="sdk_installed">مثبّت</string>
@@ -2187,7 +2073,6 @@
     <string name="modcfg_add_source_root">إضافة جذر مصدر</string>
     <string name="modcfg_no_source_sets">لا توجد مجموعات مصادر بعد.</string>
     <string name="modcfg_save">حفظ</string>
-    <string name="modcfg_save_changes">حفظ التغييرات</string>
     <string name="modcfg_unsaved_changes">تغييرات غير محفوظة</string>
     <string name="modcfg_discard">تجاهل</string>
     <string name="modcfg_missing_keep_rule_files">ملفات قواعد الإبقاء مفقودة</string>
@@ -2455,10 +2340,7 @@
     <!-- Localization pass: assorted on-screen strings previously hardcoded in composables -->
     <!-- Generic toggle chips -->
     <string name="toggle_on">تشغيل</string>
-    <string name="toggle_off">إيقاف</string>
     <!-- Accessibility / content descriptions -->
-    <string name="picker_delete_project">حذف المشروع</string>
-    <string name="storage_copy_path">نسخ المسار</string>
     <string name="symbolbar_tab">Tab</string>
     <!-- Editor fallbacks -->
     <string name="rename_failed">فشلت إعادة التسمية</string>
@@ -2486,14 +2368,6 @@
     <!-- Module config: keep-rule file build-type descriptor -->
     <string name="modcfg_consumer_suffix">%1$s · مستهلِك</string>
     <!-- Block editor palette items -->
-    <string name="block_palette_if">إذا</string>
-    <string name="block_palette_if_else">إذا / وإلا</string>
-    <string name="block_palette_for_each">لكل عنصر</string>
-    <string name="block_palette_while">طالما</string>
-    <string name="block_palette_return">إرجاع</string>
-    <string name="block_palette_variable">متغيّر</string>
-    <string name="block_palette_call">استدعاء</string>
-    <string name="block_palette_comment">تعليق</string>
     <!-- Icon Manager -->
     <string name="icons_title">مدير الأيقونات</string>
     <string name="icons_tab_project">المشروع</string>
@@ -2507,7 +2381,6 @@
     <string name="icons_load_set">تحميل أيقونات %1$s</string>
     <string name="icons_loading_set">جاري تنزيل قائمة الأيقونات…</string>
     <string name="icons_license">الترخيص: %1$s</string>
-    <string name="icons_style">النمط</string>
     <string name="icons_style_outlined">مُحدَّد</string>
     <string name="icons_style_rounded">مستدير</string>
     <string name="icons_style_sharp">حاد</string>
@@ -2547,7 +2420,6 @@
     <string name="appicon_scale">التحجيم</string>
     <string name="appicon_offset_x">تحريك أفقي</string>
     <string name="appicon_offset_y">تحريك رأسي</string>
-    <string name="appicon_outputs">ما الذي سيُكتب</string>
     <string name="appicon_gen_rasters">صور PNG بالكثافات (لما قبل Android 8)</string>
     <string name="appicon_gen_round">أيقونة دائرية</string>
     <string name="appicon_gen_playstore">صورة Play Store ‏(512 بكسل)</string>
@@ -2747,9 +2619,6 @@
     <string name="block_palette_hint">اضغط مطولًا على كتلة واسحبها إلى الصفحة.</string>
     <string name="block_palette_no_variables">لا توجد متغيرات في النطاق بعد.</string>
     <string name="block_canvas_description">لوحة الكتل</string>
-    <string name="block_zoom_in">تكبير</string>
-    <string name="block_zoom_out">تصغير</string>
-    <string name="block_zoom_reset">الحجم الفعلي</string>
     <string name="block_palette">الكتل</string>
     <string name="block_pick_function">اختر دالة لتعديلها ككتل.</string>
     <string name="block_modifier_title">المُعدِّل</string>
@@ -2775,7 +2644,6 @@
     <string name="block_scope_title">في هذا النطاق</string>
     <string name="block_scope_loading">جارٍ البحث عمّا يمكن استدعاؤه هنا…</string>
     <string name="block_scope_none">لا يضيف هذا النطاق شيئًا للاستدعاء.</string>
-    <string name="block_lambda_page">لامدا</string>
     <string name="color_opacity">العتامة</string>
     <string name="symbolbar_hide_keyboard">إخفاء لوحة المفاتيح</string>
     <string name="symbolbar_more">مفاتيح أخرى</string>
@@ -2783,16 +2651,6 @@
     <string name="store_search_all">لم يُنشر أي شيء في المتجر بعد.</string>
     <string name="reviews_show_more">عرض المزيد من المراجعات</string>
     <string name="reviews_loading_more">جاري التحميل…</string>
-    <plurals name="layout_preview_resource_errors">
-        <item quantity="zero">لا توجد أخطاء في الموارد</item>
-        <item quantity="one">خطأ في الموارد يمنع عرض هذا التخطيط</item>
-        <item quantity="two">خطآن في الموارد يمنعان عرض هذا التخطيط</item>
-        <item quantity="few">%1$d أخطاء في الموارد تمنع عرض هذا التخطيط</item>
-        <item quantity="many">%1$d خطأً في الموارد يمنع عرض هذا التخطيط</item>
-        <item quantity="other">%1$d خطأ في الموارد يمنع عرض هذا التخطيط</item>
-    </plurals>
-    <string name="layout_preview_resource_errors_last_render">حتى ذلك الحين، تحتفظ المعاينة بآخر عرض ناجح.</string>
-    <string name="layout_preview_resource_error_open">فتح الملف عند هذا الخطأ</string>
     <string name="sdk_platforms">منصات Android SDK</string>
     <string name="sdk_platforms_desc">ملف android.jar الذي تُترجَم الوحدة ويُكمَل كودها مقابله، بحسب قيمة compileSdk الخاصة بها. الوحدة التي لم تُثبَّت منصتها تستخدم المنصة الافتراضية.</string>
     <string name="sdk_license_title">اتفاقية الترخيص</string>

@@ -10,7 +10,6 @@
     <string name="le_night">Tema oscuro</string>
     <string name="le_mode_design">Diseño</string>
     <string name="le_mode_blueprint">Plano</string>
-    <string name="le_rendering">Renderizando</string>
     <string name="le_empty_hint">Este diseño aún no tiene vistas</string>
     <string name="le_panel_tree">Árbol de componentes</string>
     <string name="le_panel_attributes">Atributos</string>

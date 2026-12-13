@@ -10,7 +10,6 @@
     <string name="le_night">Tema gelap</string>
     <string name="le_mode_design">Desain</string>
     <string name="le_mode_blueprint">Cetak biru</string>
-    <string name="le_rendering">Merender</string>
     <string name="le_empty_hint">Tata letak ini belum memiliki view</string>
     <string name="le_panel_tree">Pohon komponen</string>
     <string name="le_panel_attributes">Atribut</string>

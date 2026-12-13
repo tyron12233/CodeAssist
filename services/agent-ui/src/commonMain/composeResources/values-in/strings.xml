@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="chat_title">Asisten AI</string>
-    <string name="chat_open">Asisten AI</string>
     <string name="chat_close">Tutup obrolan</string>
     <string name="chat_empty_title">Agen Pengodean AI</string>
     <string name="chat_empty_body">Tanyakan tentang kode Anda, atau beri tahu agen apa yang perlu diubah. Agen dapat membaca, mencari, dan mengedit file Anda di bawah mode izin yang Anda pilih.</string>
@@ -40,9 +39,6 @@
     <string name="chat_usage_input">masuk</string>
     <string name="chat_usage_output">keluar</string>
     <string name="chat_usage_cached">tersimpan</string>
-    <string name="chat_antigravity_warning">Eksperimental. Menggunakan akun Google melalui endpoint Antigravity, yang melanggar Persyaratan Layanan Google dan pernah menyebabkan akun diblokir. Tempel token refresh atau akses OAuth (opsional sebagai token|projectId).</string>
-    <string name="chat_antigravity_signin">Masuk dengan Google</string>
-    <string name="chat_antigravity_waiting">Menunggu browser — setujui akses, lalu kembali ke CodeAssist</string>
     <string name="chat_cancel">Batal</string>
     <string name="chat_attach">Lampirkan</string>
     <string name="chat_attach_image">Gambar</string>

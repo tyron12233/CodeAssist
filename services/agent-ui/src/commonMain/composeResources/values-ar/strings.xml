@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="chat_open">مساعد الذكاء الاصطناعي</string>
     <string name="chat_title">مساعد الذكاء الاصطناعي</string>
     <string name="chat_new">جلسة جديدة</string>
     <string name="chat_close">إغلاق الدردشة</string>
@@ -42,9 +41,6 @@
     <string name="chat_usage_input">إدخال</string>
     <string name="chat_usage_output">إخراج</string>
     <string name="chat_usage_cached">مخزن مؤقتًا</string>
-    <string name="chat_antigravity_warning">تجريبي. يستخدم حساب Google عبر نقطة نهاية Antigravity، وهو ما يخالف شروط خدمة Google وأدى إلى حظر حسابات. الصق رمز تحديث أو وصول OAuth (اختياريًا بالصيغة token|projectId).</string>
-    <string name="chat_antigravity_signin">تسجيل الدخول بحساب Google</string>
-    <string name="chat_antigravity_waiting">في انتظار المتصفح — امنح الإذن ثم عُد إلى CodeAssist</string>
     <string name="chat_cancel">إلغاء</string>
     <string name="chat_attach">إرفاق</string>
     <string name="chat_attach_image">صورة</string>

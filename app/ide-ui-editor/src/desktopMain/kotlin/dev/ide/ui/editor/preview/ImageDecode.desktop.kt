@@ -37,9 +37,6 @@ actual fun decodeImageBytesSampled(bytes: ByteArray, coverWidth: Int, coverHeigh
     }.getOrNull()
 }
 
-// Desktop has no real-view runtime (no android.graphics.Bitmap) — the PNG path via decodeImageBytes is used.
-actual fun nativeImageToBitmap(handle: Any?): ImageBitmap? = null
-
 actual fun encodeImagePng(image: ImageBitmap): ByteArray? = runCatching {
     Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)?.bytes
 }.getOrNull()

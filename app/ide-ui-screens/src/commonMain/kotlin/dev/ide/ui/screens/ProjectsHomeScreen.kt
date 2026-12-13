@@ -149,7 +149,6 @@ import dev.ide.ui.generated.resources.import_gradle_subtitle
 import dev.ide.ui.generated.resources.import_gradle_title
 import dev.ide.ui.icons.CaIcons
 import dev.ide.ui.icons.CaSymbols
-import dev.ide.ui.platform.localHourOfDay
 import dev.ide.ui.platform.nowMillis
 import dev.ide.ui.theme.CaShapes
 import dev.ide.ui.theme.Symbol
@@ -868,54 +867,6 @@ private fun LocalProjectCard(
     }
 }
 
-/**
- * The import route, back on the surface.
- *
- * The design has no slot for it, but it is the only way into an existing **CodeAssist folder or Gradle
- * build**, and burying that a sheet deep made the second-most-common way to start invisible. Styled as a
- * tonal row so it reads as a secondary action beside the New-project button, not a third project card.
- */
-@Composable
-private fun ImportCard(onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val interaction = remember { MutableInteractionSource() }
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(topStart = 12.dp, topEnd = 26.dp, bottomEnd = 12.dp, bottomStart = 26.dp),
-        color = c.surfaceContainerLow,
-        contentColor = c.onSurface,
-        interactionSource = interaction,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp)
-            .pressScale(interaction),
-    ) {
-        Row(
-            Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(
-                Modifier.size(44.dp).background(c.surfaceContainerHighest, RoundedCornerShape(14.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Symbol(CaSymbols.folderOpen, contentDescription = null, size = 22.dp, tint = c.onSurfaceVariant)
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(Res.string.import_gradle_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = c.onSurface,
-                )
-                Text(
-                    stringResource(Res.string.import_gradle_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.onSurfaceVariant,
-                )
-            }
-            Symbol(CaSymbols.chevronRight, contentDescription = null, size = 20.dp, tint = c.onSurfaceVariant)
-        }
-    }
-}
-
 /** The dashed empty state: shown for an empty Projects list and for the two not-yet-backed segments. */
 @Composable
 private fun EmptyList(inset: Dp = PhoneListInset, top: Dp = 24.dp) {
@@ -1262,13 +1213,6 @@ private fun GetPluginsCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 // ---- helpers ----
-
-@Composable
-private fun greeting(): String = when (localHourOfDay()) {
-    in 0..11 -> stringResource(Res.string.home_good_morning)
-    in 12..17 -> stringResource(Res.string.home_good_afternoon)
-    else -> stringResource(Res.string.home_good_evening)
-}
 
 private fun symbolForProject(project: ProjectInfo): Char = when {
     project.isAndroid -> CaSymbols.phoneAndroid

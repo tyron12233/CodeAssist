@@ -101,7 +101,6 @@
     <string name="vcs_diff_binary">Binary file. No text diff to show.</string>
 
     <!-- Stash -->
-    <string name="vcs_stash">Stash</string>
     <string name="vcs_stashes">Stashes</string>
     <string name="vcs_stash_changes">Stash changes</string>
     <string name="vcs_stash_hint">Description (optional)</string>

@@ -10,7 +10,6 @@
     <string name="le_night">Dark theme</string>
     <string name="le_mode_design">Design</string>
     <string name="le_mode_blueprint">Blueprint</string>
-    <string name="le_rendering">Rendering</string>
     <string name="le_empty_hint">This layout has no views yet</string>
     <string name="le_panel_tree">Component tree</string>
     <string name="le_panel_attributes">Attributes</string>

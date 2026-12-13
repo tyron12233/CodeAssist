@@ -101,7 +101,6 @@
     <string name="vcs_diff_binary">二进制文件，没有可显示的文本差异。</string>
 
     <!-- Stash -->
-    <string name="vcs_stash">贮藏</string>
     <string name="vcs_stashes">贮藏列表</string>
     <string name="vcs_stash_changes">贮藏更改</string>
     <string name="vcs_stash_hint">描述（可选）</string>

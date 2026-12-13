@@ -38,10 +38,6 @@ actual fun decodeImageBytesSampled(bytes: ByteArray, coverWidth: Int, coverHeigh
     }.getOrNull()
 }
 
-// The live native handle is an `android.graphics.Bitmap` produced by the on-device real-view render, which
-// only the Android host performs. iOS takes the encoded path through [decodeImageBytes], as desktop does.
-actual fun nativeImageToBitmap(handle: Any?): ImageBitmap? = null
-
 actual fun encodeImagePng(image: ImageBitmap): ByteArray? = runCatching {
     Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)?.bytes
 }.getOrNull()

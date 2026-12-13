@@ -10,7 +10,6 @@
     <string name="le_night">المظهر الداكن</string>
     <string name="le_mode_design">التصميم</string>
     <string name="le_mode_blueprint">المخطط</string>
-    <string name="le_rendering">جارٍ العرض</string>
     <string name="le_empty_hint">لا توجد عناصر في هذا التخطيط بعد</string>
     <string name="le_panel_tree">شجرة المكونات</string>
     <string name="le_panel_attributes">السمات</string>

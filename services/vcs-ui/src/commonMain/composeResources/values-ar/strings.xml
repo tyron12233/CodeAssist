@@ -101,7 +101,6 @@
     <string name="vcs_diff_binary">ملف ثنائي. لا فروق نصية لعرضها.</string>
 
     <!-- Stash -->
-    <string name="vcs_stash">حفظ مؤقت</string>
     <string name="vcs_stashes">المحفوظات المؤقتة</string>
     <string name="vcs_stash_changes">حفظ التغييرات مؤقتًا</string>
     <string name="vcs_stash_hint">الوصف (اختياري)</string>

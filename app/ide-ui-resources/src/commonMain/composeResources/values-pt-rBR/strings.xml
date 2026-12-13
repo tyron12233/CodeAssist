@@ -48,9 +48,7 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="jetpack_compose_title">Reconstruído no Jetpack Compose.</string>
     <string name="jetpack_compose_content">Um CodeAssist mais rápido e fluido, Compose nativo em toda a interface, com @Preview em tempo real.</string>
     <string name="create_your_first_project">Crie seu primeiro projeto</string>
-    <string name="open_a_project">Abra um projeto ou inicie um novo.</string>
     <string name="new_project">Novo Projeto</string>
-    <string name="new_project_content">Aplicativo Android, aplicativo de console Java, biblioteca…</string>
     <string name="import_project">Importar projeto</string>
     <string name="import_action">Importar</string>
     <string name="import_created_with">Criado com %1$s</string>
@@ -83,12 +81,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="export_retry">Tentar novamente</string>
     <string name="join_the_community">Junte-se à comunidade</string>
     <string name="join_the_community_content">Converse, obtenha ajuda e compartilhe o que você constrói no Discord.</string>
-    <string name="support_title">Apoie o CodeAssist</string>
-    <string name="support_content">Desenvolvido no meu tempo livre e mantido gratuito para todos. Se ajudou você, um patrocínio ou uma estrela significam muito.</string>
-    <string name="support_chip_free">100% gratuito</string>
-    <string name="support_chip_open_source">Código aberto</string>
-    <string name="support_sponsor">Patrocinar</string>
-    <string name="support_star">Dar estrela no GitHub</string>
     <string name="support_show_ads">Mostrar anúncios</string>
     <string name="support_show_ads_desc">Mostrar anúncios no aplicativo. Você pode desativá-los a qualquer momento.</string>
     <string name="support_show_interstitials">Anúncios em tela cheia</string>
@@ -103,17 +95,12 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="ads_off_all">Todos</string>
     <string name="ads_off_fullscreen_only">Só tela cheia</string>
     <string name="ad_label">Anúncio</string>
-    <string name="no_project_yet">Nenhum projeto ainda. Crie um para começar.</string>
-    <string name="your_projects">Seus projetos</string>
     <string name="project_kind_android">Android</string>
     <string name="project_kind_files">Arquivos</string>
     <string name="project_opened_just_now">Aberto agora mesmo</string>
     <string name="beta_notice">Você está no %1$s</string>
     <string name="beta_notice_content">Alguns recursos podem estar incompletos ou mudar. Adoraríamos receber seu feedback, conte-nos o que está faltando ou quebrado.</string>
     <string name="submit_suggestion">Enviar sugestões</string>
-    <string name="your_codeassist_files">Seus arquivos do CodeAssist</string>
-    <string name="your_codeassist_files_content">Abra esta pasta em qualquer gerenciador de arquivos para navegar pelos seus projetos, adicionar ícones ou recursos, ou editar pelo PC.</string>
-    <string name="open_in_the_file_manager">Abrir no gerenciador de arquivos</string>
     <string name="choose_start_point">Escolha um ponto de partida.</string>
     <string name="templates_search">Buscar modelos</string>
     <string name="templates_all">Todos</string>
@@ -139,44 +126,23 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <!-- block (BlockEditor) -->
     <string name="block_cannot_project">Este arquivo ainda não pode ser projetado em blocos.</string>
     <string name="block_projecting">Projetando blocos…</string>
-    <string name="block_fold">recolher</string>
     <string name="block_keyword_to">até</string>
     <string name="block_edit_expression">Editar expressão</string>
     <string name="block_focus_hint">Toque em um encaixe para editá-lo; toque em um chip aninhado para aprofundar.</string>
-    <string name="block_add_block">adicionar bloco</string>
-    <string name="block_trash">lixeira</string>
     <string name="block_drop_to_delete">Solte para excluir</string>
-    <string name="block_button">Bloco</string>
-    <string name="block_live_projection">projeção em tempo real · sincronizada com o Código</string>
-    <string name="block_add_a_block">Adicionar um bloco</string>
-    <string name="block_statement_slot">encaixe de instrução</string>
     <string name="block_searching_index">Pesquisando no índice…</string>
     <string name="block_no_matches">Nenhuma correspondência</string>
-    <string name="block_no_index_matches">Nenhuma correspondência no índice</string>
     <string name="block_search_placeholder">Pesquisar blocos, classes, métodos…</string>
     <string name="block_wrap_if">Envolver com if</string>
     <string name="block_duplicate">Duplicar</string>
-    <plurals name="block_import_count">
-        <item quantity="one">· %1$d importação</item>
-        <item quantity="other">· %1$d importações</item>
-    </plurals>
     <plurals name="block_block_count">
         <item quantity="one">· %1$d bloco</item>
         <item quantity="other">· %1$d blocos</item>
     </plurals>
 
     <!-- block palette items -->
-    <string name="block_palette_if">Se</string>
-    <string name="block_palette_if_else">Se / Senão</string>
-    <string name="block_palette_for_each">Para cada</string>
-    <string name="block_palette_while">Enquanto</string>
-    <string name="block_palette_return">Retornar</string>
-    <string name="block_palette_variable">Variável</string>
-    <string name="block_palette_call">Chamada</string>
-    <string name="block_palette_comment">Comentário</string>
 
     <!-- edview (EditorCenter) -->
-    <string name="edview_open_a_file_from_navigator">Abra um arquivo pelo navegador</string>
     <string name="edview_no_file_open_title">Nenhum arquivo aberto</string>
     <string name="edview_no_file_open_hint">Selecione um arquivo no navegador para começar a editar</string>
     <string name="edview_action_search">Pesquisar em tudo</string>
@@ -283,7 +249,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="buildc_notice_details">Detalhes</string>
     <string name="buildc_notice_less">Menos</string>
     <string name="buildc_notice_dismiss">Dispensar</string>
-    <string name="buildc_collapse">Recolher</string>
     <string name="buildc_status_idle">Ocioso</string>
     <string name="buildc_status_running">Em execução…</string>
     <string name="buildc_status_succeeded">Concluído com sucesso</string>
@@ -520,17 +485,10 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="store_merge_done_title">Atualizado, com suas alterações mantidas</string>
     <string name="store_merge_conflicts_body">Você e o autor alteraram as mesmas linhas nestes arquivos. As duas versões estão no arquivo, entre os marcadores &lt;&lt;&lt;&lt;&lt;&lt;&lt; e &gt;&gt;&gt;&gt;&gt;&gt;&gt;, para você escolher:</string>
     <string name="store_merge_open">Abrir projeto</string>
-    <string name="store_subtitle">Modelos e projetos de exemplo para começar</string>
-    <string name="store_settings_and_tools">Configurações e ferramentas</string>
     <string name="store_search_hint">Pesquisar modelos e exemplos</string>
-    <string name="store_all">Todos</string>
     <string name="store_unavailable">Explorar indisponível</string>
     <string name="store_unavailable_content">Explorar não está disponível nesta versão.</string>
     <string name="store_coming_soon">Em breve</string>
-    <string name="store_community_content">Os projetos da comunidade aparecerão aqui assim que os envios forem abertos.</string>
-    <string name="store_no_matches">Nenhuma correspondência</string>
-    <string name="store_soon">Em breve</string>
-    <string name="store_by_author">por %1$s</string>
     <string name="store_use_template">Usar este modelo</string>
     <string name="store_create">Criar projeto</string>
     <string name="store_item_about">Sobre</string>
@@ -538,30 +496,14 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="store_item_details">Detalhes</string>
     <string name="store_item_type">Tipo</string>
     <string name="store_item_language">Linguagem</string>
-    <string name="store_item_publisher">Publicador</string>
     <string name="store_item_downloads">Downloads</string>
     <string name="store_installing">Instalando…</string>
-    <string name="store_get">Obter</string>
     <string name="store_kind_template">Modelo</string>
     <string name="store_kind_sample">Exemplo</string>
     <string name="store_kind_community">Comunidade</string>
     <string name="learn_title">Aprender</string>
-    <string name="learn_subtitle">Guias, exemplos e a comunidade</string>
     <string name="learn_documentation">Documentação</string>
-    <string name="learn_documentation_content">Guias de arquitetura, compilação e linguagem.</string>
-    <string name="learn_browse_samples">Explorar exemplos</string>
-    <string name="learn_browse_samples_content">Abra os projetos de exemplo em Explorar para ler e executar.</string>
-    <string name="learn_community_content">Faça perguntas e compartilhe o que você constrói.</string>
-    <string name="learn_tutorials">Tutoriais interativos</string>
-    <string name="learn_tutorials_content">Lições passo a passo dentro do editor.</string>
-    <string name="learn_soon">Em breve</string>
-    <string name="learn_continue_learning">Continuar aprendendo</string>
-    <string name="learn_tracks">Trilhas de aprendizado</string>
     <string name="learn_all">Todas</string>
-    <string name="learn_more_resources">Mais</string>
-    <string name="learn_resume">Retomar</string>
-    <string name="learn_start">Iniciar</string>
-    <string name="learn_review">Revisar</string>
     <string name="learn_continue">Continuar</string>
     <string name="learn_completed">Concluído</string>
     <string name="learn_minutes">%1$d min</string>
@@ -587,12 +529,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="learn_submit">Enviar</string>
     <string name="learn_quiz_correct">Correto!</string>
     <string name="learn_quiz_incorrect">Não exatamente. Tente novamente.</string>
-    <string name="learn_lesson_complete">Lição concluída!</string>
-    <string name="learn_lesson_complete_content">Bom trabalho! Mantenha o ritmo.</string>
-    <plurals name="learn_lesson_count">
-        <item quantity="one">%1$d lição</item>
-        <item quantity="other">%1$d lições</item>
-    </plurals>
     <string name="search_tab_symbols">Símbolos</string>
     <string name="search_tab_members">Membros</string>
     <string name="search_tab_text">Texto</string>
@@ -710,7 +646,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="edoverlay_paste">Colar</string>
     <string name="edoverlay_select_all">Selecionar tudo</string>
     <string name="edoverlay_quick_documentation">Documentação rápida</string>
-    <string name="edoverlay_quick_actions">Ações rápidas</string>
 
     <!-- dialogs: NewFileDialog -->
     <string name="newfile_title">Novo arquivo</string>
@@ -920,7 +855,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="settings_plugins_subtitle">Ativar ou desativar plugins integrados</string>
     <string name="plugins_restart_hint">Reinicie para aplicar as alterações de plugin.</string>
     <string name="plugins_required">Obrigatório</string>
-    <string name="plugins_requires">Requer %1$s</string>
 
     <!-- keystore (KeystoreManagerScreen) -->
     <string name="keystore_manager_title">Gerenciador de Keystore</string>
@@ -950,7 +884,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
 
     <!-- sdk (SdkManagerScreen) -->
     <string name="sdk_manager_title">Gerenciador de SDK</string>
-    <string name="sdk_could_not_load">Não foi possível carregar os pacotes.</string>
     <string name="sdk_intro">Instale as plataformas Android com as quais seus módulos compilam, e as fontes para o editor mostrar documentação e ir ao código do SDK. Os downloads continuam em segundo plano, então você pode sair desta tela.</string>
     <string name="sdk_show_all_versions">Mostrar todas as versões (%1$d)</string>
     <string name="sdk_show_fewer">Mostrar menos</string>
@@ -984,7 +917,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="sdk_no_packages">Nenhum pacote. Verifique sua conexão e depois atualize.</string>
     <string name="sdk_downloading">Baixando</string>
     <string name="sdk_downloading_detail">Baixando · %1$s</string>
-    <string name="sdk_download_failed">Falhou</string>
     <string name="sdk_download_extracting">Extraindo…</string>
     <string name="sdk_download_installing">Instalando…</string>
     <string name="sdk_installed">Instalado</string>
@@ -1197,7 +1129,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="modcfg_add_source_root">Adicionar raiz de origem</string>
     <string name="modcfg_no_source_sets">Nenhum conjunto de origem ainda.</string>
     <string name="modcfg_save">Salvar</string>
-    <string name="modcfg_save_changes">Salvar alterações</string>
     <string name="modcfg_missing_keep_rule_files">Arquivos de regras keep ausentes</string>
     <string name="modcfg_missing_keep_rule_files_content">Estes arquivos são referenciados por um tipo de compilação, mas não existem, então o R8 os ignora quando a minificação está ativada.</string>
     <string name="modcfg_no_roots">sem raízes</string>
@@ -1442,9 +1373,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
 
     <!-- assorted on-screen strings -->
     <string name="toggle_on">Ativado</string>
-    <string name="toggle_off">Desativado</string>
-    <string name="picker_delete_project">Excluir projeto</string>
-    <string name="storage_copy_path">Copiar caminho</string>
     <string name="symbolbar_tab">Tab</string>
     <string name="rename_failed">Falha ao renomear</string>
     <string name="learn_check_failed">Verificação falhou</string>
@@ -1468,7 +1396,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="modcfg_consumer_suffix">%1$s · consumidor</string>
 
     <!-- Home / recovery -->
-    <string name="recovered_projects_content">Estes usam Gradle e abrem em um modo de compatibilidade limitado, alguns recursos podem não funcionar e podem não compilar até que as dependências sejam adicionadas novamente. Seus arquivos originais são mantidos em segurança na sua pasta de armazenamento.</string>
 
     <!-- plurals: project recency / counts -->
     <plurals name="project_opened_minutes">
@@ -1490,10 +1417,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <plurals name="modules">
         <item quantity="one">%1$d módulo</item>
         <item quantity="other">%1$d módulos</item>
-    </plurals>
-    <plurals name="recovered_projects">
-        <item quantity="one">Recuperado %1$d projeto de uma versão anterior</item>
-        <item quantity="other">Recuperados %1$d projetos de uma versão anterior</item>
     </plurals>
     <plurals name="caproj_files">
         <item quantity="one">%1$d arquivo</item>
@@ -1530,7 +1453,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="notif_empty_body">Avaliações, atualizações e compilações concluídas aparecem aqui.</string>
     <string name="notif_mark_all">Marcar tudo como lido</string>
     <string name="notif_clear">Limpar</string>
-    <string name="notif_open">Abrir</string>
     <string name="notif_dismiss">Dispensar</string>
     <string name="notif_section_new">Novas</string>
     <string name="notif_view">Ver</string>
@@ -1600,8 +1522,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="import_show_files">Mostrar todos os %1$d arquivos</string>
     <string name="import_hide_files">Ocultar arquivos</string>
     <string name="import_gradle_title">Importar projeto</string>
-    <string name="clone_repository_title">Clonar do Git</string>
-    <string name="clone_repository_subtitle">Copie um repositório do GitHub ou de qualquer servidor Git para um novo projeto.</string>
     <string name="import_gradle_subtitle">Abra uma pasta de projeto do CodeAssist ou uma compilação Gradle existente</string>
     <string name="import_gradle_busy">Importando projeto Gradle…</string>
     <string name="import_gradle_failed">Essa pasta não é um projeto do CodeAssist nem uma compilação Gradle.</string>
@@ -1734,7 +1654,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="symed_macro_preview">Visualização</string>
     <string name="symed_macro_syntax">$1 $2 paradas de tabulação · ${1:default} · $END$ cursor · $FILE$ $DATE$ $USER$</string>
     <string name="symed_save">Salvar</string>
-    <string name="symed_all_languages">Todas</string>
     <string name="symed_edit_key">Editar tecla</string>
     <string name="symed_key_label">Rótulo (o que aparece)</string>
     <string name="symed_key_inserts">Insere</string>
@@ -1783,10 +1702,8 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="home_good_afternoon">Boa tarde</string>
     <string name="home_good_evening">Boa noite</string>
     <string name="home_new_project">Novo projeto</string>
-    <string name="home_new_project_subtitle">As estruturas iniciais são geradas localmente, sem precisar de rede.</string>
     <string name="home_import_project">Importar um projeto</string>
     <string name="home_clone_repository">Clonar do Git</string>
-    <string name="home_from_store">Começar com um modelo da loja</string>
     <string name="home_seg_projects">Projetos</string>
     <string name="home_seg_updates">Atualizações</string>
     <string name="home_seg_saved">Salvos</string>
@@ -2007,7 +1924,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="submit_excluded_title">Fora do envio</string>
     <string name="submit_excluded_why">Segredos e saídas de compilação nunca são enviados. Estes foram encontrados e descartados:</string>
     <string name="submit_excluded_none">Nada precisou ser excluído do envio.</string>
-    <string name="submit_details">Anúncio</string>
     <string name="submit_field_title">Título</string>
     <string name="submit_field_summary">Resumo de uma linha</string>
     <string name="submit_field_description">Descrição</string>
@@ -2038,8 +1954,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="submit_target">Publicando como</string>
     <string name="submit_target_new">Um novo anúncio</string>
     <string name="submit_target_update">Atualizar %1$s</string>
-    <string name="submit_update_live">No ar: %1$s</string>
-    <string name="submit_update_unreviewed">Ainda não publicado</string>
     <string name="submit_update_note">Uma nova versão deste anúncio. O texto abaixo é o que a loja mostra agora, e tudo o que você mudar aqui é revisado junto com a nova versão.</string>
     <string name="submit_screenshots_kept">Estas são as capturas de tela do anúncio agora. O que estiver aqui no momento do envio as substitui, então remova as que você vai trocar e deixe o resto.</string>
     <string name="submit_screenshots_offline">Não foi possível carregar as capturas de tela deste anúncio, então a loja mantém as que tem. Qualquer coisa que você adicionar aqui substituiria todas elas.</string>
@@ -2058,10 +1972,7 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="submit_send_update">Enviar %1$s para revisão</string>
     <string name="you_new_version">Nova versão</string>
     <string name="submit_screenshots_unavailable">Um novo anúncio precisa de pelo menos uma captura de tela, e não é possível escolher imagens aqui. Envie pelo CodeAssist no Android ou no desktop.</string>
-    <string name="submit_mine_title">Seus envios</string>
     <string name="submit_withdraw">Retirar</string>
-    <string name="submit_unavailable">A publicação não está disponível nesta versão.</string>
-    <string name="submit_signin_first">Entre para publicar.</string>
     <string name="you_title">Você</string>
     <string name="you_signed_out">Entre para ver seu perfil, seus envios e tudo o que você publicou.</string>
     <string name="you_sign_in">Entrar</string>
@@ -2081,7 +1992,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="you_stat_followers">Seguidores</string>
     <string name="you_stat_installs">Instalações</string>
     <string name="you_submissions">Envios</string>
-    <string name="you_submissions_none">Nada está em revisão. Um projeto que você publica espera aqui até um moderador responder.</string>
     <string name="you_published">Publicados</string>
     <string name="you_published_none">Nada seu está no ar na loja ainda.</string>
     <string name="you_view_public">Ver perfil público</string>
@@ -2119,14 +2029,8 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="moderation_tab_queue">Fila</string>
     <string name="moderation_tab_reports">Denúncias</string>
     <string name="moderation_queue_clear">Nada aguardando revisão.</string>
-    <string name="moderation_recent">Decisões recentes</string>
-    <string name="moderation_version_by">%1$s por %2$s</string>
     <string name="moderation_view_publisher">Publicador</string>
     <string name="moderation_flag_banned">Publicador banido</string>
-    <string name="moderation_files">%1$d arquivos</string>
-    <string name="moderation_show_files">Mostrar os %1$d arquivos</string>
-    <string name="moderation_hide_files">Ocultar os arquivos</string>
-    <string name="moderation_files_more">e mais %1$d</string>
     <string name="moderation_changelog">O que mudou</string>
     <string name="moderation_listing_edit">Alteração proposta no anúncio</string>
     <string name="moderation_edit_nothing">nada</string>
@@ -2135,8 +2039,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="moderation_reject_title">Rejeitar %1$s?</string>
     <string name="moderation_reject_body">A nota é a única coisa que o publicador recebe, então diga o que precisaria mudar.</string>
     <string name="moderation_reject_note">Nota para o publicador</string>
-    <string name="moderation_icon_title">Esta versão não traz ícone do app</string>
-    <string name="moderation_icon_body">%1$s %2$s não tem ícone, mas o anúncio tem. Limpe-o se o publicador removeu o dele, ou mantenha-o se este for um app mais antigo que não conseguiu enviar um.</string>
     <string name="moderation_icon_clear">Limpar o ícone</string>
     <string name="moderation_icon_keep">Manter o ícone atual</string>
     <string name="moderation_reports_none">Nada foi denunciado.</string>
@@ -2161,14 +2063,11 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="reviews_loading_more">Carregando…</string>
     <string name="reviews_helpful">Útil</string>
     <string name="reviews_helpful_count">Útil (%1$d)</string>
-    <string name="reviews_count">%1$d avaliações</string>
-    <string name="reviews_count_one">1 avaliação</string>
     <string name="reviews_reader">Um usuário do CodeAssist</string>
     <string name="reviews_reply">Resposta do publicador</string>
     <string name="reviews_on_version">na v%1$s</string>
     <string name="reviews_delete">Excluir</string>
     <string name="reviews_signin_to_write">Entre para deixar uma avaliação</string>
-    <string name="reviews_signin_to_vote">Entre para votar</string>
     <string name="reviews_stars_label">%1$d de 5 estrelas</string>
     <string name="reviews_your_rating">Sua nota</string>
     <string name="reviews_optional_text">Algo que valha contar para a próxima pessoa? (opcional)</string>
@@ -2199,16 +2098,12 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="guide_limits_body">10 MB por arquivo compactado, até 2000 arquivos. Dez projetos publicados por conta e três envios aguardando revisão por vez.</string>
     <string name="guide_own_title">O que continua seu</string>
     <string name="guide_own_body">Seu projeto continua sendo seu. Você pode retirar um envio enquanto ele está pendente e pedir a remoção de um já publicado.</string>
-    <string name="notify_launch_saved">Você será avisado quando os projetos chegarem.</string>
-    <string name="notify_launch_cleared">Você não será notificado.</string>
-    <string name="notify_launch_failed">Não foi possível salvar isso agora.</string>
     <string name="review_actions">Ações da avaliação</string>
     <string name="review_report">Denunciar</string>
     <string name="review_reply">Responder</string>
     <string name="review_reply_edit">Editar resposta</string>
     <string name="review_reply_delete">Excluir resposta</string>
     <string name="review_hide">Ocultar avaliação</string>
-    <string name="review_unhide">Restaurar avaliação</string>
     <string name="review_reported">Denunciada. Um moderador vai analisar.</string>
     <string name="review_hidden_done">Oculta. Ela não conta mais para a nota.</string>
     <string name="report_title">Denunciar esta avaliação</string>
@@ -2236,7 +2131,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="profile_none">Nada publicado ainda</string>
     <string name="profile_missing">Nenhum publicador com esse nome</string>
     <string name="profile_unrated">Sem nota</string>
-    <string name="profile_signin_to_follow">Entre para seguir</string>
     <string name="profile_highlights">Destaques</string>
     <string name="profile_award_installs">Mais instalado</string>
     <string name="profile_award_liked">Mais curtido</string>
@@ -2246,11 +2140,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="profile_group_projects">Apps e projetos</string>
     <string name="profile_group_plugins">Plugins</string>
     <string name="profile_joined">Entrou em %1$s</string>
-    <plurals name="profile_ratings">
-        <item quantity="one">%1$d nota</item>
-        <item quantity="many">%1$d notas</item>
-        <item quantity="other">%1$d notas</item>
-    </plurals>
     <plurals name="profile_age_months">
         <item quantity="one">há %1$d mês</item>
         <item quantity="many">há %1$d meses</item>
@@ -2261,9 +2150,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
         <item quantity="many">há %1$d anos</item>
         <item quantity="other">há %1$d anos</item>
     </plurals>
-    <string name="like_action">Curtir</string>
-    <string name="like_liked">Curtido</string>
-    <string name="like_signin">Entre para curtir</string>
     <plurals name="learn_lessons_done">
         <item quantity="one">%1$d lição concluída</item>
         <item quantity="many">%1$d lições concluídas</item>
@@ -2277,13 +2163,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="preview_unlock">Destravar a vista para mover e dar zoom novamente</string>
     <string name="preview_collapse_toolbar">Recolher barra de ferramentas</string>
     <string name="preview_expand_toolbar">Expandir barra de ferramentas</string>
-    <plurals name="layout_preview_resource_errors">
-        <item quantity="one">Um erro de recurso impede a renderização deste layout</item>
-        <item quantity="many">%1$d erros de recurso impedem a renderização deste layout</item>
-        <item quantity="other">%1$d erros de recurso impedem a renderização deste layout</item>
-    </plurals>
-    <string name="layout_preview_resource_errors_last_render">Até lá, a visualização mantém a última renderização bem-sucedida.</string>
-    <string name="layout_preview_resource_error_open">Abrir o arquivo neste erro</string>
     <string name="nav_go_to">Ir para</string>
     <string name="nav_declaration">Declaração</string>
     <string name="nav_implementations">Implementações</string>
@@ -2572,7 +2451,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="icons_load_set">Carregar ícones %1$s</string>
     <string name="icons_loading_set">Baixando a lista de ícones…</string>
     <string name="icons_license">Licença: %1$s</string>
-    <string name="icons_style">Estilo</string>
     <string name="icons_style_outlined">Contornado</string>
     <string name="icons_style_rounded">Arredondado</string>
     <string name="icons_style_sharp">Reto</string>
@@ -2611,7 +2489,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="appicon_scale">Escala</string>
     <string name="appicon_offset_x">Mover na horizontal</string>
     <string name="appicon_offset_y">Mover para baixo</string>
-    <string name="appicon_outputs">O que é gravado</string>
     <string name="appicon_gen_rasters">PNGs por densidade (antes do Android 8)</string>
     <string name="appicon_gen_round">Ícone redondo</string>
     <string name="appicon_gen_playstore">Imagem da Play Store (512px)</string>
@@ -2834,9 +2711,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="block_palette_hint">Toque e segure em um bloco e arraste-o para a página.</string>
     <string name="block_palette_no_variables">Nenhuma variável no escopo ainda.</string>
     <string name="block_canvas_description">Área de blocos</string>
-    <string name="block_zoom_in">Aumentar zoom</string>
-    <string name="block_zoom_out">Diminuir zoom</string>
-    <string name="block_zoom_reset">Tamanho real</string>
     <string name="block_palette">Blocos</string>
     <string name="block_pick_function">Escolha uma função para editá-la em blocos.</string>
     <string name="block_modifier_title">Modificador</string>
@@ -2862,7 +2736,6 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="block_scope_title">Neste escopo</string>
     <string name="block_scope_loading">Procurando o que este escopo pode chamar…</string>
     <string name="block_scope_none">Este escopo não adiciona nada para chamar.</string>
-    <string name="block_lambda_page">Lambda</string>
     <string name="switcher_title">Alternador</string>
     <string name="switcher_recent_title">Arquivos recentes</string>
     <string name="switcher_hint">Solte Ctrl para abrir · Del fecha uma aba</string>

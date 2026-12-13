@@ -10,7 +10,6 @@
     <string name="le_night">Тёмная тема</string>
     <string name="le_mode_design">Дизайн</string>
     <string name="le_mode_blueprint">Чертёж</string>
-    <string name="le_rendering">Отрисовка</string>
     <string name="le_empty_hint">В этом макете пока нет элементов</string>
     <string name="le_panel_tree">Дерево компонентов</string>
     <string name="le_panel_attributes">Атрибуты</string>

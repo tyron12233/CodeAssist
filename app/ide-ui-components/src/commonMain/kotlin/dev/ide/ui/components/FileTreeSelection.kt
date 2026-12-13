@@ -170,7 +170,6 @@ internal class TreeDrag {
     var targetId by mutableStateOf<String?>(null)
     var targetDir by mutableStateOf<String?>(null)
     var copy by mutableStateOf(false)
-    var hoverStartMillis = 0L
     val active: Boolean get() = paths.isNotEmpty()
 
     /** Whether the carried items may land in [targetDir]: not into themselves, and not a move to where they are. */

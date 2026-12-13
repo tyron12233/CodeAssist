@@ -414,12 +414,3 @@ private fun symbolForCategory(category: String): Char = when (category.lowercase
     "console", "cli" -> CaSymbols.terminal
     else -> CaSymbols.extension
 }
-
-/**
- * A store item's glyph: whatever the backend named, else something derived from its category.
- *
- * Catalog rows carry `iconId` in the line-icon vocabulary (or, once the remote catalog lands, a Material
- * Symbols name directly), so a name that resolves is used as-is and everything else falls back.
- */
-private fun symbolForStoreItem(item: UiStoreItem): Char =
-    CaSymbols.forIconId(item.iconId, fallback = symbolForCategory(item.category))

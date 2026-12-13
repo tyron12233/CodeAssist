@@ -525,8 +525,3 @@ class EditorPanes(private val files: SnapshotStateList<OpenFile>) {
         }
     }
 }
-
-/** The parked caret of [pane]'s view of [file], or the live one when that view is the editing one. */
-fun EditorPanes.selectionIn(pane: EditorPane, file: OpenFile): TextRange =
-    if (isPrimaryView(pane, file.tabId)) file.session.selection
-    else file.session.parkedSelections[pane.id] ?: file.session.selection

@@ -302,21 +302,6 @@ internal fun deepSampleFile(): Pair<UiBlockNode, String> {
     return file to x.sb.toString()
 }
 
-/** The expression a user drills into from the chip: `lower(read(text))`, for the [FocusSheet] demo. */
-internal fun deepFocusExpr(): Pair<UiBlockNode, String> {
-    val x = BlockSample()
-    val node = x.build("method_call", "call") {
-        listOf(
-            x.single("NAME", x.leaf("name_ref", "name", "name", "lower")), x.chrome("("),
-            x.single("ARGUMENT", x.build("method_call", "call") {
-                listOf(x.single("NAME", x.leaf("name_ref", "name", "name", "read")), x.chrome("("), x.single("ARGUMENT", x.leaf("name_ref", "name", "name", "text")), x.chrome(")"))
-            }),
-            x.chrome(")"),
-        )
-    }
-    return node to x.sb.toString()
-}
-
 /** A `name > 0` boolean comparison, for [opSampleFile]'s operands. */
 private fun BlockSample.cmp(nm: String): UiBlockNode = build("InfixExpression", "", valueKind = "boolean") {
     listOf(

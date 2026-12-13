@@ -33,9 +33,6 @@ actual val ioDispatcher: CoroutineDispatcher = platformIoDispatcher
 // and it keeps the wall-clock source identical to the one `localHourOfDay` derives its calendar from.
 actual fun nowMillis(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
 
-actual fun localHourOfDay(): Int =
-    NSCalendar.currentCalendar.component(NSCalendarUnitHour, fromDate = NSDate()).toInt()
-
 actual fun localMonthDay(): Int {
     val calendar = NSCalendar.currentCalendar
     val now = NSDate()

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="chat_open">AI agent</string>
     <string name="chat_title">AI</string>
     <string name="chat_new">New chat</string>
     <string name="chat_close">Close</string>
@@ -42,9 +41,6 @@
     <string name="chat_usage_input">in</string>
     <string name="chat_usage_output">out</string>
     <string name="chat_usage_cached">cached</string>
-    <string name="chat_antigravity_warning">Experimental. Uses a Google account through the Antigravity endpoint, which violates the Google Terms of Service and has led to account bans. Paste an OAuth refresh or access token (optionally as token|projectId).</string>
-    <string name="chat_antigravity_signin">Sign in with Google</string>
-    <string name="chat_antigravity_waiting">Waiting for the browser — approve access, then return to CodeAssist</string>
     <string name="chat_cancel">Cancel</string>
     <string name="chat_attach">Attach</string>
     <string name="chat_attach_image">Image</string>

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="chat_title">ИИ-ассистент</string>
-    <string name="chat_open">ИИ-ассистент</string>
     <string name="chat_close">Закрыть чат</string>
     <string name="chat_empty_title">ИИ-агент программирования</string>
     <string name="chat_empty_body">Спросите о вашем коде или скажите агенту, что изменить. Он может читать, искать и редактировать ваши файлы в выбранном режиме разрешений.</string>
@@ -40,9 +39,6 @@
     <string name="chat_usage_input">вход</string>
     <string name="chat_usage_output">выход</string>
     <string name="chat_usage_cached">из кэша</string>
-    <string name="chat_antigravity_warning">Экспериментально. Использует аккаунт Google через эндпоинт Antigravity, что нарушает Условия использования Google и приводило к блокировке аккаунтов. Вставьте OAuth-токен обновления или доступа (при необходимости в виде token|projectId).</string>
-    <string name="chat_antigravity_signin">Войти через Google</string>
-    <string name="chat_antigravity_waiting">Ожидание браузера — разрешите доступ и вернитесь в CodeAssist</string>
     <string name="chat_cancel">Отмена</string>
     <string name="chat_attach">Прикрепить</string>
     <string name="chat_attach_image">Изображение</string>

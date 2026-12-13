@@ -82,7 +82,6 @@
     <string name="vcs_diff">Различия</string>
     <string name="vcs_diff_empty">Текстовых различий нет.</string>
     <string name="vcs_diff_binary">Двоичный файл. Текстовых различий нет.</string>
-    <string name="vcs_stash">Спрятать</string>
     <string name="vcs_stashes">Спрятанные изменения</string>
     <string name="vcs_stash_changes">Спрятать изменения</string>
     <string name="vcs_stash_hint">Описание (необязательно)</string>

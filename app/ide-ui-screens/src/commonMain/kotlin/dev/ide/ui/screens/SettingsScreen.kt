@@ -532,20 +532,6 @@ private fun SeverityChip(severity: UiSeverity, selected: Boolean, onClick: () ->
 // ---- chrome --------------------------------------------------------------------------------------
 
 @Composable
-private fun SettingsHeader(onBack: () -> Unit, title: String) {
-    GlassSurface(Modifier.fillMaxWidth(), GlassMaterial.Regular) {
-        Row(
-            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            IconButtonCa(CaIcons.arrowLeft, stringResource(Res.string.back), onBack)
-            Icon(CaIcons.gear, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
 private fun ToastBar(toast: String?, modifier: Modifier) {
     if (toast == null) return
     Box(modifier.fillMaxWidth().padding(bottom = 28.dp), contentAlignment = Alignment.Center) {

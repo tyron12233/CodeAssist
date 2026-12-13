@@ -48,9 +48,7 @@
     <string name="jetpack_compose_title">Переработано на Jetpack Compose.</string>
     <string name="jetpack_compose_content">Более быстрый и плавный CodeAssist на нативном Compose с живым @Preview.</string>
     <string name="create_your_first_project">Создайте свой первый проект</string>
-    <string name="open_a_project">Откройте проект или создайте новый.</string>
     <string name="new_project">Новый проект</string>
-    <string name="new_project_content">Приложение Android, консольное приложение Java, библиотека…</string>
     <string name="import_project">Импорт проекта</string>
     <string name="import_action">Импортировать</string>
     <string name="import_created_with">Создано в %1$s</string>
@@ -83,12 +81,6 @@
     <string name="export_retry">Повторить</string>
     <string name="join_the_community">Присоединиться к сообществу</string>
     <string name="join_the_community_content">Общайтесь, получайте помощь и делитесь созданными проектами в Discord.</string>
-    <string name="support_title">Поддержать CodeAssist</string>
-    <string name="support_content">Создано в свободное время и остается бесплатным для всех. Если проект вам помогает, спонсорство или звезда имеют большое значение.</string>
-    <string name="support_chip_free">100% бесплатно</string>
-    <string name="support_chip_open_source">Открытый исходный код</string>
-    <string name="support_sponsor">Спонсировать</string>
-    <string name="support_star">Поставить звезду на GitHub</string>
     <string name="support_show_ads">Показывать рекламу</string>
     <string name="support_show_ads_desc">Показывать рекламу в приложении. Вы можете отключить ее в любое время.</string>
     <string name="support_show_interstitials">Полноэкранная реклама</string>
@@ -104,17 +96,12 @@
     <string name="ads_off_all">Всю</string>
     <string name="ads_off_fullscreen_only">Только полноэкранную</string>
     <string name="ad_label">Реклама</string>
-    <string name="no_project_yet">Проектов пока нет. Создайте один, чтобы начать.</string>
-    <string name="your_projects">Ваши проекты</string>
     <string name="project_kind_android">Android</string>
     <string name="project_kind_files">Файлы</string>
     <string name="project_opened_just_now">Открыто только что</string>
     <string name="beta_notice">Вы используете %1$s</string>
     <string name="beta_notice_content">Некоторые функции могут быть неполными или изменяться. Мы будем рады вашим отзывам — сообщите нам о недочетах.</string>
     <string name="submit_suggestion">Отправить предложение</string>
-    <string name="your_codeassist_files">Ваши файлы CodeAssist</string>
-    <string name="your_codeassist_files_content">Откройте эту папку в любом файловом менеджере, чтобы просматривать проекты, добавлять иконки или редактировать с ПК.</string>
-    <string name="open_in_the_file_manager">Открыть в файловом менеджере</string>
     <string name="choose_start_point">Выберите начальную точку.</string>
     <string name="templates_search">Поиск шаблонов</string>
     <string name="templates_all">Все</string>
@@ -133,27 +120,17 @@
 
     <!-- AI coding agent -->
     <!-- ==== Added for parity with English source ==== -->
-    <string name="recovered_projects_content">Такие проекты используют Gradle и открываются в режиме ограниченной совместимости, некоторые функции могут не работать, а сборка может не выполняться, пока зависимости не будут добавлены заново. Ваши исходные файлы надёжно сохранены в папке хранилища.</string>
     <string name="block_cannot_project">Этот файл пока нельзя спроецировать в блоки.</string>
     <string name="block_projecting">Проецирование блоков…</string>
-    <string name="block_fold">свернуть</string>
     <string name="block_keyword_to">до</string>
     <string name="block_edit_expression">Изменить выражение</string>
     <string name="block_focus_hint">Нажмите на гнездо, чтобы изменить его; нажмите на вложенную фишку, чтобы перейти глубже.</string>
-    <string name="block_add_block">добавить блок</string>
-    <string name="block_trash">корзина</string>
     <string name="block_drop_to_delete">Отпустите, чтобы удалить</string>
-    <string name="block_button">Блок</string>
-    <string name="block_live_projection">живая проекция · синхронизировано с кодом</string>
-    <string name="block_add_a_block">Добавить блок</string>
-    <string name="block_statement_slot">слот инструкции</string>
     <string name="block_searching_index">Поиск в индексе…</string>
     <string name="block_no_matches">Нет совпадений</string>
-    <string name="block_no_index_matches">Нет совпадений в индексе</string>
     <string name="block_search_placeholder">Поиск блоков, классов, методов…</string>
     <string name="block_wrap_if">Обернуть в if</string>
     <string name="block_duplicate">Дублировать</string>
-    <string name="edview_open_a_file_from_navigator">Откройте файл из навигатора</string>
     <string name="edview_no_file_open_title">Нет открытых файлов</string>
     <string name="edview_no_file_open_hint">Выберите файл в навигаторе, чтобы начать редактирование</string>
     <string name="edview_action_search">Искать везде</string>
@@ -262,7 +239,6 @@
     <string name="buildc_notice_details">Подробнее</string>
     <string name="buildc_notice_less">Свернуть</string>
     <string name="buildc_notice_dismiss">Скрыть</string>
-    <string name="buildc_collapse">Свернуть</string>
     <string name="buildc_status_idle">Ожидание</string>
     <string name="buildc_status_running">Выполняется…</string>
     <string name="buildc_status_succeeded">Успешно</string>
@@ -485,17 +461,10 @@
     <string name="store_merge_done_title">Обновлено, ваши изменения сохранены</string>
     <string name="store_merge_conflicts_body">Вы и автор изменили одни и те же строки в этих файлах. Обе версии есть в файле, между маркерами &lt;&lt;&lt;&lt;&lt;&lt;&lt; и &gt;&gt;&gt;&gt;&gt;&gt;&gt;, чтобы вы выбрали:</string>
     <string name="store_merge_open">Открыть проект</string>
-    <string name="store_subtitle">Шаблоны и примеры проектов для начала работы</string>
-    <string name="store_settings_and_tools">Настройки и инструменты</string>
     <string name="store_search_hint">Поиск шаблонов и примеров</string>
-    <string name="store_all">Все</string>
     <string name="store_unavailable">Обзор недоступен</string>
     <string name="store_unavailable_content">Обзор недоступен в этой сборке.</string>
     <string name="store_coming_soon">Скоро</string>
-    <string name="store_community_content">Проекты сообщества появятся здесь после открытия приёма заявок.</string>
-    <string name="store_no_matches">Нет совпадений</string>
-    <string name="store_soon">Скоро</string>
-    <string name="store_by_author">автор: %1$s</string>
     <string name="store_use_template">Использовать этот шаблон</string>
     <string name="store_create">Создать проект</string>
     <string name="store_item_about">Описание</string>
@@ -503,30 +472,14 @@
     <string name="store_item_details">Подробности</string>
     <string name="store_item_type">Тип</string>
     <string name="store_item_language">Язык</string>
-    <string name="store_item_publisher">Издатель</string>
     <string name="store_item_downloads">Загрузки</string>
     <string name="store_installing">Установка…</string>
-    <string name="store_get">Получить</string>
     <string name="store_kind_template">Шаблон</string>
     <string name="store_kind_sample">Пример</string>
     <string name="store_kind_community">Сообщество</string>
     <string name="learn_title">Обучение</string>
-    <string name="learn_subtitle">Руководства, примеры и сообщество</string>
     <string name="learn_documentation">Документация</string>
-    <string name="learn_documentation_content">Руководства по архитектуре, сборке и языкам.</string>
-    <string name="learn_browse_samples">Просмотр примеров</string>
-    <string name="learn_browse_samples_content">Откройте примеры проектов в разделе «Обзор», чтобы прочитать и запустить их.</string>
-    <string name="learn_community_content">Задавайте вопросы и делитесь тем, что вы создаёте.</string>
-    <string name="learn_tutorials">Интерактивные руководства</string>
-    <string name="learn_tutorials_content">Пошаговые уроки прямо в редакторе.</string>
-    <string name="learn_soon">Скоро</string>
-    <string name="learn_continue_learning">Продолжить обучение</string>
-    <string name="learn_tracks">Учебные направления</string>
     <string name="learn_all">Все</string>
-    <string name="learn_more_resources">Ещё</string>
-    <string name="learn_resume">Продолжить</string>
-    <string name="learn_start">Начать</string>
-    <string name="learn_review">Повторить</string>
     <string name="learn_continue">Продолжить</string>
     <string name="learn_completed">Завершено</string>
     <string name="learn_minutes">%1$d мин</string>
@@ -552,8 +505,6 @@
     <string name="learn_submit">Отправить</string>
     <string name="learn_quiz_correct">Верно!</string>
     <string name="learn_quiz_incorrect">Не совсем. Попробуйте ещё раз.</string>
-    <string name="learn_lesson_complete">Урок пройден!</string>
-    <string name="learn_lesson_complete_content">Отличная работа! Продолжайте в том же духе.</string>
     <string name="search_tab_symbols">Символы</string>
     <string name="search_tab_members">Члены</string>
     <string name="search_tab_text">Текст</string>
@@ -665,7 +616,6 @@
     <string name="edoverlay_paste">Вставить</string>
     <string name="edoverlay_select_all">Выделить всё</string>
     <string name="edoverlay_quick_documentation">Быстрая документация</string>
-    <string name="edoverlay_quick_actions">Быстрые действия</string>
     <string name="newfile_title">Создать файл</string>
     <string name="newfile_new_folder">Создать папку</string>
     <string name="newfile_in">в %1$s</string>
@@ -883,7 +833,6 @@
     <string name="settings_plugins_subtitle">Включение и выключение встроенных плагинов</string>
     <string name="plugins_restart_hint">Перезапустите, чтобы применить изменения плагинов.</string>
     <string name="plugins_required">Обязательный</string>
-    <string name="plugins_requires">Требует %1$s</string>
     <string name="keystore_manager_title">Менеджер хранилищ ключей</string>
     <string name="keystore_section_title">Хранилища ключей для подписи</string>
     <string name="keystore_section_description"><![CDATA[Создайте или импортируйте хранилища ключей, которыми вы подписываете релизные сборки. Они хранятся один раз и используются во всех проектах; назначьте одно из них типу сборки на вкладке «Подпись» модуля.]]></string>
@@ -909,7 +858,6 @@
     <string name="keystore_import_alias">Псевдоним ключа (пусто = первый)</string>
     <string name="keystore_import_key_password">Пароль ключа (пусто = пароль хранилища)</string>
     <string name="sdk_manager_title">Менеджер SDK</string>
-    <string name="sdk_could_not_load">Не удалось загрузить пакеты.</string>
     <string name="sdk_intro">Устанавливайте платформы Android, с которыми компилируются ваши модули, и исходники, чтобы редактор показывал документацию и переходил к исходному коду SDK. Загрузки продолжаются в фоне, так что этот экран можно закрыть.</string>
     <string name="sdk_show_all_versions">Показать все версии (%1$d)</string>
     <string name="sdk_show_fewer">Показать меньше</string>
@@ -943,7 +891,6 @@
     <string name="sdk_no_packages">Нет пакетов. Проверьте подключение и нажмите «Обновить».</string>
     <string name="sdk_downloading">Загрузка</string>
     <string name="sdk_downloading_detail">Загрузка · %1$s</string>
-    <string name="sdk_download_failed">Не удалось</string>
     <string name="sdk_download_extracting">Распаковка…</string>
     <string name="sdk_download_installing">Установка…</string>
     <string name="sdk_installed">Установлено</string>
@@ -1140,7 +1087,6 @@
     <string name="modcfg_add_source_root">Добавить корень исходников</string>
     <string name="modcfg_no_source_sets">Наборов исходников пока нет.</string>
     <string name="modcfg_save">Сохранить</string>
-    <string name="modcfg_save_changes">Сохранить изменения</string>
     <string name="modcfg_missing_keep_rule_files">Отсутствуют файлы keep-правил</string>
     <string name="modcfg_missing_keep_rule_files_content">На эти файлы ссылается тип сборки, но они не существуют, поэтому R8 пропускает их при включённой минификации.</string>
     <string name="modcfg_no_roots">нет корней</string>
@@ -1375,9 +1321,6 @@
     <string name="set_privacy_backup_desc">Экспортировать все проекты в один zip</string>
     <string name="set_privacy_backup_btn">Создать резервную копию</string>
     <string name="toggle_on">Вкл</string>
-    <string name="toggle_off">Выкл</string>
-    <string name="picker_delete_project">Удалить проект</string>
-    <string name="storage_copy_path">Копировать путь</string>
     <string name="symbolbar_tab">Tab</string>
     <string name="rename_failed">Не удалось переименовать</string>
     <string name="learn_check_failed">Проверка не удалась</string>
@@ -1399,14 +1342,6 @@
     <string name="respreview_anim_length">%1$d мс за проигрывание</string>
     <string name="respreview_anim_forever">Повторяется бесконечно</string>
     <string name="modcfg_consumer_suffix">%1$s · потребитель</string>
-    <string name="block_palette_if">Если</string>
-    <string name="block_palette_if_else">Если / Иначе</string>
-    <string name="block_palette_for_each">Для каждого</string>
-    <string name="block_palette_while">Пока</string>
-    <string name="block_palette_return">Вернуть</string>
-    <string name="block_palette_variable">Переменная</string>
-    <string name="block_palette_call">Вызов</string>
-    <string name="block_palette_comment">Комментарий</string>
     <!-- plurals -->
     <plurals name="caproj_files">
         <item quantity="one">%1$d файл</item>
@@ -1444,18 +1379,6 @@
         <item quantity="many">%1$d модулей</item>
         <item quantity="other">%1$d модулей</item>
     </plurals>
-    <plurals name="recovered_projects">
-        <item quantity="one">Восстановлен %1$d проект из более старой версии</item>
-        <item quantity="few">Восстановлено %1$d проекта из более старой версии</item>
-        <item quantity="many">Восстановлено %1$d проектов из более старой версии</item>
-        <item quantity="other">Восстановлено %1$d проектов из более старой версии</item>
-    </plurals>
-    <plurals name="block_import_count">
-        <item quantity="one">· %1$d импорт</item>
-        <item quantity="few">· %1$d импорта</item>
-        <item quantity="many">· %1$d импортов</item>
-        <item quantity="other">· %1$d импортов</item>
-    </plurals>
     <plurals name="block_block_count">
         <item quantity="one">· %1$d блок</item>
         <item quantity="few">· %1$d блока</item>
@@ -1467,12 +1390,6 @@
         <item quantity="few">Не удалось разрешить %1$d зависимости</item>
         <item quantity="many">Не удалось разрешить %1$d зависимостей</item>
         <item quantity="other">Не удалось разрешить %1$d зависимостей</item>
-    </plurals>
-    <plurals name="learn_lesson_count">
-        <item quantity="one">%1$d урок</item>
-        <item quantity="few">%1$d урока</item>
-        <item quantity="many">%1$d уроков</item>
-        <item quantity="other">%1$d уроков</item>
     </plurals>
     <plurals name="preview_problems_count">
         <item quantity="one">%1$d проблема</item>
@@ -1534,7 +1451,6 @@
     <string name="notif_empty_body">Здесь появляются отзывы, обновления и завершённые сборки.</string>
     <string name="notif_mark_all">Отметить все как прочитанные</string>
     <string name="notif_clear">Очистить</string>
-    <string name="notif_open">Открыть</string>
     <string name="notif_dismiss">Скрыть</string>
     <string name="notif_section_new">Новые</string>
     <string name="notif_view">Открыть</string>
@@ -1604,8 +1520,6 @@
     <string name="import_show_files">Показать все файлы (%1$d)</string>
     <string name="import_hide_files">Скрыть файлы</string>
     <string name="import_gradle_title">Импорт проекта</string>
-    <string name="clone_repository_title">Клонировать из Git</string>
-    <string name="clone_repository_subtitle">Скопируйте репозиторий с GitHub или любого сервера Git в новый проект.</string>
     <string name="import_gradle_subtitle">Откройте папку проекта CodeAssist или существующую сборку Gradle</string>
     <string name="import_gradle_busy">Импорт проекта Gradle…</string>
     <string name="import_gradle_failed">Эта папка не является проектом CodeAssist или сборкой Gradle.</string>
@@ -1743,7 +1657,6 @@
     <string name="symed_macro_preview">Предпросмотр</string>
     <string name="symed_macro_syntax">$1 $2 позиции табуляции · ${1:default} · $END$ курсор · $FILE$ $DATE$ $USER$</string>
     <string name="symed_save">Сохранить</string>
-    <string name="symed_all_languages">Все</string>
     <string name="symed_edit_key">Изменить клавишу</string>
     <string name="symed_key_label">Подпись (что отображается)</string>
     <string name="symed_key_inserts">Вставляет</string>
@@ -1793,10 +1706,8 @@
     <string name="home_good_afternoon">Добрый день</string>
     <string name="home_good_evening">Добрый вечер</string>
     <string name="home_new_project">Новый проект</string>
-    <string name="home_new_project_subtitle">Заготовки создаются локально, сеть не нужна.</string>
     <string name="home_import_project">Импортировать проект</string>
     <string name="home_clone_repository">Клонировать из Git</string>
-    <string name="home_from_store">Начать с шаблона из магазина</string>
     <string name="home_seg_projects">Проекты</string>
     <string name="home_seg_updates">Обновления</string>
     <string name="home_seg_saved">Сохранённые</string>
@@ -2019,7 +1930,6 @@
     <string name="submit_excluded_title">Не войдёт в загрузку</string>
     <string name="submit_excluded_why">Секреты и результаты сборки никогда не загружаются. Найдено и исключено:</string>
     <string name="submit_excluded_none">Исключать ничего не пришлось.</string>
-    <string name="submit_details">Страница в магазине</string>
     <string name="submit_field_title">Название</string>
     <string name="submit_field_summary">Краткое описание одной строкой</string>
     <string name="submit_field_description">Описание</string>
@@ -2050,8 +1960,6 @@
     <string name="submit_target">Публикуется как</string>
     <string name="submit_target_new">Новая страница</string>
     <string name="submit_target_update">Обновление %1$s</string>
-    <string name="submit_update_live">Опубликовано: %1$s</string>
-    <string name="submit_update_unreviewed">Ещё не опубликовано</string>
     <string name="submit_update_note">Новая версия этой страницы. Текст ниже сейчас показывается в магазине, и всё, что вы здесь измените, проверяется вместе с новой версией.</string>
     <string name="submit_screenshots_kept">Это текущие скриншоты страницы. Их заменит то, что будет здесь при отправке, поэтому удалите те, что меняете, и оставьте остальные.</string>
     <string name="submit_screenshots_offline">Не удалось загрузить скриншоты этой страницы, поэтому магазин сохранит текущие. Всё, что вы добавите здесь, заменит их все.</string>
@@ -2070,10 +1978,7 @@
     <string name="submit_send_update">Отправить %1$s на проверку</string>
     <string name="you_new_version">Новая версия</string>
     <string name="submit_screenshots_unavailable">Новой странице нужен хотя бы один скриншот, а здесь нельзя выбрать изображения. Отправьте заявку из CodeAssist на Android или компьютере.</string>
-    <string name="submit_mine_title">Ваши заявки</string>
     <string name="submit_withdraw">Отозвать</string>
-    <string name="submit_unavailable">Публикация недоступна в этой сборке.</string>
-    <string name="submit_signin_first">Войдите, чтобы публиковать.</string>
     <string name="you_title">Вы</string>
     <string name="you_signed_out">Войдите, чтобы видеть свой профиль, заявки и всё, что вы опубликовали.</string>
     <string name="you_sign_in">Войти</string>
@@ -2093,7 +1998,6 @@
     <string name="you_stat_followers">Подписчики</string>
     <string name="you_stat_installs">Установки</string>
     <string name="you_submissions">Заявки</string>
-    <string name="you_submissions_none">На проверке ничего нет. Проект, который вы публикуете, ждёт здесь ответа модератора.</string>
     <string name="you_published">Опубликовано</string>
     <string name="you_published_none">В магазине пока нет ваших проектов.</string>
     <string name="you_view_public">Открыть публичный профиль</string>
@@ -2131,14 +2035,8 @@
     <string name="moderation_tab_queue">Очередь</string>
     <string name="moderation_tab_reports">Жалобы</string>
     <string name="moderation_queue_clear">Ничего не ожидает проверки.</string>
-    <string name="moderation_recent">Недавние решения</string>
-    <string name="moderation_version_by">%1$s, автор %2$s</string>
     <string name="moderation_view_publisher">Издатель</string>
     <string name="moderation_flag_banned">Издатель заблокирован</string>
-    <string name="moderation_files">Файлов: %1$d</string>
-    <string name="moderation_show_files">Показать файлы (%1$d)</string>
-    <string name="moderation_hide_files">Скрыть файлы</string>
-    <string name="moderation_files_more">и ещё %1$d</string>
     <string name="moderation_changelog">Что изменилось</string>
     <string name="moderation_listing_edit">Предложенное изменение страницы</string>
     <string name="moderation_edit_nothing">ничего</string>
@@ -2147,8 +2045,6 @@
     <string name="moderation_reject_title">Отклонить %1$s?</string>
     <string name="moderation_reject_body">Издатель получит только эту заметку, поэтому напишите, что нужно изменить.</string>
     <string name="moderation_reject_note">Заметка для издателя</string>
-    <string name="moderation_icon_title">В этой версии нет значка приложения</string>
-    <string name="moderation_icon_body">У %1$s %2$s нет значка, но у страницы он есть. Уберите его, если издатель удалил свой, или оставьте, если это старое приложение, которое не могло его загрузить.</string>
     <string name="moderation_icon_clear">Убрать значок</string>
     <string name="moderation_icon_keep">Оставить текущий значок</string>
     <string name="moderation_reports_none">Жалоб нет.</string>
@@ -2173,14 +2069,11 @@
     <string name="reviews_loading_more">Загрузка…</string>
     <string name="reviews_helpful">Полезно</string>
     <string name="reviews_helpful_count">Полезно (%1$d)</string>
-    <string name="reviews_count">Отзывов: %1$d</string>
-    <string name="reviews_count_one">1 отзыв</string>
     <string name="reviews_reader">Пользователь CodeAssist</string>
     <string name="reviews_reply">Ответ издателя</string>
     <string name="reviews_on_version">о версии %1$s</string>
     <string name="reviews_delete">Удалить</string>
     <string name="reviews_signin_to_write">Войдите, чтобы оставить отзыв</string>
-    <string name="reviews_signin_to_vote">Войдите, чтобы голосовать</string>
     <string name="reviews_stars_label">%1$d из 5 звёзд</string>
     <string name="reviews_your_rating">Ваша оценка</string>
     <string name="reviews_optional_text">Что стоит знать следующему пользователю? (необязательно)</string>
@@ -2211,16 +2104,12 @@
     <string name="guide_limits_body">10 МБ на архив, до 2000 файлов. Десять опубликованных проектов на аккаунт и не более трёх заявок на проверке одновременно.</string>
     <string name="guide_own_title">Что остаётся за вами</string>
     <string name="guide_own_body">Проект остаётся вашим. Вы можете отозвать заявку, пока она на проверке, и попросить снять опубликованный проект.</string>
-    <string name="notify_launch_saved">Вам сообщат, когда появятся проекты.</string>
-    <string name="notify_launch_cleared">Уведомления приходить не будут.</string>
-    <string name="notify_launch_failed">Сейчас не удалось это сохранить.</string>
     <string name="review_actions">Действия с отзывом</string>
     <string name="review_report">Пожаловаться</string>
     <string name="review_reply">Ответить</string>
     <string name="review_reply_edit">Изменить ответ</string>
     <string name="review_reply_delete">Удалить ответ</string>
     <string name="review_hide">Скрыть отзыв</string>
-    <string name="review_unhide">Восстановить отзыв</string>
     <string name="review_reported">Жалоба отправлена. Модератор её рассмотрит.</string>
     <string name="review_hidden_done">Скрыто. Отзыв больше не учитывается в рейтинге.</string>
     <string name="report_title">Пожаловаться на отзыв</string>
@@ -2248,7 +2137,6 @@
     <string name="profile_none">Пока ничего не опубликовано</string>
     <string name="profile_missing">Издателя с таким именем нет</string>
     <string name="profile_unrated">Без оценок</string>
-    <string name="profile_signin_to_follow">Войдите, чтобы подписаться</string>
     <string name="profile_highlights">Главное</string>
     <string name="profile_award_installs">Больше всего установок</string>
     <string name="profile_award_liked">Больше всего лайков</string>
@@ -2258,12 +2146,6 @@
     <string name="profile_group_projects">Приложения и проекты</string>
     <string name="profile_group_plugins">Плагины</string>
     <string name="profile_joined">С нами с %1$s</string>
-    <plurals name="profile_ratings">
-        <item quantity="one">%1$d оценка</item>
-        <item quantity="few">%1$d оценки</item>
-        <item quantity="many">%1$d оценок</item>
-        <item quantity="other">%1$d оценки</item>
-    </plurals>
     <plurals name="profile_age_months">
         <item quantity="one">%1$d месяц назад</item>
         <item quantity="few">%1$d месяца назад</item>
@@ -2276,9 +2158,6 @@
         <item quantity="many">%1$d лет назад</item>
         <item quantity="other">%1$d года назад</item>
     </plurals>
-    <string name="like_action">Нравится</string>
-    <string name="like_liked">Вам нравится</string>
-    <string name="like_signin">Войдите, чтобы поставить лайк</string>
     <plurals name="learn_lessons_done">
         <item quantity="one">%1$d урок пройден</item>
         <item quantity="few">%1$d урока пройдено</item>
@@ -2293,14 +2172,6 @@
     <string name="preview_unlock">Разблокировать вид, чтобы снова сдвигать и масштабировать</string>
     <string name="preview_collapse_toolbar">Свернуть панель инструментов</string>
     <string name="preview_expand_toolbar">Развернуть панель инструментов</string>
-    <plurals name="layout_preview_resource_errors">
-        <item quantity="one">%1$d ошибка ресурсов мешает отрисовать этот макет</item>
-        <item quantity="few">%1$d ошибки ресурсов мешают отрисовать этот макет</item>
-        <item quantity="many">%1$d ошибок ресурсов мешают отрисовать этот макет</item>
-        <item quantity="other">%1$d ошибки ресурсов мешают отрисовать этот макет</item>
-    </plurals>
-    <string name="layout_preview_resource_errors_last_render">До тех пор предпросмотр показывает последнюю успешную отрисовку.</string>
-    <string name="layout_preview_resource_error_open">Открыть файл на этой ошибке</string>
     <string name="nav_go_to">Перейти</string>
     <string name="nav_declaration">Объявление</string>
     <string name="nav_implementations">Реализации</string>
@@ -2590,7 +2461,6 @@
     <string name="icons_load_set">Загрузить значки %1$s</string>
     <string name="icons_loading_set">Загрузка списка значков…</string>
     <string name="icons_license">Лицензия: %1$s</string>
-    <string name="icons_style">Стиль</string>
     <string name="icons_style_outlined">Контурный</string>
     <string name="icons_style_rounded">Скруглённый</string>
     <string name="icons_style_sharp">Острый</string>
@@ -2629,7 +2499,6 @@
     <string name="appicon_scale">Масштаб</string>
     <string name="appicon_offset_x">Сдвиг по горизонтали</string>
     <string name="appicon_offset_y">Сдвиг вниз</string>
-    <string name="appicon_outputs">Что будет записано</string>
     <string name="appicon_gen_rasters">PNG по плотностям (до Android 8)</string>
     <string name="appicon_gen_round">Круглый значок</string>
     <string name="appicon_gen_playstore">Изображение для Play Store (512px)</string>
@@ -2853,9 +2722,6 @@
     <string name="block_palette_hint">Удерживайте блок и перетащите его на страницу.</string>
     <string name="block_palette_no_variables">В области видимости пока нет переменных.</string>
     <string name="block_canvas_description">Холст блоков</string>
-    <string name="block_zoom_in">Увеличить</string>
-    <string name="block_zoom_out">Уменьшить</string>
-    <string name="block_zoom_reset">Реальный размер</string>
     <string name="block_palette">Блоки</string>
     <string name="block_pick_function">Выберите функцию, чтобы редактировать её блоками.</string>
     <string name="block_modifier_title">Модификатор</string>
@@ -2881,7 +2747,6 @@
     <string name="block_scope_title">В этой области</string>
     <string name="block_scope_loading">Поиск того, что можно вызвать в этой области…</string>
     <string name="block_scope_none">Эта область не добавляет ничего для вызова.</string>
-    <string name="block_lambda_page">Лямбда</string>
     <string name="switcher_title">Переключатель</string>
     <string name="switcher_recent_title">Недавние файлы</string>
     <string name="switcher_hint">Отпустите Ctrl, чтобы открыть · Del закрывает вкладку</string>

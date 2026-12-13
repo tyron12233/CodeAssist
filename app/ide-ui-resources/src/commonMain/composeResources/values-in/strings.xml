@@ -48,9 +48,7 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="jetpack_compose_title">Dibangun kembali di Jetpack Compose.</string>
     <string name="jetpack_compose_content">CodeAssist yang lebih cepat dan lebih lancar, Compose asli di seluruh bagian, dengan @Preview langsung.</string>
     <string name="create_your_first_project">Buat proyek pertama Anda</string>
-    <string name="open_a_project">Buka proyek atau mulai yang baru.</string>
     <string name="new_project">Proyek Baru</string>
-    <string name="new_project_content">Aplikasi Android, aplikasi konsol Java, pustaka…</string>
     <string name="import_project">Impor proyek</string>
     <string name="import_action">Impor</string>
     <string name="import_created_with">Dibuat dengan %1$s</string>
@@ -83,12 +81,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="export_retry">Coba lagi</string>
     <string name="join_the_community">Bergabung dengan komunitas</string>
     <string name="join_the_community_content">Obrolan, dapatkan bantuan, dan bagikan apa yang Anda bangun di Discord.</string>
-    <string name="support_title">Dukung CodeAssist</string>
-    <string name="support_content">Dibuat di waktu luang saya dan tetap gratis untuk semua orang. Jika ini membantu Anda, sponsor atau bintang sangat berarti.</string>
-    <string name="support_chip_free">100% gratis</string>
-    <string name="support_chip_open_source">Sumber terbuka</string>
-    <string name="support_sponsor">Sponsori</string>
-    <string name="support_star">Bintang di GitHub</string>
     <string name="support_show_ads">Tampilkan iklan</string>
     <string name="support_show_ads_desc">Tampilkan iklan di aplikasi. Anda dapat mematikannya kapan saja.</string>
     <string name="support_show_interstitials">Iklan layar penuh</string>
@@ -101,17 +93,12 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="ads_off_all">Semua iklan</string>
     <string name="ads_off_fullscreen_only">Hanya layar penuh</string>
     <string name="ad_label">Iklan</string>
-    <string name="no_project_yet">Belum ada proyek. Buat satu untuk memulai.</string>
-    <string name="your_projects">Proyek Anda</string>
     <string name="project_kind_android">Android</string>
     <string name="project_kind_files">File</string>
     <string name="project_opened_just_now">Baru saja dibuka</string>
     <string name="beta_notice">Anda berada di %1$s</string>
     <string name="beta_notice_content">Beberapa fitur mungkin tidak lengkap atau berubah. Kami sangat mengharapkan masukan Anda, beri tahu kami apa yang hilang atau rusak.</string>
     <string name="submit_suggestion">Kirim saran</string>
-    <string name="your_codeassist_files">File CodeAssist Anda</string>
-    <string name="your_codeassist_files_content">Buka folder ini di manajer file mana pun untuk menjelajahi proyek Anda, menambahkan ikon atau aset, atau mengedit dari PC.</string>
-    <string name="open_in_the_file_manager">Buka di manajer file</string>
     <string name="choose_start_point">Pilih titik awal.</string>
     <string name="templates_search">Cari templat</string>
     <string name="templates_all">Semua</string>
@@ -148,36 +135,20 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <plurals name="modules">
         <item quantity="other">%1$d modul</item>
     </plurals>
-    <plurals name="recovered_projects">
-        <item quantity="other">Memulihkan %1$d proyek dari versi lama</item>
-    </plurals>
-    <string name="recovered_projects_content">Proyek ini menggunakan Gradle dan terbuka dalam mode kompatibilitas terbatas, beberapa fitur mungkin tidak berfungsi, dan mungkin tidak dapat di-build sampai dependensi ditambahkan kembali. File asli Anda tetap aman di folder penyimpanan Anda.</string>
     <string name="block_cannot_project">File ini belum dapat diproyeksikan ke blok.</string>
     <string name="block_projecting">Memproyeksikan blok…</string>
-    <string name="block_fold">lipat</string>
     <string name="block_keyword_to">ke</string>
     <string name="block_edit_expression">Edit ekspresi</string>
     <string name="block_focus_hint">Ketuk soket untuk mengeditnya; ketuk chip bersarang untuk masuk lebih dalam.</string>
-    <string name="block_add_block">tambah blok</string>
-    <string name="block_trash">sampah</string>
     <string name="block_drop_to_delete">Lepas untuk menghapus</string>
-    <string name="block_button">Blok</string>
-    <string name="block_live_projection">proyeksi langsung · tersinkron dengan Kode</string>
-    <string name="block_add_a_block">Tambahkan blok</string>
-    <string name="block_statement_slot">slot pernyataan</string>
     <string name="block_searching_index">Mencari indeks…</string>
     <string name="block_no_matches">Tidak ada kecocokan</string>
-    <string name="block_no_index_matches">Tidak ada kecocokan indeks</string>
     <string name="block_search_placeholder">Cari blok, kelas, metode…</string>
     <string name="block_wrap_if">Bungkus dengan if</string>
     <string name="block_duplicate">Duplikat</string>
-    <plurals name="block_import_count">
-        <item quantity="other">· %1$d impor</item>
-    </plurals>
     <plurals name="block_block_count">
         <item quantity="other">· %1$d blok</item>
     </plurals>
-    <string name="edview_open_a_file_from_navigator">Buka file dari navigator</string>
     <string name="edview_no_file_open_title">Tidak ada file terbuka</string>
     <string name="edview_no_file_open_hint">Pilih file dari navigator untuk mulai mengedit</string>
     <string name="edview_action_search">Cari di mana saja</string>
@@ -274,7 +245,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="buildc_notice_details">Detail</string>
     <string name="buildc_notice_less">Ringkas</string>
     <string name="buildc_notice_dismiss">Tutup</string>
-    <string name="buildc_collapse">Ciutkan</string>
     <string name="buildc_status_idle">Menganggur</string>
     <string name="buildc_status_running">Berjalan…</string>
     <string name="buildc_status_succeeded">Berhasil</string>
@@ -500,17 +470,10 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="store_merge_done_title">Diperbarui, perubahan Anda tetap ada</string>
     <string name="store_merge_conflicts_body">Anda dan penerbit mengubah baris yang sama di file ini. Kedua versi ada di file, di antara penanda &lt;&lt;&lt;&lt;&lt;&lt;&lt; dan &gt;&gt;&gt;&gt;&gt;&gt;&gt;, agar Anda bisa memilih:</string>
     <string name="store_merge_open">Buka proyek</string>
-    <string name="store_subtitle">Template dan contoh proyek untuk memulai</string>
-    <string name="store_settings_and_tools">Setelan &amp; alat</string>
     <string name="store_search_hint">Cari template dan contoh</string>
-    <string name="store_all">Semua</string>
     <string name="store_unavailable">Jelajahi tidak tersedia</string>
     <string name="store_unavailable_content">Jelajahi tidak tersedia di build ini.</string>
     <string name="store_coming_soon">Segera hadir</string>
-    <string name="store_community_content">Proyek komunitas akan muncul di sini setelah pengajuan dibuka.</string>
-    <string name="store_no_matches">Tidak ada kecocokan</string>
-    <string name="store_soon">Segera</string>
-    <string name="store_by_author">oleh %1$s</string>
     <string name="store_use_template">Gunakan template ini</string>
     <string name="store_create">Buat proyek</string>
     <string name="store_item_about">Tentang</string>
@@ -518,30 +481,14 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="store_item_details">Detail</string>
     <string name="store_item_type">Tipe</string>
     <string name="store_item_language">Bahasa</string>
-    <string name="store_item_publisher">Penerbit</string>
     <string name="store_item_downloads">Unduhan</string>
     <string name="store_installing">Memasang…</string>
-    <string name="store_get">Dapatkan</string>
     <string name="store_kind_template">Templat</string>
     <string name="store_kind_sample">Contoh</string>
     <string name="store_kind_community">Komunitas</string>
     <string name="learn_title">Belajar</string>
-    <string name="learn_subtitle">Panduan, contoh, dan komunitas</string>
     <string name="learn_documentation">Dokumentasi</string>
-    <string name="learn_documentation_content">Panduan arsitektur, build, dan bahasa.</string>
-    <string name="learn_browse_samples">Jelajahi contoh</string>
-    <string name="learn_browse_samples_content">Buka contoh proyek dari Jelajahi untuk dibaca dan dijalankan.</string>
-    <string name="learn_community_content">Ajukan pertanyaan dan bagikan hasil karya Anda.</string>
-    <string name="learn_tutorials">Tutorial interaktif</string>
-    <string name="learn_tutorials_content">Pelajaran langkah demi langkah di dalam editor.</string>
-    <string name="learn_soon">Segera</string>
-    <string name="learn_continue_learning">Lanjutkan belajar</string>
-    <string name="learn_tracks">Jalur belajar</string>
     <string name="learn_all">Semua</string>
-    <string name="learn_more_resources">Lainnya</string>
-    <string name="learn_resume">Lanjutkan</string>
-    <string name="learn_start">Mulai</string>
-    <string name="learn_review">Tinjau</string>
     <string name="learn_continue">Lanjutkan</string>
     <string name="learn_completed">Selesai</string>
     <string name="learn_minutes">%1$d mnt</string>
@@ -567,11 +514,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="learn_submit">Kirim</string>
     <string name="learn_quiz_correct">Benar!</string>
     <string name="learn_quiz_incorrect">Belum tepat. Coba lagi.</string>
-    <string name="learn_lesson_complete">Pelajaran selesai!</string>
-    <string name="learn_lesson_complete_content">Kerja bagus! Pertahankan momentumnya.</string>
-    <plurals name="learn_lesson_count">
-        <item quantity="other">%1$d pelajaran</item>
-    </plurals>
     <string name="search_tab_symbols">Simbol</string>
     <string name="search_tab_members">Anggota</string>
     <string name="search_tab_text">Teks</string>
@@ -686,7 +628,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="edoverlay_paste">Tempel</string>
     <string name="edoverlay_select_all">Pilih semua</string>
     <string name="edoverlay_quick_documentation">Dokumentasi cepat</string>
-    <string name="edoverlay_quick_actions">Tindakan cepat</string>
     <string name="newfile_title">File baru</string>
     <string name="newfile_new_folder">Folder baru</string>
     <string name="newfile_in">di %1$s</string>
@@ -874,7 +815,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="settings_plugins_subtitle">Aktifkan atau nonaktifkan plugin bawaan</string>
     <string name="plugins_restart_hint">Mulai ulang untuk menerapkan perubahan plugin Anda.</string>
     <string name="plugins_required">Wajib</string>
-    <string name="plugins_requires">Memerlukan %1$s</string>
     <string name="keystore_manager_title">Pengelola Keystore</string>
     <string name="keystore_section_title">Keystore penandatanganan</string>
     <string name="keystore_section_description"><![CDATA[Buat atau impor keystore yang Anda gunakan untuk menandatangani build rilis. Keystore disimpan sekali dan dibagikan lintas proyek; tetapkan salah satu ke build type pada tab Signing modul.]]></string>
@@ -900,7 +840,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="keystore_import_alias">Alias kunci (kosong = pertama)</string>
     <string name="keystore_import_key_password">Kata sandi kunci (kosong = kata sandi store)</string>
     <string name="sdk_manager_title">Pengelola SDK</string>
-    <string name="sdk_could_not_load">Tidak dapat memuat paket.</string>
     <string name="sdk_intro">Pasang platform Android yang dipakai modul Anda untuk kompilasi, serta sumber agar editor dapat menampilkan dokumentasi dan membuka sumber SDK. Unduhan tetap berjalan di latar belakang, jadi Anda dapat meninggalkan layar ini.</string>
     <string name="sdk_show_all_versions">Tampilkan semua versi (%1$d)</string>
     <string name="sdk_show_fewer">Tampilkan lebih sedikit</string>
@@ -934,7 +873,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="sdk_no_packages">Tidak ada paket. Periksa koneksi Anda, lalu Segarkan.</string>
     <string name="sdk_downloading">Mengunduh</string>
     <string name="sdk_downloading_detail">Mengunduh · %1$s</string>
-    <string name="sdk_download_failed">Gagal</string>
     <string name="sdk_download_extracting">Mengekstrak…</string>
     <string name="sdk_download_installing">Memasang…</string>
     <string name="sdk_installed">Terpasang</string>
@@ -1140,7 +1078,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="modcfg_add_source_root">Tambah root sumber</string>
     <string name="modcfg_no_source_sets">Belum ada set sumber.</string>
     <string name="modcfg_save">Simpan</string>
-    <string name="modcfg_save_changes">Simpan perubahan</string>
     <string name="modcfg_missing_keep_rule_files">File keep-rule tidak ada</string>
     <string name="modcfg_missing_keep_rule_files_content">File ini dirujuk oleh sebuah build type tetapi tidak ada, jadi R8 melewatinya saat minify aktif.</string>
     <string name="modcfg_no_roots">tidak ada root</string>
@@ -1375,9 +1312,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="set_privacy_backup_desc">Ekspor setiap proyek ke satu zip</string>
     <string name="set_privacy_backup_btn">Cadangkan</string>
     <string name="toggle_on">Aktif</string>
-    <string name="toggle_off">Nonaktif</string>
-    <string name="picker_delete_project">Hapus proyek</string>
-    <string name="storage_copy_path">Salin path</string>
     <string name="symbolbar_tab">Tab</string>
     <string name="rename_failed">Ganti nama gagal</string>
     <string name="learn_check_failed">Pemeriksaan gagal</string>
@@ -1399,14 +1333,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="respreview_anim_length">%1$d md per putaran</string>
     <string name="respreview_anim_forever">Berulang terus</string>
     <string name="modcfg_consumer_suffix">%1$s · konsumen</string>
-    <string name="block_palette_if">If</string>
-    <string name="block_palette_if_else">Jika / Jika tidak</string>
-    <string name="block_palette_for_each">Untuk setiap</string>
-    <string name="block_palette_while">Selama</string>
-    <string name="block_palette_return">Kembalikan</string>
-    <string name="block_palette_variable">Variabel</string>
-    <string name="block_palette_call">Panggil</string>
-    <string name="block_palette_comment">Komentar</string>
     <string name="home_account">Akun</string>
     <string name="home_search_projects">Cari proyek</string>
     <string name="home_no_match">Tidak ada proyek yang cocok dengan “%1$s”.</string>
@@ -1436,7 +1362,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="notif_empty_body">Ulasan, pembaruan, dan build yang selesai muncul di sini.</string>
     <string name="notif_mark_all">Tandai semua dibaca</string>
     <string name="notif_clear">Hapus</string>
-    <string name="notif_open">Buka</string>
     <string name="notif_dismiss">Tutup</string>
     <string name="notif_section_new">Baru</string>
     <string name="notif_view">Lihat</string>
@@ -1506,8 +1431,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="import_show_files">Tampilkan semua %1$d file</string>
     <string name="import_hide_files">Sembunyikan file</string>
     <string name="import_gradle_title">Impor proyek</string>
-    <string name="clone_repository_title">Kloning dari Git</string>
-    <string name="clone_repository_subtitle">Salin repositori dari GitHub atau server Git mana pun ke proyek baru.</string>
     <string name="import_gradle_subtitle">Buka folder proyek CodeAssist, atau build Gradle yang sudah ada</string>
     <string name="import_gradle_busy">Mengimpor proyek Gradle…</string>
     <string name="import_gradle_failed">Folder itu bukan proyek CodeAssist atau build Gradle.</string>
@@ -1630,7 +1553,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="symed_macro_preview">Pratinjau</string>
     <string name="symed_macro_syntax">$1 $2 perhentian tab · ${1:default} · $END$ kursor · $FILE$ $DATE$ $USER$</string>
     <string name="symed_save">Simpan</string>
-    <string name="symed_all_languages">Semua</string>
     <string name="symed_edit_key">Edit tombol</string>
     <string name="symed_key_label">Label (yang ditampilkan)</string>
     <string name="symed_key_inserts">Menyisipkan</string>
@@ -1677,10 +1599,8 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="home_good_afternoon">Selamat siang</string>
     <string name="home_good_evening">Selamat malam</string>
     <string name="home_new_project">Proyek baru</string>
-    <string name="home_new_project_subtitle">Kerangka dibuat secara lokal, tanpa perlu jaringan.</string>
     <string name="home_import_project">Impor proyek</string>
     <string name="home_clone_repository">Kloning dari Git</string>
-    <string name="home_from_store">Mulai dari templat toko</string>
     <string name="home_seg_projects">Proyek</string>
     <string name="home_seg_updates">Pembaruan</string>
     <string name="home_seg_saved">Tersimpan</string>
@@ -1897,7 +1817,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="submit_excluded_title">Tidak ikut diunggah</string>
     <string name="submit_excluded_why">Rahasia dan output build tidak pernah diunggah. Yang berikut ditemukan dan dikecualikan:</string>
     <string name="submit_excluded_none">Tidak ada yang perlu dikecualikan.</string>
-    <string name="submit_details">Listing</string>
     <string name="submit_field_title">Judul</string>
     <string name="submit_field_summary">Ringkasan satu baris</string>
     <string name="submit_field_description">Deskripsi</string>
@@ -1928,8 +1847,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="submit_target">Diterbitkan sebagai</string>
     <string name="submit_target_new">Listing baru</string>
     <string name="submit_target_update">Perbarui %1$s</string>
-    <string name="submit_update_live">Tayang: %1$s</string>
-    <string name="submit_update_unreviewed">Belum diterbitkan</string>
     <string name="submit_update_note">Versi baru dari listing ini. Teks di bawah adalah yang ditampilkan toko saat ini, dan apa pun yang Anda ubah di sini ditinjau bersama versi baru.</string>
     <string name="submit_screenshots_kept">Ini tangkapan layar yang ada di listing sekarang. Apa pun yang ada di sini saat Anda mengirim akan menggantikannya, jadi hapus yang ingin Anda ubah dan biarkan sisanya.</string>
     <string name="submit_screenshots_offline">Tangkapan layar di listing ini tidak dapat dimuat, jadi toko mempertahankan yang sudah ada. Apa pun yang Anda tambahkan di sini akan menggantikan semuanya.</string>
@@ -1948,10 +1865,7 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="submit_send_update">Kirim %1$s untuk ditinjau</string>
     <string name="you_new_version">Versi baru</string>
     <string name="submit_screenshots_unavailable">Listing baru memerlukan minimal satu tangkapan layar, dan gambar tidak dapat dipilih di sini. Kirim dari CodeAssist di Android atau desktop.</string>
-    <string name="submit_mine_title">Kiriman Anda</string>
     <string name="submit_withdraw">Tarik kembali</string>
-    <string name="submit_unavailable">Penerbitan tidak tersedia di build ini.</string>
-    <string name="submit_signin_first">Masuk untuk menerbitkan.</string>
     <string name="you_title">Anda</string>
     <string name="you_signed_out">Masuk untuk melihat profil, kiriman, dan semua yang telah Anda terbitkan.</string>
     <string name="you_sign_in">Masuk</string>
@@ -1971,7 +1885,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="you_stat_followers">Pengikut</string>
     <string name="you_stat_installs">Pemasangan</string>
     <string name="you_submissions">Kiriman</string>
-    <string name="you_submissions_none">Tidak ada yang sedang ditinjau. Proyek yang Anda terbitkan menunggu di sini sampai moderator menjawab.</string>
     <string name="you_published">Diterbitkan</string>
     <string name="you_published_none">Belum ada karya Anda yang tayang di toko.</string>
     <string name="you_view_public">Lihat profil publik</string>
@@ -2009,14 +1922,8 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="moderation_tab_queue">Antrean</string>
     <string name="moderation_tab_reports">Laporan</string>
     <string name="moderation_queue_clear">Tidak ada yang menunggu tinjauan.</string>
-    <string name="moderation_recent">Keputusan terbaru</string>
-    <string name="moderation_version_by">%1$s oleh %2$s</string>
     <string name="moderation_view_publisher">Penerbit</string>
     <string name="moderation_flag_banned">Penerbit diblokir</string>
-    <string name="moderation_files">%1$d file</string>
-    <string name="moderation_show_files">Tampilkan %1$d file</string>
-    <string name="moderation_hide_files">Sembunyikan file</string>
-    <string name="moderation_files_more">dan %1$d lagi</string>
     <string name="moderation_changelog">Apa yang berubah</string>
     <string name="moderation_listing_edit">Usulan perubahan listing</string>
     <string name="moderation_edit_nothing">tidak ada</string>
@@ -2025,8 +1932,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="moderation_reject_title">Tolak %1$s?</string>
     <string name="moderation_reject_body">Catatan ini satu-satunya yang diterima penerbit, jadi jelaskan apa yang harus diubah.</string>
     <string name="moderation_reject_note">Catatan untuk penerbit</string>
-    <string name="moderation_icon_title">Versi ini tidak menyertakan ikon aplikasi</string>
-    <string name="moderation_icon_body">%1$s %2$s tidak memiliki ikon, tetapi listing memilikinya. Hapus jika penerbit menghapus ikonnya, atau pertahankan jika ini aplikasi lama yang tidak bisa mengunggah ikon.</string>
     <string name="moderation_icon_clear">Hapus ikon</string>
     <string name="moderation_icon_keep">Pertahankan ikon saat ini</string>
     <string name="moderation_reports_none">Belum ada yang dilaporkan.</string>
@@ -2051,14 +1956,11 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="reviews_loading_more">Memuat…</string>
     <string name="reviews_helpful">Membantu</string>
     <string name="reviews_helpful_count">Membantu (%1$d)</string>
-    <string name="reviews_count">%1$d ulasan</string>
-    <string name="reviews_count_one">1 ulasan</string>
     <string name="reviews_reader">Pengguna CodeAssist</string>
     <string name="reviews_reply">Penerbit membalas</string>
     <string name="reviews_on_version">di v%1$s</string>
     <string name="reviews_delete">Hapus</string>
     <string name="reviews_signin_to_write">Masuk untuk memberi ulasan</string>
-    <string name="reviews_signin_to_vote">Masuk untuk memberi suara</string>
     <string name="reviews_stars_label">%1$d dari 5 bintang</string>
     <string name="reviews_your_rating">Rating Anda</string>
     <string name="reviews_optional_text">Ada yang perlu diketahui orang berikutnya? (opsional)</string>
@@ -2089,16 +1991,12 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="guide_limits_body">10 MB per arsip, hingga 2000 file. Sepuluh proyek diterbitkan per akun, dan tiga kiriman menunggu tinjauan sekaligus.</string>
     <string name="guide_own_title">Yang tetap milik Anda</string>
     <string name="guide_own_body">Proyek Anda tetap milik Anda. Anda dapat menarik kiriman selagi masih menunggu, dan meminta proyek yang sudah terbit untuk diturunkan.</string>
-    <string name="notify_launch_saved">Anda akan diberi tahu saat proyek tiba.</string>
-    <string name="notify_launch_cleared">Anda tidak akan diberi tahu.</string>
-    <string name="notify_launch_failed">Tidak dapat menyimpannya saat ini.</string>
     <string name="review_actions">Tindakan ulasan</string>
     <string name="review_report">Laporkan</string>
     <string name="review_reply">Balas</string>
     <string name="review_reply_edit">Edit balasan</string>
     <string name="review_reply_delete">Hapus balasan</string>
     <string name="review_hide">Sembunyikan ulasan</string>
-    <string name="review_unhide">Pulihkan ulasan</string>
     <string name="review_reported">Dilaporkan. Moderator akan memeriksanya.</string>
     <string name="review_hidden_done">Disembunyikan. Tidak lagi dihitung dalam rating.</string>
     <string name="report_title">Laporkan ulasan ini</string>
@@ -2126,7 +2024,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="profile_none">Belum ada yang diterbitkan</string>
     <string name="profile_missing">Tidak ada penerbit dengan nama itu</string>
     <string name="profile_unrated">Belum dinilai</string>
-    <string name="profile_signin_to_follow">Masuk untuk mengikuti</string>
     <string name="profile_highlights">Sorotan</string>
     <string name="profile_award_installs">Paling banyak dipasang</string>
     <string name="profile_award_liked">Paling disukai</string>
@@ -2136,18 +2033,12 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="profile_group_projects">Aplikasi dan proyek</string>
     <string name="profile_group_plugins">Plugin</string>
     <string name="profile_joined">Bergabung %1$s</string>
-    <plurals name="profile_ratings">
-        <item quantity="other">%1$d rating</item>
-    </plurals>
     <plurals name="profile_age_months">
         <item quantity="other">%1$d bulan yang lalu</item>
     </plurals>
     <plurals name="profile_age_years">
         <item quantity="other">%1$d tahun yang lalu</item>
     </plurals>
-    <string name="like_action">Suka</string>
-    <string name="like_liked">Disukai</string>
-    <string name="like_signin">Masuk untuk menyukai</string>
     <plurals name="learn_lessons_done">
         <item quantity="other">%1$d pelajaran selesai</item>
     </plurals>
@@ -2159,11 +2050,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="preview_unlock">Buka kunci tampilan untuk geser &amp; zoom lagi</string>
     <string name="preview_collapse_toolbar">Ciutkan bilah alat</string>
     <string name="preview_expand_toolbar">Perluas bilah alat</string>
-    <plurals name="layout_preview_resource_errors">
-        <item quantity="other">%1$d kesalahan resource menghalangi tata letak ini dirender</item>
-    </plurals>
-    <string name="layout_preview_resource_errors_last_render">Sampai saat itu, pratinjau mempertahankan render terakhir yang berhasil.</string>
-    <string name="layout_preview_resource_error_open">Buka file di kesalahan ini</string>
     <string name="nav_go_to">Buka</string>
     <string name="nav_declaration">Deklarasi</string>
     <string name="nav_implementations">Implementasi</string>
@@ -2450,7 +2336,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="icons_load_set">Muat ikon %1$s</string>
     <string name="icons_loading_set">Mengunduh daftar ikon…</string>
     <string name="icons_license">Lisensi: %1$s</string>
-    <string name="icons_style">Gaya</string>
     <string name="icons_style_outlined">Bergaris tepi</string>
     <string name="icons_style_rounded">Membulat</string>
     <string name="icons_style_sharp">Tajam</string>
@@ -2489,7 +2374,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="appicon_scale">Skala</string>
     <string name="appicon_offset_x">Geser mendatar</string>
     <string name="appicon_offset_y">Geser ke bawah</string>
-    <string name="appicon_outputs">Yang ditulis</string>
     <string name="appicon_gen_rasters">PNG per densitas (sebelum Android 8)</string>
     <string name="appicon_gen_round">Ikon bulat</string>
     <string name="appicon_gen_playstore">Gambar Play Store (512px)</string>
@@ -2710,9 +2594,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="block_palette_hint">Tekan lama blok dan seret ke halaman.</string>
     <string name="block_palette_no_variables">Belum ada variabel dalam cakupan.</string>
     <string name="block_canvas_description">Kanvas blok</string>
-    <string name="block_zoom_in">Perbesar</string>
-    <string name="block_zoom_out">Perkecil</string>
-    <string name="block_zoom_reset">Ukuran sebenarnya</string>
     <string name="block_palette">Blok</string>
     <string name="block_pick_function">Pilih fungsi untuk mengeditnya sebagai blok.</string>
     <string name="block_modifier_title">Modifier</string>
@@ -2738,7 +2619,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="block_scope_title">Dalam cakupan ini</string>
     <string name="block_scope_loading">Mencari apa yang dapat dipanggil cakupan ini…</string>
     <string name="block_scope_none">Cakupan ini tidak menambahkan apa pun untuk dipanggil.</string>
-    <string name="block_lambda_page">Lambda</string>
     <string name="switcher_title">Pengalih</string>
     <string name="switcher_recent_title">File Terbaru</string>
     <string name="switcher_hint">Lepas Ctrl untuk membuka · Del menutup tab</string>

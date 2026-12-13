@@ -82,7 +82,6 @@
     <string name="vcs_diff">Diff</string>
     <string name="vcs_diff_empty">Nenhuma diferença textual.</string>
     <string name="vcs_diff_binary">Arquivo binário. Não há diff de texto para mostrar.</string>
-    <string name="vcs_stash">Stash</string>
     <string name="vcs_stashes">Stashes</string>
     <string name="vcs_stash_changes">Guardar alterações no stash</string>
     <string name="vcs_stash_hint">Descrição (opcional)</string>

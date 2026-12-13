@@ -663,10 +663,6 @@ class IdeUiState(
      *  drawer's open state, and the back handler). */
     val leftOpen: Boolean get() = selectedLeftPanel != null
 
-    /** Desktop rail: tap an icon to open/switch to it; tap the already-selected one to collapse the side. */
-    fun toggleLeftPanel(id: String) {
-        if (selectedLeftPanel == id) selectedLeftPanel = null else rememberAndSelectLeft(id)
-    }
     /** Open (and switch to) a LEFT panel — the mobile segmented switcher, bottom nav, and breadcrumb use this. */
     fun selectLeftPanel(id: String) = rememberAndSelectLeft(id)
     /** The top-bar sidebar button: reopen the last panel, or collapse if one is already open. */

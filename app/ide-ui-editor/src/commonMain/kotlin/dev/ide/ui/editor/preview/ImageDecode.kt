@@ -34,13 +34,6 @@ fun coverSampleSize(srcWidth: Int, srcHeight: Int, coverWidth: Int, coverHeight:
 }
 
 /**
- * Wrap a live native image handle (an `android.graphics.Bitmap` from the on-device real-view render, carried
- * as `Any?`) into a Compose [ImageBitmap] with no encode/decode. Android wraps the Bitmap directly; desktop
- * never produces one and returns null (the PNG path via [decodeImageBytes] is used instead).
- */
-expect fun nativeImageToBitmap(handle: Any?): ImageBitmap?
-
-/**
  * Encode an [ImageBitmap] as PNG bytes. The app-icon studio rasterises its vector layers on a Compose canvas
  * (the only place a canvas exists) and hands the encoded bytes back to the engine to write, so this is the
  * one step that genuinely needs a platform image codec. Resolved per platform: Skia on desktop,

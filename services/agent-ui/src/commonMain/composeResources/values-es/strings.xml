@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="chat_title">Asistente de IA</string>
-    <string name="chat_open">Asistente IA</string>
     <string name="chat_close">Cerrar chat</string>
     <string name="chat_empty_title">Agente de código IA</string>
     <string name="chat_empty_body">Pregunta sobre tu código o dile al asistente qué cambiar. Puede leer, buscar y editar tus archivos según el modo de permiso que elijas.</string>
@@ -40,9 +39,6 @@
     <string name="chat_usage_input">entrada</string>
     <string name="chat_usage_output">salida</string>
     <string name="chat_usage_cached">en caché</string>
-    <string name="chat_antigravity_warning">Experimental. Usa una cuenta de Google a través del endpoint de Antigravity, lo que infringe las Condiciones del Servicio de Google y ha provocado el bloqueo de cuentas. Pega un token de actualización o de acceso de OAuth (opcionalmente como token|projectId).</string>
-    <string name="chat_antigravity_signin">Iniciar sesión con Google</string>
-    <string name="chat_antigravity_waiting">Esperando al navegador: autoriza el acceso y vuelve a CodeAssist</string>
     <string name="chat_cancel">Cancelar</string>
     <string name="chat_attach">Adjuntar</string>
     <string name="chat_attach_image">Imagen</string>

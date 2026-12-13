@@ -57,45 +57,6 @@ object BetaInfo {
     const val REPO_URL: String = "https://github.com/tyron12233/CodeAssist"
 }
 
-/**
- * A persistent "you're on Beta" banner for the Projects screen: an amber-tinted card explaining that
- * features may be incomplete, with a "Submit suggestions" action. [onSubmit] is wired by the host to
- * open [BetaInfo.FEEDBACK_URL]; pass null (or hide) when the host can't open external links.
- */
-@Composable
-fun BetaBanner(onSubmit: (() -> Unit)?, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(Ca.radius.lg)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(Ide.colors.warning.copy(alpha = 0.12f), shape)
-            .border(1.dp, Ide.colors.warning.copy(alpha = 0.35f), shape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(CaIcons.info, null, Modifier.size(18.dp), tint = Ide.colors.warning)
-            Text(
-                stringResource(Res.string.beta_notice, BetaInfo.LABEL),
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.titleMedium
-            )
-        }
-        Text(
-            stringResource(Res.string.beta_notice_content),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        if (onSubmit != null) {
-            Spacer(Modifier.height(0.dp))
-            SubmitSuggestionsButton(onSubmit)
-        }
-    }
-}
-
 /** A compact pill button (amber outline) that opens the feedback channel. */
 @Composable
 private fun SubmitSuggestionsButton(onClick: () -> Unit) {
@@ -115,25 +76,6 @@ private fun SubmitSuggestionsButton(onClick: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
-/** A small "Beta" badge for use beside titles/headers. */
-@Composable
-fun BetaBadge(modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .background(Ide.colors.warning.copy(alpha = 0.18f), RoundedCornerShape(Ca.radius.pill))
-            .border(1.dp, Ide.colors.warning.copy(alpha = 0.4f), RoundedCornerShape(Ca.radius.pill))
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            BetaInfo.LABEL.uppercase(),
-            color = Ide.colors.warning,
-            style = MaterialTheme.typography.eyebrow,
-            fontWeight = FontWeight.Bold
         )
     }
 }

@@ -10,7 +10,6 @@
     <string name="le_night">深色主题</string>
     <string name="le_mode_design">设计</string>
     <string name="le_mode_blueprint">蓝图</string>
-    <string name="le_rendering">正在渲染</string>
     <string name="le_empty_hint">此布局还没有视图</string>
     <string name="le_panel_tree">组件树</string>
     <string name="le_panel_attributes">属性</string>

@@ -435,7 +435,6 @@ fun PreviewProblemChip(issues: List<PreviewIssue>, modifier: Modifier) {
 
 /** Blueprint-mode ground + line colours (the LayoutLib wireframe idiom; design `#0f2a44` ground). */
 internal val BlueprintGround = Color(0xFF0F2A44)
-internal val BlueprintLine = Color(0xFF7FC7E8)
 
 /** A radial dot grid (design canvas surface): small dots every [step] px. */
 private fun DrawScope.drawDotGrid(color: Color, step: Float, radius: Float) {

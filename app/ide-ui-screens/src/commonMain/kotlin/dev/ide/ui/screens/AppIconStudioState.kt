@@ -151,13 +151,7 @@ internal class AppIconStudioState(
         if (mono) monochromeFromForeground()
     }
 
-    fun setForegroundResource(path: String) =
-        update(spec.copy(foreground = placed(UiIconLayer.Resource(path))))
-
     fun setForegroundImage(path: String) = update(spec.copy(foreground = UiIconLayer.ImageFile(path)))
-
-    fun setForegroundRepoIcon(repoId: String, name: String, variant: UiIconVariant = UiIconVariant()) =
-        update(spec.copy(foreground = placed(UiIconLayer.RepoIcon(repoId, name, variant))))
 
     fun clearForeground() = update(spec.copy(foreground = UiIconLayer.None))
 

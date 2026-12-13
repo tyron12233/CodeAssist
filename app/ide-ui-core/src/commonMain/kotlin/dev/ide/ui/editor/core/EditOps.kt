@@ -52,7 +52,6 @@ class EditSpan(val start: Int, val removed: Int, val added: Int) {
 private val OPEN_TO_CLOSE = mapOf('(' to ')', '[' to ']', '{' to '}')
 private val CLOSE_TO_OPEN = OPEN_TO_CLOSE.entries.associate { (k, v) -> v to k }
 private val QUOTES = setOf('"', '\'')
-internal const val INDENT_UNIT = "    " // 4 spaces
 
 /** Bounded random access for the rope-backed buffer — `null` outside `[0, length)`, never materializes. */
 private fun CharSequence.charOrNull(index: Int): Char? =

@@ -449,32 +449,6 @@ fun TonalTile(
     Symbol(glyph, contentDescription, size = (size.value * 0.52f).dp, tint = pair.onContainer)
 }
 
-/** A three-up figure row: a bold number over a quiet label. Used by the detail hero and publisher page. */
-@Composable
-fun StatFigure(
-    value: String,
-    label: String,
-    onContainer: Color,
-    modifier: Modifier = Modifier,
-    trailingGlyph: Char? = null,
-) = Column(modifier) {
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(
-            value,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = onContainer,
-        )
-        if (trailingGlyph != null) {
-            Symbol(trailingGlyph, contentDescription = null, size = 15.dp, tint = onContainer, filled = true)
-        }
-    }
-    SupportingOnContainer(label, onContainer, Modifier.padding(top = 1.dp))
-}
-
-/** Pulls the rotation helper into this file's namespace so call sites need one import, not two. */
-@Composable
-internal fun rotatedPair(index: Int): TonalPair = tonalPair(index)
-
 /**
  * A dashed rounded-rect outline.
  *

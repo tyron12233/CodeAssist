@@ -68,40 +68,6 @@ fun valueShapeOf(valueKind: String): ValueShape = when (valueKind) {
     else -> ValueShape.Unknown
 }
 
-/** Extra horizontal content padding a [ValueShape] needs — a hexagon's text must clear its points. */
-fun valueShapePadding(shape: ValueShape): Dp = if (shape == ValueShape.Boolean) BlockMetrics.hexPoint else 0.dp
-
-/**
- * The clip/fill [Shape] for a [ValueShape]: Boolean is a flat-topped hexagon pointed left/right
- * ([BlockMetrics.hexPoint] deep), Number a full pill, Text a sharp rectangle, Type a tag chip
- * (the caller draws its 1dp outline), Object/Unknown the neutral [BlockMetrics.socketRadius] round.
- */
-@Composable
-fun rememberValueShape(shape: ValueShape): Shape {
-    val d = LocalDensity.current
-    return remember(shape, d) {
-        when (shape) {
-            ValueShape.Boolean -> with(d) {
-                val point = BlockMetrics.hexPoint.toPx()
-                GenericShape { size, _ ->
-                    val p = point.coerceAtMost(size.width / 2f)
-                    moveTo(p, 0f)
-                    lineTo(size.width - p, 0f)
-                    lineTo(size.width, size.height / 2f)
-                    lineTo(size.width - p, size.height)
-                    lineTo(p, size.height)
-                    lineTo(0f, size.height / 2f)
-                    close()
-                }
-            }
-            ValueShape.Number -> RoundedCornerShape(50)
-            ValueShape.Text -> RoundedCornerShape(3.dp)
-            ValueShape.Type -> RoundedCornerShape(4.dp)
-            ValueShape.Object, ValueShape.Unknown -> RoundedCornerShape(BlockMetrics.socketRadius)
-        }
-    }
-}
-
 @Composable
 @ReadOnlyComposable
 fun blockColor(cat: BlockCat): Color = with(Ide.colors.block) {

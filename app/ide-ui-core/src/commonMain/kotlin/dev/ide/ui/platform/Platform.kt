@@ -47,14 +47,6 @@ expect val ioDispatcher: CoroutineDispatcher
 expect fun nowMillis(): Long
 
 /**
- * The local hour of day, 0..23. Drives the Home screen's time-of-day greeting.
- *
- * Separate from [nowMillis] because turning an epoch into a *local* hour needs the platform's time zone,
- * and that is exactly the part `commonMain` cannot see.
- */
-expect fun localHourOfDay(): Int
-
-/**
  * Today's local date as `month * 100 + day` (October 31 is 1031), for date-windowed touches like the seasonal
  * ones. Local for the same reason as [localHourOfDay]: Halloween starts at the user's midnight, not UTC's.
  */

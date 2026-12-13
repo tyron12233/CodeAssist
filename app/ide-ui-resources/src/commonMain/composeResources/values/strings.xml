@@ -48,9 +48,7 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="jetpack_compose_title">Rebuilt on Jetpack Compose.</string>
     <string name="jetpack_compose_content">A faster, smoother CodeAssist, native Compose throughout, with live @Preview.</string>
     <string name="create_your_first_project">Create your first project</string>
-    <string name="open_a_project">Open a project or start a new one.</string>
     <string name="new_project">New Project</string>
-    <string name="new_project_content">Android app, Java console app, library…</string>
     <!-- Project import / export (.caproj packages) -->
     <string name="import_project">Import project</string>
     <string name="import_action">Import</string>
@@ -70,8 +68,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="import_hide_files">Hide files</string>
     <!-- Gradle project import (best-effort compatibility mode) -->
     <string name="import_gradle_title">Import project</string>
-    <string name="clone_repository_title">Clone from Git</string>
-    <string name="clone_repository_subtitle">Copy a repository from GitHub or any Git server into a new project.</string>
     <string name="import_gradle_subtitle">Open a CodeAssist project folder, or an existing Gradle build</string>
     <string name="import_gradle_busy">Importing Gradle project…</string>
     <string name="import_gradle_failed">That folder isn't a CodeAssist project or a Gradle build.</string>
@@ -146,12 +142,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="share_type_java_lib">Java library</string>
     <string name="join_the_community">Join the community</string>
     <string name="join_the_community_content">Chat, get help, and share what you build on Discord.</string>
-    <string name="support_title">Support CodeAssist</string>
-    <string name="support_content">Built in my free time and kept free for everyone. If it helps you, a sponsor or a star means a lot.</string>
-    <string name="support_chip_free">100% free</string>
-    <string name="support_chip_open_source">Open source</string>
-    <string name="support_sponsor">Sponsor</string>
-    <string name="support_star">Star on GitHub</string>
     <string name="support_show_ads">Show ads</string>
     <string name="support_show_ads_desc">Show ads in the app. You can turn them off at any time.</string>
     <string name="support_show_interstitials">Full-screen ads</string>
@@ -171,8 +161,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="ad_inspector_desc">Check which ad networks load and why one fails. Developer builds on test devices only.</string>
     <string name="ad_inspector_open">Open</string>
     <string name="ad_label">Ad</string>
-    <string name="no_project_yet">No projects yet. Create one to get started.</string>
-    <string name="your_projects">Your projects</string>
     <string name="project_kind_android">Android</string>
     <string name="project_kind_gradle">Gradle</string>
     <!-- A folder no project format recognized, listed so it can still be opened. -->
@@ -223,9 +211,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="beta_notice">You're on the %1$s</string>
     <string name="beta_notice_content">Some features may be incomplete or change. We'd love your feedback, tell us what's missing or broken.</string>
     <string name="submit_suggestion">Submit suggestions</string>
-    <string name="your_codeassist_files">Your CodeAssist files</string>
-    <string name="your_codeassist_files_content">Open this folder in any file manager to browse your projects (including any from older versions, under "Projects"), add icons or assets, or edit from a PC.</string>
-    <string name="open_in_the_file_manager">Open in file manager</string>
     <string name="choose_start_point">Choose a starting point.</string>
     <string name="templates_search">Search templates</string>
     <string name="templates_all">All</string>
@@ -246,11 +231,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="create_project">Create Project</string>
     <string name="no_templates_available">No templates available.</string>
     <string name="compatibility">Compatibility</string>
-    <plurals name="recovered_projects">
-        <item quantity="one">Recovered %1$d project from an older version</item>
-        <item quantity="other">Recovered %1$d projects from an older version</item>
-    </plurals>
-    <string name="recovered_projects_content">These use Gradle and open in a limited compatibility mode, some features may not work, and they may not build until dependencies are re-added. Your original files are kept safe in your storage folder.</string>
 
 
     <!-- ============================================================ -->
@@ -261,34 +241,21 @@ We never collect your code, file or project names, what you type, or anything th
     <!-- block (BlockEditor) -->
     <string name="block_cannot_project">This file can’t be projected to blocks yet.</string>
     <string name="block_projecting">Projecting blocks…</string>
-    <string name="block_fold">fold</string>
     <string name="block_keyword_to">to</string>
     <string name="block_edit_expression">Edit expression</string>
     <string name="block_focus_hint">Tap a socket to edit it; tap a nested chip to go deeper.</string>
-    <string name="block_add_block">add block</string>
-    <string name="block_trash">trash</string>
     <string name="block_drop_to_delete">Drop to delete</string>
-    <string name="block_button">Block</string>
-    <string name="block_live_projection">live projection · synced with Code</string>
-    <string name="block_add_a_block">Add a block</string>
-    <string name="block_statement_slot">statement slot</string>
     <string name="block_searching_index">Searching the index…</string>
     <string name="block_no_matches">No matches</string>
-    <string name="block_no_index_matches">No index matches</string>
     <string name="block_search_placeholder">Search blocks, classes, methods…</string>
     <string name="block_wrap_if">Wrap if</string>
     <string name="block_duplicate">Duplicate</string>
-    <plurals name="block_import_count">
-        <item quantity="one">· %1$d import</item>
-        <item quantity="other">· %1$d imports</item>
-    </plurals>
     <plurals name="block_block_count">
         <item quantity="one">· %1$d block</item>
         <item quantity="other">· %1$d blocks</item>
     </plurals>
 
     <!-- edview (EditorCenter) -->
-    <string name="edview_open_a_file_from_navigator">Open a file from the navigator</string>
     <string name="edview_no_file_open_title">No file open</string>
     <string name="edview_no_file_open_hint">Select a file from the navigator to start editing</string>
     <string name="edview_action_search">Search everywhere</string>
@@ -398,7 +365,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="buildc_notice_details">Details</string>
     <string name="buildc_notice_less">Less</string>
     <string name="buildc_notice_dismiss">Dismiss</string>
-    <string name="buildc_collapse">Collapse</string>
     <string name="buildc_fullscreen">Full screen</string>
     <string name="buildc_exit_fullscreen">Exit full screen</string>
     <string name="buildc_status_idle">Idle</string>
@@ -516,7 +482,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="symed_macro_preview">Preview</string>
     <string name="symed_macro_syntax">$1 $2 tab stops · ${1:default} · $END$ caret · $FILE$ $DATE$ $USER$</string>
     <string name="symed_save">Save</string>
-    <string name="symed_all_languages">All</string>
     <string name="symed_edit_key">Edit key</string>
     <string name="symed_key_label">Label (what shows)</string>
     <string name="symed_key_inserts">Inserts</string>
@@ -701,10 +666,8 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="home_good_afternoon">Good afternoon</string>
     <string name="home_good_evening">Good evening</string>
     <string name="home_new_project">New project</string>
-    <string name="home_new_project_subtitle">Scaffolds are generated locally, with no network needed.</string>
     <string name="home_import_project">Import a project</string>
     <string name="home_clone_repository">Clone from Git</string>
-    <string name="home_from_store">Start from a store template</string>
     <string name="home_seg_projects">Projects</string>
     <string name="home_seg_updates">Updates</string>
     <string name="home_seg_saved">Saved</string>
@@ -872,8 +835,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="home_feedback">Send feedback</string>
     <string name="home_legacy_recovery">Projects from an older version can be recovered.</string>
     <string name="store_title">Explore</string>
-    <string name="store_subtitle">Templates and sample projects to start from</string>
-    <string name="store_settings_and_tools">Settings &amp; tools</string>
     <string name="store_search_hint">Search templates and samples</string>
     <!-- Explore tab, Material 3 Expressive redesign -->
     <string name="store_search_placeholder">Templates, sample apps, plugins</string>
@@ -907,14 +868,9 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="store_open">Open</string>
     <string name="store_no_results">No projects match "%1$s"</string>
     <string name="store_search_all">Nothing has been published to the store yet.</string>
-    <string name="store_all">All</string>
     <string name="store_unavailable">Explore unavailable</string>
     <string name="store_unavailable_content">Explore isn't available in this build.</string>
     <string name="store_coming_soon">Coming soon</string>
-    <string name="store_community_content">Community projects will land here once submissions open.</string>
-    <string name="store_no_matches">No matches</string>
-    <string name="store_soon">Soon</string>
-    <string name="store_by_author">by %1$s</string>
     <string name="store_use_template">Use this template</string>
     <string name="store_create">Create project</string>
     <string name="store_item_about">About</string>
@@ -941,7 +897,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="store_whats_new_no_notes">No release notes for this version.</string>
     <string name="store_item_type">Type</string>
     <string name="store_item_language">Language</string>
-    <string name="store_item_publisher">Publisher</string>
     <string name="store_item_downloads">Downloads</string>
     <string name="store_installing">Installing…</string>
     <string name="store_downloading_pct">%1$d%%</string>
@@ -970,7 +925,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="submit_excluded_title">Left out of the upload</string>
     <string name="submit_excluded_why">Secrets and build output are never uploaded. These were found and dropped:</string>
     <string name="submit_excluded_none">Nothing needed excluding.</string>
-    <string name="submit_details">Listing</string>
     <string name="submit_field_title">Title</string>
     <string name="submit_field_summary">One-line summary</string>
     <string name="submit_field_description">Description</string>
@@ -1015,8 +969,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="submit_target">Publishing as</string>
     <string name="submit_target_new">A new listing</string>
     <string name="submit_target_update">Update %1$s</string>
-    <string name="submit_update_live">Live: %1$s</string>
-    <string name="submit_update_unreviewed">Not published yet</string>
     <string name="submit_update_note">A new version of this listing. The text below is what the store shows now, and anything you change here is reviewed together with the new version.</string>
     <string name="submit_screenshots_kept">These are the screenshots on the listing now. Whatever is here when you send replaces them, so remove the ones you are changing and leave the rest.</string>
     <string name="submit_screenshots_offline">The screenshots on this listing could not be loaded, so the store keeps the ones it has. Anything you add here would replace all of them.</string>
@@ -1035,7 +987,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="submit_send_update">Send %1$s for review</string>
     <string name="you_new_version">New version</string>
     <string name="submit_screenshots_unavailable">A new listing needs at least one screenshot, and images cannot be picked here. Send it from CodeAssist on Android or desktop.</string>
-    <string name="submit_mine_title">Your submissions</string>
     <string name="submit_withdraw">Withdraw</string>
     <string name="you_withdraw_title">Withdraw this submission?</string>
     <string name="you_withdraw_body">%1$s %2$s will leave the review queue. What made you withdraw it? Your answer helps us improve the store.</string>
@@ -1044,8 +995,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="you_withdraw_reason_slow">The review is taking too long</string>
     <string name="you_withdraw_reason_changed_mind">I don't want it in the store anymore</string>
     <string name="you_withdraw_skip">Withdraw without saying</string>
-    <string name="submit_unavailable">Publishing isn't available in this build.</string>
-    <string name="submit_signin_first">Sign in to publish.</string>
     <string name="you_title">You</string>
     <string name="you_signed_out">Sign in to see your profile, your submissions and everything you have published.</string>
     <string name="you_sign_in">Sign in</string>
@@ -1065,7 +1014,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="you_stat_followers">Followers</string>
     <string name="you_stat_installs">Installs</string>
     <string name="you_submissions">Submissions</string>
-    <string name="you_submissions_none">Nothing is in review. A project you publish waits here until a moderator answers.</string>
     <string name="you_published">Published</string>
     <string name="you_published_none">Nothing of yours is live in the store yet.</string>
     <string name="you_view_public">View public profile</string>
@@ -1124,14 +1072,8 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="moderation_tab_queue">Queue</string>
     <string name="moderation_tab_reports">Reports</string>
     <string name="moderation_queue_clear">Nothing is waiting for review.</string>
-    <string name="moderation_recent">Recent decisions</string>
-    <string name="moderation_version_by">%1$s by %2$s</string>
     <string name="moderation_view_publisher">Publisher</string>
     <string name="moderation_flag_banned">Banned publisher</string>
-    <string name="moderation_files">%1$d files</string>
-    <string name="moderation_show_files">Show the %1$d files</string>
-    <string name="moderation_hide_files">Hide the files</string>
-    <string name="moderation_files_more">and %1$d more</string>
     <string name="moderation_changelog">What changed</string>
     <string name="moderation_listing_edit">Proposed listing change</string>
     <string name="moderation_edit_nothing">nothing</string>
@@ -1140,8 +1082,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="moderation_reject_title">Reject %1$s?</string>
     <string name="moderation_reject_body">The note is the only thing its publisher receives, so say what would have to change.</string>
     <string name="moderation_reject_note">Note to the publisher</string>
-    <string name="moderation_icon_title">This version ships no app icon</string>
-    <string name="moderation_icon_body">%1$s %2$s has no icon, but the listing has one. Clear it if the publisher removed theirs, or keep it if this is an older app that could not upload one.</string>
     <string name="moderation_icon_clear">Clear the icon</string>
     <string name="moderation_icon_keep">Keep the current icon</string>
     <string name="moderation_reports_none">Nothing has been reported.</string>
@@ -1159,7 +1099,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="notif_empty_body">Reviews, updates and finished builds show up here.</string>
     <string name="notif_mark_all">Mark all read</string>
     <string name="notif_clear">Clear</string>
-    <string name="notif_open">Open</string>
     <string name="notif_dismiss">Dismiss</string>
     <string name="notif_section_new">New</string>
     <string name="notif_view">View</string>
@@ -1190,14 +1129,11 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="reviews_loading_more">Loading…</string>
     <string name="reviews_helpful">Helpful</string>
     <string name="reviews_helpful_count">Helpful (%1$d)</string>
-    <string name="reviews_count">%1$d reviews</string>
-    <string name="reviews_count_one">1 review</string>
     <string name="reviews_reader">A CodeAssist user</string>
     <string name="reviews_reply">Publisher replied</string>
     <string name="reviews_on_version">on v%1$s</string>
     <string name="reviews_delete">Delete</string>
     <string name="reviews_signin_to_write">Sign in to leave a review</string>
-    <string name="reviews_signin_to_vote">Sign in to vote</string>
     <string name="reviews_stars_label">%1$d of 5 stars</string>
     <string name="reviews_your_rating">Your rating</string>
     <string name="reviews_optional_text">Anything worth telling the next person? (optional)</string>
@@ -1228,9 +1164,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="guide_limits_body">10 MB per archive, up to 2000 files. Ten published projects per account, and three submissions waiting for review at a time.</string>
     <string name="guide_own_title">What you keep</string>
     <string name="guide_own_body">Your project stays yours. You can withdraw a submission while it is pending, and ask for a published one to be taken down.</string>
-    <string name="notify_launch_saved">You will be told when projects arrive.</string>
-    <string name="notify_launch_cleared">You will not be notified.</string>
-    <string name="notify_launch_failed">Could not save that just now.</string>
     <string name="review_actions">Review actions</string>
     <string name="review_report">Report</string>
     <string name="review_copy">Copy text</string>
@@ -1248,7 +1181,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="review_reply_edit">Edit reply</string>
     <string name="review_reply_delete">Delete reply</string>
     <string name="review_hide">Hide review</string>
-    <string name="review_unhide">Restore review</string>
     <string name="review_reported">Reported. A moderator will look at it.</string>
     <string name="review_hidden_done">Hidden. It no longer counts toward the rating.</string>
     <string name="report_title">Report this review</string>
@@ -1276,7 +1208,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="profile_none">Nothing published yet</string>
     <string name="profile_missing">No publisher with that name</string>
     <string name="profile_unrated">Unrated</string>
-    <string name="profile_signin_to_follow">Sign in to follow</string>
     <string name="profile_highlights">Highlights</string>
     <string name="profile_award_installs">Most installed</string>
     <string name="profile_award_liked">Most liked</string>
@@ -1286,10 +1217,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="profile_group_projects">Apps and projects</string>
     <string name="profile_group_plugins">Plugins</string>
     <string name="profile_joined">Joined %1$s</string>
-    <plurals name="profile_ratings">
-        <item quantity="one">%1$d rating</item>
-        <item quantity="other">%1$d ratings</item>
-    </plurals>
     <plurals name="profile_age_months">
         <item quantity="one">%1$d month ago</item>
         <item quantity="other">%1$d months ago</item>
@@ -1298,30 +1225,12 @@ We never collect your code, file or project names, what you type, or anything th
         <item quantity="one">%1$d year ago</item>
         <item quantity="other">%1$d years ago</item>
     </plurals>
-    <string name="like_action">Like</string>
-    <string name="like_liked">Liked</string>
-    <string name="like_signin">Sign in to like</string>
-    <string name="store_get">Get</string>
     <string name="store_kind_template">Template</string>
     <string name="store_kind_sample">Sample</string>
     <string name="store_kind_community">Community</string>
     <string name="learn_title">Learn</string>
-    <string name="learn_subtitle">Guides, samples, and the community</string>
     <string name="learn_documentation">Documentation</string>
-    <string name="learn_documentation_content">Architecture, build, and language guides.</string>
-    <string name="learn_browse_samples">Browse samples</string>
-    <string name="learn_browse_samples_content">Open Explore's sample projects to read and run.</string>
-    <string name="learn_community_content">Ask questions and share what you build.</string>
-    <string name="learn_tutorials">Interactive tutorials</string>
-    <string name="learn_tutorials_content">Step-by-step lessons inside the editor.</string>
-    <string name="learn_soon">Soon</string>
-    <string name="learn_continue_learning">Continue learning</string>
-    <string name="learn_tracks">Learning tracks</string>
     <string name="learn_all">All</string>
-    <string name="learn_more_resources">More</string>
-    <string name="learn_resume">Resume</string>
-    <string name="learn_start">Start</string>
-    <string name="learn_review">Review</string>
     <string name="learn_continue">Continue</string>
     <string name="learn_completed">Completed</string>
     <!-- Learn tab, Material 3 Expressive redesign -->
@@ -1355,12 +1264,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="learn_submit">Submit</string>
     <string name="learn_quiz_correct">Correct!</string>
     <string name="learn_quiz_incorrect">Not quite. Try again.</string>
-    <string name="learn_lesson_complete">Lesson complete!</string>
-    <string name="learn_lesson_complete_content">Nice work! Keep the momentum going.</string>
-    <plurals name="learn_lesson_count">
-        <item quantity="one">%1$d lesson</item>
-        <item quantity="other">%1$d lessons</item>
-    </plurals>
     <string name="search_tab_symbols">Symbols</string>
     <string name="search_tab_members">Members</string>
     <string name="search_tab_text">Text</string>
@@ -1470,12 +1373,6 @@ We never collect your code, file or project names, what you type, or anything th
         <item quantity="one">%1$d problem</item>
         <item quantity="other">%1$d problems</item>
     </plurals>
-    <plurals name="layout_preview_resource_errors">
-        <item quantity="one">A resource error stops this layout from rendering</item>
-        <item quantity="other">%1$d resource errors stop this layout from rendering</item>
-    </plurals>
-    <string name="layout_preview_resource_errors_last_render">Until then, the preview keeps its last successful render.</string>
-    <string name="layout_preview_resource_error_open">Open the file at this error</string>
     <string name="edoverlay_rename_kind">Rename %1$s</string>
     <string name="edoverlay_renaming">Renaming…</string>
     <string name="edoverlay_rename_hint">Enter to rename '%1$s', Esc to cancel</string>
@@ -1490,7 +1387,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="edoverlay_paste">Paste</string>
     <string name="edoverlay_select_all">Select all</string>
     <string name="edoverlay_quick_documentation">Quick documentation</string>
-    <string name="edoverlay_quick_actions">Quick actions</string>
     <string name="nav_go_to">Go to</string>
     <string name="nav_declaration">Declaration</string>
     <string name="nav_implementations">Implementations</string>
@@ -1775,7 +1671,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="plugins_required">Required</string>
     <string name="plugins_review">Review</string>
     <string name="plugins_logs">Logs</string>
-    <string name="plugins_requires">Requires %1$s</string>
     <string name="plugins_tab_builtin">Built-in</string>
     <string name="plugins_tab_installed">Installed</string>
     <string name="plugins_installed_empty">Nothing installed yet. A CodeAssist plugin you install from your app store appears here.</string>
@@ -1875,7 +1770,6 @@ We never collect your code, file or project names, what you type, or anything th
 
     <!-- sdk (SdkManagerScreen) -->
     <string name="sdk_manager_title">SDK Manager</string>
-    <string name="sdk_could_not_load">Could not load packages.</string>
     <string name="sdk_intro">Install the Android platforms your modules compile against, and sources so the editor can show docs and go to SDK source. Downloads keep going in the background, so you can leave this screen.</string>
     <string name="sdk_show_all_versions">Show all versions (%1$d)</string>
     <string name="sdk_show_fewer">Show fewer</string>
@@ -1911,7 +1805,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="sdk_no_packages">No packages. Check your connection, then Refresh.</string>
     <string name="sdk_downloading">Downloading</string>
     <string name="sdk_downloading_detail">Downloading · %1$s</string>
-    <string name="sdk_download_failed">Failed</string>
     <string name="sdk_download_extracting">Extracting…</string>
     <string name="sdk_download_installing">Installing…</string>
     <string name="sdk_installed">Installed</string>
@@ -2152,7 +2045,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="modcfg_add_source_root">Add source root</string>
     <string name="modcfg_no_source_sets">No source sets yet.</string>
     <string name="modcfg_save">Save</string>
-    <string name="modcfg_save_changes">Save changes</string>
     <string name="modcfg_unsaved_changes">Unsaved changes</string>
     <string name="modcfg_discard">Discard</string>
     <string name="modcfg_missing_keep_rule_files">Missing keep-rule files</string>
@@ -2421,10 +2313,7 @@ We never collect your code, file or project names, what you type, or anything th
     <!-- Localization pass: assorted on-screen strings previously hardcoded in composables -->
     <!-- Generic toggle chips -->
     <string name="toggle_on">On</string>
-    <string name="toggle_off">Off</string>
     <!-- Accessibility / content descriptions -->
-    <string name="picker_delete_project">Delete project</string>
-    <string name="storage_copy_path">Copy path</string>
     <string name="symbolbar_tab">Tab</string>
     <!-- Editor fallbacks -->
     <string name="rename_failed">Rename failed</string>
@@ -2560,14 +2449,6 @@ We never collect your code, file or project names, what you type, or anything th
     <!-- Module config: keep-rule file build-type descriptor -->
     <string name="modcfg_consumer_suffix">%1$s · consumer</string>
     <!-- Block editor palette items -->
-    <string name="block_palette_if">If</string>
-    <string name="block_palette_if_else">If / Else</string>
-    <string name="block_palette_for_each">For each</string>
-    <string name="block_palette_while">While</string>
-    <string name="block_palette_return">Return</string>
-    <string name="block_palette_variable">Variable</string>
-    <string name="block_palette_call">Call</string>
-    <string name="block_palette_comment">Comment</string>
     <!-- Icon Manager -->
     <string name="icons_title">Icon Manager</string>
     <string name="icons_tab_project">Project</string>
@@ -2581,7 +2462,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="icons_load_set">Load %1$s icons</string>
     <string name="icons_loading_set">Downloading the icon list…</string>
     <string name="icons_license">Licence: %1$s</string>
-    <string name="icons_style">Style</string>
     <string name="icons_style_outlined">Outlined</string>
     <string name="icons_style_rounded">Rounded</string>
     <string name="icons_style_sharp">Sharp</string>
@@ -2621,7 +2501,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="appicon_scale">Scale</string>
     <string name="appicon_offset_x">Move across</string>
     <string name="appicon_offset_y">Move down</string>
-    <string name="appicon_outputs">What gets written</string>
     <string name="appicon_gen_rasters">Density PNGs (pre-Android 8)</string>
     <string name="appicon_gen_round">Round icon</string>
     <string name="appicon_gen_playstore">Play Store image (512px)</string>
@@ -2859,9 +2738,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="block_palette_hint">Long-press a block and drag it onto the page.</string>
     <string name="block_palette_no_variables">No variables in scope yet.</string>
     <string name="block_canvas_description">Block canvas</string>
-    <string name="block_zoom_in">Zoom in</string>
-    <string name="block_zoom_out">Zoom out</string>
-    <string name="block_zoom_reset">Actual size</string>
     <string name="block_palette">Blocks</string>
     <string name="block_pick_function">Choose a function to edit it as blocks.</string>
     <string name="block_modifier_title">Modifier</string>
@@ -2887,7 +2763,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="block_scope_title">In this scope</string>
     <string name="block_scope_loading">Finding what this scope can call…</string>
     <string name="block_scope_none">This scope adds nothing to call.</string>
-    <string name="block_lambda_page">Lambda</string>
     <string name="switcher_title">Switcher</string>
     <string name="switcher_recent_title">Recent Files</string>
     <string name="switcher_hint">Release Ctrl to open · Del closes a tab</string>
@@ -3286,7 +3161,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="mod_check_spam">The listing reads as spam</string>
     <string name="mod_detail_publisher">Publisher</string>
     <string name="mod_detail_submission">Submission</string>
-    <string name="mod_detail_listing">Listing</string>
     <string name="mod_detail_version">Version</string>
     <string name="mod_detail_submitted">Submitted</string>
     <string name="mod_detail_size">Size</string>
@@ -3297,7 +3171,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="mod_detail_installs">Installs</string>
     <string name="mod_detail_kind_new">New listing, never approved before</string>
     <string name="mod_detail_kind_update">Update to a live listing</string>
-    <string name="mod_detail_waited">waiting %1$s</string>
     <string name="mod_edit_now">Now</string>
     <string name="mod_edit_proposed">Proposed</string>
     <string name="mod_files_filter">Filter files</string>

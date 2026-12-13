@@ -1210,11 +1210,6 @@ class EditorSession(
         floatingCaret = null
     }
 
-    /** Drag-selection: keep the current anchor ([TextRange.start]), move the live end. */
-    fun extendSelectionTo(offset: Int) {
-        updateSelectionAndComposing(TextRange(selection.start, offset.coerceIn(0, doc.length)), null)
-    }
-
     /** Selection-handle drag: replace one edge, normalized so start stays the anchor. */
     fun setSelectionRange(start: Int, end: Int) {
         updateSelectionAndComposing(TextRange(start.coerceIn(0, doc.length), end.coerceIn(0, doc.length)), null)
