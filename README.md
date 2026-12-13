@@ -115,8 +115,7 @@ baselines by the `regressionTest` tasks. The numbers below are regenerated on ea
 <!-- AUTOGEN:benchmarks:START -->
 | Area | Metric | Result |
 |---|---|---|
-| Java completion **quality** | recall / top-1 / MRR | **100%** / 75% / 0.88 |
-| Java completion **latency** (per keystroke) | member access / type ref | **4.3 ms** / 2.8 ms |
+| Java completion **quality** | recall / top-1 / MRR | **100%** / 81% / 0.84 |
 | Symbol **index** quality | recall / top-1 / MRR | **100%** / 90% / 0.95 |
 | Symbol **index** query | prefix / fuzzy | ~4.4 µs / ~56 ns |
 <!-- AUTOGEN:benchmarks:END -->

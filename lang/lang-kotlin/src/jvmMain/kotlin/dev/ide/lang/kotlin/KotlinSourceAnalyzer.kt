@@ -86,7 +86,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * The editor-time engine for Kotlin. Tolerant PSI parse to neutral DOM, plus resolution, the inference
  * subset, and member/name/type completion, all on an independent symbol model (the compiler is used only to
- * parse). Mirrors [dev.ide.lang.jdt.JdtSourceAnalyzer]: built from a model-derived [CompilationContext],
+ * parse). Like the Java analyzer, it is built from a model-derived [CompilationContext],
  * with [indexService] injected by the host after construction (it powers type-NAME completion via
  * `java.classNames`; members come from bytecode).
  */
@@ -819,7 +819,7 @@ class KotlinSourceAnalyzer(ctx: CompilationContext) : SourceAnalyzer, Disposable
                 ?.let { ResolveResult.Resolved(it) } ?: ResolveResult.Unresolved
     }
 
-    /** Release the symbol service's open jar handles (mirrors JdtSourceAnalyzer's lifecycle tie-in). */
+    /** Release the symbol service's open jar handles (tied to the analyzer's lifecycle). */
     override fun dispose() {
         if (serviceLazy.isInitialized()) service.close()
     }

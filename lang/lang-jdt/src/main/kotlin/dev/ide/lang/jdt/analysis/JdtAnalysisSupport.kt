@@ -23,12 +23,6 @@ object JdtAnalysisSupport {
         extensions.register(QUICK_FIX_PROVIDER_EP, AddImportQuickFixProvider(), plugin)
         extensions.register(QUICK_FIX_PROVIDER_EP, AddStaticImportQuickFixProvider(), plugin)
         extensions.register(QUICK_FIX_PROVIDER_EP, RemoveUnusedImportQuickFixProvider(), plugin)
-        // Compiler-keyed quick-fixes, unlocked by carrying ecj's precise problem id as the diagnostic code.
-        extensions.register(QUICK_FIX_PROVIDER_EP, RemoveUnusedLocalQuickFixProvider(), plugin)
-        extensions.register(QUICK_FIX_PROVIDER_EP, RemoveUnusedMemberQuickFixProvider(), plugin)
-        extensions.register(QUICK_FIX_PROVIDER_EP, AddExceptionToThrowsQuickFixProvider(), plugin)
-        extensions.register(QUICK_FIX_PROVIDER_EP, SurroundWithTryCatchForExceptionQuickFixProvider(), plugin)
-        extensions.register(QUICK_FIX_PROVIDER_EP, CreateMethodFromUsageQuickFixProvider(), plugin)
         extensions.register(ACTION_PROVIDER_EP, IntroduceVariableActionProvider(), plugin)
         extensions.register(ACTION_PROVIDER_EP, SurroundWithTryCatchActionProvider(), plugin)
         // Member generation (see JavaGenerateActions).

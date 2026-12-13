@@ -3,23 +3,22 @@ plugins {
     `java-library`
 }
 
-// The default Java language backend on Eclipse JDT (the batch compiler + DOM). JDT is error-tolerant
-// (statement + binding recovery), so completion works on broken code, and its bindings give the
-// modifiers/access needed for smart filtering. Implements the backend-neutral language-api SPI.
+// Eclipse JDT as the Java COMPILER and formatter, not the editor backend (that is :lang-java). What lives
+// here: the ecj batch/incremental compile and the `compileJava` build task over it, the JDT code formatter,
+// a syntax-only tolerant parse (the tree the Java block mapping and the "generate member" intentions read),
+// the Java analyzers and intentions that walk the neutral DOM, and the ART compatibility shims the
+// build-logic bytecode passes point the bundled toolchain at (`compat/`, referenced there by name).
 dependencies {
     api(project(":language-api"))
-    implementation(project(":index-api")) // contributes the `members` index (bytecode via ecj)
+    implementation(project(":index-api")) // the add-import quick fix asks the class-name index for candidates
     implementation(project(":analysis-api")) // owns the Java analyzers + code-action providers
     // Owns the `compileJava` build task (JdtCompileTask): the build graph drives ecj directly through it,
     // so build-engine carries no JavaCompile port. Brings build-api transitively.
     implementation(project(":build-engine"))
     implementation(libs.jdt.core)
 
-    // Tests build a real workspace to exercise the Module -> CompilationContext bridge.
+    // The "generate member" tests run over the tree the editor really hands a provider: :lang-java's, parsed
+    // from a file on disk (LocalFileSystem, from :project-model-impl).
     testImplementation(project(":project-model-impl"))
-    // The Java workspace indexes now live in :lang-java (ASM + PSI); the JDT compile name-env test consumes
-    // that (neutral) class-locator index, proving the ecj name-env resolves against the IntelliJ-produced index.
     testImplementation(project(":lang-java"))
-    // Opt-in regression suites (`regressionTest`): shared benchmark/baseline/memory harness + quality scorer.
-    testImplementation(project(":bench-support"))
 }

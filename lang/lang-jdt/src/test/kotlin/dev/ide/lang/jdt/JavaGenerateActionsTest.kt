@@ -12,7 +12,12 @@ import dev.ide.lang.jdt.analysis.GenerateAccessorsActionProvider
 import dev.ide.lang.jdt.analysis.GenerateConstructorActionProvider
 import dev.ide.lang.jdt.analysis.GenerateEqualsHashCodeActionProvider
 import dev.ide.lang.jdt.analysis.GenerateToStringActionProvider
+import dev.ide.lang.java.JavaSourceAnalyzer
+import dev.ide.lang.java.env.JavaEnvironment
 import dev.ide.model.Module
+import dev.ide.vfs.local.LocalFileSystem
+import java.io.File
+import java.nio.file.Files
 import dev.ide.vfs.VirtualFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -181,13 +186,19 @@ class JavaGenerateActionsTest {
         val at = codeWithCaret.indexOf('|')
         require(at >= 0) { "the fixture must mark the caret with |" }
         val src = codeWithCaret.removeRange(at, at + 1)
-        val (analyzer, dir) = workspaceWith()
+        // The tree the editor hands a provider is :lang-java's, so that is what these run over: the
+        // generators have to find their JDT node from a target that carries none.
+        val dir = Files.createTempDirectory("jdt-generate").toFile()
+        val source = File(dir, "app/Sample.java").also { it.parentFile.mkdirs(); it.writeText(src) }
+        val env = JavaEnvironment.create(emptyList(), listOf(dir), File(System.getProperty("java.home")))
         return try {
-            val file = StubFile(dir.resolve("app/Sample.java").toString(), src)
-            val parsed = analyzer.parseSyntactic(file, src)
+            val analyzer = JavaSourceAnalyzer(env)
+            val file = LocalFileSystem(dir.toPath()).fileFor(source.path) as VirtualFile
+            val parsed = runSync { analyzer.parsedFile(file) }
             block(EditorActionContext.of(Target(file, parsed, analyzer), TextRange(at, at)))
         } finally {
-            dir.toFile().deleteRecursively()
+            env.close()
+            dir.deleteRecursively()
         }
     }
 

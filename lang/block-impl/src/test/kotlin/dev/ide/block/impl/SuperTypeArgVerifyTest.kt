@@ -6,19 +6,10 @@ import dev.ide.block.BlockTree
 import dev.ide.block.ReplaceWithText
 import dev.ide.block.SlotCategory
 import dev.ide.block.SlotRef
-import dev.ide.lang.AnnotationProcessor
-import dev.ide.lang.CompilationContext
 import dev.ide.lang.dom.NodeKind
 import dev.ide.lang.dom.ParsedFile
 import dev.ide.lang.incremental.DocumentEdit
-import dev.ide.lang.incremental.DocumentSnapshot
-import dev.ide.lang.jdt.JdtSourceAnalyzer
-import dev.ide.model.ClasspathEntry
-import dev.ide.model.ClasspathEntryKind
-import dev.ide.model.ClasspathSnapshot
-import dev.ide.model.LanguageLevel
-import dev.ide.platform.ContentHash
-import dev.ide.testkit.TestDocument
+import dev.ide.lang.jdt.dom.JdtSyntaxParser
 import dev.ide.vfs.VirtualFile
 import kotlin.test.Test
 
@@ -94,19 +85,7 @@ class SuperTypeArgVerifyTest {
 
     private fun parse(src: String): ParsedFile {
         val file = StubFile("/src/A.java", src)
-        return analyzer().incrementalParser.parseFull(Snapshot(file, 1, src))
-    }
-
-    private fun analyzer(): JdtSourceAnalyzer {
-        val ctx = object : CompilationContext {
-            override val sourceRoots: List<VirtualFile> = listOf(StubFile("/src"))
-            override val classpath: ClasspathSnapshot = EmptyClasspath
-            override val bootClasspath: ClasspathSnapshot = bootOf(System.getProperty("java.home"))
-            override val languageLevel = LanguageLevel.JAVA_17
-            override val outputDir: VirtualFile = StubFile("/out")
-            override val processors: List<AnnotationProcessor> = emptyList()
-        }
-        return JdtSourceAnalyzer(ctx)
+        return JdtSyntaxParser.parse(file, src, documentVersion = 1)
     }
 
     private fun applyEdits(text: String, edits: List<DocumentEdit>): String {
@@ -123,20 +102,4 @@ class SuperTypeArgVerifyTest {
         yield(this@descendants)
         for (s in slots) for (c in s.children) yieldAll(c.descendants())
     }
-
-    private object EmptyClasspath : ClasspathSnapshot {
-        override val entries: List<ClasspathEntry> = emptyList()
-        override fun fingerprint() = ContentHash("")
-    }
-
-    private fun bootOf(vararg paths: String) = object : ClasspathSnapshot {
-        override val entries = paths.map { ClasspathEntry(StubFile(it), ClasspathEntryKind.SDK_BOOTCLASSPATH) }
-        override fun fingerprint() = ContentHash(paths.joinToString())
-    }
-
-    private class Snapshot(
-        file: VirtualFile,
-        version: Long,
-        text: CharSequence,
-    ) : DocumentSnapshot by TestDocument(text, file, version)
 }

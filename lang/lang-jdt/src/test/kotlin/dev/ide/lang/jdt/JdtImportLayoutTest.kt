@@ -1,6 +1,7 @@
 package dev.ide.lang.jdt
 
 import dev.ide.lang.jdt.analysis.JdtImportLayout
+import dev.ide.lang.jdt.dom.JdtSyntaxParser
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -13,15 +14,9 @@ import kotlin.test.assertNull
 class JdtImportLayoutTest {
 
     private fun planned(src: String, fqn: String): String {
-        val (analyzer, dir) = workspaceWith()
-        return try {
-            val file = StubFile(dir.resolve("app/A.java").toString(), src)
-            val parsed = analyzer.parseSyntactic(file, src)
-            val plan = JdtImportLayout.planImport(parsed, fqn) ?: return src
-            src.substring(0, plan.offset) + plan.text + src.substring(plan.offset)
-        } finally {
-            dir.toFile().deleteRecursively()
-        }
+        val parsed = JdtSyntaxParser.parse(StubFile("/app/A.java", src), src)
+        val plan = JdtImportLayout.planImport(parsed, fqn) ?: return src
+        return src.substring(0, plan.offset) + plan.text + src.substring(plan.offset)
     }
 
     @Test fun insertsInSortedPosition() {
@@ -47,12 +42,6 @@ class JdtImportLayoutTest {
 
     @Test fun coveredByWildcardIsNoOp() {
         val src = "package app;\n\nimport a.*;\n\nclass X {}\n"
-        assertNull(run {
-            val (analyzer, dir) = workspaceWith()
-            try {
-                val file = StubFile(dir.resolve("app/A.java").toString(), src)
-                JdtImportLayout.planImport(analyzer.parseSyntactic(file, src), "a.A")
-            } finally { dir.toFile().deleteRecursively() }
-        })
+        assertNull(JdtImportLayout.planImport(JdtSyntaxParser.parse(StubFile("/app/A.java", src), src), "a.A"))
     }
 }

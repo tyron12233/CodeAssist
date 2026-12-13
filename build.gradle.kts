@@ -123,7 +123,7 @@ subprojects {
     //     opt-in benchmark/quality/memory suites, which are tagged `@Tag("regression")`.
     //   * `regressionTest` — runs ONLY the regression-tagged suites, against committed JSON baselines.
     //     It is deliberately not wired into `check`, so routine builds stay fast; run it on demand:
-    //       ./gradlew :lang-jdt:regressionTest :index-impl:regressionTest
+    //       ./gradlew :lang-java:regressionTest :index-impl:regressionTest
     //     Update baselines after a deliberate change with `-Dbench.updateBaselines=true`.
     //
     // Applied to BOTH plugins. The shared test STACK above (junit, kotlin-test, :test-support) stays

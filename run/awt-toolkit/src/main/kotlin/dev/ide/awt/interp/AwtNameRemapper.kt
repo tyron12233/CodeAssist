@@ -10,9 +10,7 @@ import org.objectweb.asm.commons.Remapper
  * built against the real API runs against this implementation without being recompiled.
  *
  * The toolkit cannot simply BE `java.awt`: no class loader will define a class in `java.*` (ART included), so
- * the packages are mirrored one prefix over and the reference is moved at load time instead. This is the same
- * trick `:layout-preview-impl`'s `BridgeRemapper` uses to reparent a custom `View` onto `BridgeView`, applied
- * to a whole namespace rather than one supertype.
+ * the packages are mirrored one prefix over and the reference is moved at load time instead.
  *
  * The rewrite is whole-namespace on purpose. Remapping only the classes the toolkit implements would leave a
  * program holding a real `javax.swing.JTable` that our `Container.add` cannot accept, and the failure would

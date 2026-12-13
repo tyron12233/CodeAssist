@@ -131,7 +131,7 @@ class RealViewResult(
 
 /**
  * Platform seam (device-only) that renders a layout with the real Android framework + the project's real
- * libraries, returning a PNG. Parallel to [CustomViewRuntime]; the device impl lives in `ide-android`
+ * libraries, returning a PNG. The device impl lives in `ide-android`
  * (`dev.ide.preview.realview`). Returns null when no runtime is configured (→ the owned-rendering path).
  */
 interface RealViewRuntime {

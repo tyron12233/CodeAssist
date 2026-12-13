@@ -10,8 +10,6 @@ import dev.ide.lang.incremental.DocumentEdit
 import dev.ide.lang.java.JavaSourceAnalyzer
 import dev.ide.lang.java.navigate.JavaNavKind
 import dev.ide.lang.java.navigate.JavaNavLocation
-import dev.ide.lang.jdt.JdtSourceAnalyzer
-import dev.ide.lang.jdt.rename.JdtRename
 import dev.ide.lang.kotlin.KotlinLanguageBackend
 import dev.ide.lang.kotlin.KotlinUsageTarget
 import dev.ide.model.Module
@@ -55,14 +53,10 @@ internal class RefactorService(
 
     private fun isKotlin(file: Path): Boolean = ctx.languageFor(file) == KotlinLanguageBackend.LANGUAGE_ID
 
-    /** The rename target under [offset] in [file]/[text], via whichever Java backend edits it (JDT or the
-     *  IntelliJ-PSI backend), or null when not renameable. */
+    /** The rename target under [offset] in [file]/[text], via the Java backend, or null when not renameable. */
     private fun renameHitAt(module: Module, file: Path, text: String, offset: Int): RenameHit? {
-        val vf = ctx.store.vfs.fileFor(file)
         val name = file.fileName?.toString() ?: "Renamed.java"
         return when (val a = ctx.analyzerFor(module, LanguageId("java"))) {
-            is JdtSourceAnalyzer -> JdtRename.targetAt(a.parse(vf, text), offset)
-                ?.let { RenameHit(it.oldName, it.kind, it.fileLocal, it.isType, it) }
             is JavaSourceAnalyzer -> a.renameTargetAt(name, text, offset)
                 ?.let { RenameHit(it.oldName, it.kind, it.fileLocal, it.isType, it) }
             else -> null
@@ -71,11 +65,8 @@ internal class RefactorService(
 
     /** Reference ranges in [file]/[text] for [token] (from [renameHitAt]), via the file's Java backend. */
     private fun renameRefsIn(module: Module, file: Path, text: String, token: Any): List<TextRange> {
-        val vf = ctx.store.vfs.fileFor(file)
         val name = file.fileName?.toString() ?: "Renamed.java"
         return when (val a = ctx.analyzerFor(module, LanguageId("java"))) {
-            is JdtSourceAnalyzer ->
-                (token as? dev.ide.lang.jdt.rename.RenameTarget)?.let { JdtRename.referencesIn(a.parse(vf, text), it) } ?: emptyList()
             is JavaSourceAnalyzer ->
                 (token as? dev.ide.lang.java.rename.JavaRenameTarget)?.let { a.renameReferencesIn(name, text, it) } ?: emptyList()
             else -> emptyList()

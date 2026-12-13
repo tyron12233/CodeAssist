@@ -15,7 +15,6 @@ import dev.ide.core.AndroidDeviceTools
 import dev.ide.core.ApkInstaller
 import dev.ide.core.AppRestarter
 import dev.ide.core.ApplicationEnvironment
-import dev.ide.core.CUSTOM_VIEW_RUNTIME
 import dev.ide.core.IdeServices
 import dev.ide.core.KOTLIN_COMPILER_BACKEND
 import dev.ide.core.KOTLIN_PLUGIN_LOADER
@@ -155,9 +154,6 @@ class ProjectManager private constructor(
     /** On-device app-log channel (from :ide-android): receives a running debug app's forwarded logs for the
      *  Logcat console tab, in every opened project. Null on desktop. */
     private val appLogChannel: AppLogChannel? = null,
-    /** On-device live custom-view runtime (from :ide-android) so the layout preview renders live custom
-     *  views in every opened project, not just the first-run demo. */
-    private val customViewRuntime: dev.ide.preview.impl.CustomViewRuntime? = null,
     /** On-device real-view layout renderer (from :ide-android): the layoutlib-on-device preview path. */
     private val realViewRuntime: dev.ide.preview.impl.RealViewRuntime? = null,
     /** On-device Kotlin compiler-plugin loader (from :ide-android): D8-dex + DexClassLoader, so runtime
@@ -330,7 +326,6 @@ class ProjectManager private constructor(
         programInterpreter?.let { p -> env.container.registerServiceIfAbsent(PROGRAM_INTERPRETER) { p } }
         apkInstaller?.let { i -> env.container.registerServiceIfAbsent(APK_INSTALLER) { i } }
         appLogChannel?.let { c -> env.container.registerServiceIfAbsent(APP_LOG_CHANNEL) { c } }
-        customViewRuntime?.let { c -> env.container.registerServiceIfAbsent(CUSTOM_VIEW_RUNTIME) { c } }
         kotlinPluginLoader?.let { l -> env.container.registerServiceIfAbsent(KOTLIN_PLUGIN_LOADER) { l } }
         kotlinCompiler?.let { c -> env.container.registerServiceIfAbsent(KOTLIN_COMPILER_BACKEND) { c } }
         realViewRuntime?.let { rv -> env.container.registerServiceIfAbsent(REAL_VIEW_RUNTIME) { rv } }
@@ -1524,8 +1519,6 @@ class ProjectManager private constructor(
             deviceApiLevel: Int = 21,
             /** The host's APK installer, so the android Run (build + install + launch) works on device. */
             apkInstaller: ApkInstaller? = null,
-            /** The host's live custom-view runtime, so the layout preview renders custom views in every project. */
-            customViewRuntime: dev.ide.preview.impl.CustomViewRuntime? = null,
             /** The host's real-view layout renderer (layoutlib-on-device), so the preview can render real views. */
             realViewRuntime: dev.ide.preview.impl.RealViewRuntime? = null,
             /** The host's ART Kotlin compiler-plugin loader (D8-dex + DexClassLoader), so runtime Kotlin
@@ -1592,7 +1585,6 @@ class ProjectManager private constructor(
                 programInterpreter = programInterpreter,
                 apkInstaller = apkInstaller,
                 appLogChannel = appLogChannel,
-                customViewRuntime = customViewRuntime,
                 realViewRuntime = realViewRuntime,
                 kotlinPluginLoader = kotlinPluginLoader,
                 kotlinCompiler = kotlinCompiler,

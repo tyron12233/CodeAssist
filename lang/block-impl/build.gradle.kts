@@ -14,7 +14,8 @@ plugins {
 dependencies {
     api(project(":block-api"))
 
-    // Tests project + edit ACTUAL parsed Java via JDT's tolerant DOM (the tree the IDE really uses).
+    // Tests project + edit ACTUAL parsed Java via the JDT syntax tree: the tree the Java mapping is written
+    // against, and the one the host parses a Java buffer into for projection (ide-core BlockService).
     testImplementation(project(":lang-jdt"))
     // ...and actual parsed Kotlin through the Kotlin neutral DOM.
     testImplementation(project(":lang-kotlin"))

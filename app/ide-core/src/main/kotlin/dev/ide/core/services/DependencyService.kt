@@ -21,7 +21,6 @@ import dev.ide.deps.impl.DEFAULT_REPOSITORIES
 import dev.ide.deps.impl.MavenDependencyResolver
 import dev.ide.deps.impl.ResolverCache
 import dev.ide.deps.impl.VariantRequest
-import dev.ide.lang.jdt.JdtSourceAnalyzer
 import dev.ide.model.BuildSystemId
 import dev.ide.model.Coordinate
 import dev.ide.model.DependencyScope
@@ -530,7 +529,7 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
             val freshClasses = artifacts.flatMap { listOf(it.classesRoot.path) + it.extraClassesRoots.map { r -> r.path } }.toSet()
             // The whole closure's `-sources.jar`s — direct AND transitive — so go-to-source, real parameter
             // names, and javadoc/KDoc resolve for every type the library can reach, not just the declared
-            // coordinate. (`sourceAttachments` → JdtSourceAnalyzer's resolver + the source-doc index.) Included
+            // coordinate. (`sourceAttachments` → the Java analyzer's source resolver + the source-doc index.) Included
             // in the up-to-date check so an existing library whose classes already match but is missing the
             // transitive sources (the prior behavior, or an offline first resolve) heals on reconcile.
             val freshSources = artifacts.mapNotNull { it.sourcesRoot?.path }.toSet()

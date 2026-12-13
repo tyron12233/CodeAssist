@@ -28,6 +28,8 @@ dependencies {
 
     testImplementation(project(":project-model-impl"))
     testImplementation(project(":index-impl"))
+    // The opt-in completion quality gate (`regressionTest`): shared baseline harness + quality scorer.
+    testImplementation(project(":bench-support"))
     testImplementation(libs.kotlinx.coroutines.test)
 }
 

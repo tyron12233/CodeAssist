@@ -3,15 +3,15 @@ plugins {
     `java-library`
 }
 
-// jvm-interp — a standalone, stack-based JVM *bytecode* interpreter (reads `.class`), the proof-of-concept for
-// running downloaded library code without handing it to ART's class loader (the Google Play dynamic-code
-// restriction — see the interp discussion). It is deliberately NOT wired into the app: it stands alone with
-// its own tests so the engine can be proven against real compiler output before the marshalling/bridge and
-// host integration are designed. Sibling in spirit to :interp-core (which tree-walks lowered *source*); this
-// one executes compiled bytecode and bridges the un-interpreted world (java.*, android.*) through a seam.
+// jvm-interp — a stack-based JVM *bytecode* interpreter (reads `.class`): how the app runs downloaded and
+// project code without handing it to ART's class loader (the Google Play dynamic-code restriction). It has no
+// project dependencies of its own; the hosts reach it through :interp-impl and :interp-compose (previews),
+// :jvm-build (console runs) and :ide-android (real-view rendering, Swing). Sibling in spirit to :interp-core
+// (which tree-walks lowered *source*); this one executes compiled bytecode and bridges the un-interpreted
+// world (java.*, android.*) through a seam.
 dependencies {
     // ASM tree API (ClassNode/MethodNode/InsnList) to decode `.class` into an editable instruction list — the
-    // same ASM already used by :build-engine's SandboxGuard and :layout-preview-impl.
+    // same ASM already used by :build-engine's SandboxGuard.
     implementation(libs.ow2.asm)
     implementation(libs.ow2.asm.tree)
     // GeneratorAdapter for emitting the real peer subclasses that route platform callbacks into the interpreter.

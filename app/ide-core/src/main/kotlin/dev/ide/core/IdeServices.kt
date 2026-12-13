@@ -175,10 +175,7 @@ import dev.ide.lang.java.index.JavaSourceDocIndex
 import dev.ide.lang.java.index.JavaSourceIndexer
 import dev.ide.lang.java.index.JavaSourceSubtypeIndex
 import dev.ide.lang.java.index.JavaSourceSymbolsIndex
-import dev.ide.lang.jdt.JdtLanguageBackend
-import dev.ide.lang.jdt.JdtSourceAnalyzer
 import dev.ide.lang.jdt.compile.JdtBatchCompiler
-import dev.ide.lang.jdt.rename.JdtRename
 import dev.ide.lang.jdt.synthetic.SyntheticJavaSource
 import dev.ide.lang.kotlin.KotlinExplicitApiMode
 import dev.ide.lang.kotlin.build.KotlinFacet
@@ -291,7 +288,6 @@ import dev.ide.preview.LayoutPreviewResult
 import dev.ide.preview.PlaceholderRenderer
 import dev.ide.preview.RenderNode
 import dev.ide.preview.ResourceQualifiers
-import dev.ide.preview.impl.CustomViewRuntime
 import dev.ide.preview.impl.ProjectPreviewResources
 import dev.ide.preview.impl.RealViewRequest
 import dev.ide.preview.impl.RealViewResult
@@ -420,7 +416,6 @@ class IdeServices private constructor(
         env.container.getServiceOrNull(PROGRAM_INTERPRETER) ?: VmProgramInterpreter()
     private val apkInstaller: ApkInstaller? = env.container.getServiceOrNull(APK_INSTALLER)
     private val appLogChannel: AppLogChannel? = env.container.getServiceOrNull(APP_LOG_CHANNEL)
-    private val customViewRuntime: CustomViewRuntime? = env.container.getServiceOrNull(CUSTOM_VIEW_RUNTIME)
 
     /** The host's Kotlin compiler backend (on device: the persistent forked VM). Absent → in-process. */
     private val kotlinCompilerBackend: KotlinCompilerBackend? =
@@ -1885,7 +1880,6 @@ class IdeServices private constructor(
         repoCache.clear()
         resDiskFingerprints.clear()
         resourceModel.clear()
-        customViewCache.clear()
         runtimeLibsCache.clear()
         frameworkResCache.clear()
     }
@@ -2835,21 +2829,6 @@ class IdeServices private constructor(
                         .orElse(platformDocs(module))
                 }
 
-                is JdtSourceAnalyzer -> {
-                    it.overlayProvider = ::overlay
-                    it.indexService = indexService
-                    // A downloaded JDK's src.zip (if any) → JDK names/javadoc for the editor.
-                    sdkManager.jdkSourceOverride()?.let { zip -> it.addSourceJars(listOf(zip)) }
-                    // SDK-Manager-installed Android framework sources → android.* param names + javadoc. On
-                    // device the bundled android.jar is a flat asset, so the analyzer can't derive the sources
-                    // dir from its path; attach it explicitly from the SDK-Manager install root (matched to the
-                    // module's compileSdk). Deduped, so it's a no-op on desktop where `configure` already found it.
-                    module.facets.get(AndroidFacet.KEY)?.let { facet ->
-                        sdkManager.androidSourcesDir(facet.compileSdk)
-                            ?.let { dir -> it.addSourceDirs(listOf(dir)) }
-                    }
-                }
-
                 is KotlinSourceAnalyzer -> {
                     // Java/Android interop via the shared `java.classNames` index (type-name completion);
                     // the classpath extension scan persists alongside the index caches.
@@ -2984,7 +2963,6 @@ class IdeServices private constructor(
         // changes here (deps/SDK/facet/language-level edits) — so drop them to force a rebuild.
         repoCache.clear()
         resDiskFingerprints.clear() // the res dir set itself can change with the dependencies
-        customViewCache.clear()
         runtimeLibsCache.clear()
         // A dependency/facet change can add or drop library View subclasses (and the seed hierarchy), so the
         // source-view snapshot must recompute on next use, not just on a source save.
@@ -4817,9 +4795,7 @@ class IdeServices private constructor(
             }
         }
         return ownedPreview(
-            module,
             repo,
-            cached.fingerprint,
             themeName,
             title,
             text,
@@ -4830,23 +4806,21 @@ class IdeServices private constructor(
 
     /** Build the owned render tree + chrome (the cross-platform path), optionally appending [extraProblem]. */
     private fun ownedPreview(
-        module: Module,
         repo: ResourceRepository,
-        fingerprint: String,
         themeName: String?,
         title: String,
         text: String,
         request: dev.ide.preview.PreviewRequest,
         extraProblem: String?,
     ): LayoutPreviewResult? {
-        // The owned custom-view path preview-compiles the module's JAVA sources ONLY. Building the factory is a
-        // whole-project Java compile + D8 dex — expensive, and on device it runs on the preview lane, so a large
-        // project makes the preview look hung. Do it ONLY when a Java custom view is actually present (something
-        // this path can render). A Kotlin-only custom view gets a clear "use Real views" message instead of the
-        // cryptic "not a bridged View subclass" cast failure — AND without paying for a compile that can't help it
-        // (Real views renders Kotlin: it loads the build's already-dexed classes).
+        // This rendering draws the IDE's own widgets and runs no project code, so a project view cannot be
+        // drawn here. (It once could: the classes were dexed and loaded, which Play's dynamic-code policy
+        // rules out.) Say so in the pane, per view, and point at the rendering that does run them.
         val refs = projectCustomViewRefs(text)
-        val built = if (refs.javaTags.isNotEmpty()) cachedCustomViewFactory(module, repo, fingerprint) else null
+        val built = if (refs.javaTags.isEmpty()) null else failingCustomViewFactory(
+            "This rendering cannot run a project's own views. Switch to \"Real views\" (build the project " +
+                "once) to render custom views."
+        )
         val customViews: dev.ide.preview.impl.CustomViewFactory? = if (refs.kotlinOnlyTags.isEmpty()) built else
             object : dev.ide.preview.impl.CustomViewFactory {
                 override fun create(
@@ -5020,9 +4994,7 @@ class IdeServices private constructor(
         // repository, so a fallback to it takes a current one.
         fun owned(problem: String?): LayoutPreviewResult? {
             val fresh = resourceRepository(module)
-            return ownedPreview(
-                module, fresh?.repo ?: repo, fresh?.fingerprint ?: fingerprint, themeName, title, text, request, problem
-            )
+            return ownedPreview(fresh?.repo ?: repo, themeName, title, text, request, problem)
         }
         val runtime = realViewRuntime ?: return owned(null)
         val facet = module.facets.get(AndroidFacet.KEY) ?: return owned(null)
@@ -5755,12 +5727,6 @@ class IdeServices private constructor(
      *  don't each launch a full parse of the same dependency `res/` set. */
     private val repoBuildLock = Any()
 
-    private class CachedCustomViews(
-        val fingerprint: String, val factory: dev.ide.preview.impl.CustomViewFactory?
-    )
-
-    private val customViewCache = ConcurrentHashMap<String, CachedCustomViews>()
-
     /** Bumped whenever the SOURCE index changes (a per-file save reindex, or a full resync). Consumers that snapshot
      *  a source-index-derived value key their memo on this, so it refreshes when — and only when — source
      *  declarations changed, without disposing analyzers on every save. */
@@ -5987,24 +5953,6 @@ class IdeServices private constructor(
     internal fun resourceRepo(module: Module): ResourceRepository? =
         resourceRepository(module)?.repo
 
-    /**
-     * Cached [buildCustomViewFactory]. Keyed on a fingerprint of every module's Java sources + [repoFingerprint]
-     * (the styled-attr resolver and the synthetic `R` the classes compile against derive from resources) — so
-     * editing the layout XML reuses the compiled+dexed factory, and only a source/resource change recompiles.
-     */
-    private fun cachedCustomViewFactory(
-        module: Module,
-        repo: ResourceRepository,
-        repoFingerprint: String
-    ): dev.ide.preview.impl.CustomViewFactory? {
-        val sourceFp = filesFingerprint(modules().flatMap { sourceRoots(it) }, ".java")
-        val fp = "$sourceFp|$repoFingerprint"
-        customViewCache[module.id.value]?.let { if (it.fingerprint == fp) return it.factory }
-        return buildCustomViewFactory(module, repo).also {
-            customViewCache[module.id.value] = CachedCustomViews(fp, it)
-        }
-    }
-
     /** Stable content fingerprint over the files (with [suffix]) under [roots]: sorted `path:size:mtime` tuples. */
     private fun filesFingerprint(roots: List<Path>, suffix: String): String {
         val entries = ArrayList<String>()
@@ -6029,108 +5977,6 @@ class IdeServices private constructor(
         }
         entries.sort()
         return entries.joinToString("\n").hashCode().toString()
-    }
-
-    /**
-     * Preview-compile the module's Java sources + synthetic `R`/`BuildConfig` against `android.jar`, instrument
-     * each class with [dev.ide.preview.impl.BridgeRemapper], and hand the result to the platform
-     * [CustomViewRuntime] to produce a live custom-view factory. Null when there's no
-     * runtime, no `android.jar`, or compilation fails (the inflater then shows placeholders).
-     */
-    private fun buildCustomViewFactory(
-        module: Module, repo: ResourceRepository
-    ): dev.ide.preview.impl.CustomViewFactory {
-        val runtime = customViewRuntime
-            ?: return failingCustomViewFactory("no custom-view preview runtime on this platform")
-        val androidJar = previewAndroidJar()
-            ?: return failingCustomViewFactory("no android.jar available for the preview compile")
-        return runCatching {
-            val work = store.rootPath.resolve(".platform/caches/preview/${module.id.value}")
-            val srcDir = work.resolve("src")
-            val outDir = work.resolve("classes")
-            outDir.toFile()
-                .deleteRecursively(); Files.createDirectories(srcDir); Files.createDirectories(
-            outDir
-        )
-
-            // Synthetic R/BuildConfig as compilable Java so R.styleable.* etc. resolve at preview-compile time.
-            val sources = ArrayList<Path>()
-            for ((fqn, src) in syntheticOverlay()) {
-                val f = srcDir.resolve(fqn.replace('.', '/') + ".java")
-                Files.createDirectories(f.parent); Files.write(
-                    f, String(src).toByteArray()
-                ); sources.add(f)
-            }
-            // Compile the whole project's Java closure together so cross-module refs (the custom view's
-            // siblings/deps) resolve; library jars come from each module's analysis classpath.
-            modules().forEach { m ->
-                sourceRoots(m).forEach { root ->
-                    contentFilesUnder(root).filterTo(sources) { it.toString().endsWith(".java") }
-                }
-            }
-            // Dedupe to one jar per artifact before dexing: flattening every module's classpath can present the
-            // same library at two versions, and the bundled kotlin-stdlib (a `.platform/…` path) collides with a
-            // Maven kotlin-stdlib the project resolves — either makes D8 fail with "Type … is defined multiple
-            // times". (KMP `-android`/`-jvm` no longer collide here: the resolver selects one variant up front.)
-            val deps = dedupeJarsForAndroidDex(
-                modules().flatMap { m ->
-                    runCatching {
-                        ModuleCompilationContext.create(
-                            store.workspace, m, activeConfigs(m)
-                        ).classpath.entries.map { Paths.get(it.root.path) }
-                    }.getOrDefault(emptyList())
-                }.filter { Files.exists(it) }.distinct()
-            )
-            // Java 8, NOT a fixed 17: the preview always feeds android.jar as -bootclasspath, and ecj rejects
-            // -bootclasspath at compliance >= 9 ("option -bootclasspath not supported at compliance level 9 and
-            // above"). The on-device build is JAVA_8 for the same reason (android.jar is the boot library), and
-            // android.jar's signatures resolve at any source level, so 8 is the safe cap for the preview compile.
-            // Boot = android.jar PLUS the desugar stubs (`core-lambda-stubs.jar`: `java.lang.invoke.Lambda-
-            // Metafactory`/`StringConcatFactory`), which android.jar omits — without them any lambda or string
-            // concat in the compiled closure fails ecj with "The type java.lang.invoke.LambdaMetafactory cannot
-            // be resolved". Mirrors [compileBootClasspath] (the analyzer/build use the same boot library).
-            val result = JdtBatchCompiler.compile(
-                sources, deps, outDir, sourceLevel = "8",
-                bootClasspath = listOf(androidJar) + (androidTools?.desugarStubs ?: emptyList()),
-            )
-            if (!result.success) {
-                return@runCatching failingCustomViewFactory(
-                    "preview compile failed:\n${
-                        formatCompileErrors(
-                            result
-                        )
-                    }"
-                )
-            }
-
-            // Instrument every compiled .class in place (reparent View bases, redirect obtainStyledAttributes).
-            val remapper = dev.ide.preview.impl.bridge.BridgeRemapper()
-            Files.walk(outDir).use { w ->
-                w.filter { it.toString().endsWith(".class") }.forEach { p ->
-                    runCatching { Files.write(p, remapper.transform(Files.readAllBytes(p))) }
-                }
-            }
-
-            val ids = dev.ide.android.support.resources.RIdAssignment(repo)
-            val resolver = ProjectPreviewResources(repo)
-            val styled = dev.ide.preview.impl.StyledAttrResolver { rawAttrs, styleableIds ->
-                styleableIds.map { id ->
-                    val (type, name) = ids.nameOf(id) ?: return@map null
-                    if (type != ResourceType.ATTR) return@map null
-                    val raw = rawAttrs[name] ?: return@map null
-                    resolver.resolve(raw, attrFormatOf(repo, name))
-                }
-            }
-            runtime.createFactory(outDir, deps, styled)
-                ?: failingCustomViewFactory("the custom-view runtime returned no factory")
-        }.getOrElse { t ->
-            // Surface the reason (incl. a CustomViewPreviewException thrown by createFactory, e.g. a dex
-            // failure) through a factory that fails every create() with it, rather than a silent null →
-            // generic "no preview runtime" message in the preview pane.
-            failingCustomViewFactory(
-                t.message ?: "preview setup failed (${t.javaClass.simpleName})"
-            )
-        }
     }
 
     /**
@@ -6162,20 +6008,6 @@ class IdeServices private constructor(
             ): RenderNode =
                 throw dev.ide.preview.impl.CustomViewPreviewException(reason)
         }
-
-    /** Map a project attr's declared `format` (or an inference) to a preview [dev.ide.preview.ValueFormat]. */
-    private fun attrFormatOf(
-        repo: ResourceRepository, name: String
-    ): dev.ide.preview.ValueFormat = when (repo.attrFormat(name)) {
-        "color" -> dev.ide.preview.ValueFormat.COLOR
-        "dimension" -> dev.ide.preview.ValueFormat.DIMENSION
-        "integer" -> dev.ide.preview.ValueFormat.INTEGER
-        "boolean" -> dev.ide.preview.ValueFormat.BOOLEAN
-        "float", "fraction" -> dev.ide.preview.ValueFormat.FLOAT
-        "string" -> dev.ide.preview.ValueFormat.STRING
-        "reference" -> dev.ide.preview.ValueFormat.REFERENCE
-        else -> dev.ide.preview.ValueFormat.ANY
-    }
 
     /** The last [sourceViewClasses] compile: the sources' stamp it was made from, and its classes (null: failed). */
     @Volatile
@@ -6403,14 +6235,10 @@ class IdeServices private constructor(
             // Pick the analyzer by the file's language (Java / Kotlin / XML); each backend's diagnostic +
             // action providers are language-gated, so the one pipeline serves every language.
             val analyzer = analyzerFor(module, language)
-            // Tier gate: a SEMANTIC+ pass gets the binding-resolved tree (so analyzers can resolve types/
-            // symbols and the one pass also yields the compiler diagnostics); a SYNTAX-only pass gets the
-            // cheap syntax tree (no classpath scan, no shadow-file move) the incremental parser produces.
-            // Binding resolution is a JDT-only path; Kotlin/XML always take the incremental parse.
+            // Every backend hands the pass its incremental parse: none builds a separate binding-resolved
+            // tree for a SEMANTIC+ pass, each resolves on demand through its analyzer instead.
             val doc = EditorDocument(file, docVersion.incrementAndGet(), text)
-            val parsed =
-                if (needsBindings && analyzer is JdtSourceAnalyzer) analyzer.parse(file, text)
-                else analyzer.incrementalParser.parseFull(doc)
+            val parsed = analyzer.incrementalParser.parseFull(doc)
             return IdeAnalysisTarget(
                 file, parsed, parsed.documentVersion, analyzer, indexService, module
             )
@@ -6817,7 +6645,7 @@ class IdeServices private constructor(
             /** App-level shared download cache (projects-root parent); null → per-project. */
             sharedCachesRoot: Path? = null,
             /** The host's application environment, so app-scoped substrate + services are shared across projects.
-             *  The self-contained platform ports (programInterpreter/apkInstaller/customViewRuntime/kotlinPluginLoader)
+             *  The self-contained platform ports (programInterpreter/apkInstaller/kotlinPluginLoader)
              *  are resolved from its container, registered there by the host. */
             env: ApplicationEnvironment = ApplicationEnvironment(),
         ): IdeServices {

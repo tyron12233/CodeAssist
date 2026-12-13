@@ -1,23 +1,42 @@
-package dev.ide.lang.jdt
+package dev.ide.lang.java
 
 import dev.ide.bench.Bench
 import dev.ide.bench.CompletionScore
 import dev.ide.bench.Direction
 import dev.ide.bench.QualityCaseResult
 import dev.ide.bench.RegressionSuite
+import dev.ide.index.ClassNameIndex
+import dev.ide.index.Hit
+import dev.ide.index.IndexId
+import dev.ide.index.IndexService
+import dev.ide.lang.completion.CompletionRequest
+import dev.ide.lang.completion.CompletionTrigger
+import dev.ide.lang.completion.complete
+import dev.ide.lang.incremental.DocumentSnapshot
+import dev.ide.lang.java.env.JavaEnvironment
+import dev.ide.testkit.TestDocument
+import dev.ide.testkit.fakeIndex
+import dev.ide.testkit.labels
+import dev.ide.vfs.VirtualFile
+import dev.ide.vfs.local.LocalFileSystem
+import dev.ide.vfs.local.fileFor
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.nio.file.Files
 import org.junit.jupiter.api.Tag
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * Completion **quality** regression suite (opt-in: `./gradlew :lang-jdt:regressionTest`). The latency and
+ * Completion **quality** regression suite (opt-in: `./gradlew :lang-java:regressionTest`). The latency and
  * memory suites answer "is completion still fast / cheap"; this one answers the question that actually
  * makes the feature useful — "does it still offer the *right* item, ranked where the user will see it".
  *
  * It runs a fixed golden corpus of `(code, caret, expected-item)` cases spanning every completion context
  * (member access on a resolved binding, static vs instance members, name references in scope, type
  * references with auto-import, package members, broken-code recovery, and a smart-ranking case), then
- * tracks four aggregate metrics against a committed baseline:
+ * tracks four aggregate metrics against a committed baseline. It drives [JavaSourceAnalyzer], the backend
+ * the editor completes Java with, so the numbers are the ones a user gets:
  *
  *   recall — expected item present at all; top1 — ranked first; top5 — in the visible window; mrr.
  *
@@ -28,7 +47,7 @@ import kotlin.test.assertTrue
  * candidate (recall), or the right answer pushed down the list (top1/top5/mrr).
  */
 @Tag("regression")
-class CompletionQualityTest {
+class JavaCompletionQualityTest {
 
     private data class QCase(
         val name: String,
@@ -96,23 +115,27 @@ class CompletionQualityTest {
 
     @Test
     fun completionQualityHoldsAgainstBaseline() {
-        val index = fakeIndex()
+        val index = TypeNamesByPrefix(fakeIndex())
         val results = ArrayList<QualityCaseResult>()
         val table = StringBuilder("\n=== completion quality: per-case rank of the expected item ===\n")
         table.append("%-22s %-15s %-12s %6s %7s\n".format("case", "category", "expected", "rank", "items"))
 
         for (c in corpus()) {
-            val (analyzer, dir) = workspaceWith(*c.deps.toTypedArray())
+            val dir = Files.createTempDirectory("java-quality").toFile()
+            for ((rel, content) in c.deps) File(dir, rel).also { it.parentFile.mkdirs() }.writeText(content)
+            val env = JavaEnvironment.create(emptyList(), listOf(dir), File(System.getProperty("java.home")))
             try {
+                val analyzer = JavaSourceAnalyzer(env)
                 analyzer.indexService = index
-                val labels = completeLabels(analyzer, dir.resolve("app/T.java"), c.code)
+                val labels = labelsAt(analyzer, LocalFileSystem(dir.toPath()).fileFor(File(dir, "app/T.java").toPath()), c.code)
                 val rank = CompletionScore.rankOf(labels, c.expected)
                 results += QualityCaseResult(c.name, c.category, rank, labels.size)
                 table.append("%-22s %-15s %-12s %6s %7d\n".format(
                     c.name, c.category, c.expected, if (rank < 0) "MISS" else rank.toString(), labels.size))
                 Bench.sink += labels.size.toLong()
             } finally {
-                dir.toFile().deleteRecursively()
+                env.close()
+                dir.deleteRecursively()
             }
         }
         println(table)
@@ -136,5 +159,28 @@ class CompletionQualityTest {
         suite.finishAndAssert()
 
         assertTrue(Bench.sink >= 0L || Bench.sink < 0L)
+    }
+
+    /**
+     * The shared fake answers class names to a fuzzy query only; this backend asks by simple-name prefix,
+     * which the real index serves from the same entries. So a prefix query over the class-name index is
+     * answered here from the fake's fuzzy one (itself a case-insensitive prefix match).
+     */
+    private class TypeNamesByPrefix(private val base: IndexService) : IndexService by base {
+        override fun <V : Any> prefix(id: IndexId, prefix: String, limit: Int): Sequence<Hit<V>> =
+            if (id == ClassNameIndex.JAVA) base.fuzzy(id, prefix, limit) else base.prefix(id, prefix, limit)
+    }
+
+    private class Snap(file: VirtualFile, text: CharSequence) : DocumentSnapshot by TestDocument(text, file, 1)
+
+    /**
+     * Each offered item's bare name at the `|CARET|` in [codeWithCaret]: a method's insert text carries its
+     * `()`, so the name is the part before it, the identifier ranking is scored on.
+     */
+    private fun labelsAt(analyzer: JavaSourceAnalyzer, file: VirtualFile, codeWithCaret: String): List<String> = runBlocking {
+        val offset = codeWithCaret.indexOf("|CARET|")
+        val text = codeWithCaret.replace("|CARET|", "")
+        val request = CompletionRequest(Snap(file, text), offset, CompletionTrigger.Explicit)
+        analyzer.complete(request, JavaLanguageBackend.LANGUAGE_ID).labels()
     }
 }

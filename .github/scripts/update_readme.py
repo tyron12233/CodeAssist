@@ -88,8 +88,7 @@ def count_tests():
 
 def benchmark_rows():
     """Return (markdown table rows, badge message) from the committed baselines."""
-    cq = load_json("lang/lang-jdt/baselines/completion-quality.json") or {}
-    cl = load_json("lang/lang-jdt/baselines/completion-latency.json") or {}
+    cq = load_json("lang/lang-java/baselines/completion-quality.json") or {}
     iq = load_json("lang/index-impl/baselines/index-quality.json") or {}
     ip = load_json("lang/index-impl/baselines/index-perf.json") or {}
     bl = load_json("build-system/build-engine/baselines/build-largeproject.json") or {}
@@ -100,11 +99,6 @@ def benchmark_rows():
         rows.append((
             "Java completion **quality**", "recall / top-1 / MRR",
             f"**{pct(cq['overall.recall'])}** / {pct(cq['overall.top1'])} / {mrr(cq['overall.mrr'])}",
-        ))
-    if cl:
-        rows.append((
-            "Java completion **latency** (per keystroke)", "member access / type ref",
-            f"**{ns_to_ms(cl['latency.member-access.ns'])}** / {ns_to_ms(cl['latency.type-ref.ns'])}",
         ))
     if iq:
         rows.append((

@@ -12,7 +12,6 @@ import dev.ide.analysis.DiagnosticTag
 import dev.ide.analysis.FileAnalyzer
 import dev.ide.analysis.NodeIndex
 import dev.ide.lang.LanguageId
-import dev.ide.lang.jdt.JdtSourceAnalyzer
 import dev.ide.lang.dom.NodeKind
 import dev.ide.lang.dom.Severity
 import dev.ide.lang.dom.TextRange
@@ -28,8 +27,7 @@ private val JAVA = LanguageId("java")
  * Flag a single-type import whose name is never referenced in the file body (tag UNUSED). This is a
  * syntactic heuristic: it matches the name as text in the non-import lines, with no binding resolution,
  * so it runs in the SYNTAX tier (a binding-precise version, which would distinguish a real reference from
- * a name in a comment/string, would be SEMANTIC). Tagging it SYNTAX also keeps the default editor profile
- * off the binding DOM parse, which is unreliable on an android.jar platform (see JdtSourceAnalyzer).
+ * a name in a comment/string, would be SEMANTIC).
  */
 class UnusedImportAnalyzer : FileAnalyzer {
     override val id = AnalyzerId("java.unusedImport")
@@ -103,26 +101,17 @@ class UnusedImportAnalyzer : FileAnalyzer {
 }
 
 /**
- * The compiler unified into the pipeline: adapts the JDT analyzer's diagnostics
- * (which already carry source ranges over the live buffer) into [Diagnostic]s with
- * `source = `[DiagnosticSource.Compiler] and a stable [Codes] join key, so fixes can be attached by
- * code. From here it is indistinguishable from analyzer output. Scoped to `{java}` so it no longer runs
- * on Kotlin/XML targets now that every language flows through the one pipeline.
- *
- * When JDT is the editor backend the diagnostics come from its cached in-memory compiler; under the
- * IntelliJ-PSI editor backend the target's parsed tree already carries resolution-derived diagnostics, so
- * those are used directly (no JDT dependency in the `.java` diagnostic path).
+ * The Java backend's own diagnostics unified into the pipeline: adapts the parsed tree's diagnostics
+ * (syntax errors plus what the backend resolved, already ranged over the live buffer) into [Diagnostic]s
+ * with `source = `[DiagnosticSource.Compiler] and a stable [Codes] join key, so fixes can be attached by
+ * code. From here it is indistinguishable from analyzer output. Scoped to `{java}` so it does not run on
+ * Kotlin/XML targets.
  */
 class CompilerDiagnosticProvider(override val id: String = "jdt") : DiagnosticProvider {
     override val languages = setOf(JAVA)
 
     override suspend fun diagnose(target: AnalysisTarget): List<Diagnostic> {
-        // With a JDT editor resolver, diagnostics come from its cached in-memory compiler (no disk
-        // environment scan, no shadow-file move), reusing the target's already-parsed syntactic tree for
-        // noise filtering. Otherwise (IntelliJ-PSI backend) the parsed tree carries its own diagnostics.
-        val analyzer = target.resolver as? JdtSourceAnalyzer
-        val diagnostics = if (analyzer != null) analyzer.diagnose(target.file, target.parsed.text(), target.parsed)
-        else target.parsed.diagnostics
+        val diagnostics = target.parsed.diagnostics
         return diagnostics.map { d ->
             val code = compilerCode(d)
             Diagnostic(

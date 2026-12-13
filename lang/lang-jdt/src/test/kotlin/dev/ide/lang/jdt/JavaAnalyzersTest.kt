@@ -12,6 +12,7 @@ import dev.ide.lang.dom.ParsedFile
 import dev.ide.lang.dom.Severity
 import dev.ide.lang.dom.TextRange
 import dev.ide.lang.jdt.analysis.UnusedImportAnalyzer
+import dev.ide.lang.jdt.dom.JdtSyntaxParser
 import dev.ide.model.Module
 import dev.ide.vfs.VirtualFile
 import kotlin.test.Test
@@ -97,16 +98,11 @@ class JavaAnalyzersTest {
     private fun run(
         src: String, analyze: (AnalysisTarget, DiagnosticSink, NodeIndex) -> Unit,
     ): List<Finding> {
-        val (analyzer, dir) = workspaceWith("app/Empty.java" to "package app; class Empty {}")
-        return try {
-            val file = StubFile(dir.resolve("app/T.java").toString(), src)
-            val parsed = analyzer.parseSyntactic(file, src)
-            val sink = RecordingSink()
-            analyze(Target(file, parsed, analyzer), sink, NodeIndex.over(parsed))
-            sink.found
-        } finally {
-            dir.toFile().deleteRecursively()
-        }
+        val file = StubFile("/app/T.java", src)
+        val parsed = JdtSyntaxParser.parse(file, src)
+        val sink = RecordingSink()
+        analyze(Target(file, parsed), sink, NodeIndex.over(parsed))
+        return sink.found
     }
 
     private class Finding(val range: TextRange, val message: String, val code: String?, val tags: Set<DiagnosticTag>) {
@@ -124,8 +120,8 @@ class JavaAnalyzersTest {
     private class Target(
         override val file: VirtualFile,
         override val parsed: ParsedFile,
-        override val resolver: SourceAnalyzer,
     ) : AnalysisTarget {
+        override val resolver: SourceAnalyzer get() = error("these analyzers do not resolve")
         override val documentVersion = 1L
         override val index: IndexService get() = error("these analyzers do not query the index")
         override val module: Module get() = error("these analyzers do not read the module")

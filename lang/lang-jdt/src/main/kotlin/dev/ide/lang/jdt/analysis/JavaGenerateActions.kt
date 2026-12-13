@@ -9,6 +9,9 @@ import dev.ide.analysis.WorkspaceEdit
 import dev.ide.lang.LanguageId
 import dev.ide.lang.incremental.DocumentEdit
 import dev.ide.lang.jdt.dom.JdtDomNode
+import dev.ide.lang.jdt.dom.JdtParsedFile
+import dev.ide.lang.jdt.dom.JdtSyntaxParser
+import dev.ide.lang.dom.NodeKind
 import org.eclipse.jdt.core.dom.ASTNode
 import org.eclipse.jdt.core.dom.AbstractTypeDeclaration
 import org.eclipse.jdt.core.dom.Block
@@ -188,7 +191,7 @@ private class Site(
  * inside a method body (where the user is writing statements, not members).
  */
 private fun generationSite(ctx: EditorActionContext): Site? {
-    var n: ASTNode? = (ctx.node as? JdtDomNode)?.node ?: return null
+    var n: ASTNode? = astNodeAt(ctx) ?: return null
     var type: TypeDeclaration? = null
     while (n != null) {
         if (n is Block && n.parent is MethodDeclaration) return null
@@ -234,6 +237,29 @@ private fun generationSite(ctx: EditorActionContext): Site? {
     val indent = lineIndent(text, decl.startPosition)
     return Site(decl, name, fields, finals, close, indent)
 }
+
+/**
+ * The JDT AST node under the caret. The editor's Java tree is `:lang-java`'s, which carries no JDT node, so
+ * the buffer is parsed here (syntax only, no classpath) and the node found by offset; a target that already
+ * is a JDT tree is used as it stands.
+ *
+ * This runs on the listing path, on every caret move and once per provider, so two things keep it cheap:
+ * the neutral tree rules out a caret that is not at a member position before anything is parsed, and the
+ * one parse is shared by the four providers.
+ */
+private fun astNodeAt(ctx: EditorActionContext): ASTNode? {
+    (ctx.node as? JdtDomNode)?.let { return it.node }
+    val chain = listOf(ctx.node) + ctx.ancestors
+    val inMember = chain.any { it.kind == NodeKind.BLOCK }
+    if (inMember || chain.none { it.kind == NodeKind.CLASS_DECL }) return null
+    val text = ctx.target.parsed.text().toString()
+    val parsed = lastParse?.takeIf { it.first == text }?.second
+        ?: JdtSyntaxParser.parse(ctx.target.file, text).also { lastParse = text to it }
+    return (parsed.nodeAt(ctx.range.start) as? JdtDomNode)?.node
+}
+
+/** The most recent buffer parsed by [astNodeAt], so one listing pass parses once rather than four times. */
+@Volatile private var lastParse: Pair<String, JdtParsedFile>? = null
 
 /**
  * A [QuickFix] inserting a generated member at [Site.insertAt], with a blank line before it when the class

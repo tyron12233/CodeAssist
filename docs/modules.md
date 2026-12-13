@@ -92,7 +92,7 @@ ide-android (Android launcher) → ide-core
 
 | Module | Responsibility |
 |---|---|
-| `lang-jdt` | Eclipse JDT/ecj backend (the default): error recovery, working-copy reconcile, completion, batch compile to `.class`; the bytecode members index. |
+| `lang-jdt` | Eclipse JDT as the Java compiler and formatter: ecj batch/incremental compile to `.class`, the `compileJava` task, the code formatter, and a syntax-only parse for the block editor. The editor's Java backend is `lang-java`. |
 | `lang-xml` | An Android-agnostic XML backend: an error-tolerant parser, neutral DOM, and context-aware completion driven by injected contributors. |
 | `lang-kotlin` | An editor-time Kotlin backend (standalone PSI parse → own symbols/inference/completion) plus Kotlin-to-bytecode codegen for the build. |
 

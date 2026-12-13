@@ -465,11 +465,6 @@ object AndroidIde {
         // real IDE's process, and binding it from here would start that process.
         val appLogChannel = if (dev.ide.android.plugins.SandboxProcess.isSandbox(context)) AppLogChannelImpl()
         else AppLogChannelImpl(keepSinkAlive = dev.ide.android.applog.AppLogSinkKeepAlive(context)::set)
-        // The legacy dex-based custom-view seam is gone (it D8-dexed the user's classes onto a DexClassLoader,
-        // which Google Play's Device-and-Network-Abuse "DDL" scorer flags). Custom library AND project views are
-        // now INTERPRETED by the real-view runtime's bytecode VM (see AndroidRealViewRuntime / VmViewFactory), so
-        // this owned-preview seam stays null.
-        val previewRuntime: dev.ide.preview.impl.CustomViewRuntime? = null
         // Loads the BUNDLED KSP processors on ART: D8-dex their jars (shipped in the app) + DexClassLoader. Kotlin
         // compiler plugins never come through here: only the bundled ones run, dexed into the app.
         val kotlinPluginLoader = ArtKotlinPluginLoader(
@@ -611,7 +606,6 @@ object AndroidIde {
             appLogEnabledProvider = appLogEnabledProvider,
             dexPackUrlProvider = dexPackUrlProvider,
             predexedJars = predexedJars,
-            customViewRuntime = previewRuntime,
             realViewRuntime = realViewRuntime,
             kotlinPluginLoader = kotlinPluginLoader,
             kotlinCompiler = kotlinCompiler,
