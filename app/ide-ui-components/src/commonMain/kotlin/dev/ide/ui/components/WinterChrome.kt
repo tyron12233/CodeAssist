@@ -4,9 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,8 +57,11 @@ fun WinterBackdrop(modifier: Modifier = Modifier) {
     val fall = remember { mutableFloatStateOf(0f) }
     val flakes = remember { snowOf(Random(1225), BACKDROP_FLAKES) }
     val motion = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    LaunchedEffect(motion > 0f) {
-        if (motion <= 0f) return@LaunchedEffect
+    // Held still on a device that draws decorations still: every tick is a whole frame, which on a low-end phone
+    // costs close to the frame budget, for as long as Home is open. The flakes stay where they are.
+    val animate = motion > 0f && !dev.ide.ui.theme.LocalReducedMotion.current
+    LaunchedEffect(animate) {
+        if (!animate) return@LaunchedEffect
         while (true) {
             delay(SNOW_TICK_MS)
             // Not wrapped: flakes fall at different speeds, so no single period brings them all back to the
@@ -97,8 +98,7 @@ fun WinterBackdrop(modifier: Modifier = Modifier) {
  */
 @Composable
 fun FrostySnowman(size: Dp, modifier: Modifier = Modifier) {
-    val t = rememberInfiniteTransition(label = "snowman")
-    val rock = t.animateFloat(-1f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Reverse), label = "rock")
+    val rock = decorativeFloat("snowman", -1f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Reverse), still = 0f)
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Canvas(modifier.size(size)) {
         val ground = this.size.height * 0.94f

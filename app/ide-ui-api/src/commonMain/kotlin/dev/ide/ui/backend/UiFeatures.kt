@@ -30,6 +30,9 @@ object UiFeatures {
     /** A screen opened, by the app's screen name (`IconManager` -> `screen_icon_manager`). */
     fun screen(name: String): String = "screen_" + snake(name)
 
+    /** A Home bottom-nav tab chosen, by its name (`Store` -> `home_store`): Home is one screen with five tabs. */
+    fun homeTab(name: String): String = "home_" + snake(name)
+
     /**
      * A Home announcement tapped, by its id (`claude-launch` -> `announce_claude_launch`). Cut to the 48
      * characters a feature id may have.

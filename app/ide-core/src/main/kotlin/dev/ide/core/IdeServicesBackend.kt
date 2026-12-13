@@ -384,10 +384,46 @@ class IdeServicesBackend(
      * spends, so a regression in our own code can neither hide behind a fast display nor be invented by a
      * slow one.
      */
-    fun recordFrame(totalMs: Long, cpuMs: Long, missedDeadline: Boolean, cpuOverran: Boolean) {
-        frames.record(dev.ide.analytics.Events.FRAME_PERF, totalMs, over = missedDeadline)
-        frameCpu.record(dev.ide.analytics.Events.FRAME_CPU_PERF, cpuMs, over = cpuOverran)
+    fun recordFrame(
+        totalMs: Long,
+        cpuMs: Long,
+        missedDeadline: Boolean,
+        cpuOverran: Boolean,
+        platformDeadline: Boolean = true,
+        reducedMotion: Boolean = false,
+    ) {
+        val dims = frameDims(platformDeadline, reducedMotion)
+        frames.record(dev.ide.analytics.Events.FRAME_PERF, totalMs, dims, over = missedDeadline)
+        frameCpu.record(dev.ide.analytics.Events.FRAME_CPU_PERF, cpuMs, dims, over = cpuOverran)
     }
+
+    /** Where the frames are being drawn, from the screens the usage counter was told; see [FrameScreen]. */
+    private val frameScreen = dev.ide.core.perf.FrameScreen()
+
+    /**
+     * The dimensions a frame window is split by. `screen` says where slow frames happen. `deadline` says how a miss
+     * was judged: `platform` is the frame's own deadline (API 31+), `vsync` the one-interval fallback older devices
+     * are measured against, which counts far more frames as late than the platform's own jank count does, so the
+     * two must never be pooled. `fx` is whether decorations were held still on this device ([recordFrame]).
+     * Each is constant for long stretches, so they split windows without multiplying events.
+     */
+    private fun frameDims(platformDeadline: Boolean, reducedMotion: Boolean): Map<String, String> {
+        val group = frameScreen.group()
+        lastFrameDims?.let { (key, dims) ->
+            if (key.group == group && key.platform == platformDeadline && key.reduced == reducedMotion) return dims
+        }
+        val dims = buildMap {
+            group?.let { put("screen", it) }
+            put("deadline", if (platformDeadline) "platform" else "vsync")
+            if (reducedMotion) put("fx", "reduced")
+        }
+        lastFrameDims = FrameDimsKey(group, platformDeadline, reducedMotion) to dims
+        return dims
+    }
+
+    /** The last [frameDims] answer: frames arrive dozens a second and the answer changes only on navigation. */
+    @Volatile private var lastFrameDims: Pair<FrameDimsKey, Map<String, String>>? = null
+    private data class FrameDimsKey(val group: String?, val platform: Boolean, val reduced: Boolean)
 
     // ---- critical-error surface (non-fatal dialog, fed by the logging facade) ----
 
@@ -843,6 +879,7 @@ class IdeServicesBackend(
         if (!granted) {
             usage.clear()
             trail.clear()
+            frameScreen.clear()
             onTrailChanged?.invoke(null)
         }
     }
@@ -867,6 +904,7 @@ class IdeServicesBackend(
         if (consentCoversUsage()) {
             usage.count(feature)
             trail.note(feature)
+            frameScreen.note(feature)
             onTrailChanged?.invoke(trail.render())
         }
     }

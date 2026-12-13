@@ -54,7 +54,7 @@ internal class PerfSampler(
         queuedMs: Long? = null,
         over: Boolean? = null,
     ) {
-        val key = if (dims.isEmpty()) name else name + dims.entries.sortedBy { it.key }.joinToString("") { "|${it.key}=${it.value}" }
+        val key = if (dims.isEmpty()) name else keyOf(name, dims)
         val full = synchronized(lock) {
             val window = buckets.getOrPut(key) { Window(windowSize, name, dims) }
             window.samples.add(ms)
@@ -68,6 +68,18 @@ internal class PerfSampler(
         }
         if (full != null) emit(full.name, summarize(full))
     }
+
+    /**
+     * The window key for [name] split by [dims]. A frame source records dozens of samples a second with the same
+     * map instance, so the last answer is kept and reused while the instance is the same one.
+     */
+    private fun keyOf(name: String, dims: Map<String, String>): String {
+        lastKey?.let { (n, d, k) -> if (n == name && d === dims) return k }
+        return (name + dims.entries.sortedBy { it.key }.joinToString("") { "|${it.key}=${it.value}" })
+            .also { lastKey = Triple(name, dims, it) }
+    }
+
+    @Volatile private var lastKey: Triple<String, Map<String, String>, String>? = null
 
     fun flushAll() {
         val pending = synchronized(lock) {

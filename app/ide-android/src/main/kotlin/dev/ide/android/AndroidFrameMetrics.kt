@@ -7,6 +7,7 @@ import android.os.HandlerThread
 import android.view.FrameMetrics
 import android.view.Window
 import dev.ide.core.IdeServicesBackend
+import dev.ide.ui.theme.DeviceEffects
 
 /**
  * Feeds the window's frame durations to the backend's frame-time summary ([IdeServicesBackend.recordFrame]),
@@ -55,6 +56,12 @@ object AndroidFrameMetrics {
         // Pre-31 fallback only: one vsync interval, the closest thing to a deadline those devices expose.
         val fallbackDeadlineNs = (1_000_000_000.0 / refreshHz).toLong().coerceAtLeast(1L)
         var lastVsync = 0L
+        // Watch this device's first frames for whether decorations should hold still (AndroidDeviceEffects);
+        // nothing to watch when they already do. Touched only on the frame-metrics thread.
+        val appContext = activity.applicationContext
+        var evaluating = !DeviceEffects.reduced
+        var seen = 0
+        var overran = 0
         window.addOnFrameMetricsAvailableListener({ _, metrics, _ ->
             val vsync = metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP)
             val inBurst = lastVsync != 0L && vsync - lastVsync in 0..BURST_GAP_NS
@@ -62,23 +69,41 @@ object AndroidFrameMetrics {
             if (!inBurst) return@addOnFrameMetricsAvailableListener
             val totalNs = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
             if (totalNs <= 0L || totalNs > MAX_PLAUSIBLE_FRAME_NS) return@addOnFrameMetricsAvailableListener
-            val deadlineNs = deadlineOf(metrics, fallbackDeadlineNs)
+            val platformDeadlineNs = platformDeadlineOf(metrics)
+            val deadlineNs = platformDeadlineNs.takeIf { it > 0L } ?: fallbackDeadlineNs
             // Waiting for the display is the one span we neither cause nor can shorten; the rest is ours.
             val swapNs = metrics.getMetric(FrameMetrics.SWAP_BUFFERS_DURATION).coerceAtLeast(0L)
             val cpuNs = (totalNs - swapNs).coerceAtLeast(0L)
+            val cpuOverran = cpuNs > deadlineNs
             backend.recordFrame(
                 totalMs = totalNs / 1_000_000,
                 cpuMs = cpuNs / 1_000_000,
                 missedDeadline = totalNs > deadlineNs,
-                cpuOverran = cpuNs > deadlineNs,
+                cpuOverran = cpuOverran,
+                platformDeadline = platformDeadlineNs > 0L,
+                reducedMotion = DeviceEffects.reduced,
             )
+            if (evaluating) {
+                seen++
+                if (cpuOverran) overran++
+                if (seen >= AndroidDeviceEffects.EVAL_FRAMES) {
+                    evaluating = false
+                    if (overran >= seen * AndroidDeviceEffects.SLOW_SHARE) AndroidDeviceEffects.markSlow(appContext, overran, seen)
+                }
+            }
         }, Handler(thread.looper))
     }
 
-    /** The frame's own deadline where the platform reports one, else one vsync interval. */
-    private fun deadlineOf(metrics: FrameMetrics, fallbackNs: Long): Long {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return fallbackNs
-        val deadline = runCatching { metrics.getMetric(FrameMetrics.DEADLINE) }.getOrDefault(0L)
-        return if (deadline > 0L) deadline else fallbackNs
+    /**
+     * The frame's own deadline, or 0 where the platform reports none (before API 31): the caller then judges it
+     * against one vsync interval and tags the window `deadline=vsync`. That fallback counts far more frames as
+     * late than the platform's own jank test does. Measured on an API 30 emulator against `dumpsys gfxinfo`:
+     * scrolling Explore, 28% by the fallback against the platform's 8%, scrolling Home 7.8% against 2.4%. Leaving
+     * out the wait for the display undercounts by about as much the other way, and nothing else FrameMetrics
+     * offers before API 31 reproduces the platform's number, so the fallback stays and the tag keeps it apart.
+     */
+    private fun platformDeadlineOf(metrics: FrameMetrics): Long {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 0L
+        return runCatching { metrics.getMetric(FrameMetrics.DEADLINE) }.getOrDefault(0L).coerceAtLeast(0L)
     }
 }

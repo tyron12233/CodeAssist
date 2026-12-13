@@ -203,8 +203,15 @@ class CodeAssistAppState(
 
     /** The home screen's selected bottom-nav tab (project picker / store / learn). Lives here, not in the
      *  per-project [IdeUiState], so it survives across the landing session and resets only on a full relaunch. */
-    var homeTab: HomeTab by mutableStateOf(HomeTab.Projects)
-        private set
+    var homeTab: HomeTab
+        get() = homeTabState
+        private set(value) {
+            // Home is one screen whose tabs are as different as screens (a project list, the store, the AI chat),
+            // so a tab change is reported like a screen change: the frame telemetry groups slow frames by it.
+            if (value != homeTabState) backend.diagnostics.countFeature(UiFeatures.homeTab(value.name))
+            homeTabState = value
+        }
+    private var homeTabState: HomeTab by mutableStateOf(HomeTab.Projects)
 
     /**
      * Whether the user has a project open: set when one is opened, created or imported (or a lesson's workspace

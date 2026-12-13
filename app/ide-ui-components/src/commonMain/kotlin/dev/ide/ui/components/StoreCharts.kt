@@ -1,9 +1,7 @@
 package dev.ide.ui.components
 
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -83,19 +81,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun LiveDot(modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    val transition = rememberInfiniteTransition(label = "livePulse")
-    val alpha = transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.35f,
-        animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
-        label = "liveAlpha",
-    )
-    val scale = transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.7f,
-        animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
-        label = "liveScale",
-    )
+    val alpha = decorativeFloat("liveAlpha", 1f, 0.35f, infiniteRepeatable(tween(1800), RepeatMode.Reverse))
+    val scale = decorativeFloat("liveScale", 1f, 0.7f, infiniteRepeatable(tween(1800), RepeatMode.Reverse))
     val updatedHourly = stringResource(Res.string.store_chart_updated_hourly)
     Row(
         modifier.semantics { contentDescription = updatedHourly },

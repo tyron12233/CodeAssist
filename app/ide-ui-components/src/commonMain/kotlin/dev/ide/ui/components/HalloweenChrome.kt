@@ -2,9 +2,7 @@ package dev.ide.ui.components
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -58,8 +56,10 @@ fun HalloweenBackdrop(modifier: Modifier = Modifier) {
     val fog = if (dark) Color.White.copy(alpha = 0.035f) else Color(0xFF8E7A9E).copy(alpha = 0.06f)
     val drift = remember { mutableFloatStateOf(0f) }
     val motion = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    LaunchedEffect(motion > 0f) {
-        if (motion <= 0f) return@LaunchedEffect
+    // Held still where decorations are (see WinterBackdrop): the fog stays where it is.
+    val animate = motion > 0f && !dev.ide.ui.theme.LocalReducedMotion.current
+    LaunchedEffect(animate) {
+        if (!animate) return@LaunchedEffect
         while (true) {
             delay(FOG_TICK_MS)
             // One full pass of the fog every FOG_CYCLE_MS; the value wraps, and so does the drawing.
@@ -100,8 +100,7 @@ fun HalloweenBackdrop(modifier: Modifier = Modifier) {
  */
 @Composable
 fun HauntedGhost(size: Dp, modifier: Modifier = Modifier) {
-    val t = rememberInfiniteTransition(label = "ghost")
-    val bob = t.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart), label = "bob")
+    val bob = decorativeFloat("ghost", 0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart))
     Canvas(modifier.size(size)) {
         val phase = bob.value * 2f * PI.toFloat()
         val w = this.size.width * 0.62f

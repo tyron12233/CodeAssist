@@ -192,6 +192,7 @@ fun CodeAssistApp(
             CompositionLocalProvider(
                 dev.ide.ui.LocalBackendText provides backendText,
                 LocalSeason provides season,
+                dev.ide.ui.theme.LocalReducedMotion provides dev.ide.ui.theme.DeviceEffects.reduced,
                 dev.ide.ui.holiday.LocalHolidayLedger provides app.holidayLedger,
                 LocalAds provides app.adController,
                 LocalHostFileActions provides fileActions,

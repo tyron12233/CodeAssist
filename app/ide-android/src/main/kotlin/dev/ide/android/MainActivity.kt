@@ -106,6 +106,8 @@ open class MainActivity : ComponentActivity() {
     private val splashDone = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Whether this device draws decorations still (Home's snow and the like), before its first frame.
+        AndroidDeviceEffects.decide(this)
         // Debug builds log every disk read or write, network call and marked slow call on the main thread
         // (`adb logcat -s StrictMode`), so a new one is seen during development rather than in the field's
         // main_stall reports. Logged only: nothing crashes, and release builds are untouched.
