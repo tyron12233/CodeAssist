@@ -336,12 +336,22 @@ abstract class E2eTest {
         into.text = text
     }
 
+    /**
+     * Drops this process's cached copy of the accessibility tree. The cache is kept current by change events,
+     * and a Compose screen that updates without sending one (seen on API 37: the Git panel filling in its
+     * changes) leaves a wait reading the old tree until it times out, with the text it wants on screen.
+     */
+    private fun refreshAccessibilityTree() {
+        if (android.os.Build.VERSION.SDK_INT >= 34) runCatching { instrumentation.uiAutomation.clearCache() }
+    }
+
     /** Polls [block] until it returns non-null or [timeoutMs] passes. */
     fun <T : Any> poll(timeoutMs: Long, intervalMs: Long = 250, block: () -> T?): T? {
         val end = SystemClock.uptimeMillis() + timeoutMs
         while (true) {
             block()?.let { return it }
             if (SystemClock.uptimeMillis() >= end) return null
+            refreshAccessibilityTree()
             SystemClock.sleep(intervalMs)
         }
     }
@@ -460,9 +470,16 @@ abstract class E2eTest {
      */
     fun openFile(fileName: String) {
         click("Go to file", PROJECT_TIMEOUT)
-        val query = await(By.clazz("android.widget.EditText"))
-        query.click()
-        query.text = fileName
+        // The palette re-renders as it takes focus, so the field found first may not be the one that ends up
+        // on screen: write into it again until the text is really there.
+        poll(DEFAULT_TIMEOUT) {
+            runCatching {
+                val query = await(By.clazz("android.widget.EditText"))
+                query.click()
+                query.text = fileName
+                (device.findObject(By.clazz("android.widget.EditText"))?.text == fileName).takeIf { it }
+            }.getOrNull()
+        } ?: failWithScreen("could not type \"$fileName\" into \"Go to file\"")
         val hit = poll(DEFAULT_TIMEOUT) {
             device.findObjects(By.text(java.util.regex.Pattern.compile("^" + Regex.escape(fileName) + "(\\.\\w+)?$")))
                 // The result list re-renders as the query settles: a row can go stale between find and read.

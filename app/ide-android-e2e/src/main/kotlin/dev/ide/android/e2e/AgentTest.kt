@@ -61,9 +61,11 @@ class AgentTest : E2eTest() {
         click("Remote (HTTP)")
         // The URL and headers fields expose no label (their placeholders aren't in the accessibility tree):
         // top to bottom the form's fields are Name, Server URL, Headers.
-        val fields = device.findObjects(androidx.test.uiautomator.By.clazz("android.widget.EditText")).sortedBy { it.visibleBounds.top }
-        if (fields.size < 2) failWithScreen("the MCP form has no URL field")
-        fields[1].let { it.click(); it.text = "${server.baseUrl}/mcp" }
+        retryStale {
+            val fields = device.findObjects(androidx.test.uiautomator.By.clazz("android.widget.EditText")).sortedBy { it.visibleBounds.top }
+            if (fields.size < 2) failWithScreen("the MCP form has no URL field")
+            fields[1].let { it.click(); it.text = "${server.baseUrl}/mcp" }
+        }
         hideKeyboard()
         click("Save")
         await(Regex("^Connected · 1 tools?$"), 60_000)

@@ -23,7 +23,7 @@ class GitTest : E2eTest() {
         click("Stage all")
         // The message field's "Commit message" placeholder isn't exposed to accessibility; it's the panel's
         // only text field.
-        await(androidx.test.uiautomator.By.clazz("android.widget.EditText")).let { it.click(); it.text = "Initial commit from e2e" }
+        retryStale { await(androidx.test.uiautomator.By.clazz("android.widget.EditText")).let { it.click(); it.text = "Initial commit from e2e" } }
         hideKeyboard()
         click("Commit")
         // The "Committed <id>" note only shows for a few seconds; the panel's history row ("<short id> <message>")
