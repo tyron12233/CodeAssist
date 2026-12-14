@@ -36,6 +36,10 @@ object Interruptions {
         if (test.findNow(Regex("Allow .+ to run\\?")) != null && test.clickIfPresent("Don't allow")) return true
         // Google test interstitial: close control is an ImageButton described "Interstitial close button".
         test.device.findObject(By.desc("Interstitial close button"))?.let { it.click(); return true }
+        // The other test format: a full-screen "Test Ad" page whose close control is described just "Close".
+        if (test.findNow("Test Ad") != null) {
+            test.device.findObject(By.desc("Close"))?.let { it.click(); return true }
+        }
         return false
     }
 }

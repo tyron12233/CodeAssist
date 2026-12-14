@@ -112,7 +112,11 @@ class ProjectsDocumentsProvider : DocumentsProvider() {
         signal: CancellationSignal?,
     ): ParcelFileDescriptor {
         val file = resolve(documentId)
-        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode))
+        // A plain "w" replaces the file. Since Android 10 `parseMode("w")` no longer truncates, so a caller that
+        // writes less than was there (another app saving through the picker, `content write` from a shell)
+        // would leave the old tail behind its new text. Callers that want to keep the rest ask for "rw" or "wa".
+        val effective = if (mode == "w") "wt" else mode
+        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(effective))
     }
 
     override fun createDocument(parentDocumentId: String, mimeType: String, displayName: String): String {

@@ -371,8 +371,11 @@ abstract class E2eTest {
         findNow(label)?.let { return it }
         return poll(timeoutMs) {
             findNow(label) ?: run {
-                device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }
-                    ?.scroll(androidx.test.uiautomator.Direction.DOWN, 0.8f)
+                // A list that re-renders while it is measured or scrolled is simply tried again on the next poll.
+                runCatching {
+                    device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }
+                        ?.scroll(androidx.test.uiautomator.Direction.DOWN, 0.8f)
+                }
                 findNow(label)
             }
         } ?: failWithScreen("could not scroll to \"$label\"")
@@ -394,10 +397,25 @@ abstract class E2eTest {
     }
 
     fun fill(label: String, value: String) {
-        val field = fieldFor(label)
-        field.click()
-        field.text = value
+        // Focusing a field recomposes the form, which can replace the node between the click and the write.
+        retryStale {
+            val field = fieldFor(label)
+            field.click()
+            field.text = value
+        }
         hideKeyboard()
+    }
+
+    /** Runs [block] again, from the top, when a node it holds is replaced by a re-render part-way through. */
+    fun <T> retryStale(attempts: Int = 4, block: () -> T): T {
+        repeat(attempts - 1) {
+            try {
+                return block()
+            } catch (_: androidx.test.uiautomator.StaleObjectException) {
+                Thread.sleep(300)
+            }
+        }
+        return block()
     }
 
     /** Closes the soft keyboard if it is up (it covers the buttons below a form). */
@@ -471,7 +489,9 @@ abstract class E2eTest {
         // The console's status chip ("Succeeded"/"Failed") or the phone dock's "Build succeeded"/"Build failed";
         // findNow(Regex) drops the invisible formatting characters the chip text can carry.
         val done = Regex("^(Build succeeded|Succeeded|Build failed|Failed)$")
-        val hit = poll(timeoutMs) { findNow(done) } ?: failWithScreen("the build never finished")
+        // An interstitial that opens over a long build hides the chip for as long as it stays up.
+        val hit = poll(timeoutMs) { findNow(done) ?: run { Interruptions.dismissOne(this); null } }
+            ?: failWithScreen("the build never finished")
         val text = runCatching { hit.text ?: hit.contentDescription }.getOrNull().orEmpty()
         if ("ailed" in text) {
             // Problems lists the diagnostics (a source generator's errors land here); a task that threw says why

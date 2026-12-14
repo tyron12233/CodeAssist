@@ -41,7 +41,7 @@ class AgentTest : E2eTest() {
     @Test
     fun chatStreamsAReplyFromTheGateway() {
         openChat()
-        chatInput().let { it.click(); it.text = "Say pong" }
+        retryStale { chatInput().let { it.click(); it.text = "Say pong" } }
         click("Send")
         awaitTextContains(MockAiServer.REPLY, 60_000)
         assertTrue("the app never called the gateway", server.chatRequests.get() > 0)
