@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.ide.ui.generated.resources.*
+import dev.ide.ui.itemsKeyed
 import dev.ide.ui.icons.CaIcons
 import dev.ide.ui.icons.CaSymbols
 import dev.ide.ui.platform.PlatformBackHandler
@@ -154,7 +154,7 @@ internal fun ModuleSettingsSearch(
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                items(hits, key = { (e, _, _) -> e.tab.name + ":" + e.anchor + ":" + e.label.key }) { (entry, label, detail) ->
+                itemsKeyed(hits, key = { (e, _, _) -> e.tab.name + ":" + e.anchor + ":" + e.label.key }) { (entry, label, detail) ->
                     Row(
                         Modifier.fillMaxWidth().clickable { onPick(entry) }.padding(horizontal = gutter, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
