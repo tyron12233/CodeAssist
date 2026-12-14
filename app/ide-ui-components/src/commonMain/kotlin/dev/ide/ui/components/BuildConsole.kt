@@ -59,6 +59,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1527,7 +1529,7 @@ internal fun runningStepAnchor(steps: List<BuildStepUi>, context: Int = 2): Int?
 }
 
 @Composable
-private fun StepRow(step: BuildStepUi) {
+internal fun StepRow(step: BuildStepUi) {
     val running = step.status == StepStatus.Running
     // A slow breathing accent tint marks the row that's executing right now (the spinner icon already
     // turns); together they make the active step unmistakable in the list.
@@ -1540,20 +1542,68 @@ private fun StepRow(step: BuildStepUi) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         StatusIcon(step.status)
-        Text(
-            step.name,
-            color = when {
-                running -> MaterialTheme.colorScheme.onSurface
-                step.status == StepStatus.Pending -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
+        val tag = statusTag(step.status)
+        NameWithTag(
+            Modifier.weight(1f),
+            name = {
+                Text(
+                    // A name too long for the row breaks after its module (`:core-ui:` then the task), where a
+                    // zero-width space is put for the purpose, in preference to mid-word.
+                    remember(step.name) { step.name.replace(":", ":\u200B") },
+                    color = when {
+                        running -> MaterialTheme.colorScheme.onSurface
+                        step.status == StepStatus.Pending -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium.takeIf { running },
+                )
             },
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium.takeIf { running },
+            // The "why it didn't run" tag, Gradle-style: UP-TO-DATE / NO-SOURCE / SKIPPED, dimmed.
+            tag = tag?.let { { Text(stringResource(it), color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false) } },
         )
-        // The "why it didn't run" tag, Gradle-style: UP-TO-DATE / NO-SOURCE / SKIPPED, dimmed at the right.
-        statusTag(step.status)?.let { tag ->
-            Spacer(Modifier.weight(1f))
-            Text(stringResource(tag), color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/**
+ * A step's name with its tag: the tag at the right edge of the same line while the two fit side by side, and
+ * under the name when they do not.
+ *
+ * In a plain row the name took the width it wanted and the tag got what was left, so a long task name at a
+ * large font size left the tag a sliver and it wrapped a letter to a line. Here neither is squeezed: the tag is
+ * measured at its full width first, and the name either fits beside it on one line or has the whole row to
+ * itself, wrapping there if it must.
+ */
+@Composable
+private fun NameWithTag(modifier: Modifier, name: @Composable () -> Unit, tag: (@Composable () -> Unit)?) {
+    Layout(
+        content = { name(); tag?.invoke() },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val gap = 10.dp.roundToPx()
+        val width = constraints.maxWidth
+        val nameBox = measurables[0]
+        val tagBox = measurables.getOrNull(1)
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        if (tagBox == null) {
+            val n = nameBox.measure(loose)
+            return@Layout layout(width, n.height) { n.placeRelative(0, 0) }
+        }
+        val t = tagBox.measure(loose.copy(maxWidth = Constraints.Infinity))
+        val sideBySide = nameBox.maxIntrinsicWidth(Constraints.Infinity) + gap + t.width <= width
+        if (sideBySide) {
+            val n = nameBox.measure(loose.copy(maxWidth = width - gap - t.width))
+            val height = maxOf(n.height, t.height)
+            layout(width, height) {
+                n.placeRelative(0, (height - n.height) / 2)
+                t.placeRelative(width - t.width, (height - t.height) / 2)
+            }
+        } else {
+            val n = nameBox.measure(loose)
+            layout(width, n.height + t.height) {
+                n.placeRelative(0, 0)
+                t.placeRelative(0, n.height)
+            }
         }
     }
 }

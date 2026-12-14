@@ -78,9 +78,29 @@ class BuildConsoleLayoutSnapshot {
         }
     }
 
+    /**
+     * The Steps list on a phone with the system font size turned up. A step's tag (UP-TO-DATE) used to get only
+     * the width its name left over, so beside a long task name it broke a letter to a line; it now sits beside
+     * the name when both fit and under it when they do not.
+     */
+    @Test
+    fun renderStepsAtLargeFont() {
+        val names = listOf(
+            ":core:processResources", ":core-ui:linkDependencyResources", ":core-ui:generateAarR",
+            ":tab-messages:linkDependencyResources", ":tab-messages:generateBuildConfig", ":core:generateR",
+        )
+        val steps = names.map { BuildStepUi(it, StepStatus.UpToDate) } +
+            BuildStepUi(":app:compileKotlin", StepStatus.Running) + BuildStepUi(":app:dexBuilderDebug", StepStatus.Pending)
+        for ((scale, file) in listOf(1f to "build-steps-font-1x.png", 1.5f to "build-steps-font-1.5x.png", 2f to "build-steps-font-2x.png")) {
+            render(file, 360, 520, fontScale = scale) {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(14.dp)) { steps.forEach { StepRow(it) } }
+            }
+        }
+    }
+
     @OptIn(ExperimentalComposeUiApi::class)
-    private fun render(name: String, wDp: Int, hDp: Int, content: @androidx.compose.runtime.Composable () -> Unit) {
-        val scene = ImageComposeScene(width = wDp * 2, height = hDp * 2, density = Density(2f)) {
+    private fun render(name: String, wDp: Int, hDp: Int, fontScale: Float = 1f, content: @androidx.compose.runtime.Composable () -> Unit) {
+        val scene = ImageComposeScene(width = wDp * 2, height = hDp * 2, density = Density(2f, fontScale)) {
             CodeAssistTheme(dark = true) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow)) { content() }
             }
