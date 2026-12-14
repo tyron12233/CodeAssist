@@ -193,6 +193,46 @@ class ModuleConfigScreenSnapshot {
         }
     }
 
+    /**
+     * Adding a BuildConfig constant, a frame per step: the card on the Build page, the empty sheet "Add constant"
+     * opens, and an existing constant's sheet for what a filled one looks like.
+     */
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun phoneConstantWalkthrough() {
+        fun shot(name: String, click: Offset?) {
+            val scene = ImageComposeScene(width = PHONE_W, height = PHONE_H, density = Density(2f)) {
+                CodeAssistTheme(dark = true) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        ModuleConfigScreen(FakeBackend(), initialModule = "app", initialTab = ModulesTab.Build, onBack = {})
+                    }
+                }
+            }
+            try {
+                scene.render()
+                for (frame in 1..6) { Thread.sleep(30); scene.render(frame * 25_000_000L) }
+                var t = 200_000_000L
+                repeat(WALK_SCROLL_STEPS) {
+                    scene.sendPointerEvent(PointerEventType.Scroll, Offset(411f, 900f), scrollDelta = Offset(0f, 1f))
+                    t += 16_000_000L; scene.render(t)
+                }
+                for (frame in 1..40) { Thread.sleep(5); t += 16_000_000L; scene.render(t) }
+                if (click != null) {
+                    scene.sendPointerEvent(PointerEventType.Press, click)
+                    scene.sendPointerEvent(PointerEventType.Release, click)
+                    for (frame in 1..40) { t += 16_000_000L; scene.render(t) }
+                }
+                File("$OUT_DIR/$name").apply { parentFile?.mkdirs() }
+                    .writeBytes(scene.render(t + 500_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            } finally {
+                scene.close()
+            }
+        }
+        shot("buildconfig-1-card.png", null)
+        shot("buildconfig-2-add.png", WALK_ADD_CONSTANT)
+        shot("buildconfig-3-filled.png", WALK_FIRST_CONSTANT)
+    }
+
     @Test
     fun phoneAdvanced() {
         render("modules-phone-advanced.png", PHONE_W, PHONE_H, FakeBackend(), initialModule = "app", tab = ModulesTab.Advanced)
@@ -269,6 +309,9 @@ class ModuleConfigScreenSnapshot {
     }
 
     private companion object {
+        const val WALK_SCROLL_STEPS = 82
+        val WALK_ADD_CONSTANT = Offset(230f, 753f)
+        val WALK_FIRST_CONSTANT = Offset(400f, 478f)
         const val OUT_DIR = "build/snapshots"
         val MODULES = listOf(
             UiModuleRef("app", "Android Application"),

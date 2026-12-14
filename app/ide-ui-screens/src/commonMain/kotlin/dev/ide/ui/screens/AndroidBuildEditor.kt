@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +62,8 @@ import dev.ide.ui.backend.IdeBackend
 import dev.ide.ui.backend.UiKeystore
 import dev.ide.ui.backend.UiMissingPlatform
 import dev.ide.ui.backend.UiSigningAssignment
+import dev.ide.ui.editor.CodeLanguage
+import dev.ide.ui.editor.highlight
 import dev.ide.ui.generated.resources.*
 import dev.ide.ui.icons.CaIcons
 import dev.ide.ui.icons.CaSymbols
@@ -505,11 +508,15 @@ private fun ConstantsCard(draft: AndroidDraft, backend: IdeBackend, codeFont: Fo
             preview = runCatching { backend.modules.previewBuildConfig(values, type, flavors) }.getOrNull().orEmpty()
         }
         Box(Modifier.fillMaxWidth().background(Ide.colors.editorBg, MaterialTheme.shapes.small).horizontalScroll(rememberScrollState()).padding(12.dp)) {
+            val syntax = Ide.colors.syntax
+            val unavailable = stringResource(Res.string.modcfg_preview_unavailable)
             Text(
-                when (val text = preview) {
-                    null -> ""
-                    "" -> stringResource(Res.string.modcfg_preview_unavailable)
-                    else -> text
+                remember(preview, syntax, unavailable) {
+                    when (val text = preview) {
+                        null -> AnnotatedString("")
+                        "" -> AnnotatedString(unavailable)
+                        else -> highlight(text, CodeLanguage.Java, syntax)
+                    }
                 },
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = codeFont),
@@ -601,7 +608,9 @@ private fun ConstantSheet(
             ) { k = k.copy(value = it) }
         }
         Box(Modifier.fillMaxWidth().background(Ide.colors.editorBg, MaterialTheme.shapes.small).horizontalScroll(rememberScrollState()).padding(12.dp)) {
-            Text("public static final ${k.type} ${k.name.trim().ifEmpty { "NAME" }} = ${k.value};", color = MaterialTheme.colorScheme.onSurface,
+            val syntax = Ide.colors.syntax
+            val line = "public static final ${k.type} ${k.name.trim().ifEmpty { "NAME" }} = ${k.value};"
+            Text(remember(line, syntax) { highlight(line, CodeLanguage.Java, syntax) }, color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = codeFont), softWrap = false)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
