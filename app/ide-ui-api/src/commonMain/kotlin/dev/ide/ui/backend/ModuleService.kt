@@ -27,6 +27,13 @@ interface ModuleService {
     suspend fun updateModuleConfig(moduleName: String, edit: UiModuleConfigEdit): UiConfigResult =
         UiConfigResult(false, "Module configuration not supported by this backend")
 
+    /**
+     * The `BuildConfig` class the build would generate for [buildType] and [flavors] from [android], an
+     * `[android]` table as it is being edited (the same map [UiModuleConfigEdit.facetValues] saves), so the
+     * settings can show the result of an edit before it is saved. Null when the backend cannot say.
+     */
+    suspend fun previewBuildConfig(android: Map<String, Any?>, buildType: String, flavors: List<String>): String? = null
+
     /** The Android `buildFeatures` toggles for [moduleName], or null when it is not an Android module. */
     suspend fun getBuildFeatures(moduleName: String): UiBuildFeatures? = null
 

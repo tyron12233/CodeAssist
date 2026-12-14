@@ -65,6 +65,21 @@ object BuildConfigs {
         return out.filter { it.name !in customNames } + custom.values
     }
 
+    /**
+     * The class the build would generate for [buildType] and [flavors] of [facet], before anything is built
+     * or even saved: Module Settings shows it beside the constants being edited. The version is composed as
+     * the build composes it (a flavor's version name over the module's, then the build type's suffix); a
+     * version the manifest declares instead is not read here, so a module that keeps its version there sees
+     * the settings' own value.
+     */
+    fun preview(facet: AndroidFacet, buildType: String, flavors: List<String>): String {
+        val name = (flavors + buildType).mapIndexed { i, p -> if (i == 0) p else p.replaceFirstChar { it.uppercaseChar() } }.joinToString("")
+        val variant = AndroidVariant(dev.ide.model.VariantId(name), name, buildType, flavors, activeSourceSets = emptyList())
+        val flavorVersionName = flavors.firstNotNullOfOrNull { fn -> facet.productFlavors.firstOrNull { it.name == fn }?.versionName }
+        val versionName = (flavorVersionName ?: facet.versionName) + (facet.buildType(buildType)?.versionNameSuffix ?: "")
+        return render(facet.namespace, fields(facet, variant, facet.versionCode, versionName))
+    }
+
     /** The `BuildConfig.java` AGP would write for [packageName] and [fields]. */
     fun render(packageName: String, fields: List<Field>): String = buildString {
         appendLine("/**")

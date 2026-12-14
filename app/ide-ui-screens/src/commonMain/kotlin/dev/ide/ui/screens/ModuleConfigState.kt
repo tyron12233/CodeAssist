@@ -346,7 +346,7 @@ internal fun rememberSigningPaneState(
 ): SigningPaneState = remember(backend, moduleName, scope) { SigningPaneState(backend, moduleName, scope) }
 
 /**
- * State for the module Settings tab: the module configuration form, the source-root editor, and the
+ * State for a module's settings pages: the module configuration, the source-root editor, and the
  * missing-proguard-file warning (which also follows files created or deleted outside this screen).
  */
 @Stable

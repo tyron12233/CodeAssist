@@ -1077,15 +1077,9 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     </plurals>
 
     <!-- Module config -->
-    <string name="modcfg_tab_settings">Configuración</string>
-    <string name="modcfg_tab_build_features">Funciones de compilación</string>
-    <string name="modcfg_tab_compiler_plugins">Complementos del compilador</string>
-    <string name="modcfg_tab_packaging">Empaquetado</string>
-    <string name="modcfg_tab_signing">Firma</string>
     <string name="modcfg_tab_dependencies">Dependencias</string>
     <string name="modcfg_title_modules">Módulos</string>
     <string name="modcfg_new_module_action">Nuevo módulo</string>
-    <string name="modcfg_no_modules">No hay módulos. Toca + para agregar uno.</string>
     <string name="modcfg_empty_title">Aún no hay módulos</string>
     <string name="modcfg_empty_body">Un módulo es una parte compilable de tu proyecto: una app, una biblioteca o una función.</string>
     <string name="keymap_hint">Haz clic en un atajo y pulsa las nuevas teclas. Esc cancela; Retroceso lo elimina.</string>
@@ -1099,14 +1093,9 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="keymap_reset">Restablecer valor predeterminado</string>
     <string name="modcfg_remove_named">Quitar %1$s</string>
     <string name="modcfg_removed">Se quitó %1$s</string>
-    <string name="modcfg_build_features_android_only">Las funciones de compilación se aplican solo a módulos Android.</string>
     <string name="modcfg_build_features_intro">Activa las funciones de compilación por módulo. Al activar una se agregan las dependencias que necesita.</string>
-    <string name="modcfg_compiler_plugins_android_only">Los complementos del compilador se aplican solo a módulos Android.</string>
     <string name="modcfg_compiler_plugins_intro">Los complementos del compilador de Kotlin transforman tu código en tiempo de compilación. Al activar uno se agrega su runtime; el complemento se aplica entonces automáticamente donde ese runtime esté en el classpath.</string>
     <string name="modcfg_compiler_plugin_applied">Activo en el classpath de este módulo</string>
-    <string name="modcfg_signing_android_only">La firma se aplica solo a módulos Android.</string>
-    <string name="modcfg_signing_intro">Elige el keystore que firma cada tipo de compilación. Un tipo sin asignar se firma con el keystore de depuración.</string>
-    <string name="modcfg_packaging_android_only">Las opciones de empaquetado se aplican solo a módulos Android.</string>
     <string name="modcfg_packaging_intro">Cómo se combinan en el APK los recursos Java y las bibliotecas nativas aportados por más de una entrada (tu módulo, submódulos, AARs, bibliotecas).</string>
     <string name="modcfg_packaging_glob_hint">Los patrones son globs relativos al APK: ** cruza carpetas, * se queda dentro de una, la / inicial es opcional.</string>
     <string name="modcfg_packaging_resources">Recursos Java</string>
@@ -1125,7 +1114,6 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="modcfg_packaging_no_compress_desc">Sufijos de archivo como tflite o .bin que se guardan sin comprimir en el APK, para que AssetManager.openFd() y el mapeo en memoria funcionen. Se comparan con el final de cada ruta, sin distinguir mayúsculas.</string>
     <string name="modcfg_packaging_default_no_compress">Nunca comprimidos por defecto</string>
     <string name="modcfg_manage_keystores">Gestionar keystores</string>
-    <string name="modcfg_keystores_empty">Aún no hay keystores. Crea uno en el Administrador de keystores para firmar compilaciones de lanzamiento.</string>
     <string name="modcfg_debug_default">depuración (predeterminado)</string>
     <string name="modcfg_created">Se creó %1$s</string>
     <string name="modcfg_couldnt_create">No se pudo crear %1$s</string>

@@ -979,15 +979,9 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <plurals name="dep_versions_auto_resolved">
         <item quantity="other">%1$d versi diselesaikan otomatis (terbaru menang)</item>
     </plurals>
-    <string name="modcfg_tab_settings">Setelan</string>
-    <string name="modcfg_tab_build_features">Fitur Build</string>
-    <string name="modcfg_tab_compiler_plugins">Plugin compiler</string>
-    <string name="modcfg_tab_packaging">Pemaketan</string>
-    <string name="modcfg_tab_signing">Penandatanganan</string>
     <string name="modcfg_tab_dependencies">Dependensi</string>
     <string name="modcfg_title_modules">Modul</string>
     <string name="modcfg_new_module_action">Modul baru</string>
-    <string name="modcfg_no_modules">Tidak ada modul. Ketuk + untuk menambahkan satu.</string>
     <string name="modcfg_empty_title">Belum ada modul</string>
     <string name="modcfg_empty_body">Modul adalah satu bagian proyek yang dapat di-build: aplikasi, library, atau fitur.</string>
     <string name="keymap_hint">Klik pintasan, lalu tekan tombol baru. Esc membatalkan; Backspace menghapusnya.</string>
@@ -1001,14 +995,9 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="keymap_reset">Kembalikan ke default</string>
     <string name="modcfg_remove_named">Hapus %1$s</string>
     <string name="modcfg_removed">Menghapus %1$s</string>
-    <string name="modcfg_build_features_android_only">Fitur build hanya berlaku untuk modul Android.</string>
     <string name="modcfg_build_features_intro">Aktifkan fitur build per modul. Mengaktifkan satu akan menambahkan dependensi yang diperlukannya.</string>
-    <string name="modcfg_compiler_plugins_android_only">Plugin compiler hanya berlaku untuk modul Android.</string>
     <string name="modcfg_compiler_plugins_intro">Plugin compiler Kotlin mengubah kode Anda saat build. Mengaktifkan satu akan menambahkan runtime-nya; plugin lalu diterapkan otomatis di mana pun runtime itu ada di classpath.</string>
     <string name="modcfg_compiler_plugin_applied">Aktif di classpath modul ini</string>
-    <string name="modcfg_signing_android_only">Penandatanganan hanya berlaku untuk modul Android.</string>
-    <string name="modcfg_signing_intro">Pilih keystore yang menandatangani setiap build type. Type yang tidak ditetapkan akan ditandatangani dengan keystore debug.</string>
-    <string name="modcfg_packaging_android_only">Opsi pemaketan hanya berlaku untuk modul Android.</string>
     <string name="modcfg_packaging_intro">Cara resource Java dan pustaka native yang dikontribusikan oleh lebih dari satu input (modul Anda, sub-modul, AAR, pustaka) digabungkan ke dalam APK.</string>
     <string name="modcfg_packaging_glob_hint">Pola adalah glob relatif terhadap APK: ** melintasi folder, * tetap dalam satu folder, / di awal bersifat opsional.</string>
     <string name="modcfg_packaging_resources">Resource Java</string>
@@ -1027,7 +1016,6 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="modcfg_packaging_no_compress_desc">Akhiran file seperti tflite atau .bin yang disimpan tanpa kompresi di APK, agar AssetManager.openFd() dan pemetaan memori berfungsi. Dicocokkan dengan akhir setiap jalur, tanpa membedakan huruf besar/kecil.</string>
     <string name="modcfg_packaging_default_no_compress">Tidak pernah dikompres secara default</string>
     <string name="modcfg_manage_keystores">Kelola keystore</string>
-    <string name="modcfg_keystores_empty">Belum ada keystore. Buat satu di Pengelola Keystore untuk menandatangani build rilis.</string>
     <string name="modcfg_debug_default">debug (bawaan)</string>
     <string name="modcfg_created">Membuat %1$s</string>
     <string name="modcfg_couldnt_create">Tidak dapat membuat %1$s</string>

@@ -568,7 +568,7 @@ private fun AppRoute(
             onOpenIconManager = { app.openIconManager(Screen.Editor) },
             onNewImageAsset = { resDir -> app.openIconManager(Screen.Editor, resDir) },
             onOpenDependencies = { module -> app.openModuleConfig(module, ModulesTab.Dependencies) },
-            onOpenModuleConfig = { module -> app.openModuleConfig(module, ModulesTab.Settings) },
+            onOpenModuleConfig = { module -> app.openModuleConfig(module, ModulesTab.App) },
             onCloseProject = { if (app.lessonInEditor) app.exitLessonEditor() else app.navigateTo(Screen.Projects) },
             closeProjectConfirm = app.confirmCloseProject,
             // Leaving a lesson's workspace needs no confirmation: its work is saved and it reopens with the lesson.

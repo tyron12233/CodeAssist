@@ -4,7 +4,6 @@ package dev.ide.ui.screens
 
 import dev.ide.ui.distinctKeys
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -40,6 +39,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -72,15 +72,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,14 +102,12 @@ import dev.ide.ui.backend.IdeBackend
 import dev.ide.ui.backend.UiCompilerPlugin
 import dev.ide.ui.backend.UiConfigField
 import dev.ide.ui.backend.UiFacetConfig
-import dev.ide.ui.backend.UiKeystore
 import dev.ide.ui.backend.UiMissingProguardFile
 import dev.ide.ui.backend.UiModuleConfig
 import dev.ide.ui.backend.UiModuleFeature
 import dev.ide.ui.backend.UiModuleConfigEdit
 import dev.ide.ui.backend.UiModuleRef
 import dev.ide.ui.backend.UiRunConfig
-import dev.ide.ui.backend.UiSigningAssignment
 import dev.ide.ui.backend.UiSourceSetInfo
 import dev.ide.ui.backend.UiSourceSetScope
 import dev.ide.ui.components.AddSourceRootDialog
@@ -148,18 +146,13 @@ import dev.ide.ui.generated.resources.modcfg_add_source_root
 import dev.ide.ui.generated.resources.modcfg_auto_detect
 import dev.ide.ui.generated.resources.modcfg_auto_detected
 import dev.ide.ui.generated.resources.modcfg_consumer_suffix
-import dev.ide.ui.generated.resources.modcfg_build_features_android_only
 import dev.ide.ui.generated.resources.modcfg_build_features_intro
 import dev.ide.ui.generated.resources.modcfg_compiler_plugin_applied
-import dev.ide.ui.generated.resources.modcfg_compiler_plugins_android_only
 import dev.ide.ui.generated.resources.modcfg_compiler_plugins_intro
 import dev.ide.ui.generated.resources.modcfg_couldnt_create
 import dev.ide.ui.generated.resources.modcfg_couldnt_load_config
 import dev.ide.ui.generated.resources.modcfg_created
-import dev.ide.ui.generated.resources.modcfg_debug_default
 import dev.ide.ui.generated.resources.modcfg_java_version
-import dev.ide.ui.generated.resources.modcfg_keystores_empty
-import dev.ide.ui.generated.resources.modcfg_manage_keystores
 import dev.ide.ui.generated.resources.modcfg_missing_keep_rule_files
 import dev.ide.ui.generated.resources.modcfg_missing_keep_rule_files_content
 import dev.ide.ui.generated.resources.modcfg_module_name_placeholder
@@ -171,7 +164,6 @@ import dev.ide.ui.generated.resources.modcfg_parent_dir_placeholder
 import dev.ide.ui.generated.resources.modcfg_new_badge
 import dev.ide.ui.generated.resources.modcfg_new_module
 import dev.ide.ui.generated.resources.modcfg_no_module_types
-import dev.ide.ui.generated.resources.modcfg_no_modules
 import dev.ide.ui.generated.resources.modcfg_no_roots
 import dev.ide.ui.generated.resources.modcfg_no_rows_yet
 import dev.ide.ui.generated.resources.modcfg_no_source_sets
@@ -191,9 +183,6 @@ import dev.ide.ui.generated.resources.modcfg_run_main_class_placeholder
 import dev.ide.ui.generated.resources.modcfg_save
 import dev.ide.ui.generated.resources.modcfg_section_general
 import dev.ide.ui.generated.resources.modcfg_section_source_sets
-import dev.ide.ui.generated.resources.modcfg_signing_android_only
-import dev.ide.ui.generated.resources.modcfg_signing_intro
-import dev.ide.ui.generated.resources.modcfg_packaging_android_only
 import dev.ide.ui.generated.resources.modcfg_packaging_intro
 import dev.ide.ui.generated.resources.modcfg_packaging_glob_hint
 import dev.ide.ui.generated.resources.modcfg_packaging_compression
@@ -211,12 +200,18 @@ import dev.ide.ui.generated.resources.modcfg_packaging_merge
 import dev.ide.ui.generated.resources.modcfg_packaging_merge_desc
 import dev.ide.ui.generated.resources.modcfg_packaging_default_excludes
 import dev.ide.ui.generated.resources.modcfg_packaging_default_merges
-import dev.ide.ui.generated.resources.modcfg_tab_build_features
-import dev.ide.ui.generated.resources.modcfg_tab_compiler_plugins
+import dev.ide.ui.generated.resources.modcfg_tab_app
+import dev.ide.ui.generated.resources.modcfg_tab_build
+import dev.ide.ui.generated.resources.modcfg_tab_code
+import dev.ide.ui.generated.resources.modcfg_tab_advanced
+import dev.ide.ui.generated.resources.modcfg_fix_problems_one
+import dev.ide.ui.generated.resources.modcfg_fix_problems_many
+import dev.ide.ui.generated.resources.modcfg_search_settings
+import dev.ide.ui.generated.resources.modcfg_features_title
+import dev.ide.ui.generated.resources.modcfg_compiler_plugins_title
+import dev.ide.ui.generated.resources.modcfg_packaging_title
+import dev.ide.ui.generated.resources.modcfg_packaging_save
 import dev.ide.ui.generated.resources.modcfg_tab_dependencies
-import dev.ide.ui.generated.resources.modcfg_tab_packaging
-import dev.ide.ui.generated.resources.modcfg_tab_settings
-import dev.ide.ui.generated.resources.modcfg_tab_signing
 import dev.ide.ui.generated.resources.modcfg_title_modules
 import dev.ide.ui.generated.resources.modcfg_new_module_action
 import dev.ide.ui.generated.resources.modcfg_type
@@ -234,16 +229,17 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The tabs of a module's detail view. An [androidOnly] tab configures the Android build, so it is left out for a
- * module without an Android facet rather than shown as an empty page.
+ * The pages of a module's settings, named for what a person comes to do: say what the app is ([App]), decide
+ * how it is built ([Build]), set up the code ([Code]), manage libraries ([Dependencies]), and the switches most
+ * projects never touch ([Advanced]). An [androidOnly] page configures the Android build, so a module without
+ * an Android facet does not have it.
  */
 enum class ModulesTab(val label: StringResource, val androidOnly: Boolean = false) {
-    Settings(Res.string.modcfg_tab_settings),
-    BuildFeatures(Res.string.modcfg_tab_build_features, androidOnly = true),
-    CompilerPlugins(Res.string.modcfg_tab_compiler_plugins, androidOnly = true),
-    Packaging(Res.string.modcfg_tab_packaging, androidOnly = true),
-    Signing(Res.string.modcfg_tab_signing, androidOnly = true),
+    App(Res.string.modcfg_tab_app, androidOnly = true),
+    Build(Res.string.modcfg_tab_build, androidOnly = true),
+    Code(Res.string.modcfg_tab_code),
     Dependencies(Res.string.modcfg_tab_dependencies),
+    Advanced(Res.string.modcfg_tab_advanced, androidOnly = true),
 }
 
 /** At or above this width the module list and the selected module sit side by side. */
@@ -263,16 +259,14 @@ private fun contentGutter(available: Dp): Dp = maxOf(16.dp, (available - MODULE_
 
 /**
  * The **Modules** screen. On a phone it is a list of the project's modules that opens one module at a time; on a
- * wide window the list stays beside the selected module. A module's detail view has a tab per concern: **Settings**
- * (Java version, platform SDK, source sets, facet config), the Android build tabs, and **Dependencies** (the
- * per-module dependency manager). Facet panels are generic: fields are derived from the facet codec, so a new facet
- * appears without bespoke UI. Talks only to [IdeBackend].
+ * wide window the list stays beside the selected module. A module's detail view has a page per [ModulesTab], one
+ * save bar under all of them, and a search that jumps to any setting. Talks only to [IdeBackend].
  */
 @Composable
 fun ModuleConfigScreen(
     backend: IdeBackend,
     initialModule: String?,
-    initialTab: ModulesTab = ModulesTab.Settings,
+    initialTab: ModulesTab = ModulesTab.App,
     onBack: () -> Unit,
     onOpenKeystoreManager: () -> Unit = {},
     codeFont: FontFamily = FontFamily.Monospace,
@@ -520,6 +514,42 @@ private fun EmptyModules(onCreate: () -> Unit, modifier: Modifier) {
 
 // ---- module detail (header + tabs) --------------------------------------------------------------
 
+/**
+ * Everything being edited on one module, across its pages: the general settings, the Android configuration
+ * and any other facet's fields. Built from a loaded [config] and thrown away when another load arrives, so
+ * "unsaved changes" is always measured against what is on disk.
+ */
+@Stable
+private class ModuleDraft(val config: UiModuleConfig) {
+    var level: String by mutableStateOf(config.languageLevel)
+    var sdk: String by mutableStateOf(config.platformSdk) // "" = follow the module-type default
+    val mainClass = mutableStateOf(config.runConfig?.mainClass ?: "")
+    val android: AndroidDraft? = config.facets.firstNotNullOfOrNull(AndroidConfig::from)?.let(::AndroidDraft)
+
+    /** Facets with no editor of their own keep the generic panel: fields derived from what the facet stores. */
+    val otherFacets: List<FacetForm> = config.facets.filter { it.table != AndroidConfig.TABLE }.map { it.toForm() }
+    private val otherBaseline = otherFacets.associate { it.table to it.toValues() }
+
+    val dirty: Boolean
+        get() = level != config.languageLevel || sdk != config.platformSdk ||
+            (config.runConfig != null && mainClass.value.trim() != config.runConfig!!.mainClass) ||
+            android?.dirty == true ||
+            otherFacets.associate { it.table to it.toValues() } != otherBaseline
+
+    /** How many problems stand between this draft and a save. */
+    val blocking: Int get() = android?.blocking?.size ?: 0
+
+    fun edit() = UiModuleConfigEdit(
+        languageLevel = level,
+        facetValues = buildMap {
+            android?.let { put(AndroidConfig.TABLE, it.value.toValues()) }
+            otherFacets.forEach { put(it.table, it.toValues()) }
+        },
+        mainClass = if (config.runConfig != null) mainClass.value.trim() else null,
+        platformSdk = sdk,
+    )
+}
+
 @Composable
 private fun ModuleDetail(
     backend: IdeBackend,
@@ -535,29 +565,163 @@ private fun ModuleDetail(
     onRename: () -> Unit,
 ) {
     val settings = rememberModuleSettingsState(backend, moduleName)
-    // Whether the module builds through the Android pipeline (the build-features pane loads only for one). Unknown
-    // until it answers, and every tab shows meanwhile, so an Android module's tab strip never jumps.
-    val android by produceState<Boolean?>(null, backend, moduleName) {
-        value = runCatching { backend.modules.getBuildFeatures(moduleName) != null }.getOrDefault(true)
-    }
+    val config = settings.config
+    // Discard re-derives every edit from the loaded config, the same way a fresh load does.
+    var revision by remember(config) { mutableStateOf(0) }
+    val draft = remember(config, revision) { config?.let(::ModuleDraft) }
+    // Whether the module has the Android pages. Unknown until its config loads, and every page shows meanwhile,
+    // so an Android module's tab strip never jumps.
+    val android: Boolean? = draft?.let { it.android != null }
     val tabs = ModulesTab.entries.filter { !it.androidOnly || android != false }
-    val current = if (tab in tabs) tab else ModulesTab.Settings
+    val current = if (tab in tabs) tab else tabs.first()
+
+    var searching by remember { mutableStateOf(false) }
+    var jump by remember { mutableStateOf<SettingJump?>(null) }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val gutter = contentGutter(maxWidth)
         Column(Modifier.fillMaxSize()) {
-            ModuleDetailHeader(moduleName, settings.config?.typeDisplay ?: typeDisplay.orEmpty(), gutter, onBack, onRemove, onRename)
-            ModuleTabRow(tabs, current, gutter, onSelectTab)
-            val pane = Modifier.weight(1f).fillMaxWidth()
-            when (current) {
-                ModulesTab.Settings -> ModuleSettingsTab(backend, settings, codeFont, pane)
-                ModulesTab.BuildFeatures -> BuildFeaturesPane(backend, moduleName, pane)
-                ModulesTab.CompilerPlugins -> CompilerPluginsPane(backend, moduleName, pane)
-                ModulesTab.Packaging -> PackagingPane(backend, moduleName, codeFont, pane)
-                ModulesTab.Signing -> SigningPane(backend, moduleName, onOpenKeystoreManager, pane)
-                ModulesTab.Dependencies -> DependenciesPane(backend, moduleName, codeFont, fileActions, pane)
+            if (searching) {
+                ModuleSettingsSearch(
+                    tabs = tabs,
+                    hasRunConfig = config?.runConfig != null,
+                    gutter = gutter,
+                    onPick = { hit ->
+                        searching = false
+                        onSelectTab(hit.tab)
+                        jump = SettingJump(hit.anchor)
+                    },
+                    onClose = { searching = false },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+            } else {
+                ModuleDetailHeader(moduleName, config?.typeDisplay ?: typeDisplay.orEmpty(), gutter, onBack, onRemove, onRename, onSearch = { searching = true })
+                ModuleTabRow(tabs, current, gutter, onSelectTab)
+                val pane = Modifier.weight(1f).fillMaxWidth()
+                when {
+                    current == ModulesTab.Dependencies -> DependenciesPane(backend, moduleName, codeFont, fileActions, pane)
+                    settings.loading && draft == null -> Box(pane, contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.size(28.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 3.dp)
+                    }
+                    draft == null -> Box(pane) { PaneNotApplicable(stringResource(Res.string.modcfg_couldnt_load_config)) }
+                    current == ModulesTab.App && draft.android != null -> ModulePage(pane, keys = listOf(SettingAnchor.IDENTITY, SettingAnchor.SDK, SettingAnchor.VERSION), jump = jump) { twoColumn ->
+                        androidAppSections(draft.android, draft.config.missingPlatform, codeFont, twoColumn)
+                    }
+                    current == ModulesTab.Build && draft.android != null -> BuildPage(backend, moduleName, draft.android, settings, codeFont, onOpenKeystoreManager, jump, pane)
+                    current == ModulesTab.Advanced && draft.android != null -> PackagingPane(
+                        backend, moduleName, codeFont, pane, jump = jump, leadingKeys = listOf(SettingAnchor.ADVANCED),
+                    ) { androidAdvancedSections(draft.android, codeFont) }
+                    else -> CodePage(backend, draft, settings, android == true, codeFont, jump, pane)
+                }
+                // Under every page, not at the foot of one form: an edit on any of them is unsaved until this is
+                // pressed, and it slides in the moment anything differs from what was loaded.
+                AnimatedVisibility(
+                    visible = draft?.dirty == true,
+                    enter = slideInVertically(tween(Motion.FAST)) { it } + fadeIn(tween(Motion.FAST)),
+                    exit = slideOutVertically(tween(Motion.FAST)) { it } + fadeOut(tween(Motion.FAST)),
+                ) {
+                    SaveBar(problems = draft?.blocking ?: 0, onDiscard = { revision++ }, onSave = { draft?.let { settings.applyEdit(it.edit()) } })
+                }
             }
         }
+        AddSourceRootDialog(
+            request = if (settings.addRootOpen) AddSourceRootRequest(settings.moduleName, settings.sourceSets) else null,
+            onDismiss = settings::closeAddSourceRoot,
+            onAdd = settings::addSourceRoot,
+        )
+        ConfigToastHost(settings.toast, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+/** How the app is built: build types (with their signing), flavors, `BuildConfig` constants and placeholders. */
+@Composable
+private fun BuildPage(
+    backend: IdeBackend, moduleName: String, android: AndroidDraft, settings: ModuleSettingsState, codeFont: FontFamily,
+    onOpenKeystoreManager: () -> Unit, jump: SettingJump?, modifier: Modifier,
+) {
+    val signingState = rememberSigningPaneState(backend, moduleName)
+    val signing = signingState.assignments?.let { SigningChoices(it.assignments, it.keystores, signingState.busy, signingState::assign, onOpenKeystoreManager) }
+    val missing = settings.missingProguard
+    Box(modifier) {
+        ModulePage(
+            Modifier.fillMaxSize(),
+            keys = listOfNotNull("proguardMissing".takeIf { missing.isNotEmpty() }, SettingAnchor.BUILD_TYPES, SettingAnchor.FLAVORS, SettingAnchor.CONSTANTS, SettingAnchor.PLACEHOLDERS),
+            jump = jump,
+        ) {
+            // A keep-rule file a build type names but that is not on disk: R8 would skip it without a word.
+            if (missing.isNotEmpty()) item("proguardMissing") { MissingProguardCard(missing, codeFont, settings::createProguardFile) }
+            androidBuildSections(android, signing, backend, codeFont)
+        }
+        ConfigToastHost(signingState.toast, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+/** How the code is compiled: language level and SDK, what runs, where the sources are, and what is switched on. */
+@Composable
+private fun CodePage(
+    backend: IdeBackend, draft: ModuleDraft, settings: ModuleSettingsState, android: Boolean, codeFont: FontFamily,
+    jump: SettingJump?, modifier: Modifier,
+) {
+    val config = draft.config
+    // Only an Android module has build features and compiler plugins to switch; asking for them elsewhere
+    // would only answer "not applicable".
+    val features = if (android) rememberBuildFeaturesState(backend, settings.moduleName) else null
+    val plugins = if (android) rememberCompilerPluginsState(backend, settings.moduleName) else null
+    val featureList = features?.model?.features.orEmpty()
+    val pluginList = plugins?.model?.plugins.orEmpty()
+    val keys = buildList {
+        add(SettingAnchor.GENERAL)
+        if (config.kmpTargets.size > 1) add("kmp")
+        if (config.runConfig != null) add(SettingAnchor.RUN)
+        add(SettingAnchor.SOURCE_SETS)
+        draft.otherFacets.forEach { add("facet:" + it.table) }
+        if (featureList.isNotEmpty()) { add(SettingAnchor.FEATURES); featureList.forEach { add("feature:" + it.id) } }
+        if (pluginList.isNotEmpty()) { add(SettingAnchor.COMPILER_PLUGINS); pluginList.forEach { add("plugin:" + it.id) } }
+        if (config.addableFeatures.isNotEmpty()) add("addFeature")
+    }
+    Box(modifier) {
+        ModulePage(Modifier.fillMaxSize(), keys = keys, jump = jump) { twoColumn ->
+            item(SettingAnchor.GENERAL) {
+                GeneralCard(config, draft.level, { draft.level = it }, draft.sdk, { draft.sdk = it }, codeFont, backend.project.rootPath, twoColumn)
+            }
+            if (config.kmpTargets.size > 1) item("kmp") { KmpTargetCard(config.kmpTargets, config.kmpActiveTarget, settings::switchTarget) }
+            config.runConfig?.let { rc -> item(SettingAnchor.RUN) { RunConfigCard(rc, draft.mainClass, codeFont) } }
+            item(SettingAnchor.SOURCE_SETS) {
+                SourceSetsCard(config.sourceSets, codeFont, backend.project.rootPath, twoColumn, settings::openAddSourceRoot, settings::removeSourceRoot, settings::setSourceSetScope)
+            }
+            itemsKeyed(draft.otherFacets, key = { "facet:" + it.table }) { form -> FacetPanel(form, codeFont, twoColumn) }
+
+            if (features != null && featureList.isNotEmpty()) {
+                item(SettingAnchor.FEATURES) { PageSectionTitle(stringResource(Res.string.modcfg_features_title), stringResource(Res.string.modcfg_build_features_intro)) }
+                itemsKeyed(featureList, key = { "feature:" + it.id }) { feature ->
+                    ToggleCard(
+                        title = feature.title, description = feature.description, checked = feature.enabled,
+                        working = features.busyId == feature.id, enabled = features.idle,
+                        onToggle = { on -> features.setEnabled(feature.id, on) },
+                    ) {
+                        feature.note?.let { Text(it, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+            }
+            if (plugins != null && pluginList.isNotEmpty()) {
+                item(SettingAnchor.COMPILER_PLUGINS) { PageSectionTitle(stringResource(Res.string.modcfg_compiler_plugins_title), stringResource(Res.string.modcfg_compiler_plugins_intro)) }
+                itemsKeyed(pluginList, key = { "plugin:" + it.id }) { plugin ->
+                    CompilerPluginRow(plugin, working = plugins.busyId == plugin.id, switchEnabled = plugins.idle) { on -> plugins.setEnabled(plugin.id, on) }
+                }
+            }
+            if (config.addableFeatures.isNotEmpty()) item("addFeature") { AddFeatureCard(config.addableFeatures, settings::addFeature) }
+        }
+        features?.let { ConfigToastHost(it.toast, Modifier.align(Alignment.BottomCenter)) }
+        plugins?.let { ConfigToastHost(it.toast, Modifier.align(Alignment.BottomCenter)) }
+    }
+}
+
+/** The heading of a run of cards that belong together on a page (the build features, the compiler plugins). */
+@Composable
+private fun PageSectionTitle(title: String, intro: String) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
+        PaneIntro(intro)
     }
 }
 
@@ -570,6 +734,7 @@ private fun ModuleDetailHeader(
     onBack: (() -> Unit)?,
     onRemove: () -> Unit,
     onRename: () -> Unit,
+    onSearch: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
@@ -584,6 +749,7 @@ private fun ModuleDetailHeader(
                 Text(typeDisplay, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        IconButton(onClick = onSearch) { Icon(CaIcons.search, stringResource(Res.string.modcfg_search_settings)) }
         ModuleOverflowMenu(onRemove, onRename)
     }
 }
@@ -620,12 +786,26 @@ private fun ModuleTabRow(tabs: List<ModulesTab>, tab: ModulesTab, gutter: Dp, on
  * enough for two fields to a row.
  */
 @Composable
-private fun ModulePage(modifier: Modifier, content: LazyListScope.(twoColumn: Boolean) -> Unit) {
+private fun ModulePage(
+    modifier: Modifier,
+    /** The keys of the page's items, in order: what [jump] is looked up in. */
+    keys: List<String> = emptyList(),
+    jump: SettingJump? = null,
+    content: LazyListScope.(twoColumn: Boolean) -> Unit,
+) {
+    val state = rememberLazyListState()
+    // A search result names an item of this page: bring it to the top. Keyed on the jump itself, so picking the
+    // same setting twice scrolls twice.
+    LaunchedEffect(jump) {
+        val index = jump?.let { keys.indexOf(it.anchor) } ?: -1
+        if (index >= 0) state.animateScrollToItem(index)
+    }
     BoxWithConstraints(modifier) {
         val gutter = contentGutter(maxWidth)
         val twoColumn = maxWidth - gutter * 2 >= MODULE_TWO_COLUMN_MIN
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = state,
             contentPadding = PaddingValues(start = gutter, end = gutter, top = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) { content(twoColumn) }
@@ -643,37 +823,6 @@ private fun PaneNotApplicable(message: String) {
 @Composable
 private fun PaneIntro(text: String) {
     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-}
-
-// ---- Build Features (AGP buildFeatures: viewBinding / compose) -----------------------------------
-
-@Composable
-private fun BuildFeaturesPane(backend: IdeBackend, moduleName: String, modifier: Modifier) {
-    val state = rememberBuildFeaturesState(backend, moduleName)
-
-    Box(modifier) {
-        val f = state.model
-        when {
-            state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = MaterialTheme.colorScheme.primary) }
-            f == null -> PaneNotApplicable(stringResource(Res.string.modcfg_build_features_android_only))
-            else -> ModulePage(Modifier.fillMaxSize()) {
-                item("intro") { PaneIntro(stringResource(Res.string.modcfg_build_features_intro)) }
-                itemsKeyed(f.features, key = { it.id }) { feature ->
-                    ToggleCard(
-                        title = feature.title,
-                        description = feature.description,
-                        checked = feature.enabled,
-                        working = state.busyId == feature.id,
-                        enabled = state.idle,
-                        onToggle = { enabled -> state.setEnabled(feature.id, enabled) },
-                    ) {
-                        feature.note?.let { Text(it, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall) }
-                    }
-                }
-            }
-        }
-        ConfigToastHost(state.toast, Modifier.align(Alignment.BottomCenter))
-    }
 }
 
 /** A switchable entry (a build feature, a compiler plugin): the whole card toggles, and a spinner replaces the switch while it applies. */
@@ -707,32 +856,6 @@ private fun ToggleCard(
     }
 }
 
-// ---- Compiler plugins (Kotlin compiler plugins: Compose, Serialization, Parcelize) ---------------
-
-@Composable
-private fun CompilerPluginsPane(backend: IdeBackend, moduleName: String, modifier: Modifier) {
-    val state = rememberCompilerPluginsState(backend, moduleName)
-
-    Box(modifier) {
-        val p = state.model
-        when {
-            state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = MaterialTheme.colorScheme.primary) }
-            p == null -> PaneNotApplicable(stringResource(Res.string.modcfg_compiler_plugins_android_only))
-            else -> ModulePage(Modifier.fillMaxSize()) {
-                item("intro") { PaneIntro(stringResource(Res.string.modcfg_compiler_plugins_intro)) }
-                itemsKeyed(p.plugins, key = { it.id }) { plugin ->
-                    CompilerPluginRow(
-                        plugin = plugin,
-                        working = state.busyId == plugin.id,
-                        switchEnabled = state.idle,
-                    ) { enabled -> state.setEnabled(plugin.id, enabled) }
-                }
-            }
-        }
-        ConfigToastHost(state.toast, Modifier.align(Alignment.BottomCenter))
-    }
-}
-
 @Composable
 private fun CompilerPluginRow(plugin: UiCompilerPlugin, working: Boolean, switchEnabled: Boolean, onToggle: (Boolean) -> Unit) {
     ToggleCard(plugin.title, plugin.description, plugin.enabled, working, switchEnabled, onToggle) {
@@ -753,17 +876,28 @@ private fun CompilerPluginRow(plugin: UiCompilerPlugin, working: Boolean, switch
 // ---- Packaging (Java-resource + native-lib merge rules) ------------------------------------------
 
 @Composable
-private fun PackagingPane(backend: IdeBackend, moduleName: String, codeFont: FontFamily, modifier: Modifier) {
+private fun PackagingPane(
+    backend: IdeBackend, moduleName: String, codeFont: FontFamily, modifier: Modifier,
+    jump: SettingJump? = null,
+    /** The keys of the items [leading] adds, so a jump lands on the right one. */
+    leadingKeys: List<String> = emptyList(),
+    leading: LazyListScope.() -> Unit = {},
+) {
     val state = rememberPackagingPaneState(backend, moduleName)
 
     Box(modifier) {
         val o = state.options
-        when {
-            state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = MaterialTheme.colorScheme.primary) }
-            o == null -> PaneNotApplicable(stringResource(Res.string.modcfg_packaging_android_only))
-            else -> ModulePage(Modifier.fillMaxSize()) {
-                item("intro") {
+        // The page is always there for what leads it (the build-behavior switches): the packaging rules join it
+        // once they have loaded, and a backend with none to offer simply leaves them out.
+        ModulePage(Modifier.fillMaxSize(), keys = leadingKeys + SettingAnchor.PACKAGING, jump = jump) {
+            leading()
+            if (state.loading) item("packagingLoading") {
+                Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp) }
+            }
+            if (o != null && !state.loading) {
+                item(SettingAnchor.PACKAGING) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(Res.string.modcfg_packaging_title), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
                         PaneIntro(stringResource(Res.string.modcfg_packaging_intro))
                         Text(stringResource(Res.string.modcfg_packaging_glob_hint), color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall)
                     }
@@ -795,7 +929,8 @@ private fun PackagingPane(backend: IdeBackend, moduleName: String, codeFont: Fon
                         Button(onClick = state::save, enabled = !state.saving) {
                             Icon(CaIcons.check, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text(stringResource(Res.string.modcfg_save))
+                            // Named for what it saves: the switches above it are saved by the bar under the page.
+                            Text(stringResource(Res.string.modcfg_packaging_save))
                         }
                     }
                 }
@@ -834,88 +969,6 @@ private fun DefaultsDisclosure(label: String, patterns: List<String>, codeFont: 
 }
 
 // ---- Signing (assign a keystore to each build type) ----------------------------------------------
-
-@Composable
-private fun SigningPane(backend: IdeBackend, moduleName: String, onOpenKeystoreManager: () -> Unit, modifier: Modifier) {
-    val state = rememberSigningPaneState(backend, moduleName)
-
-    Box(modifier) {
-        val d = state.assignments
-        when {
-            state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = MaterialTheme.colorScheme.primary) }
-            d == null -> PaneNotApplicable(stringResource(Res.string.modcfg_signing_android_only))
-            else -> ModulePage(Modifier.fillMaxSize()) {
-                item("intro") {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        PaneIntro(stringResource(Res.string.modcfg_signing_intro))
-                        FilledTonalButton(onClick = onOpenKeystoreManager) {
-                            Icon(CaIcons.key, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(Res.string.modcfg_manage_keystores))
-                        }
-                    }
-                }
-                itemsKeyed(d.assignments, key = { it.buildType }) { a ->
-                    BuildTypeSigningRow(a, d.keystores, state.busy) { keystoreId -> state.assign(a.buildType, keystoreId) }
-                }
-                if (d.keystores.isEmpty()) item("empty") {
-                    Text(stringResource(Res.string.modcfg_keystores_empty),
-                        color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-        ConfigToastHost(state.toast, Modifier.align(Alignment.BottomCenter))
-    }
-}
-
-@Composable
-private fun BuildTypeSigningRow(assignment: UiSigningAssignment, keystores: List<UiKeystore>, busy: Boolean, onAssign: (String?) -> Unit) {
-    SectionCard(assignment.buildType) {
-        // The choices: the default debug keystore (null) plus every registered keystore. They wrap rather than
-        // scroll sideways, so every keystore is visible at once.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SigningPill(stringResource(Res.string.modcfg_debug_default), selected = assignment.keystoreId == null, enabled = !busy) { onAssign(null) }
-            keystores.forEach { ks ->
-                SigningPill(ks.name, selected = assignment.keystoreId == ks.id, enabled = !busy) { onAssign(ks.id) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SigningPill(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        enabled = enabled,
-        label = { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1) },
-        // The chip's own leading check is the M3 selected affordance, so the hand-drawn one goes.
-        leadingIcon = if (selected) ({ Icon(CaIcons.check, null, Modifier.size(16.dp)) }) else null,
-        shape = RoundedCornerShape(Ca.radius.pill),
-    )
-}
-
-@Composable
-private fun ModuleSettingsTab(backend: IdeBackend, state: ModuleSettingsState, codeFont: FontFamily, modifier: Modifier) {
-    Box(modifier) {
-        ConfigBody(
-            state.config, state.loading, codeFont, backend.project.rootPath, state.missingProguard, Modifier.fillMaxSize(),
-            onAddSourceRoot = state::openAddSourceRoot,
-            onRemoveSourceRoot = state::removeSourceRoot,
-            onSetSourceSetScope = state::setSourceSetScope,
-            onCreateProguard = state::createProguardFile,
-            onSave = state::applyEdit,
-            onSwitchTarget = state::switchTarget,
-            onAddFeature = state::addFeature,
-        )
-        AddSourceRootDialog(
-            request = if (state.addRootOpen) AddSourceRootRequest(state.moduleName, state.sourceSets) else null,
-            onDismiss = state::closeAddSourceRoot,
-            onAdd = state::addSourceRoot,
-        )
-        ConfigToastHost(state.toast, Modifier.align(Alignment.BottomCenter))
-    }
-}
 
 // ---- new-module dialog + remove confirm ---------------------------------------------------------
 
@@ -1050,118 +1103,6 @@ private fun NewModuleDialog(
 
 // ---- body ---------------------------------------------------------------------------------------
 
-@Composable
-private fun ConfigBody(
-    config: UiModuleConfig?,
-    loading: Boolean,
-    codeFont: FontFamily,
-    projectRoot: String,
-    missingProguard: List<UiMissingProguardFile>,
-    modifier: Modifier,
-    onAddSourceRoot: () -> Unit,
-    onRemoveSourceRoot: (sourceSet: String, rootPath: String) -> Unit,
-    onSetSourceSetScope: (sourceSet: String, scope: UiSourceSetScope) -> Unit,
-    onCreateProguard: (entry: String) -> Unit,
-    onSave: (UiModuleConfigEdit) -> Unit,
-    onSwitchTarget: (String) -> Unit,
-    onAddFeature: (String) -> Unit,
-) {
-    Crossfade(targetState = loading, animationSpec = tween(Motion.BASE), label = "cfgBody", modifier = modifier) { isLoading ->
-        when {
-            isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.size(28.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 3.dp)
-            }
-            config == null -> PaneNotApplicable(stringResource(Res.string.modcfg_couldnt_load_config))
-            else -> ConfigForm(config, codeFont, projectRoot, missingProguard, onAddSourceRoot, onRemoveSourceRoot, onSetSourceSetScope, onCreateProguard, onSave, onSwitchTarget, onAddFeature)
-        }
-    }
-}
-
-@Composable
-private fun ConfigForm(
-    config: UiModuleConfig,
-    codeFont: FontFamily,
-    projectRoot: String,
-    missingProguard: List<UiMissingProguardFile>,
-    onAddSourceRoot: () -> Unit,
-    onRemoveSourceRoot: (sourceSet: String, rootPath: String) -> Unit,
-    onSetSourceSetScope: (sourceSet: String, scope: UiSourceSetScope) -> Unit,
-    onCreateProguard: (entry: String) -> Unit,
-    onSave: (UiModuleConfigEdit) -> Unit,
-    onSwitchTarget: (String) -> Unit,
-    onAddFeature: (String) -> Unit,
-) {
-    // Editable state, rebuilt whenever a fresh config is loaded (e.g. after a save) — and whenever [revision]
-    // moves, which is how Discard throws the edits away: everything below is re-derived from `config`.
-    var revision by remember(config) { mutableStateOf(0) }
-    var level by remember(config, revision) { mutableStateOf(config.languageLevel) }
-    var sdk by remember(config, revision) { mutableStateOf(config.platformSdk) } // "" = follow the module-type default
-    val forms = remember(config, revision) { config.facets.map { it.toForm() } }
-    val mainClass = remember(config, revision) { mutableStateOf(config.runConfig?.mainClass ?: "") }
-    // The facet values as loaded, snapshotted the moment the forms are built. Facet edits were previously
-    // invisible to the dirty check, so changing a namespace / minSdk / versionCode left the form looking
-    // untouched — which is fatal once the Save affordance only appears when something HAS changed.
-    val baselineFacets = remember(config, revision) { forms.associate { it.table to it.toValues() } }
-    val facetValues = forms.associate { it.table to it.toValues() }
-    val dirty = level != config.languageLevel || sdk != config.platformSdk ||
-        (config.runConfig != null && mainClass.value.trim() != config.runConfig!!.mainClass) ||
-        facetValues != baselineFacets
-
-    fun edit() = UiModuleConfigEdit(
-        languageLevel = level,
-        facetValues = facetValues,
-        mainClass = if (config.runConfig != null) mainClass.value.trim() else null,
-        platformSdk = sdk,
-    )
-
-    Column(Modifier.fillMaxSize()) {
-        ModulePage(Modifier.weight(1f).fillMaxWidth()) { twoColumn ->
-            // ---- General ----
-            item("general") {
-                GeneralCard(config, level, { level = it }, sdk, { sdk = it }, codeFont, projectRoot, twoColumn)
-            }
-
-            // ---- Kotlin Multiplatform: the target the module is shaped for ----
-            if (config.kmpTargets.size > 1) {
-                item("kmp") { KmpTargetCard(config.kmpTargets, config.kmpActiveTarget, onSwitchTarget) }
-            }
-
-            // ---- Run configuration (console Java/Kotlin modules) ----
-            config.runConfig?.let { rc ->
-                item("run") { RunConfigCard(rc, mainClass, codeFont) }
-            }
-
-            // ---- Minify: referenced-but-missing keep-rule files ----
-            if (missingProguard.isNotEmpty()) {
-                item("proguardMissing") { MissingProguardCard(missingProguard, codeFont, onCreateProguard) }
-            }
-
-            // ---- Source sets (add / remove typed roots) ----
-            item("sourceSets") {
-                SourceSetsCard(config.sourceSets, codeFont, projectRoot, twoColumn, onAddSourceRoot, onRemoveSourceRoot, onSetSourceSetScope)
-            }
-
-            // ---- Facet panels (generic) ----
-            itemsKeyed(forms, key = { it.table }) { form -> FacetPanel(form, codeFont, twoColumn) }
-
-            // ---- Features the module can gain ----
-            if (config.addableFeatures.isNotEmpty()) {
-                item("addFeature") { AddFeatureCard(config.addableFeatures, onAddFeature) }
-            }
-        }
-        // Pinned, not the last row of the form: the Save button used to sit below every facet panel, so on an
-        // Android module you had to scroll past a screenful of fields to discover that your edits needed
-        // saving at all. It slides in the moment anything differs from the loaded config and stays put.
-        AnimatedVisibility(
-            visible = dirty,
-            enter = slideInVertically(tween(Motion.FAST)) { it } + fadeIn(tween(Motion.FAST)),
-            exit = slideOutVertically(tween(Motion.FAST)) { it } + fadeOut(tween(Motion.FAST)),
-        ) {
-            SaveBar(onDiscard = { revision++ }, onSave = { onSave(edit()) })
-        }
-    }
-}
-
 /**
  * The module's build basics: where it compiles to, its Java level (a segmented choice, since there are only a
  * handful) and its platform SDK (a menu, since an SDK-rich workspace lists many and their labels are long).
@@ -1281,9 +1222,12 @@ private fun Notice(text: String, error: Boolean) {
     }
 }
 
-/** The pinned unsaved-changes bar: what changed, a way back, and the commit. */
+/**
+ * The pinned unsaved-changes bar: what changed, a way back, and the commit. With [problems] to fix first, it
+ * says how many and the commit waits, so a configuration the build would reject is never what gets written.
+ */
 @Composable
-private fun SaveBar(onDiscard: () -> Unit, onSave: () -> Unit) {
+private fun SaveBar(problems: Int, onDiscard: () -> Unit, onSave: () -> Unit) {
     Surface(tonalElevation = 3.dp, shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val gutter = contentGutter(maxWidth)
@@ -1291,14 +1235,19 @@ private fun SaveBar(onDiscard: () -> Unit, onSave: () -> Unit) {
                 Modifier.fillMaxWidth().padding(horizontal = gutter, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(CaIcons.info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(if (problems > 0) CaIcons.warning else CaIcons.info, null, Modifier.size(18.dp),
+                    tint = if (problems > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    stringResource(Res.string.modcfg_unsaved_changes),
+                    when (problems) {
+                        0 -> stringResource(Res.string.modcfg_unsaved_changes)
+                        1 -> stringResource(Res.string.modcfg_fix_problems_one)
+                        else -> stringResource(Res.string.modcfg_fix_problems_many, problems)
+                    },
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 TextButton(onClick = onDiscard) { Text(stringResource(Res.string.modcfg_discard)) }
-                Button(onClick = onSave) { Text(stringResource(Res.string.modcfg_save)) }
+                Button(onClick = onSave, enabled = problems == 0) { Text(stringResource(Res.string.modcfg_save)) }
             }
         }
     }

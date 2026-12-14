@@ -115,6 +115,14 @@ internal class ModuleBackend(private val ctx: BackendContext) : ModuleService {
             .also { if (it.success) ctx.bumpFileSystemEpoch() }
     }
 
+    override suspend fun previewBuildConfig(android: Map<String, Any?>, buildType: String, flavors: List<String>): String? =
+        withContext(Dispatchers.Default) {
+            // Pure: it decodes the table it is handed and renders, touching neither the model nor the disk.
+            runCatching {
+                dev.ide.android.support.BuildConfigs.preview(dev.ide.android.support.AndroidFacetCodec.decode(android), buildType, flavors)
+            }.getOrNull()
+        }
+
     override suspend fun getBuildFeatures(moduleName: String): UiBuildFeatures? =
         withContext(Dispatchers.IO) { ctx.services.moduleService.getBuildFeatures(moduleName) }
 

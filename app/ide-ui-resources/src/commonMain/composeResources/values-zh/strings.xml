@@ -1822,15 +1822,9 @@
     </plurals>
 
     <!-- modcfg (ModuleConfigScreen) — ModulesTab.label is StringResource; uses ARG_TOKEN sentinel for toasts -->
-    <string name="modcfg_tab_settings">设置</string>
-    <string name="modcfg_tab_build_features">构建功能</string>
-    <string name="modcfg_tab_compiler_plugins">编译器插件</string>
-    <string name="modcfg_tab_packaging">打包</string>
-    <string name="modcfg_tab_signing">签名</string>
     <string name="modcfg_tab_dependencies">依赖</string>
     <string name="modcfg_title_modules">模块</string>
     <string name="modcfg_new_module_action">新建模块</string>
-    <string name="modcfg_no_modules">没有模块，点击 + 添加模块。</string>
     <string name="modcfg_empty_title">还没有模块</string>
     <string name="modcfg_empty_body">模块是项目中可单独构建的部分：应用、库或功能。</string>
     <string name="keymap_hint">点击一个快捷键，然后按下新的按键。Esc 取消；Backspace 移除。</string>
@@ -1844,14 +1838,9 @@
     <string name="keymap_reset">恢复默认</string>
     <string name="modcfg_remove_named">移除 %1$s</string>
     <string name="modcfg_removed">已移除 %1$s</string>
-    <string name="modcfg_build_features_android_only">构建功能仅适用于 Android 模块。</string>
     <string name="modcfg_build_features_intro">按模块启用构建功能。启用后会添加所需依赖。</string>
-    <string name="modcfg_compiler_plugins_android_only">编译器插件仅适用于 Android 模块。</string>
     <string name="modcfg_compiler_plugins_intro">Kotlin 编译器插件会在构建时转换代码。启用后会添加其运行时；该运行时位于类路径时，插件会自动生效。</string>
     <string name="modcfg_compiler_plugin_applied">已在此模块的类路径中生效</string>
-    <string name="modcfg_signing_android_only">签名仅适用于 Android 模块。</string>
-    <string name="modcfg_signing_intro">为每种构建类型选择签名密钥库。未分配的类型将使用 debug 密钥库签名。</string>
-    <string name="modcfg_packaging_android_only">打包选项仅适用于 Android 模块。</string>
     <string name="modcfg_packaging_intro">来自多个输入项（模块、子模块、AAR、库）的 Java 资源和原生库会按此规则合并到 APK 中。</string>
     <string name="modcfg_packaging_glob_hint">模式为相对 APK 的 glob：** 可跨文件夹，* 仅匹配单个文件夹，开头的 / 可省略。</string>
     <string name="modcfg_packaging_resources">Java 资源</string>
@@ -1870,7 +1859,6 @@
     <string name="modcfg_packaging_no_compress_desc">在 APK 中以不压缩方式存储的文件后缀（如 tflite 或 .bin），使 AssetManager.openFd() 和内存映射可用。与每个路径的结尾匹配，不区分大小写。</string>
     <string name="modcfg_packaging_default_no_compress">默认始终不压缩</string>
     <string name="modcfg_manage_keystores">管理密钥库</string>
-    <string name="modcfg_keystores_empty">尚无密钥库。请在密钥库管理器中创建一个，以签名发布构建。</string>
     <string name="modcfg_debug_default">debug（默认）</string>
     <string name="modcfg_created">创建于 %1$s</string>
     <string name="modcfg_couldnt_create">无法创建 %1$s</string>

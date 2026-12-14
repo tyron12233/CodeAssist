@@ -203,9 +203,9 @@ internal class ModuleService(private val ctx: EngineContext) : ModuleSources {
                 ),
                 UiBuildFeature(
                     "buildConfig", "BuildConfig",
-                    "Generate <namespace>.BuildConfig: DEBUG, APPLICATION_ID, VERSION_CODE, VERSION_NAME and your buildConfigFields.",
+                    "Generate <namespace>.BuildConfig: DEBUG, APPLICATION_ID, VERSION_CODE, VERSION_NAME and your own constants.",
                     bf.buildConfig,
-                    note = "Custom fields go in buildConfigFields (Settings tab), on defaultConfig, a build type or a flavor.",
+                    note = "Add your own constants on the Build page, for the whole app, a build type or a flavor.",
                 ),
             ),
         )
@@ -1101,7 +1101,7 @@ internal class ModuleService(private val ctx: EngineContext) : ModuleSources {
         key.replace(Regex("([a-z])([A-Z])"), "$1 $2").replaceFirstChar { it.uppercase() }
 
     private companion object {
-        /** The `[android]` codec key for the packaging block — edited via the Packaging tab, not the Settings fields. */
+        /** The `[android]` codec key for the packaging block — edited on the Advanced page, not the Settings fields. */
         const val PACKAGING_KEY = "packaging"
 
         /** The New Module option for a multiplatform module (see `kmpModuleOption`). */

@@ -373,7 +373,7 @@ class CodeAssistAppState(
 
     var configModule: String? by mutableStateOf(null)
         private set
-    var modulesTab: ModulesTab by mutableStateOf(ModulesTab.Settings)
+    var modulesTab: ModulesTab by mutableStateOf(ModulesTab.App)
         private set
     var keystoreImportPath: String? by mutableStateOf(null)
         private set
@@ -762,7 +762,7 @@ class CodeAssistAppState(
     /** The keystore manager's "assign to a build" jump: one android-app module goes straight to its Signing
      *  tab, otherwise the module list opens on Signing. */
     fun openSigningAssignment() {
-        openModuleConfig(backend.signing.signableModules().singleOrNull(), ModulesTab.Signing)
+        openModuleConfig(backend.signing.signableModules().singleOrNull(), ModulesTab.Build)
     }
 
     fun openModuleConfig(module: String?, tab: ModulesTab) {

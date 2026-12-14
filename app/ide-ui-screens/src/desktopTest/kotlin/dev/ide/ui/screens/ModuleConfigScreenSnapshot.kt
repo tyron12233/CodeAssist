@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import dev.ide.ui.StubBackend
 import dev.ide.ui.backend.UiBuildFeature
 import dev.ide.ui.backend.UiBuildFeatures
@@ -56,13 +57,34 @@ class ModuleConfigScreenSnapshot {
                 title = "Android",
                 fields = listOf(
                     UiConfigField.Text("namespace", "Namespace", "com.example.playground"),
-                    UiConfigField.Text("applicationId", "Application ID", "com.example.playground"),
-                    UiConfigField.Number("minSdk", "Min SDK", 24),
-                    UiConfigField.Number("targetSdk", "Target SDK", 36),
-                    UiConfigField.Number("versionCode", "Version code", 1),
-                    UiConfigField.Text("versionName", "Version name", "1.0"),
-                    UiConfigField.Bool("multiDex", "Multidex", true),
-                    UiConfigField.Bool("coreLibraryDesugaring", "Core library desugaring", false),
+                    UiConfigField.Text("applicationId", "Application Id", "com.example.playground"),
+                    UiConfigField.Number("compileSdk", "Compile Sdk", 36),
+                    UiConfigField.Number("minSdk", "Min Sdk", 24),
+                    UiConfigField.Number("targetSdk", "Target Sdk", 36),
+                    UiConfigField.Text("manifest", "Manifest", "src/main/AndroidManifest.xml"),
+                    UiConfigField.Number("versionCode", "Version Code", 12),
+                    UiConfigField.Text("versionName", "Version Name", "1.4.0"),
+                    UiConfigField.Bool("isApplication", "Is Application", true),
+                    UiConfigField.StringList("manifestPlaceholders", "Manifest Placeholders", listOf("mapsKey=AIza-example")),
+                    UiConfigField.StringList("buildConfigFields", "Build Config Fields", listOf("String API_URL = \"https://api.example.com\"", "boolean LOGS = true")),
+                    UiConfigField.StringList("flavorDimensions", "Flavor Dimensions", listOf("tier")),
+                    UiConfigField.TableList(
+                        "buildTypes", "Build Types",
+                        listOf(
+                            listOf(UiConfigField.Text("name", "Name", "debug"), UiConfigField.Bool("debuggable", "Debuggable", true), UiConfigField.Bool("minifyEnabled", "Minify Enabled", false), UiConfigField.Bool("shrinkResources", "Shrink Resources", false), UiConfigField.Text("applicationIdSuffix", "Application Id Suffix", ".debug")),
+                            listOf(UiConfigField.Text("name", "Name", "release"), UiConfigField.Bool("debuggable", "Debuggable", false), UiConfigField.Bool("minifyEnabled", "Minify Enabled", true), UiConfigField.Bool("shrinkResources", "Shrink Resources", true), UiConfigField.StringList("proguardFiles", "Proguard Files", listOf("proguard-rules.pro")), UiConfigField.StringList("buildConfigFields", "Build Config Fields", listOf("boolean LOGS = false"))),
+                        ),
+                    ),
+                    UiConfigField.TableList(
+                        "productFlavors", "Product Flavors",
+                        listOf(
+                            listOf(UiConfigField.Text("name", "Name", "free"), UiConfigField.Text("dimension", "Dimension", "tier"), UiConfigField.Text("applicationIdSuffix", "Application Id Suffix", ".free")),
+                            listOf(UiConfigField.Text("name", "Name", "paid"), UiConfigField.Text("dimension", "Dimension", "tier")),
+                        ),
+                    ),
+                    UiConfigField.Bool("coreLibraryDesugaringEnabled", "Core Library Desugaring Enabled", false),
+                    UiConfigField.Bool("nonTransitiveRClass", "Non Transitive RClass", true),
+                    UiConfigField.Bool("viewBinding", "View Binding", true),
                 ),
             ),
         ),
@@ -107,6 +129,10 @@ class ModuleConfigScreenSnapshot {
             "shared" -> kmpConfig
             else -> androidConfig
         }
+        override suspend fun previewBuildConfig(android: Map<String, Any?>, buildType: String, flavors: List<String>): String =
+            "package com.example.playground;\n\npublic final class BuildConfig {\n  public static final boolean DEBUG = Boolean.parseBoolean(\"true\");\n" +
+                "  public static final String BUILD_TYPE = \"$buildType\";\n  public static final String FLAVOR = \"${flavors.joinToString()}\";\n" +
+                "  public static final String API_URL = \"https://api.example.com\";\n}"
         override suspend fun getBuildFeatures(moduleName: String): UiBuildFeatures? =
             if (moduleName == "cli") null else UiBuildFeatures(moduleName, listOf(UiBuildFeature("viewBinding", "View binding", "Generate binding classes", false)))
     }
@@ -121,9 +147,55 @@ class ModuleConfigScreenSnapshot {
         render("modules-phone-empty.png", PHONE_W, PHONE_H, FakeBackend(emptyList()), initialModule = null)
     }
 
+    /** An Android module opens on what the app is: identity, Android versions, version. */
     @Test
-    fun phoneSettings() {
-        render("modules-phone-settings.png", PHONE_W, PHONE_H, FakeBackend(), initialModule = "app")
+    fun phoneApp() {
+        render("modules-phone-app.png", PHONE_W, PHONE_H, FakeBackend(), initialModule = "app")
+    }
+
+    /** Build types, flavors, constants with the generated class, placeholders: tall, to see the whole page. */
+    @Test
+    fun phoneBuild() {
+        render("modules-phone-build.png", PHONE_W, 3600, FakeBackend(), initialModule = "app", tab = ModulesTab.Build)
+    }
+
+    /** Tapping a constant opens its sheet: type, name, value, and the line of Java they make. */
+    @Test
+    fun phoneConstantSheet() {
+        render("modules-phone-constant.png", PHONE_W, PHONE_H, FakeBackend(), initialModule = "app", tab = ModulesTab.Build, click = FIRST_BUILD_TYPE_PHONE)
+    }
+
+    @Test
+    fun phoneCode() {
+        render("modules-phone-code.png", PHONE_W, 2800, FakeBackend(), initialModule = "app", tab = ModulesTab.Code)
+    }
+
+    /** Search stands in for the header and pages, and finds a setting by a word of its description. */
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun phoneSearch() {
+        val scene = ImageComposeScene(width = PHONE_W, height = PHONE_H, density = Density(2f)) {
+            CodeAssistTheme(dark = true) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    ModuleSettingsSearch(
+                        tabs = ModulesTab.entries, hasRunConfig = false, gutter = 16.dp,
+                        onPick = {}, onClose = {}, modifier = Modifier.fillMaxSize(), initialQuery = "release",
+                    )
+                }
+            }
+        }
+        try {
+            scene.render(); scene.render(100_000_000L)
+            File("$OUT_DIR/modules-phone-search.png").apply { parentFile?.mkdirs() }
+                .writeBytes(scene.render(300_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun phoneAdvanced() {
+        render("modules-phone-advanced.png", PHONE_W, PHONE_H, FakeBackend(), initialModule = "app", tab = ModulesTab.Advanced)
     }
 
     /** The New-module dialog carries a parent-directory field and says where the module will land. */
@@ -147,7 +219,7 @@ class ModuleConfigScreenSnapshot {
     /** Tall enough to show the whole Settings page, facet grid included. */
     @Test
     fun desktopFullSettings() {
-        render("modules-desktop-full.png", DESKTOP_W, 3000, FakeBackend(), initialModule = "app")
+        render("modules-desktop-full.png", DESKTOP_W, 3000, FakeBackend(), initialModule = "app", tab = ModulesTab.Build)
     }
 
     @Test
@@ -162,20 +234,23 @@ class ModuleConfigScreenSnapshot {
      */
     @Test
     fun saveBarAppearsOnEdit() {
-        render("modules-desktop-dirty.png", DESKTOP_W, DESKTOP_H, FakeBackend(), initialModule = "app", click = JAVA_21_SEGMENT_DESKTOP)
+        render("modules-desktop-dirty.png", DESKTOP_W, DESKTOP_H, FakeBackend(), initialModule = "app", click = JAVA_21_SEGMENT_DESKTOP, tab = ModulesTab.Code)
     }
 
     @OptIn(ExperimentalComposeUiApi::class)
-    private fun render(name: String, width: Int, height: Int, backend: FakeBackend, initialModule: String?, click: Offset? = null) {
+    private fun render(name: String, width: Int, height: Int, backend: FakeBackend, initialModule: String?, click: Offset? = null, tab: ModulesTab = ModulesTab.App) {
         val scene = ImageComposeScene(width = width, height = height, density = Density(2f)) {
             CodeAssistTheme(dark = true) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    ModuleConfigScreen(backend, initialModule = initialModule, onBack = {})
+                    ModuleConfigScreen(backend, initialModule = initialModule, initialTab = tab, onBack = {})
                 }
             }
         }
         try {
-            scene.render(); scene.render(50_000_000L); scene.render(150_000_000L)
+            // Several frames with real pauses between them: a page that asks its backend something (the generated
+            // class) only has the answer once that coroutine has had a turn.
+            scene.render()
+            for (frame in 1..6) { Thread.sleep(30); scene.render(frame * 25_000_000L) }
             var t = 300_000_000L
             if (click != null) {
                 scene.sendPointerEvent(PointerEventType.Press, click)
@@ -203,6 +278,9 @@ class ModuleConfigScreenSnapshot {
 
         /** The empty list's "New module" button on the phone viewport. */
         val NEW_MODULE_PHONE_EMPTY = Offset(411f, 1143f)
+
+        /** The first build type's row on the phone Build page. */
+        val FIRST_BUILD_TYPE_PHONE = Offset(400f, 505f)
 
         /** 411 x 890 dp at 2x: a typical phone. */
         const val PHONE_W = 822
