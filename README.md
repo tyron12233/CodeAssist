@@ -125,7 +125,7 @@ first, and MRR the average of 1/rank. Latency is measured on the maintainer's ma
 rough figure.
 
 <!-- AUTOGEN:tests:START -->
-**2660** tests passing across **446** suites · 0 failing · 8 skipped (framework / `CI_CORE_ONLY`).
+**2545** tests passing across **415** suites · 0 failing · 8 skipped (framework / `CI_CORE_ONLY`).
 <!-- AUTOGEN:tests:END -->
 
 ## Contributing
