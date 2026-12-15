@@ -32,6 +32,24 @@ object DexConcurrency {
     private const val ARCHIVE_PER_WORKER_BYTES = 96L * 1024 * 1024
     private const val ARCHIVE_HEAP_FRACTION = 0.85
 
+    /** The share of the heap that is still FREE which in-process dexing may plan against when the heap is the
+     *  host's too ([heapSharedWithHost]). The rest stays with the IDE, which keeps allocating on the main thread
+     *  for as long as the build runs. */
+    internal const val SHARED_HEAP_FRACTION = 0.5
+
+    /**
+     * True when this process's heap is not the build's alone: it is the IDE's own process, running a build
+     * because the `:build` daemon could not be used. The host sets it once at startup, before any build.
+     *
+     * Every budget here otherwise reads `maxMemory()` as if the build owned all of it. In the IDE process the
+     * indexes, the editor and the UI already hold a large part of that, so the same budget filled the heap and
+     * the main thread stalled waiting on collections D8 kept triggering (a third of the app's ANRs, Dec 2026).
+     * With this set, the archive plans against the heap that is actually free ([sharedArchivePlanFor]) and the
+     * process-wide gate mints its credits from the smaller [SHARED_HEAP_FRACTION].
+     */
+    @Volatile
+    var heapSharedWithHost: Boolean = false
+
     /** At or below this max heap (ART `largeHeap` territory; a desktop JVM is far above), each D8/merge
      *  invocation runs SINGLE-THREADED. Device measurement (docs/build-process-isolation.md) showed a clean
      *  build pegging a 384 MB heap at ~365 MB during dexBuilder/merge with `workers` already collapsed to 1 —
@@ -59,8 +77,27 @@ object DexConcurrency {
      * shared base. So the archive can fan out across cores on a heap where [plan] would serialize it: workers ≈
      * min(cores, (heap·0.85 − sharedBase) / perWorker). Still collapses to 1 on a genuinely tiny heap.
      */
-    fun archivePlan(taskCount: Int, runtime: Runtime = Runtime.getRuntime()): Plan =
-        archivePlanFor(taskCount, runtime.availableProcessors().coerceAtLeast(1), runtime.maxMemory())
+    fun archivePlan(taskCount: Int, runtime: Runtime = Runtime.getRuntime()): Plan {
+        val cores = runtime.availableProcessors().coerceAtLeast(1)
+        if (!heapSharedWithHost) return archivePlanFor(taskCount, cores, runtime.maxMemory())
+        // Read live, per plan: what the IDE holds changes between builds.
+        val used = runtime.totalMemory() - runtime.freeMemory()
+        return sharedArchivePlanFor(taskCount, cores, runtime.maxMemory(), used)
+    }
+
+    /**
+     * The [archivePlan] for a heap shared with the IDE ([heapSharedWithHost]): workers come from
+     * [SHARED_HEAP_FRACTION] of what is free right now ([maxMemoryBytes] less [usedBytes]) rather than from most
+     * of the maximum, and each runs D8 single-threaded, since every extra D8 thread holds another working set.
+     * On a phone this is usually one worker: a slower build, in exchange for a main thread that keeps running.
+     */
+    internal fun sharedArchivePlanFor(taskCount: Int, cores: Int, maxMemoryBytes: Long, usedBytes: Long): Plan {
+        if (taskCount <= 1) return Plan(1, 1)
+        val free = (maxMemoryBytes - usedBytes).coerceAtLeast(0)
+        val forWorkers = free.toDouble() * SHARED_HEAP_FRACTION - ARCHIVE_SHARED_BASE_BYTES
+        val heapWorkers = (forWorkers / ARCHIVE_PER_WORKER_BYTES).toInt().coerceAtLeast(1)
+        return Plan(minOf(cores.coerceAtLeast(1), heapWorkers, taskCount, MAX_WORKERS).coerceAtLeast(1), 1)
+    }
 
     /** Pure [archivePlan] math over explicit cores + max heap (testable without a real [Runtime]). */
     internal fun archivePlanFor(taskCount: Int, cores: Int, maxMemoryBytes: Long): Plan {
@@ -79,7 +116,7 @@ object DexConcurrency {
     /** Split the cores across the workers so the product stays ~= cores; cap so a lone worker doesn't spawn 32.
      *  On a tight ART heap, force single-threaded — fewer D8 threads = a smaller peak heap (see [TIGHT_HEAP_BYTES]). */
     private fun threadsFor(workers: Int, runtime: Runtime): Int {
-        if (runtime.maxMemory() <= TIGHT_HEAP_BYTES) return 1
+        if (heapSharedWithHost || runtime.maxMemory() <= TIGHT_HEAP_BYTES) return 1
         val cores = runtime.availableProcessors().coerceAtLeast(1)
         return (cores / workers).coerceIn(1, 4)
     }
@@ -127,7 +164,9 @@ object InProcessDexGate {
      *  archive worker — so it draws more credits. Conservative so concurrent merges serialize on a tight heap. */
     private const val MERGE_PEAK_BYTES = 256L * 1024 * 1024
 
-    private val permits: Int by lazy { computePermits(Runtime.getRuntime().maxMemory()) }
+    private val permits: Int by lazy {
+        computePermits(Runtime.getRuntime().maxMemory(), shared = DexConcurrency.heapSharedWithHost)
+    }
     private val sem: Semaphore by lazy { Semaphore(permits, /* fair = */ true) }
 
     /** Run [block] as a per-class ARCHIVE invocation (one credit). */
@@ -148,8 +187,12 @@ object InProcessDexGate {
 
     /** Heap credits the in-process pool grants: (~[HEAP_FRACTION] of max heap, less the [SHARED_BASE_BYTES]
      *  index) in [UNIT_BYTES] units, in [1, [MAX_PERMITS]]. Mirrors [archivePlan]'s worker math. */
-    internal fun computePermits(maxMemoryBytes: Long): Int =
-        ((maxMemoryBytes.toDouble() * HEAP_FRACTION - SHARED_BASE_BYTES) / UNIT_BYTES).toInt().coerceIn(1, MAX_PERMITS)
+    internal fun computePermits(maxMemoryBytes: Long, shared: Boolean = false): Int {
+        // Sized once, so on a heap shared with the IDE ([DexConcurrency.heapSharedWithHost]) it cannot follow
+        // what is free; it takes the smaller fixed fraction instead, which is still >= any shared archive plan.
+        val fraction = if (shared) DexConcurrency.SHARED_HEAP_FRACTION else HEAP_FRACTION
+        return ((maxMemoryBytes.toDouble() * fraction - SHARED_BASE_BYTES) / UNIT_BYTES).toInt().coerceIn(1, MAX_PERMITS)
+    }
 
     /** Credits an invocation with a [peakBytes] working set draws (>= 1). */
     internal fun unitsFor(peakBytes: Long): Int =

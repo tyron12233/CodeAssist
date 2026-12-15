@@ -9,9 +9,11 @@ import dev.ide.analytics.DeviceInfo
 import dev.ide.analytics.EventCategory
 import dev.ide.analytics.Events
 import dev.ide.android.fork.ForkedKotlinCompiler
+import dev.ide.android.fork.ProcessIdentity
 import dev.ide.android.plugins.ApkPluginSource
 import dev.ide.android.plugins.PluginPackageWatcher
 import dev.ide.android.preview.SwingAwareProgramInterpreter
+import dev.ide.android.support.tasks.DexConcurrency
 import dev.ide.lang.kotlin.compile.KotlinJvmCompiler
 import dev.ide.build.jvm.run.VmProgramInterpreter
 import dev.ide.analytics.impl.AnalyticsLogSink
@@ -393,6 +395,9 @@ object AndroidIde {
         // Classify the device first, in every process that stands up a manager, so caches sized at
         // construction already see the tier.
         AndroidMemory.detect(context)
+        // A build that lands in the IDE's own process shares its heap with the indexes, the editor and the UI,
+        // so in-process dexing there must plan against what is free rather than the whole heap.
+        DexConcurrency.heapSharedWithHost = ProcessIdentity.isMainProcess()
         val home = appHomeDir(context).apply { mkdirs() }
         val androidJar = copyAsset(context, "android.jar", File(home, "android.jar"))
         // The Java 9+ desugar stubs (`java.lang.invoke.StringConcatFactory`/`LambdaMetafactory`): `android.jar`

@@ -51,6 +51,44 @@ class DexConcurrencyTest {
         assertEquals(1, plan.threadsPerInvocation)
     }
 
+    // --- A heap shared with the IDE: the build runs in the UI process, so it plans against what is free ---
+
+    @Test
+    fun sharedHeapPlansFromWhatIsFreeNotFromTheMaximum() {
+        // 576 MB heap, 4 cores: owning the heap the archive takes 4 workers. With the IDE already holding 250 MB
+        // there is room for one, and it runs D8 single-threaded.
+        val shared = DexConcurrency.sharedArchivePlanFor(52, cores = 4, maxMemoryBytes = 576 * mb, usedBytes = 250 * mb)
+        assertEquals(DexConcurrency.Plan(1, 1), shared)
+    }
+
+    @Test
+    fun sharedHeapStillFansOutWhenThereIsRoom() {
+        // A 1 GB heap with 200 MB in use leaves 824 MB free: half of it, less the shared index, backs 3 workers.
+        val shared = DexConcurrency.sharedArchivePlanFor(52, cores = 8, maxMemoryBytes = 1024 * mb, usedBytes = 200 * mb)
+        assertEquals(3, shared.workers)
+        assertEquals(1, shared.threadsPerInvocation)
+    }
+
+    @Test
+    fun sharedHeapNeverPlansMoreThanOwningIt() {
+        for (used in listOf(0L, 100 * mb, 300 * mb, 600 * mb)) {
+            val shared = DexConcurrency.sharedArchivePlanFor(52, cores = 8, maxMemoryBytes = 576 * mb, usedBytes = used)
+            assertTrue(shared.workers >= 1, "always at least one worker, even with the heap full")
+            assertTrue(shared.workers <= DexConcurrency.archivePlanFor(52, 8, 576 * mb).workers)
+            assertTrue(
+                shared.workers <= InProcessDexGate.computePermits(576 * mb, shared = true),
+                "the gate never throttles a shared plan below itself (used=$used)",
+            )
+        }
+    }
+
+    @Test
+    fun sharedGateMintsFewerCredits() {
+        assertEquals(4, InProcessDexGate.computePermits(576 * mb))
+        assertEquals(2, InProcessDexGate.computePermits(576 * mb, shared = true))
+        assertEquals(1, InProcessDexGate.computePermits(256 * mb, shared = true))
+    }
+
     // --- InProcessDexGate: the process-wide budget that stops concurrent dex tasks over-committing the heap ---
 
     @Test

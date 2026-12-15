@@ -27,4 +27,7 @@ internal object ProcessIdentity {
 
     /** True in the `:build` daemon, whose only job is running builds. */
     fun isBuildProcess(): Boolean = processName?.endsWith(BUILD_SUFFIX) == true
+
+    /** True in the app's main process, the one that hosts the IDE and its UI. False when the name is unreadable. */
+    fun isMainProcess(): Boolean = processName?.contains(':') == false
 }
