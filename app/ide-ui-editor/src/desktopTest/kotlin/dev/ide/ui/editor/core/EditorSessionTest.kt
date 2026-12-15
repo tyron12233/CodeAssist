@@ -1308,6 +1308,90 @@ class EditorSessionTest {
         assertEquals("package p;\n\nimport java.util.List;\n\nclass A { List }", s.doc.text)
     }
 
+    // ---- A closing brace moves the lines it closes into the block ----
+
+    private fun closeBlock(before: String): String {
+        val caret = before.indexOf('‸')
+        val (s, _) = countingImeSession(before.replace("‸", ""), caret)
+        s.commitText("}")
+        return s.doc.text
+    }
+
+    @Test
+    fun aClosingBraceIndentsTheLinesItWrapsOneLevelIn() {
+        // `Row {` typed above two existing calls, then closed below them: both move in, and the brace lines up.
+        val before = "Column {\n    Row {\n    Text(\"a\")\n    Text(\"b\")\n    ‸\n    Text(\"c\")\n}"
+        assertEquals("Column {\n    Row {\n        Text(\"a\")\n        Text(\"b\")\n    }\n    Text(\"c\")\n}", closeBlock(before))
+    }
+
+    @Test
+    fun aClosingBraceKeepsTheShapeOfWhatItMoves() {
+        // Nested lines keep their own extra indent, blank lines stay blank, and an over-indented body comes back.
+        val nested = "f {\na {\n    b()\n}\n\nc()\n‸"
+        assertEquals("f {\n    a {\n        b()\n    }\n\n    c()\n}", closeBlock(nested))
+        val deep = "f {\n            a()\n            b()\n‸"
+        assertEquals("f {\n    a()\n    b()\n}", closeBlock(deep))
+    }
+
+    @Test
+    fun aClosingBraceLeavesAloneWhatIsAlreadyRightOrNotSafeToMove() {
+        // Already a body: only the brace is aligned, as before.
+        assertEquals("f {\n    a()\n}", closeBlock("f {\n    a()\n    ‸"))
+        // A raw string's lines are content, not layout.
+        val raw = "f {\nval s = \"\"\"\n  text\n\"\"\"\n‸"
+        assertEquals("f {\nval s = \"\"\"\n  text\n\"\"\"\n}", closeBlock(raw))
+        // Opened and closed on neighbouring lines: nothing in between.
+        assertEquals("f {\n}", closeBlock("f {\n    ‸"))
+    }
+
+    // ---- Paste fits a block of lines to where it lands ----
+
+    private fun pasted(before: String, clip: String, language: CodeLanguage = CodeLanguage.Kotlin): String {
+        val caret = before.indexOf('‸')
+        val s = session(before.replace("‸", ""), caret, language)
+        s.paste(clip)
+        return s.withCaret()
+    }
+
+    @Test
+    fun aPastedBlockTakesTheIndentOfWhereItLands() {
+        // Copied from the top level, pasted two levels deep: every line moves in, keeping the block's shape.
+        val clip = "Row {\n    Text(\"a\")\n}"
+        assertEquals(
+            "fun f() {\n    Column {\n        Row {\n            Text(\"a\")\n        }‸\n    }\n}",
+            pasted("fun f() {\n    Column {\n        ‸\n    }\n}", clip),
+        )
+        // And the other way: copied from deep inside, pasted at the top level.
+        val deep = "            Row {\n                Text(\"a\")\n            }"
+        assertEquals("Row {\n    Text(\"a\")\n}‸\n", pasted("‸\n", deep))
+    }
+
+    @Test
+    fun aBlockCopiedFromItsFirstWordStillLinesUp() {
+        // The usual copy: the selection began at `Row`, so that line lost its indent and the others kept theirs.
+        val clip = "Row {\n                Text(\"a\")\n            }"
+        assertEquals("fun f() {\n    Row {\n        Text(\"a\")\n    }‸\n}", pasted("fun f() {\n    ‸\n}", clip))
+        // Statements with no block around them: the later lines' shallowest is the base.
+        assertEquals("fun f() {\n    a()\n    b()\n    c()‸\n}", pasted("fun f() {\n‸\n}", "a()\n        b()\n        c()"))
+    }
+
+    @Test
+    fun pastingAfterCodeOnTheLineShiftsOnlyTheLinesThatFollow() {
+        val clip = "listOf(\n            1,\n            2,\n        )"
+        assertEquals("    val x = listOf(\n        1,\n        2,\n    )‸", pasted("    val x = ‸", clip))
+    }
+
+    @Test
+    fun whatIsNotABlockOfCodeIsPastedAsItIs() {
+        // One line: nothing to fit.
+        assertEquals("    a(x‸)", pasted("    a(‸)", "x"))
+        // Plain text, a string literal, and a raw string keep every space they came with.
+        assertEquals("  a\n      b‸", pasted("  ‸", "a\n      b", CodeLanguage.Plain))
+        assertEquals("    val s = \"a\n      b‸\"", pasted("    val s = \"‸\"", "a\n      b"))
+        val raw = "val s = \"\"\"\n      keep\n\"\"\""
+        assertEquals("    " + raw + "‸", pasted("    ‸", raw))
+    }
+
     // ---- Tab: indent to the next tab stop, Shift-Tab dedents ----
 
     @Test

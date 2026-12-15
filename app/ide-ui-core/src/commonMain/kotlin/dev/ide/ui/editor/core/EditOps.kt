@@ -118,6 +118,13 @@ fun smartInsert(
     if (ch in CLOSE_TO_OPEN) {
         val ls = lineStartOf(text, pos)
         if (isBlankBefore(text, ls, pos)) {
+            // A `}` that closes lines written before their block existed (a `Row {` typed above three calls, then
+            // closed below them) also moves those lines one level in, as IntelliJ does on the closing brace.
+            if (ch == '}' && language != CodeLanguage.Plain && language != CodeLanguage.Xml &&
+                language.profile.syntax != SyntaxFamily.INDENT_BLOCK
+            ) {
+                reindentBlockOnClose(text, ls, pos)?.let { return it }
+            }
             val openerIndent = matchingOpenerIndent(text, pos, ch)
             if (openerIndent != null && openerIndent != text.subSequence(ls, pos).toString()) {
                 val replacement = openerIndent + ch
@@ -167,6 +174,112 @@ fun smartInsert(
     if (ch == '\n') return newlineHandlerFor(language).onEnter(text, pos)
 
     return RangeEdit(pos, pos, ch.toString(), pos + 1)
+}
+
+/**
+ * The edit for pasting [pasted] over `[selStart, selEnd)`: a block of lines is fitted to where it lands, the way
+ * IntelliJ's "indent block" paste does, instead of arriving with the indentation it had where it was copied.
+ *
+ *  - On a line that is blank up to the caret, the whole block is re-indented: its first line to the indent a
+ *    new line would get here, the rest keeping their shape relative to it.
+ *  - After code on the line, the first pasted line joins it as it is and the rest are shifted so the block's
+ *    own base lands on this line's indent.
+ *
+ * What the block's base was is read from the block: a copy usually starts at the first word of a line, so that
+ * line has lost its indent while the others kept theirs. The last line closing what the first opened (`}`)
+ * gives the base exactly; failing that, the shallowest later line does, less one level when the first line
+ * opened a block.
+ *
+ * Pasted as it is (null): a single line, plain text, a caret inside a string or comment, and a block holding a
+ * raw string, whose lines are content rather than layout.
+ */
+fun smartPaste(text: CharSequence, selStart: Int, selEnd: Int, pasted: String, language: CodeLanguage): RangeEdit? {
+    if (language == CodeLanguage.Plain || '\n' !in pasted || "\"\"\"" in pasted) return null
+    val block = pasted.replace("\r\n", "\n").replace('\r', '\n')
+    val lineStart = lineStartOf(text, selStart)
+    if (inLiteralOrComment(text, lineStart, selStart) || insideRawString(text, selStart)) return null
+    val lines = block.split('\n')
+    fun indentOf(line: String) = line.takeWhile { it == ' ' || it == '\t' }
+    val unit = detectIndentUnit(text)
+
+    val first = lines.first()
+    val rest = lines.drop(1)
+    val restIndents = rest.filter { it.isNotBlank() }.map(::indentOf)
+    val shallowestRest = restIndents.minByOrNull { it.length }.orEmpty()
+    val lastCode = rest.lastOrNull { it.isNotBlank() }
+    // The indent the block's first line had where it was copied from.
+    val base: String = when {
+        first.isNotBlank() && indentOf(first).isNotEmpty() ->
+            (restIndents + indentOf(first)).minByOrNull { it.length }.orEmpty()
+        lastCode != null && lastCode.trimStart().firstOrNull() in CLOSE_TO_OPEN -> indentOf(lastCode)
+        first.trimEnd().lastOrNull() in OPEN_TO_CLOSE -> shallowestRest.dropLast(unit.length.coerceAtMost(shallowestRest.length))
+        else -> shallowestRest
+    }
+    fun moved(line: String, to: String): String =
+        if (line.isBlank()) "" else to + indentOf(line).drop(base.length) + line.trimStart()
+
+    val blankBefore = isBlankBefore(text, lineStart, selStart)
+    return if (blankBefore) {
+        // The indent a new line would be given here: what Enter after the line above produces.
+        val target = if (lineStart == 0) "" else {
+            val enter = newlineHandlerFor(language).onEnter(text.subSequence(0, lineStart - 1), lineStart - 1)
+            enter.text.substringAfterLast('\n')
+        }
+        // A block that starts by closing something (`}` first) sits one level out from where a new line would.
+        val to = if (first.trimStart().firstOrNull() in CLOSE_TO_OPEN) target.dropLast(unit.length.coerceAtMost(target.length)) else target
+        val replacement = (listOf(to + first.trimStart()) + rest.map { moved(it, to) }).joinToString("\n")
+        RangeEdit(lineStart, selEnd, replacement, lineStart + replacement.length)
+    } else {
+        var k = lineStart
+        while (k < text.length && (text[k] == ' ' || text[k] == '\t')) k++
+        val to = text.subSequence(lineStart, k).toString()
+        val replacement = (listOf(first) + rest.map { moved(it, to) }).joinToString("\n")
+        RangeEdit(selStart, selEnd, replacement, selStart + replacement.length)
+    }
+}
+
+/** The most a closing brace will re-indent: past this the block is left as it is (and the keystroke stays cheap). */
+private const val REINDENT_MAX_CHARS = 20_000
+
+/**
+ * The edit for a `}` typed at [pos], the first thing on the line starting at [lineStart], when the lines it
+ * closes are not indented as a block's body: they are all shifted, together and keeping their shape, so the
+ * shallowest sits one level inside the line that opened the block, and the brace goes under that line. Null when
+ * the body is already where it belongs (the plain align-the-brace rule then applies), when there is no body, or
+ * when it is not safe to move: a raw string among the lines (its content is the program's, not layout), or lines
+ * that do not share an indent to shift by (tabs against spaces).
+ */
+private fun reindentBlockOnClose(text: CharSequence, lineStart: Int, pos: Int): RangeEdit? {
+    var depth = 0
+    val opener = text.scanBackward(pos - 1, maxOf(0, pos - BRACKET_SCAN_LIMIT)) { _, c ->
+        when (c) {
+            '}' -> { depth++; false }
+            '{' -> if (depth == 0) true else { depth--; false }
+            else -> false
+        }
+    }
+    if (opener < 0) return null
+    val openerLine = lineStartOf(text, opener)
+    val bodyStart = lineEndOf(text, openerLine) + 1
+    // The opener is on the closer's own line, or right above it: nothing in between to move.
+    if (bodyStart >= lineStart || lineStart - bodyStart > REINDENT_MAX_CHARS) return null
+    var k = openerLine
+    while (k < text.length && (text[k] == ' ' || text[k] == '\t')) k++
+    val openerIndent = text.subSequence(openerLine, k).toString()
+    val body = text.subSequence(bodyStart, lineStart).toString()
+    if ("\"\"\"" in body) return null
+
+    val lines = body.removeSuffix("\n").split('\n')
+    val indents = lines.filter { it.isNotBlank() }.map { line -> line.takeWhile { it == ' ' || it == '\t' } }
+    val shallowest = indents.minByOrNull { it.length } ?: return null
+    if (indents.any { !it.startsWith(shallowest) }) return null
+    val unit = if (openerIndent.contains('\t') || shallowest.contains('\t')) "\t" else detectIndentUnit(text)
+    val wanted = openerIndent + unit
+    if (shallowest == wanted) return null
+
+    val moved = lines.joinToString("\n") { line -> if (line.isBlank()) line else wanted + line.substring(shallowest.length) }
+    val replacement = moved + "\n" + openerIndent + "}"
+    return RangeEdit(bodyStart, pos, replacement, bodyStart + replacement.length)
 }
 
 /**

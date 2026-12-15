@@ -1039,7 +1039,7 @@ private fun CodeEditorContent(
                 Key.V -> {
                     // Ctrl/⌘-Shift-V: Paste from History, as in IntelliJ.
                     if (ev.isShiftPressed) pasteHistoryOpen = true
-                    else clipboard.textForPaste()?.let(editorSession::commitText)
+                    else clipboard.textForPaste()?.let(editorSession::paste)
                     return true
                 }
                 // Undo (⌘/Ctrl-Z), redo (⌘/Ctrl-Shift-Z or Ctrl-Y). Dismiss the popup/snippet first.
@@ -1915,7 +1915,7 @@ private fun BoxScope.EditorOverlayLayers(
             setPasteHistoryOpen(false)
             // The picked entry becomes the clipboard's too, so a plain paste after it repeats it.
             clipboard.copyFromEditor(text)
-            editorSession.commitText(text)
+            editorSession.paste(text)
         },
         onDismiss = { setPasteHistoryOpen(false) },
     )
@@ -2270,7 +2270,7 @@ private fun BoxScope.EditorDialogsLayer(
             onCommand = { commands.onEditorCommand(it) },
             onCut = { editorSession.cutSelectionForClipboard()?.let(clipboard::copyClippedFromEditor) },
             onCopy = { editorSession.selectedTextForClipboard()?.let(clipboard::copyClippedFromEditor) },
-            onPaste = { clipboard.textForPaste()?.let(editorSession::commitText) },
+            onPaste = { clipboard.textForPaste()?.let(editorSession::paste) },
             onSelectAll = { editorSession.selectAll() },
             onPluginAction = { acts.invokeMenuAction(it.id) },
             onDismiss = {

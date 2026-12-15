@@ -934,6 +934,19 @@ class EditorSession(
         typedPairs.removeAll { p -> !sel.collapsed || sel.start <= p[0] || sel.start > p[1] }
     }
 
+    /**
+     * Paste [text] at the selection. A block of lines is fitted to the indentation of where it lands
+     * ([smartPaste]); anything else goes in as typed text would.
+     */
+    fun paste(text: String) {
+        val edit = smartPaste(doc.chars, selection.min, selection.max, text, language)
+        if (edit == null) { commitText(text); return }
+        replaceRange(edit.start, edit.end, edit.text, TextRange(edit.caret))
+        // The buffer moved by other than what was handed over (indentation was rewritten), so an IME that
+        // mirrors the text has to read it again.
+        resyncIme()
+    }
+
     /** Type [text] at the selection. Single chars get the smart-edit rules (auto-close, skip-over…). */
     fun commitText(text: String) {
         if (text.length == 1) {
