@@ -15,7 +15,11 @@ class InstallFailuresTest {
         val text = InstallFailures.explain(5, system, pkg)
         assertTrue("signed with a different key" in text, text)
         assertTrue("still the old copy" in text, text)
-        assertTrue("Uninstall com.example.app" in text, text)
+        assertTrue("Uninstall com.example.app (Settings" in text, text)
+        // Where the host opens the system's uninstall prompt itself, the text points at that instead.
+        val offered = InstallFailures.explain(5, system, pkg, uninstallOffered = true)
+        assertTrue("Confirm the uninstall prompt for com.example.app" in offered, offered)
+        assertFalse("Settings" in offered, offered)
         // Some system images send only the sentence, without the constant.
         assertTrue(InstallFailures.isSignatureMismatch("Package com.example.app signatures do not match previously installed version"))
         assertFalse(InstallFailures.isSignatureMismatch("INSTALL_FAILED_INVALID_APK: no certificates"))

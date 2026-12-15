@@ -219,7 +219,10 @@ class ApkInstallerImpl(context: Context) : ApkInstaller {
                         pendingExtras.remove(packageName)
                         // Line by line: a refused update leaves the old copy installed, which reads as "my edits
                         // were ignored" unless the console says so (see InstallFailures).
-                        dev.ide.android.support.InstallFailures.explain(status, msg, packageName).lines().forEach(log)
+                        val mismatch = msg != null && dev.ide.android.support.InstallFailures.isSignatureMismatch(msg)
+                        dev.ide.android.support.InstallFailures.explain(status, msg, packageName, uninstallOffered = mismatch)
+                            .lines().forEach(log)
+                        if (mismatch) offerUninstall(packageName)
                         dropReceiver(sessionId)
                     }
                 }
@@ -227,6 +230,21 @@ class ApkInstallerImpl(context: Context) : ApkInstaller {
         }
         receivers[sessionId] = receiver
         ContextCompat.registerReceiver(context, receiver, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    /**
+     * Open the system's uninstall prompt for [packageName], the copy Android just refused to update because it
+     * was signed with another key. Only ever for the package this Run tried to install, and only the system's own
+     * prompt: the user decides there, and nothing is removed if they dismiss it. Started the way the install
+     * confirmation is, from the UI process when the build runs in `:build`, and not over a full-screen ad.
+     */
+    private fun offerUninstall(packageName: String) {
+        val prompt = Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName"))
+        if (!PackageLaunchBridge.forwardInstallConfirm(prompt)) {
+            FullScreenAdGate.runWhenClear {
+                runCatching { context.startActivity(prompt.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        }
     }
 
     private companion object {

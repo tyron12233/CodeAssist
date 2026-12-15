@@ -15,15 +15,20 @@ object InstallFailures {
     const val STATUS_FAILURE_ABORTED = 3
     const val STATUS_FAILURE_STORAGE = 6
 
-    /** The console text for a failed install of [packageName]: one or more lines, the first the headline. */
-    fun explain(status: Int, message: String?, packageName: String): String {
+    /**
+     * The console text for a failed install of [packageName]: one or more lines, the first the headline.
+     * [uninstallOffered] says the host is about to open the system's uninstall prompt for a copy signed with
+     * another key, so the text points at that prompt instead of sending the user to Settings.
+     */
+    fun explain(status: Int, message: String?, packageName: String, uninstallOffered: Boolean = false): String {
         val detail = message.orEmpty()
         return when {
             status == STATUS_FAILURE_ABORTED -> "Install cancelled."
             isSignatureMismatch(detail) ->
                 "Install failed: $packageName is already on this phone, signed with a different key, so Android will not replace it.\n" +
                     "The app on the phone is still the old copy, without your changes.\n" +
-                    "Uninstall $packageName (Settings → Apps), then Run again. Its saved data is removed with it.\n" +
+                    (if (uninstallOffered) "Confirm the uninstall prompt for $packageName, then Run again. Its saved data is removed with it.\n"
+                    else "Uninstall $packageName (Settings → Apps), then Run again. Its saved data is removed with it.\n") +
                     "This happens after CodeAssist was reinstalled or its data cleared, or when that copy was built on another device or with another keystore."
             "INSTALL_FAILED_VERSION_DOWNGRADE" in detail ->
                 "Install failed: the copy of $packageName on this phone has a higher versionCode than this build, and Android does not install an older version over a newer one.\n" +

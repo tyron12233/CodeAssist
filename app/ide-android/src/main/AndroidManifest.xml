@@ -28,6 +28,9 @@
          install-confirmation. The user must also grant "install unknown apps" to CodeAssist (we deep-link
          to that Settings screen when it isn't granted yet). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Lets the IDE open the system's uninstall prompt (ACTION_DELETE) for the one app a Run just failed to
+         update because the installed copy was signed with another key. The user confirms in that prompt. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Not UPDATE_PACKAGES_WITHOUT_USER_ACTION: Play refuses any upload declaring it ("APK uses a restricted
          permission"; it is for app stores). Every install the IDE makes asks the user. -->
 
