@@ -185,7 +185,15 @@ class ProcessResourcesTask(
                 }
             }
             TaskResult.Success as TaskResult
-        }.getOrElse { TaskResult.Failed("processResources failed: ${it.message}", it) }
+        }.getOrElse {
+            // A file-system exception's message is only the path it failed on, and a relative one at that reads
+            // as a bare word ("storage"): name the kind of failure and the folders involved, so a report says why.
+            TaskResult.Failed(
+                "processResources failed: ${it::class.java.simpleName}: ${it.message}\n" +
+                    "  from: ${resourceRoots.joinToString()}\n  into: $outDir",
+                it,
+            )
+        }
     }
 }
 
