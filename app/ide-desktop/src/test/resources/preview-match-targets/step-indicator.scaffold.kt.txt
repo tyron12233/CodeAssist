@@ -1,0 +1,51 @@
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+// Recreate the target. Its colours and building blocks are below; the layout is yours.
+val Ink = Color(0xFF1B1B1F)
+val Muted = Color(0xFF6B6B73)
+val Brand = Color(0xFF6750A4)
+val Idle = Color(0xFFDAD5EA)
+
+@Composable
+fun Step(number: String, done: Boolean) {
+    Box(Modifier.size(40.dp).clip(CircleShape).background(if (done) Brand else Idle), contentAlignment = Alignment.Center) {
+        Text(number, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (done) Color.White else Ink)
+    }
+}
+
+@Composable
+fun Link(done: Boolean) {
+    Box(Modifier.width(44.dp).height(4.dp).background(if (done) Brand else Idle))
+}
+
+@Preview
+@Composable
+fun Attempt() {
+    Column(Modifier.padding(24.dp)) {
+        Step("1", true)
+        Link(true)
+        Text("Step 2 of 3", fontSize = 15.sp, color = Muted)
+        // Centred, in one row: step 1 (done), a done link, step 2 (done), an idle link, step 3 (not done)
+    }
+}

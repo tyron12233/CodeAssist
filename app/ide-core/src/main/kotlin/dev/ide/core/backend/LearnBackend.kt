@@ -680,6 +680,26 @@ internal class LearnBackend(
         }
     }
 
+    /**
+     * Get the Compose preview ready ahead of use (a Preview Match lobby calls this before it offers a round):
+     * open the scratch and attach its libraries ([prepare]), wait until library composables resolve
+     * ([composeReady]), then lower one small screen so the resolver, the index and the lowering are warm. True
+     * when that screen lowered, which is the same thing a round's first render needs.
+     *
+     * Bounded by [COMPOSE_WARM_WAIT_MS]: offline on first use the libraries never arrive, and the caller gets
+     * false rather than a lobby that spins forever.
+     */
+    suspend fun warmComposePreview(): Boolean {
+        if (ctx.manager == null) return false
+        prepare("kotlin-compose")
+        val ready = withTimeoutOrNull(COMPOSE_WARM_WAIT_MS) {
+            while (!composeReady()) kotlinx.coroutines.delay(400)
+            true
+        } ?: false
+        if (!ready) return false
+        return lowerCompose(WARM_SNIPPET) != null
+    }
+
     /** Whether the Compose scratch can resolve library composables yet: the one-time `androidx.compose.*`
      *  download + attach may still be in flight on first run, during which `Text`/`Column`/`remember` resolve
      *  to 0 candidates. The preview host polls this to show a "Preparing" state and retry instead of latching
@@ -963,7 +983,7 @@ internal class LearnBackend(
     private fun pref(key: String): String? = ctx.manager?.preference(key)
     private fun setPref(key: String, value: String) { ctx.manager?.setPreference(key, value) }
 
-    private companion object {
+    internal companion object {
         const val KEY_RESUME_LESSON = "learn.resume.lesson"
         const val KEY_RESUME_STEP = "learn.resume.step"
 
@@ -1009,6 +1029,31 @@ internal class LearnBackend(
          *  ([dev.ide.android.support.AndroidFeatureDependencies.COMPOSE]); rendering dispatches against the
          *  device's bundled Compose. Attaches only because the scratch is an ANDROID module (`android-library`);
          *  `activity-compose` is omitted — a preview never needs an Activity. */
+        /** How long [warmComposePreview] waits for the libraries before it gives up. */
+        const val COMPOSE_WARM_WAIT_MS = 120_000L
+
+        /** What [warmComposePreview] lowers: the layout, text and button calls nearly every round's screen makes. */
+        val WARM_SNIPPET = """
+            import androidx.compose.foundation.layout.Column
+            import androidx.compose.foundation.layout.Row
+            import androidx.compose.foundation.layout.padding
+            import androidx.compose.material3.Button
+            import androidx.compose.material3.Text
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.Modifier
+            import androidx.compose.ui.tooling.preview.Preview
+            import androidx.compose.ui.unit.dp
+
+            @Preview
+            @Composable
+            fun WarmUp() {
+                Column(Modifier.padding(16.dp)) {
+                    Row { Text("Ready") }
+                    Button(onClick = {}) { Text("Go") }
+                }
+            }
+        """.trimIndent()
+
         val COMPOSE_COORDS = listOf(
             "androidx.compose.runtime:runtime:1.11.2",
             "androidx.compose.ui:ui:1.11.2",

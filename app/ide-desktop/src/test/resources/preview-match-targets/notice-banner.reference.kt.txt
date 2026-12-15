@@ -1,0 +1,47 @@
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+val Ink = Color(0xFF1B1B1F)
+val Muted = Color(0xFF6B6B73)
+val Panel = Color(0xFFE3F2FD)
+val Blue = Color(0xFF1565C0)
+
+@Composable
+fun Badge() {
+    Box(Modifier.size(40.dp).clip(CircleShape).background(Blue))
+}
+
+@Preview
+@Composable
+fun Target() {
+    Row(
+        Modifier.padding(20.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Badge()
+        Column(Modifier.padding(start = 14.dp)) {
+            Text("Build finished", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text("Installed in 12 seconds", fontSize = 13.sp, color = Muted)
+        }
+    }
+}

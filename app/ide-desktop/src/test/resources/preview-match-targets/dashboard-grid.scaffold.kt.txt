@@ -1,0 +1,46 @@
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+// Recreate the target. Its colours and building blocks are below; the layout is yours.
+val Ink = Color(0xFF1B1B1F)
+val Muted = Color(0xFF6B6B73)
+val Violet = Color(0xFF6750A4)
+val Teal = Color(0xFF00897B)
+val Amber = Color(0xFFFFA000)
+val Rose = Color(0xFFD81B60)
+
+@Composable
+fun Square(label: String, color: Color, modifier: Modifier) {
+    Box(modifier.height(120.dp).clip(RoundedCornerShape(18.dp)).background(color).padding(14.dp), contentAlignment = Alignment.BottomStart) {
+        Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+    }
+}
+
+@Preview
+@Composable
+fun Attempt() {
+    Column(Modifier.padding(16.dp)) {
+        Square("Files", Violet, Modifier.width(140.dp))
+        // A two by two grid, 12 apart: Files (Violet), Builds (Teal), then Tests (Amber), Deploys (Rose)
+    }
+}

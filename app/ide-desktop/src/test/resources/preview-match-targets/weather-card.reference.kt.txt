@@ -1,0 +1,53 @@
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+val Ink = Color(0xFF1B1B1F)
+val Muted = Color(0xFF6B6B73)
+val Sky = Color(0xFF1E88E5)
+val Mist = Color(0xFFE3F2FD)
+
+@Composable
+fun Hour(time: String, degrees: String) {
+    Column(
+        Modifier.clip(RoundedCornerShape(14.dp)).background(Mist).padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(time, fontSize = 12.sp, color = Muted)
+        Text(degrees, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
+    }
+}
+
+@Preview
+@Composable
+fun Target() {
+    Column(Modifier.padding(24.dp)) {
+        Text("Manila", fontSize = 16.sp, color = Muted)
+        Text("31°", fontSize = 56.sp, fontWeight = FontWeight.Bold, color = Sky)
+        Text("Sunny, light breeze", fontSize = 14.sp, color = Ink)
+        Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Hour("9 am", "28°")
+            Hour("12 pm", "31°")
+            Hour("3 pm", "30°")
+        }
+    }
+}

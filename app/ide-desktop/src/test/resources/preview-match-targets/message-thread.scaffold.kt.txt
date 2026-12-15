@@ -1,0 +1,46 @@
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+// Recreate the target. Its colours and building blocks are below; the layout is yours.
+val Ink = Color(0xFF1B1B1F)
+val Muted = Color(0xFF6B6B73)
+val Soft = Color(0xFFE9E9EF)
+val Brand = Color(0xFF3F51B5)
+
+@Composable
+fun Bubble(text: String, background: Color, ink: Color) {
+    Box(Modifier.clip(RoundedCornerShape(18.dp)).background(background).padding(horizontal = 14.dp, vertical = 9.dp)) {
+        Text(text, fontSize = 15.sp, color = ink)
+    }
+}
+
+@Preview
+@Composable
+fun Attempt() {
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Bubble("Ready for the match?", Soft, Ink)
+        Bubble("Always.", Brand, Color.White)
+        // Their bubbles (Soft) sit at the left, yours (Brand) at the right.
+        // Then "First to 95% wins" from them and "Go!" from you.
+    }
+}

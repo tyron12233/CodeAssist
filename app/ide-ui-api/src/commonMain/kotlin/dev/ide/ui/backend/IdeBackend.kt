@@ -62,6 +62,9 @@ interface IdeBackend {
     /** Daily coding challenges. Unsupported when no challenge backend is configured. */
     val challenges: ChallengeService get() = ChallengeService.Unsupported
 
+    /** Preview Match: live rounds against another player. Unsupported when no match backend is configured. */
+    val matches: MatchService get() = MatchService.Unsupported
+
     /** The SDK manager (Android SDK + JDK sources/docs). */
     val sdk: SdkService
 

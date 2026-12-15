@@ -1,0 +1,59 @@
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+val Ink = Color(0xFF1B1B1F)
+val Muted = Color(0xFF6B6B73)
+val Field = Color(0xFFF0F1F5)
+val Brand = Color(0xFF6750A4)
+
+@Composable
+fun Input(label: String) {
+    Box(
+        Modifier.padding(top = 12.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(Field).padding(start = 16.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(label, fontSize = 15.sp, color = Muted)
+    }
+}
+
+@Composable
+fun PrimaryButton(label: String) {
+    Box(
+        Modifier.padding(top = 20.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(Brand),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+    }
+}
+
+@Preview
+@Composable
+fun Target() {
+    Column(Modifier.padding(24.dp)) {
+        Text("Welcome back", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text("Sign in to keep building", Modifier.padding(bottom = 12.dp), fontSize = 14.sp, color = Muted)
+        Input("Email")
+        Input("Password")
+        PrimaryButton("Sign in")
+    }
+}

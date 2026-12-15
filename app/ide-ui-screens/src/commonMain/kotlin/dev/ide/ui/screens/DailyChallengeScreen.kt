@@ -47,6 +47,9 @@ import dev.ide.ui.backend.UiChallengeRank
 import dev.ide.ui.components.AdSlot
 import dev.ide.ui.components.CircularProgressIndicator
 import dev.ide.ui.generated.resources.Res
+import dev.ide.ui.generated.resources.match_card_action
+import dev.ide.ui.generated.resources.match_tagline
+import dev.ide.ui.generated.resources.match_title
 import dev.ide.ui.generated.resources.challenge_difficulty_easy
 import dev.ide.ui.generated.resources.challenge_difficulty_hard
 import dev.ide.ui.generated.resources.challenge_difficulty_medium
@@ -105,6 +108,8 @@ fun DailyChallengeScreen(
     onOpenBoard: () -> Unit,
     onOpenArchive: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** Opens Preview Match; null where the host has no match backend, and the card is left out. */
+    onOpenMatch: (() -> Unit)? = null,
 ) {
     val state = rememberChallengeTab(backend, epoch)
     val day = state.day
@@ -135,6 +140,9 @@ fun DailyChallengeScreen(
             }
             if (day.you.solved) item { YourResultCard(day) }
         }
+
+        // After today's problem, which is what the tab is for, and before the board.
+        if (onOpenMatch != null && settled) item("match") { PreviewMatchCard(onOpenMatch) }
 
         if (state.board.rows.isNotEmpty()) {
             item { ChallengeSectionHeader(
@@ -551,6 +559,30 @@ private fun LoadingCard() {
  * Distinguishes "we could not reach the server" from "no problem is scheduled", because they need
  * different things from the reader.
  */
+/** The way into Preview Match: a live round against another player. */
+@Composable
+private fun PreviewMatchCard(onOpen: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(cardShape(0)).background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clickable(onClick = onOpen).padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Symbol(CaSymbols.bolt, contentDescription = null, size = 28.dp, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                stringResource(Res.string.match_title),
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(stringResource(Res.string.match_tagline), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+        }
+        Text(
+            stringResource(Res.string.match_card_action),
+            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
 @Composable
 private fun NothingScheduledCard(offline: Boolean) {
     Column(

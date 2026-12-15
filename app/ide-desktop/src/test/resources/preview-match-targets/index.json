@@ -1,0 +1,177 @@
+[
+  {
+    "id": "chip-row",
+    "title": "Topic chips",
+    "tier": 1,
+    "seconds": 150,
+    "solutionLines": 12
+  },
+  {
+    "id": "confirm-dialog",
+    "title": "Confirm dialog",
+    "tier": 1,
+    "seconds": 150,
+    "solutionLines": 8
+  },
+  {
+    "id": "skill-bars",
+    "title": "Skill bars",
+    "tier": 1,
+    "seconds": 180,
+    "solutionLines": 6
+  },
+  {
+    "id": "sign-in",
+    "title": "Sign-in panel",
+    "tier": 1,
+    "seconds": 180,
+    "solutionLines": 7
+  },
+  {
+    "id": "profile-card",
+    "title": "Profile card",
+    "tier": 2,
+    "seconds": 210,
+    "solutionLines": 11
+  },
+  {
+    "id": "stat-tiles",
+    "title": "Stat tiles",
+    "tier": 2,
+    "seconds": 210,
+    "solutionLines": 8
+  },
+  {
+    "id": "message-thread",
+    "title": "Message thread",
+    "tier": 2,
+    "seconds": 240,
+    "solutionLines": 6
+  },
+  {
+    "id": "traffic-light",
+    "title": "Traffic light",
+    "tier": 2,
+    "seconds": 210,
+    "solutionLines": 11
+  },
+  {
+    "id": "price-card",
+    "title": "Price card",
+    "tier": 2,
+    "seconds": 240,
+    "solutionLines": 8
+  },
+  {
+    "id": "dashboard-grid",
+    "title": "Dashboard grid",
+    "tier": 3,
+    "seconds": 270,
+    "solutionLines": 10
+  },
+  {
+    "id": "music-player",
+    "title": "Music player",
+    "tier": 3,
+    "seconds": 300,
+    "solutionLines": 13
+  },
+  {
+    "id": "calendar-strip",
+    "title": "Calendar strip",
+    "tier": 3,
+    "seconds": 270,
+    "solutionLines": 10
+  },
+  {
+    "id": "notice-banner",
+    "title": "Notice banner",
+    "tier": 1,
+    "seconds": 150,
+    "solutionLines": 10
+  },
+  {
+    "id": "rating-dots",
+    "title": "Rating",
+    "tier": 1,
+    "seconds": 150,
+    "solutionLines": 11
+  },
+  {
+    "id": "settings-rows",
+    "title": "Settings rows",
+    "tier": 1,
+    "seconds": 180,
+    "solutionLines": 7
+  },
+  {
+    "id": "step-indicator",
+    "title": "Step indicator",
+    "tier": 1,
+    "seconds": 180,
+    "solutionLines": 10
+  },
+  {
+    "id": "weather-card",
+    "title": "Weather card",
+    "tier": 2,
+    "seconds": 240,
+    "solutionLines": 10
+  },
+  {
+    "id": "todo-list",
+    "title": "To-do list",
+    "tier": 2,
+    "seconds": 210,
+    "solutionLines": 6
+  },
+  {
+    "id": "order-summary",
+    "title": "Order summary",
+    "tier": 2,
+    "seconds": 240,
+    "solutionLines": 10
+  },
+  {
+    "id": "color-palette",
+    "title": "Colour palette",
+    "tier": 2,
+    "seconds": 210,
+    "solutionLines": 13
+  },
+  {
+    "id": "product-card",
+    "title": "Product card",
+    "tier": 2,
+    "seconds": 240,
+    "solutionLines": 13
+  },
+  {
+    "id": "bar-chart",
+    "title": "Bar chart",
+    "tier": 3,
+    "seconds": 270,
+    "solutionLines": 14
+  },
+  {
+    "id": "leaderboard",
+    "title": "Leaderboard",
+    "tier": 3,
+    "seconds": 270,
+    "solutionLines": 7
+  },
+  {
+    "id": "keypad",
+    "title": "Keypad",
+    "tier": 3,
+    "seconds": 300,
+    "solutionLines": 14
+  },
+  {
+    "id": "onboarding",
+    "title": "Onboarding",
+    "tier": 3,
+    "seconds": 270,
+    "solutionLines": 11
+  }
+]

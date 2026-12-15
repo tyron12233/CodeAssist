@@ -1,0 +1,50 @@
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+val Ink = Color(0xFF1B1B1F)
+val Muted = Color(0xFF6B6B73)
+val Case = Color(0xFF263238)
+val Red = Color(0xFFE53935)
+val Amber = Color(0xFFFFB300)
+val Green = Color(0xFF43A047)
+
+@Composable
+fun Lamp(color: Color) {
+    Box(Modifier.size(56.dp).clip(CircleShape).background(color))
+}
+
+@Preview
+@Composable
+fun Target() {
+    Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.clip(RoundedCornerShape(28.dp)).background(Case).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Lamp(Red)
+            Lamp(Amber)
+            Lamp(Green)
+        }
+        Text("Wait", Modifier.padding(top = 12.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
+    }
+}

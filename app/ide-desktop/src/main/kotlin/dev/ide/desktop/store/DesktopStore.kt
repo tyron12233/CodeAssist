@@ -57,6 +57,9 @@ internal fun registerDesktopStore(manager: ProjectManager, sessionFile: Path): L
     services.registerServiceIfAbsent(DAILY_CHALLENGE_SERVICE) {
         SupabaseDailyService(url = url, apiKey = key, judgeUrl = StoreConfig.JUDGE_URL, accounts = accounts)
     }
+    services.registerServiceIfAbsent(dev.ide.core.PREVIEW_MATCH_SERVICE) {
+        dev.ide.store.impl.SupabasePreviewMatches(url, key, accounts)
+    }
     services.registerServiceIfAbsent(dev.ide.core.PLUGIN_DOWNLOAD_SERVICE) {
         dev.ide.store.impl.SupabasePluginDownloads(url, key)
     }

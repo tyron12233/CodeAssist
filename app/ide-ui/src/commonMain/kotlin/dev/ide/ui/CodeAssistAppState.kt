@@ -1297,6 +1297,16 @@ class CodeAssistAppState(
         homeTab = HomeTab.Challenges
     }
 
+    /** Preview Match: a live round against another player, opened from the Challenges tab. */
+    fun openPreviewMatch() {
+        screen = Screen.PreviewMatch
+    }
+
+    fun exitPreviewMatch() {
+        screen = Screen.Projects
+        homeTab = HomeTab.Challenges
+    }
+
     /** Re-reads the Challenges tab, after a sign-in or a pull to refresh. */
     fun refreshChallenges() {
         challengeEpoch++
@@ -1664,6 +1674,7 @@ class CodeAssistAppState(
 
             screen == Screen.ChallengePlayer -> exitChallenge()
             screen == Screen.ChallengeBoard -> exitChallengeBoard()
+            screen == Screen.PreviewMatch -> exitPreviewMatch()
             screen == Screen.Countdown -> exitCountdown()
 
             screen == Screen.CreateProject -> screen = Screen.Projects

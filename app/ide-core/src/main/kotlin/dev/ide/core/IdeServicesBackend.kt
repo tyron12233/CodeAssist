@@ -559,6 +559,11 @@ class IdeServicesBackend(
 
     override val challenges: dev.ide.ui.backend.ChallengeService =
         dev.ide.core.backend.ChallengeBackend(this, dailyChallengeService)
+    override val matches: dev.ide.ui.backend.MatchService = dev.ide.core.backend.MatchBackend(
+        manager?.applicationContainer?.getServiceOrNull(PREVIEW_MATCH_SERVICE) ?: dev.ide.store.PreviewMatchService.Unsupported,
+        warm = { learnBackend.warmComposePreview() },
+    )
+
     // Held as the concrete type so the Compose preview host can reach its ide-core-only lesson-lowering methods
     // ([lowerLessonComposePreview]) that return an ide-core type the [LearnService] UI interface can't name.
     private val learnBackend = LearnBackend(
