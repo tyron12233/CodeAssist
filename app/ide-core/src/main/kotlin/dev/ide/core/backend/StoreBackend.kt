@@ -58,7 +58,7 @@ internal class StoreBackend(
     private val accounts: dev.ide.store.StoreAccountService = dev.ide.store.StoreAccountService.Unsupported,
     private val submissions: dev.ide.store.StoreSubmissionService =
         dev.ide.store.StoreSubmissionService.Unsupported,
-    /** Told when a submission's review state changes. Null in tests and on hosts with no storage. */
+    /** Told when a submission's review state changes or an install ends. Null in tests and on hosts with no storage. */
     private val notifications: NotificationCenter? = null,
     private val moderationService: dev.ide.store.StoreModerationService =
         dev.ide.store.StoreModerationService.Unsupported,
@@ -974,6 +974,8 @@ internal class StoreBackend(
                 result.rootPath?.let { root -> runCatching { storeUpdates.recordInstall(payload, root) } }
                 cachedUpdates = null
             }
+            // After everything else, and never able to fail the install it reports on.
+            runCatching { notifications?.postInstallOutcome(id, payload.title, result) }
             result
         } }
     }
@@ -1356,6 +1358,37 @@ internal class StoreBackend(
                 accent = 0xFFEDC22E, tags = listOf("Jetpack Compose", "Game", "Puzzle"), installs = 6100, language = "Kotlin",
                 highlights = listOf("Swipe-to-merge tile logic", "Animated tile colors", "Score + best tracking", "Clean grid-state modeling"),
             ),
+        )
+    }
+}
+
+/**
+ * Say how the install of store project [itemId] ended. Installs outlive the page that started them, so the
+ * listing's button is not something the user is necessarily looking at when one finishes: this is what tells
+ * them, in the list and (on a host with a tray) as a banner. Tapping a finished one opens the project; a failed
+ * one goes back to the listing, where it can be tried again.
+ *
+ * Keyed by item, so a retry replaces the failure it follows instead of sitting beside it.
+ */
+internal fun NotificationCenter.postInstallOutcome(itemId: String, title: String, result: UiStoreInstallResult) {
+    val name = title.ifBlank { "The project" }
+    val root = result.rootPath
+    if (result.success && root != null) {
+        post(
+            kind = dev.ide.ui.backend.UiNotificationKind.STORE_INSTALL,
+            title = "$name is installed",
+            body = "Tap to open the project.",
+            target = dev.ide.ui.backend.UiNotificationTarget.Project(root),
+            key = "install:$itemId",
+        )
+    } else if (!result.success) {
+        post(
+            kind = dev.ide.ui.backend.UiNotificationKind.STORE_INSTALL,
+            title = "$name could not be installed",
+            body = result.message.ifBlank { null },
+            target = dev.ide.ui.backend.UiNotificationTarget.StoreItem(itemId),
+            key = "install:$itemId",
+            level = dev.ide.ui.backend.UiNotificationLevel.ERROR,
         )
     }
 }

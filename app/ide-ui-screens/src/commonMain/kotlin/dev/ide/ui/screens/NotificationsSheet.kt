@@ -534,7 +534,7 @@ private fun LevelIcon(notification: UiNotification) {
 @Composable
 private fun kindLabel(kind: UiNotificationKind): String = stringResource(
     when (kind) {
-        UiNotificationKind.STORE_SUBMISSION -> Res.string.notif_kind_store
+        UiNotificationKind.STORE_SUBMISSION, UiNotificationKind.STORE_INSTALL -> Res.string.notif_kind_store
         UiNotificationKind.STORE_UPDATE -> Res.string.notif_kind_update
         UiNotificationKind.BUILD -> Res.string.notif_kind_build
         UiNotificationKind.AGENT -> Res.string.notif_kind_agent
@@ -547,7 +547,7 @@ private const val BODY_LINES = 3
 
 private fun glyphFor(kind: UiNotificationKind): Char = when (kind) {
     UiNotificationKind.STORE_SUBMISSION -> CaSymbols.upload
-    UiNotificationKind.STORE_UPDATE -> CaSymbols.download
+    UiNotificationKind.STORE_UPDATE, UiNotificationKind.STORE_INSTALL -> CaSymbols.download
     UiNotificationKind.BUILD -> CaSymbols.construction
     UiNotificationKind.AGENT -> CaSymbols.bolt
     UiNotificationKind.LEARN -> CaSymbols.school

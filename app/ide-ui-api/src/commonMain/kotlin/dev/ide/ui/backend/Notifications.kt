@@ -28,6 +28,9 @@ enum class UiNotificationKind {
 
     /** Anything the app itself needs to say: a migration, a permission, an announcement. */
     SYSTEM,
+
+    /** A store project finished installing, or failed to. Last, because the remote protocol sends the ordinal. */
+    STORE_INSTALL,
 }
 
 /** How serious a notification is: it picks the icon and its color, so a failure stands out from news. */

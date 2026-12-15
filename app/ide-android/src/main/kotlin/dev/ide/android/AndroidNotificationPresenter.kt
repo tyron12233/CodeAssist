@@ -83,6 +83,8 @@ internal class AndroidNotificationPresenter(private val context: Context) : Noti
         UiNotificationKind.STORE_SUBMISSION -> true
         // Work that was running when they left.
         UiNotificationKind.BUILD, UiNotificationKind.AGENT -> true
+        // A download the user started and may have walked away from; the banner is how they learn it is ready.
+        UiNotificationKind.STORE_INSTALL -> true
         // These can wait for the next launch.
         UiNotificationKind.STORE_UPDATE, UiNotificationKind.LEARN, UiNotificationKind.SYSTEM -> false
     }

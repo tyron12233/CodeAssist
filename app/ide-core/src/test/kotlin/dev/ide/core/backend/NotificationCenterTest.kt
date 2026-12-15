@@ -4,6 +4,7 @@ import dev.ide.ui.backend.UiNotification
 import dev.ide.ui.backend.UiNotificationKind
 import dev.ide.ui.backend.UiNotificationLevel
 import dev.ide.ui.backend.UiNotificationTarget
+import dev.ide.ui.backend.UiStoreInstallResult
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -320,5 +321,26 @@ and a tab:	end"""
         assertEquals("Unpacked" to "3 files", splitMessage("Unpacked\n3 files"))
         val long = "x".repeat(100)
         assertEquals(long to null, splitMessage(long), "no headline to cut at: keep it whole")
+    }
+
+    /** A finished install says so and opens the project; a failed one says why and replaces nothing but itself. */
+    @Test
+    fun anInstallReportsHowItEnded() {
+        val shown = mutableListOf<UiNotification>()
+        val c = center(dir()) { shown += it }
+
+        c.postInstallOutcome("acme", "Acme Starter", UiStoreInstallResult(false, "The download was interrupted"))
+        val failed = c.notifications().value.single()
+        assertEquals(UiNotificationKind.STORE_INSTALL, failed.kind)
+        assertEquals("Acme Starter could not be installed", failed.title)
+        assertEquals("The download was interrupted", failed.body)
+        assertEquals(UiNotificationLevel.ERROR, failed.level)
+        assertEquals(UiNotificationTarget.StoreItem("acme"), failed.target)
+
+        c.postInstallOutcome("acme", "Acme Starter", UiStoreInstallResult(true, "Installed", rootPath = "/projects/acme"))
+        val done = c.notifications().value.single()
+        assertEquals("Acme Starter is installed", done.title)
+        assertEquals(UiNotificationTarget.Project("/projects/acme"), done.target)
+        assertEquals(2, shown.size, "each outcome reaches the host's presenter")
     }
 }
