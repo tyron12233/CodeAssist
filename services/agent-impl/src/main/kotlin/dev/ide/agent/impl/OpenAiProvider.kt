@@ -41,13 +41,19 @@ class OpenAiProvider(
     override val id: String = "openai"
     override val displayName: String = "OpenAI"
     override val credentials: ProviderCredentials = ProviderCredentials(keyPlaceholder = "sk-...", keyUrl = "https://platform.openai.com/api-keys")
+    // The built-in list stands in when the live `/models` call fails. OpenAI retires models on a schedule (GPT-5
+    // and GPT-5 mini stopped answering on 11 Dec 2026, GPT-4.1 and GPT-4o follow on 14 Jan 2027), so these are
+    // the current generation's tiers, and [preferredModel] moves the default on as newer ones are listed.
     override val models: List<LlmModelInfo> = listOf(
-        LlmModelInfo("gpt-5", "GPT-5"),
-        LlmModelInfo("gpt-5-mini", "GPT-5 mini"),
-        LlmModelInfo("gpt-4.1", "GPT-4.1"),
-        LlmModelInfo("gpt-4o", "GPT-4o"),
+        LlmModelInfo("gpt-6.2-sol", "GPT-6.2 Sol"),
+        LlmModelInfo("gpt-6.3-astra", "GPT-6.3 Astra"),
+        LlmModelInfo("gpt-6.1-terra", "GPT-6.1 Terra"),
+        LlmModelInfo("gpt-6-luna", "GPT-6 Luna"),
     )
-    override val defaultModel: String = "gpt-5"
+    override val defaultModel: String = "gpt-6.2-sol"
+
+    /** The newest everyday model the account lists (see [newestSol]); a gateway's list has none, and keeps its own. */
+    override fun preferredModel(available: List<LlmModelInfo>): String? = newestSol(available.map { it.id })
 
     override fun client(config: ProviderConfig): LlmClient {
         // One key per client, i.e. per conversation. OpenAI routes same-key requests to the same cache, which
@@ -254,6 +260,17 @@ class OpenAiProvider(
     }
 
     companion object {
+        private val SOL = Regex("""gpt-(\d+)(?:\.(\d+))?-sol""")
+
+        /**
+         * The highest-versioned `gpt-<n>[.<m>]-sol` among [ids]: Sol is the tier OpenAI names for coding and
+         * agents, the one [defaultModel] is on. Dated snapshots and other tiers are passed over. Null when none
+         * is listed, which leaves [defaultModel].
+         */
+        internal fun newestSol(ids: List<String>): String? = ids
+            .mapNotNull { id -> SOL.matchEntire(id)?.let { m -> Triple(m.groupValues[1].toInt(), m.groupValues[2].toIntOrNull() ?: 0, id) } }
+            .maxWithOrNull(compareBy({ it.first }, { it.second }))?.third
+
         const val DEFAULT_BASE = "https://api.openai.com"
 
         private val URL_TOKEN = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)

@@ -78,6 +78,25 @@ class RateLimitAndMediaTest {
         )
     }
 
+    @Test
+    fun openAiDefaultsToTheNewestSolTheAccountLists() {
+        val ids = listOf(
+            "gpt-4o", "gpt-5.6-sol", "gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.2-sol-2026-09-01",
+            "gpt-6.3-astra", "gpt-6.10-sol-preview",
+        )
+        assertEquals("gpt-6.2-sol", OpenAiProvider.newestSol(ids))
+        // Versions compare as numbers, and a whole generation outranks a point release.
+        assertEquals("gpt-6.10-sol", OpenAiProvider.newestSol(ids + "gpt-6.10-sol"))
+        assertEquals("gpt-7-sol", OpenAiProvider.newestSol(ids + "gpt-6.10-sol" + "gpt-7-sol"))
+        // A gateway's list (Ollama, LocalAI) has no Sol: the static default stays.
+        assertNull(OpenAiProvider.newestSol(listOf("llama3.3", "qwen3-coder")))
+        val provider = OpenAiProvider(CapturingTransport())
+        assertEquals("gpt-6.2-sol", provider.preferredModel(ids.map { LlmModelInfo(it, it) }))
+        // The built-in list holds the default, and nothing OpenAI has retired or scheduled for it.
+        assertTrue(provider.models.any { it.id == provider.defaultModel })
+        assertTrue(provider.models.none { it.id.startsWith("gpt-5") || it.id.startsWith("gpt-4") })
+    }
+
     private fun geminiBody(request: LlmRequest): String {
         val transport = CapturingTransport()
         runBlocking { GeminiProvider(transport).client(ProviderConfig("k")).chat(request).toList() }
