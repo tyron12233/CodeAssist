@@ -1188,7 +1188,7 @@ ui.editorPainter(
 ```
 
 `BelowText` sits under the text and under the selection, which is where a fill belongs; `AboveText` sits over
-every decoration and under the caret. `Overlay` is drawn last, over the gutter and over the sticky headers
+every decoration and under the caret. `Overlay` (SPI 3.14.0, CodeAssist 3.56.0) is drawn last, over the gutter and over the sticky headers
 pinned at the top of the editor, and is not clipped to the text area: it is for chrome pinned to the viewport,
 such as a minimap, which an `AboveText` painter loses the top of whenever a sticky header shows. The geometry arrives as functions (`lineTop`, `xOf`, `isHidden`) rather
 than as numbers, because `line * lineHeight` is wrong the moment a line wraps or a fold closes and both are

@@ -482,8 +482,12 @@ const val PLUGIN_API_VERSION: Int = 4
  * providers in the provider sheet), with capabilities `agent.tool`, `agent.context` and `agent.provider`.
  * `agent-api` now depends on `model-api`, for `ExtensionPoint`. An older host has no such extension points, so a
  * registration there throws a `LinkageError` a plugin can catch.
+ *
+ * `3.14.0` adds `EditorPaintLayer.Overlay` to `plugin-ui-api`: an editor painter drawn last, over the gutter and
+ * the sticky headers, for something that must stay on top (a minimap). An older host has no such layer, so a
+ * plugin that names it fails to link there: declare `minHostVersion = "3.56.0"`, or fall back to `AboveText`.
  */
-const val PLUGIN_SPI_VERSION: String = "3.13.0"
+const val PLUGIN_SPI_VERSION: String = "3.14.0"
 
 /**
  * A plugin's identity and load-order metadata. Built-ins construct this as a Kotlin literal on their entry
