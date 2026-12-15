@@ -3358,6 +3358,35 @@ for.
 The design discussion is in [ui-extensibility-and-plugin-api.md](ui-extensibility-and-plugin-api.md), and the
 model as built is summarised in [plugin-system.md](plugin-system.md).
 
+### The same APK on the desktop
+
+The desktop IDE loads the plugin from the APK you already publish; there is no second artifact to build. Put
+the `.apk` in the plugins folder (`~/.codeassist/plugins`, or wherever `-Dcodeassist.plugins.dir` points) and
+restart. The source is
+[`ApkFilePluginSource`](../app/ide-desktop/src/main/kotlin/dev/ide/desktop/plugins/ApkFilePluginSource.kt).
+
+| | On a phone | On the desktop |
+| --- | --- | --- |
+| Found by | the marker activity, through the package manager | being an `.apk` in the plugins folder |
+| Manifest | the resource your `meta-data` points at | the one TOML resource in the APK that parses as a plugin manifest |
+| Signer | the installed package's certificate | the APK's own signature, which must verify |
+| Code | dex, loaded as installed | dex translated to class files on first load, cached per APK file |
+| `nativeLibraryDir` | the unpacked `lib/<abi>` | null |
+
+What that means for your plugin:
+
+- **Nothing Android-only may be on the path to `register` or `contribute`.** A class that extends or touches
+  `android.*` (your marker activity, a service) fails to load on a JVM. That is fine while nothing reaches it;
+  keep such code behind a class the entry points only touch on a device.
+- **Packaged binaries do not come along.** They are built for Android. A plugin whose feature is a toolchain it
+  ships still loads and registers, and has no toolchain to run; check `nativeLibraryDir` for null and say so.
+- **The IDE's classes win**, as on the phone: the SPI, the Kotlin stdlib and Compose resolve to the desktop
+  IDE's copies, so a UI facet draws with Compose for Desktop. An API that exists only in Compose for Android
+  (`LocalContext`, `AndroidView`) is not there.
+- **A file is not trusted by default**, and the user is asked for consent on the Plugins screen exactly as on a
+  phone.
+
+
 ---
 
 ## Appendix A: extension point index

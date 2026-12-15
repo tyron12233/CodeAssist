@@ -28,6 +28,7 @@ uiautomator = "2.3.0"             # androidx.test.uiautomator: black-box UI driv
 # them in-process when the machine has no Android SDK.
 r8 = "8.13.19"        # com.android.tools.r8.D8 — the dexer
 apksig = "8.7.3"      # com.android.apksig.ApkSigner — APK v1/v2/v3 signing
+dex2jar = "2.4.39"    # de.femtopedia.dex2jar — dex to class files, so :ide-desktop can load a plugin shipped as an APK
 aapt2 = "9.2.1-15009934" # com.android.tools.build:aapt2 — the host aapt2 binary (classifier osx/linux/windows) :ide-desktop ships
 bundletool = "1.18.3" # com.android.tools.build.bundletool — builds the .aab (aligns with AGP 9.x's bundletool)
 guava = "32.0.1-jre"  # com.google.common.* — bundletool's collections (ImmutableList) at compile time
@@ -187,6 +188,7 @@ junit4 = { module = "junit:junit", version = "4.13.2" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 android-r8 = { module = "com.android.tools:r8", version.ref = "r8" }
 android-apksig = { module = "com.android.tools.build:apksig", version.ref = "apksig" }
+dex2jar-translator = { module = "de.femtopedia.dex2jar:dex-translator", version.ref = "dex2jar" }
 android-aapt2 = { module = "com.android.tools.build:aapt2", version.ref = "aapt2" }
 android-bundletool = { module = "com.android.tools.build:bundletool", version.ref = "bundletool" }
 # bundletool's runtime dependencies other than protobuf, as its 1.18.3 POM declares them. :ide-android dexes a

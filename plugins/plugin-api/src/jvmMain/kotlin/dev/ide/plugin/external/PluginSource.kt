@@ -83,7 +83,7 @@ data class RejectedPlugin(
  * they return with its built-ins into one catalogue.
  *
  * Implementations are host-specific: on Android a source enumerates installed plugin APKs through the package
- * manager; a desktop source would scan a plugins directory. [discover] may throw or return a partially
+ * manager; the desktop launcher reads the same APKs as files from its plugins folder. [discover] may throw or return a partially
  * populated list; the host guards the call, so one broken source cannot stop the IDE from starting.
  */
 interface PluginSource {

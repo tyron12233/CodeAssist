@@ -47,6 +47,11 @@ dependencies {
     // compileOnly; the device app bundles them the same way). See BundledAndroidToolchain.
     implementation(libs.android.r8)
     implementation(libs.android.apksig)
+    // Plugins are published as Android apps. The desktop turns an APK's dex back into class files to load it
+    // (R8 refuses dex input), see dev.ide.desktop.plugins.ApkFilePluginSource.
+    implementation(libs.dex2jar.translator)
+    // PluginSource and PluginManifest, which the plugins-folder source answers with.
+    implementation(project(":plugin-api"))
 }
 
 // --- The bundled Android toolchain ----------------------------------------------------------------------------

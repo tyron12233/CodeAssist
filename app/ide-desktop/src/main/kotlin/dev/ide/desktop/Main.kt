@@ -49,7 +49,14 @@ fun main(args: Array<String>) {
             ?: "${System.getProperty("user.home")}/.codeassist/projects",
     )
     // Android Run installs and opens the app on a connected device over adb (found, not bundled).
-    val manager = ProjectManager.desktop(projectsRoot, apkInstaller = DesktopApkInstaller())
+    // Plugins published as Android apps load here too: an APK dropped in the plugins folder is converted to
+    // class files on first use (see ApkFilePluginSource).
+    val pluginsDir = System.getProperty("codeassist.plugins.dir")?.let { Path.of(it) } ?: projectsRoot.resolveSibling("plugins")
+    val manager = ProjectManager.desktop(
+        projectsRoot,
+        apkInstaller = DesktopApkInstaller(),
+        pluginSources = listOf(dev.ide.desktop.plugins.ApkFilePluginSource(pluginsDir)),
+    )
     // Delete per-project cache folders that moved to the shared root in a later build, off the UI thread.
     Thread({ runCatching { manager.pruneStaleProjectCaches() } }, "stale-project-caches")
         .apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
