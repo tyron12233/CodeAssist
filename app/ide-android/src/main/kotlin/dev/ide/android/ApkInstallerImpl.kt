@@ -217,7 +217,9 @@ class ApkInstallerImpl(context: Context) : ApkInstaller {
                     else -> {
                         val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                         pendingExtras.remove(packageName)
-                        log("Install ${if (status == PackageInstaller.STATUS_FAILURE_ABORTED) "cancelled" else "failed"}${if (msg != null) ": $msg" else ""}.")
+                        // Line by line: a refused update leaves the old copy installed, which reads as "my edits
+                        // were ignored" unless the console says so (see InstallFailures).
+                        dev.ide.android.support.InstallFailures.explain(status, msg, packageName).lines().forEach(log)
                         dropReceiver(sessionId)
                     }
                 }
