@@ -605,7 +605,7 @@ internal class LearnBackend(
         if (services in coroutinesEnsured) return
         val ok = runCatching { services.dependencies.addDependency("app", COROUTINES_COORD, "implementation") }
             .map { it.success || "already a dependency" in it.message }.getOrDefault(false)
-        if (ok) coroutinesEnsured.add(services)
+        if (ok && librariesOnDisk(services)) coroutinesEnsured.add(services)
     }
 
     /** Resolve + attach the `androidx.compose.*` AARs to the Compose scratch (ONCE per session; the resolver
@@ -626,6 +626,13 @@ internal class LearnBackend(
                 // Cancellation (the lesson left mid-download, or prepare's cap) is not a failed download: recording
                 // it would show "couldn't download" and hold off the retry the next visit needs.
                 .getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; dev.ide.ui.backend.UiAddResult(false, reason(it)) }
+                // "Already present" only says the scratch declares them. Their files can be gone all the same
+                // (the downloaded-libraries cache was cleared, or lost): every `Text` and `Column` is then an
+                // unresolved call in every lesson, for good, because nothing else looks. So look, and fetch again.
+                .let { added ->
+                    if (!added.success || librariesOnDisk(services)) added
+                    else dev.ide.ui.backend.UiAddResult(false, "the downloaded libraries are missing and could not be fetched again. Check your connection.")
+                }
             perf.info("attach Compose libraries: ${ms(System.nanoTime() - start)}, " + if (r.success) "ok" else "failed")
             if (r.success) {
                 composeEnsured.add(services)
@@ -635,6 +642,20 @@ internal class LearnBackend(
                 composeFailures[services] = r.message to System.currentTimeMillis()
             }
         }
+    }
+
+    /**
+     * Whether every library the scratch [services] lists is really on disk, after fetching again what is not.
+     *
+     * A scratch is a hidden project: no editor ever opens it, so the reconcile that heals an ordinary project's
+     * missing downloads on open never runs for it. This is that heal, asked for by the one caller a scratch has.
+     */
+    private suspend fun librariesOnDisk(services: IdeServices): Boolean {
+        if (!services.dependencies.hasMissingLibraryFiles()) return true
+        perf.info("scratch libraries are declared but missing on disk: resolving them again")
+        runCatching { services.dependencies.retryDependencyResolution() }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+        return !services.dependencies.hasMissingLibraryFiles()
     }
 
     /** True while [services]' last Compose attach failed less than [COMPOSE_RETRY_MS] ago: every preview poll
@@ -720,6 +741,9 @@ internal class LearnBackend(
                     composeStuckSince.remove(services)
                     return@runCatching true
                 }
+                // Libraries that went missing after this session attached them (the cache cleared while the app
+                // was open): forget the attach, so the next look fetches them again instead of trusting it.
+                if (services in composeEnsured && services.dependencies.hasMissingLibraryFiles()) composeEnsured.remove(services)
                 val settled = !services.indexStatus.value.building &&
                     (services in composeEnsured || services in composeFailures)
                 if (!settled) {

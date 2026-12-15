@@ -277,7 +277,7 @@ internal class DependencyService(private val ctx: EngineContext) : Disposable {
     /** True if any resolved library's jar is missing on disk (a cleared cache / partial write) — the signal
      *  that a "reconciled" marker is stale and the closure must be re-resolved. Variant-safe: it inspects the
      *  libraries that actually exist, never a declared coordinate that legitimately has no library of its own. */
-    private fun hasMissingLibraryFiles(): Boolean {
+    fun hasMissingLibraryFiles(): Boolean {
         val tables =
             listOf(ctx.store.workspace.libraryTable) + ctx.store.workspace.projects.map { it.libraryTable }
         return tables.flatMap { it.libraries }.any { lib ->
