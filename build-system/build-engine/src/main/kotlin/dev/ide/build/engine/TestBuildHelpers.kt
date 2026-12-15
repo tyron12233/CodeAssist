@@ -82,7 +82,9 @@ fun testResourceRoots(module: Module): List<Path> {
         set.contentRoots.filter { ContentRole.RESOURCE in it.roles }.forEach { add(Paths.get(it.dir.path)) }
         val conventional = set.contentRoots.filter { ContentRole.SOURCE in it.roles }
             .mapNotNull { Paths.get(it.dir.path).parent?.resolve("resources") } +
-            moduleDir(module).resolve("src").resolve(set.name).resolve("resources")
+            // As a one-element list: a Path is an Iterable of its own name segments, so `list + path` appends
+            // "storage", "emulated", … and on a phone, where the working directory is "/", "storage" is a folder.
+            listOf(moduleDir(module).resolve("src").resolve(set.name).resolve("resources"))
         conventional.filter { Files.isDirectory(it) }.forEach(::add)
     }
     return out.values.toList()

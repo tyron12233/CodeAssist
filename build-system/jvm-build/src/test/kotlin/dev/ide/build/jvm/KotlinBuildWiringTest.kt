@@ -10,6 +10,7 @@ import dev.ide.build.VariantSelector
 import dev.ide.build.engine.classOutputs
 import dev.ide.build.engine.kotlinOutputDir
 import dev.ide.build.engine.testKotlinOutputDir
+import dev.ide.build.engine.testResourceRoots
 import dev.ide.build.jvm.test.TestJavaCompileTask
 import dev.ide.lang.kotlin.compile.IncrementalKotlinCompiler
 import dev.ide.model.BuildSystemId
@@ -65,7 +66,11 @@ class KotlinBuildWiringTest {
             mapOf("src/main/java" to setOf(ContentRole.SOURCE), "src/main/kotlin" to setOf(ContentRole.SOURCE)),
         )
         store.workspace.projects.single().beginModification().apply {
-            addModule("app", javaLib).addSourceSet(mixed); commit()
+            addModule("app", javaLib).apply {
+                addSourceSet(mixed)
+                addSourceSet(SourceSetTemplate("test", DependencyScope.TEST_IMPLEMENTATION, mapOf("src/test/java" to setOf(ContentRole.SOURCE))))
+            }
+            commit()
         }
         dir.writeSource("app/src/main/java/com/example/Main.java", MAIN, trim = false)
         dir.writeSource("app/src/main/kotlin/com/example/Helper.kt", "package com.example.k\nclass Helper", trim = false)
@@ -139,6 +144,25 @@ class KotlinBuildWiringTest {
             val task = TestJavaCompileTask(app, TaskName(":app:compileTestJava"), bootClasspath = emptyList())
             val declared = task.inputs.declaredPaths()
             assertTrue(kotlinTestOut.toAbsolutePath().normalize().toString() in declared, "declared: $declared")
+        }
+    }
+
+    /**
+     * A test set without a `resources` folder has no resource roots. The conventional `src/<set>/resources` was
+     * appended with a bare `+`, so its name segments joined the candidates: `src` is a folder beside this test's
+     * working directory, and on device (working dir `/`) `storage` is one, which `processTestResources` then
+     * failed to walk (issue 1823).
+     */
+    @Test
+    fun aTestSetWithoutAResourcesFolderHasNoResourceRoots() {
+        testEnv("kt-test-resources") { env ->
+            val (_, project) = buildWorkspace(env.dir, env.platform)
+            val app = project.modules.single()
+            Files.createDirectories(env.dir.resolve("app/src/test/java"))
+            assertEquals(emptyList(), testResourceRoots(app))
+
+            val resources = Files.createDirectories(env.dir.resolve("app/src/test/resources"))
+            assertEquals(listOf(resources.toRealPath()), testResourceRoots(app).map { it.toRealPath() })
         }
     }
 
