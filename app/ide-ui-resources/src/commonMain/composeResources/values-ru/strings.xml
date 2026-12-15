@@ -377,6 +377,7 @@
     <string name="edchrome_search_tasks">Поиск задач…</string>
     <string name="edchrome_nothing_to_run">Нечего запускать</string>
     <string name="run_choose_task">Выбрать, что запустить</string>
+    <string name="run_current_file">Текущий файл</string>
     <string name="edchrome_no_matching_tasks">Нет подходящих задач</string>
     <string name="edchrome_build_variant">Вариант сборки</string>
     <string name="edchrome_no_variants">Нет вариантов</string>

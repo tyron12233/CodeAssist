@@ -395,6 +395,7 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="edchrome_search_tasks">Pesquisar tarefas…</string>
     <string name="edchrome_nothing_to_run">Nada para executar</string>
     <string name="run_choose_task">Escolher o que executar</string>
+    <string name="run_current_file">Arquivo atual</string>
     <string name="edchrome_no_matching_tasks">Nenhuma tarefa correspondente</string>
     <string name="edchrome_build_variant">Variante de compilação</string>
     <string name="edchrome_no_variants">Nenhuma variante</string>

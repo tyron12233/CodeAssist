@@ -576,6 +576,7 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="edchrome_search_tasks">Search tasks…</string>
     <string name="edchrome_nothing_to_run">Nothing to run</string>
     <string name="run_choose_task">Choose what to run</string>
+    <string name="run_current_file">Current File</string>
     <string name="edchrome_no_matching_tasks">No matching tasks</string>
     <string name="edchrome_build_variant">Build variant</string>
     <string name="edchrome_no_variants">No variants</string>

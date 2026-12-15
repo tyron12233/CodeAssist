@@ -563,6 +563,7 @@
     <string name="edchrome_search_tasks">搜索任务…</string>
     <string name="edchrome_nothing_to_run">没有可运行的内容</string>
     <string name="run_choose_task">选择要运行的内容</string>
+    <string name="run_current_file">当前文件</string>
     <string name="edchrome_no_matching_tasks">没有匹配的任务</string>
     <string name="edchrome_build_variant">构建变体</string>
     <string name="edchrome_no_variants">没有构建变体</string>

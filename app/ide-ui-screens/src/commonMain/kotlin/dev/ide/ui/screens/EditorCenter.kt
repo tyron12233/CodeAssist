@@ -286,6 +286,7 @@ internal fun EditorCenter(
                 runTasks = { state.backend.build.runTasks() },
                 onPickTask = { state.startRun(it) },
                 selectedRunTask = state.selectedRunTask,
+                currentFileRunTask = state.currentFileRunTask(),
                 activeVariant = activeVariant,
                 variants = {
                     variantModule?.let { state.backend.build.listVariants(it) } ?: emptyList()
@@ -598,7 +599,7 @@ internal fun EditorCenter(
                                         val listed = if (!RunGutter.isUnnamed(option)) null else withContext(Dispatchers.Default) {
                                             runCatching { state.backend.build.runTasks().firstOrNull { it.id == runTask } }.getOrNull()
                                         }
-                                        state.startRun(listed ?: option)
+                                        state.startRun(listed ?: option, fromGutter = true)
                                     }
                                     else state.dispatchAction(
                                         actionId,

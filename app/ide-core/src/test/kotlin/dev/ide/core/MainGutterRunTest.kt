@@ -119,4 +119,20 @@ class MainGutterRunTest {
         // With nothing listed (no modules yet), nothing remembered applies.
         assertEquals(false, RunGutter.stillApplies(task("run:my_app:bin.Main"), emptyList()))
     }
+
+    @Test
+    fun currentFileRunsTheFilesFirstRunMark() {
+        val main = RunGutter.ACTION_PREFIX + RunGutter.mainTaskId("app", "cn.happy.day.Practice")
+        val other = RunGutter.ACTION_PREFIX + RunGutter.mainTaskId("app", "cn.happy.day.Other")
+        // Marks that run nothing (a plugin's, one with no action) are passed over; the first `main` wins.
+        assertEquals("run:app:cn.happy.day.Practice", RunGutter.currentFileTask(listOf(null, "plugin.action", main, other)))
+        // A test file: its class mark, above the marks of its tests.
+        val testClass = dev.ide.ui.backend.TestOutput.GUTTER_ACTION_PREFIX + "test:app:FooTest"
+        assertEquals("test:app:FooTest", RunGutter.currentFileTask(listOf(testClass, "$testClass#bar")))
+        // Nothing to run.
+        assertEquals(null, RunGutter.currentFileTask(listOf(null, "plugin.action")))
+        // The row is not a task: never mistaken for a main's run, and not kept as a leftover gutter run.
+        assertTrue(RunGutter.isCurrentFile(dev.ide.ui.backend.RunTaskOption(RunGutter.CURRENT_FILE, "Current File", "run")))
+        assertEquals(null, RunGutter.mainClassOf(RunGutter.CURRENT_FILE))
+    }
 }

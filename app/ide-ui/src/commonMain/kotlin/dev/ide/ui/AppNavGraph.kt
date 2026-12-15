@@ -816,7 +816,7 @@ private fun AppRoute(
                 {
                     state.consoleOpen = true
                     state.requestRun {
-                        val selected = state.selectedRunTask
+                        val selected = state.runnableSelectedTask()
                         if (selected != null) state.backend.build.runTask(selected.id) else state.backend.build.runBuild()
                     }
                     app.navigateTo(Screen.Editor)
@@ -876,7 +876,7 @@ private fun rememberAiTab(app: CodeAssistAppState, state: IdeUiState, fileAction
                 {
                     state.consoleOpen = true
                     state.requestRun {
-                        val selected = state.selectedRunTask
+                        val selected = state.runnableSelectedTask()
                         if (selected != null) state.backend.build.runTask(selected.id) else state.backend.build.runBuild()
                     }
                     app.enterEditor()

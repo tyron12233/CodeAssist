@@ -631,6 +631,7 @@
     <string name="edchrome_search_tasks">البحث في المهام…</string>
     <string name="edchrome_nothing_to_run">لا شيء لتشغيله</string>
     <string name="run_choose_task">اختر ما تريد تشغيله</string>
+    <string name="run_current_file">الملف الحالي</string>
     <string name="edchrome_no_matching_tasks">لا توجد مهام مطابقة</string>
     <string name="edchrome_build_variant">متغيّر البناء</string>
     <string name="edchrome_no_variants">لا توجد متغيرات</string>

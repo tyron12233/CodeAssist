@@ -149,6 +149,7 @@ import dev.ide.ui.generated.resources.redo
 import dev.ide.ui.generated.resources.retry
 import dev.ide.ui.generated.resources.run
 import dev.ide.ui.generated.resources.run_choose_task
+import dev.ide.ui.generated.resources.run_current_file
 import dev.ide.ui.generated.resources.save
 import dev.ide.ui.generated.resources.tab_close_all
 import dev.ide.ui.generated.resources.tab_close_others
@@ -193,6 +194,8 @@ fun EditorTopBar(
     onPickTask: (RunTaskOption) -> Unit = {},
     /** What a plain Run starts (the last task picked or run from the gutter); null makes Run open the picker. */
     selectedRunTask: RunTaskOption? = null,
+    /** What the Run picker's "Current File" row would run for the focused file, or null when it runs nothing. */
+    currentFileRunTask: RunTaskOption? = null,
     /** The active build variant to show in the switcher chip, or null to hide it (non-Android project). */
     activeVariant: String? = null,
     variants: () -> List<String> = { emptyList() },
@@ -313,7 +316,7 @@ fun EditorTopBar(
                     IconButtonCa(CaIcons.redo, stringResource(Res.string.redo), onRedo, tint = if (canRedo) null else dim)
                 }
                 PluginToolbarActions(pluginActions, dim, onPluginAction)
-                RunControl(runTasks, onPickTask, selectedRunTask, compact = true)
+                RunControl(runTasks, onPickTask, selectedRunTask, currentFileRunTask, compact = true)
                 EditorOverflowMenu(
                     onOpenPalette = onOpenPalette,
                     hasActiveFile = hasActiveFile,
@@ -349,7 +352,7 @@ fun EditorTopBar(
                 }
                 IconButtonCa(CaIcons.command, stringResource(Res.string.edchrome_command_palette), onOpenPalette)
                 PluginToolbarActions(pluginActions, dim, onPluginAction)
-                RunCluster(activeVariant, variants, onPickVariant, runTasks, onPickTask, selectedRunTask)
+                RunCluster(activeVariant, variants, onPickVariant, runTasks, onPickTask, selectedRunTask, currentFileRunTask)
                 if (rightToolInBar && rightToolIconId != null) {
                     IconButtonCa(actionIcon(rightToolIconId), rightToolTitle, onToggleRightTool, Modifier.busyRing(rightToolBusy), active = rightToolOpen)
                 }
@@ -868,6 +871,7 @@ private fun RunCluster(
     runTasks: () -> List<RunTaskOption>,
     onPickTask: (RunTaskOption) -> Unit,
     selected: RunTaskOption?,
+    currentFile: RunTaskOption?,
 ) {
     Row(
         Modifier.clip(RoundedCornerShape(Ca.radius.sm)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -877,7 +881,7 @@ private fun RunCluster(
             VariantChip(activeVariant, variants, onPickVariant, compact = false)
             Box(Modifier.width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.outlineVariant))
         }
-        RunControl(runTasks, onPickTask, selected, compact = false)
+        RunControl(runTasks, onPickTask, selected, currentFile, compact = false)
     }
 }
 
@@ -885,14 +889,22 @@ private fun RunCluster(
  * Run, and the picker of what to run. With nothing [selected] yet the button opens the picker; once a task has run
  * (picked here or started from an editor run mark) the button runs it again, IntelliJ's selected configuration, and
  * a chevron beside it opens the picker.
+ *
+ * The picker leads with a "Current File" row while the focused file runs something ([currentFile], its `main` or
+ * its tests). Selected, it stays the button's task from file to file, each Run starting the file then open.
  */
 @Composable
 private fun RunControl(
     tasks: () -> List<RunTaskOption>,
     onPickTask: (RunTaskOption) -> Unit,
     selected: RunTaskOption?,
+    currentFile: RunTaskOption?,
     compact: Boolean = false,
 ) {
+    val currentFileSelected = RunGutter.isCurrentFile(selected)
+    // The row is built here, under a label in the user's language; a remembered one keeps only its id.
+    val currentFileRow = RunTaskOption(RunGutter.CURRENT_FILE, stringResource(Res.string.run_current_file), "run")
+    val selectedLabel = if (currentFileSelected) currentFileRow.label else selected?.label
     var open by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var items by remember { mutableStateOf(emptyList<RunTaskOption>()) }
@@ -919,11 +931,18 @@ private fun RunControl(
             }
         }
         fun showMenu(listed: List<RunTaskOption>) {
-            items = if (selected == null || listed.any { it.id == selected.id } || !RunGutter.stillApplies(selected, listed)) {
-                listed
-            } else {
-                listOf(selected) + listed
+            val pinned = when {
+                // Offered while the focused file runs something, and kept (disabled) while it is the selection.
+                currentFile != null || currentFileSelected -> listOf(currentFileRow)
+                selected == null || listed.any { it.id == selected.id } || !RunGutter.stillApplies(selected, listed) -> emptyList()
+                else -> listOf(selected)
             }
+            // A gutter run stays re-pickable under "Current File" too, unless that row already runs the same thing.
+            val gutterRun = selected?.takeIf {
+                currentFile != null && !currentFileSelected && it.id != currentFile.id &&
+                    listed.none { l -> l.id == it.id } && RunGutter.stillApplies(it, listed)
+            }
+            items = pinned + listOfNotNull(gutterRun) + listed
             open = true
         }
         val openMenu: () -> Unit = {
@@ -933,9 +952,11 @@ private fun RunControl(
         // A remembered task that no longer applies would only fail ("No module 'app'"): pick from the list instead.
         val runSelected: () -> Unit = {
             keyboard?.hide()
-            scope.launch {
+            // "Current File" needs no task list to know it applies: the focused file runs something or it doesn't.
+            if (currentFileSelected && currentFile != null) onPickTask(currentFileRow)
+            else scope.launch {
                 val listed = listTasks()
-                if (selected != null && RunGutter.stillApplies(selected, listed)) onPickTask(selected)
+                if (selected != null && !currentFileSelected && RunGutter.stillApplies(selected, listed)) onPickTask(selected)
                 else { query = ""; showMenu(listed) }
             }
         }
@@ -945,7 +966,7 @@ private fun RunControl(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButtonCa(
                     CaIcons.play,
-                    if (selected != null) "$runLabel ${selected.label}" else runLabel,
+                    if (selectedLabel != null) "$runLabel $selectedLabel" else runLabel,
                     onClick = runSelected,
                     tint = MaterialTheme.colorScheme.primary,
                 )
@@ -967,7 +988,7 @@ private fun RunControl(
                 ) {
                     Icon(CaIcons.play, runLabel, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                     Text(
-                        selected?.label ?: runLabel,
+                        selectedLabel ?: runLabel,
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold,
@@ -1038,12 +1059,16 @@ private fun RunControl(
             Box(Modifier.heightIn(max = 320.dp)) {
                 Column(Modifier.verticalScroll(listScroll)) {
                     filtered.forEach { task ->
+                        val isCurrentFile = RunGutter.isCurrentFile(task)
                         CaMenuItem(
                             label = task.label,
                             onClick = { open = false; onPickTask(task) },
                             // The group is a lowercase task category ("run", "build"). Under "Run app" it only
                             // repeats the label's first word, so it shows when it says something the label does not.
-                            supporting = task.group.takeUnless { task.label.startsWith(it, ignoreCase = true) },
+                            // "Current File" says what it would run now.
+                            supporting = if (isCurrentFile) currentFile?.takeUnless(RunGutter::isUnnamed)?.label
+                            else task.group.takeUnless { task.label.startsWith(it, ignoreCase = true) },
+                            enabled = !isCurrentFile || currentFile != null,
                             selected = task.id == selected?.id,
                             // Accented rather than the usual row tint: the glyph is what says "this runs".
                             leading = {

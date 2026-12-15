@@ -15,6 +15,30 @@ object RunGutter {
     const val ACTION_PREFIX = "ca.run:"
 
     /**
+     * The id of the Run picker's "Current File" row, IntelliJ's entry of that name. It is not a task the build
+     * knows: selected, Run starts whatever the focused editor's file runs ([currentFileTask]), so opening another
+     * file with a `main` and pressing Run runs that one.
+     */
+    const val CURRENT_FILE = "currentFile"
+
+    /** Whether [option] is the "Current File" row ([CURRENT_FILE]) rather than a task. */
+    fun isCurrentFile(option: RunTaskOption?): Boolean = option?.id == CURRENT_FILE
+
+    /**
+     * The Run task "Current File" starts for a file whose run marks carry [actionIds], in line order: its first
+     * mark's. That is the first `main` of a source file, and the whole class of a test file, whose class mark
+     * sits above its tests'. Null for a file with nothing to run.
+     */
+    fun currentFileTask(actionIds: List<String?>): String? = actionIds.firstNotNullOfOrNull { id ->
+        when {
+            id == null -> null
+            id.startsWith(ACTION_PREFIX) -> id.removePrefix(ACTION_PREFIX)
+            id.startsWith(TestOutput.GUTTER_ACTION_PREFIX) -> id.removePrefix(TestOutput.GUTTER_ACTION_PREFIX)
+            else -> null
+        }
+    }
+
+    /**
      * Whether [option] is only a placeholder for a task this object knows nothing about: one a plugin's
      * provider lists, whose label is the provider's to give.
      */

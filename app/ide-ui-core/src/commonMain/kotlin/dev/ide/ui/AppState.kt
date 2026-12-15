@@ -13,6 +13,7 @@ import androidx.compose.ui.text.TextRange
 import dev.ide.ui.backend.IdeBackend
 import dev.ide.ui.backend.NodeKind
 import dev.ide.ui.backend.defaultExpandedTreeIds
+import dev.ide.ui.backend.RunGutter
 import dev.ide.ui.backend.RunStatus
 import dev.ide.ui.backend.RunTaskOption
 import dev.ide.ui.backend.TreeNode
@@ -907,11 +908,29 @@ class IdeUiState(
         }
     }
 
-    /** Start [task], picked from Run or tapped in the gutter: it becomes [selectedRunTask], and the console opens. */
-    fun startRun(task: RunTaskOption) {
-        selectRunTask(task)
+    /**
+     * What "Current File" ([RunGutter.CURRENT_FILE]) runs now: the focused editor's first run mark (its `main`, or
+     * its test class). Null when no file is focused or it has nothing to run.
+     */
+    fun currentFileRunTask(): RunTaskOption? {
+        val marks = active?.session?.gutterMarks.orEmpty().sortedBy { it.line }
+        return RunGutter.currentFileTask(marks.map { it.actionId })?.let { RunGutter.option(it) }
+    }
+
+    /** The task Run starts now: [selectedRunTask], with "Current File" resolved to the focused file's run. */
+    fun runnableSelectedTask(): RunTaskOption? =
+        selectedRunTask?.let { if (RunGutter.isCurrentFile(it)) currentFileRunTask() else it }
+
+    /**
+     * Start [task], picked from Run or tapped in the gutter: it becomes [selectedRunTask], and the console opens.
+     * "Current File" is selected as itself and starts the focused file's run, or nothing when that file has none.
+     * [fromGutter], a run mark's tap, leaves a selected "Current File" in place: the mark is in the current file.
+     */
+    fun startRun(task: RunTaskOption, fromGutter: Boolean = false) {
+        if (!(fromGutter && RunGutter.isCurrentFile(selectedRunTask))) selectRunTask(task)
+        val run = if (RunGutter.isCurrentFile(task)) currentFileRunTask() ?: return else task
         consoleOpen = true
-        requestRun { backend.build.runTask(task.id) }
+        requestRun { backend.build.runTask(run.id) }
     }
 
     private fun selectedRunTaskPref() = SELECTED_RUN_TASK_PREF_PREFIX + backend.project.rootPath
