@@ -559,6 +559,8 @@ class ExternalUiPluginTest {
         assertEquals("com.example.blame", painter.id)
         assertEquals(5, painter.order)
         assertEquals(EditorPaintLayer.AboveText, painter.layer, "the published depth maps to the internal one")
+        // Every published depth has an internal one of the same name: a new layer cannot be left unmapped.
+        assertEquals(dev.ide.plugin.ui.EditorPaintLayer.entries.map { it.name }, EditorPaintLayer.entries.map { it.name })
         assertTrue(painter.appliesTo("/p/App.kt"))
 
         // The paint body runs against a DrawScope, so drive it the way the editor's draw does.

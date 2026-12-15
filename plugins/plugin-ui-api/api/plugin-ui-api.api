@@ -202,6 +202,7 @@ dev/ide/plugin/ui/EditorPaintLayer
 	super java/lang/Enum
 	field static AboveText Ldev/ide/plugin/ui/EditorPaintLayer;
 	field static BelowText Ldev/ide/plugin/ui/EditorPaintLayer;
+	field static Overlay Ldev/ide/plugin/ui/EditorPaintLayer;
 	method static getEntries()Lkotlin/enums/EnumEntries;
 	method static valueOf(Ljava/lang/String;)Ldev/ide/plugin/ui/EditorPaintLayer;
 	method static values()[Ldev/ide/plugin/ui/EditorPaintLayer;

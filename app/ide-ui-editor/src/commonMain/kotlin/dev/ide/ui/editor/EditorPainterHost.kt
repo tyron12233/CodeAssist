@@ -24,11 +24,12 @@ import dev.ide.ui.ext.EditorPainterRegistry
 internal class EditorPainters(
     val belowText: List<EditorPainterContribution>,
     val aboveText: List<EditorPainterContribution>,
+    val overlay: List<EditorPainterContribution> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = belowText.isEmpty() && aboveText.isEmpty()
+    val isEmpty: Boolean get() = belowText.isEmpty() && aboveText.isEmpty() && overlay.isEmpty()
 
     companion object {
-        val NONE = EditorPainters(emptyList(), emptyList())
+        val NONE = EditorPainters(emptyList(), emptyList(), emptyList())
     }
 }
 
@@ -42,8 +43,9 @@ internal class EditorPainters(
 internal fun rememberEditorPainters(path: String): EditorPainters {
     val below = EditorPainterRegistry.forFile(path, EditorPaintLayer.BelowText)
     val above = EditorPainterRegistry.forFile(path, EditorPaintLayer.AboveText)
-    return remember(below, above) {
-        if (below.isEmpty() && above.isEmpty()) EditorPainters.NONE else EditorPainters(below, above)
+    val overlay = EditorPainterRegistry.forFile(path, EditorPaintLayer.Overlay)
+    return remember(below, above, overlay) {
+        if (below.isEmpty() && above.isEmpty() && overlay.isEmpty()) EditorPainters.NONE else EditorPainters(below, above, overlay)
     }
 }
 

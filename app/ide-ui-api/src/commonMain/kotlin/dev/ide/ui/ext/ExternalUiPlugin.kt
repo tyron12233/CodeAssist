@@ -362,6 +362,7 @@ private fun ExternalAnchorPoint.internal(): EditorAnchor = when (this) {
 private fun ExternalPaintLayer.internal(): EditorPaintLayer = when (this) {
     ExternalPaintLayer.BelowText -> EditorPaintLayer.BelowText
     ExternalPaintLayer.AboveText -> EditorPaintLayer.AboveText
+    ExternalPaintLayer.Overlay -> EditorPaintLayer.Overlay
 }
 
 private class LayerUiContext(private val ctx: EditorLayerContext, private val services: ServiceLookup) : ExternalLayerContext {

@@ -93,6 +93,14 @@ enum class EditorPaintLayer {
     /** Over the text and over every decoration, under the caret. For a line or an outline that must not be
      *  hidden by the code. A filled shape here buries the text, which is the painter's problem. */
     AboveText,
+
+    /**
+     * Over everything the editor draws but the caret: the gutter, the selection handles and the sticky headers
+     * pinned at the top, which mask the code (and an [AboveText] painter) scrolled under them. For chrome that
+     * is pinned to the viewport rather than to the text, a minimap or a ruler. Unlike the other two it is not
+     * clipped to the text area, so it can draw over the gutter as well; a shape here hides whatever is under it.
+     */
+    Overlay,
 }
 
 /**

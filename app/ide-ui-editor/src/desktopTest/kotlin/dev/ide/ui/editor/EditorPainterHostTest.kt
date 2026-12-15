@@ -83,6 +83,7 @@ class EditorPainterHostTest {
         register(painter("late", order = 20))
         register(painter("early", order = 10))
         register(painter("above", layer = EditorPaintLayer.AboveText))
+        register(painter("minimap", layer = EditorPaintLayer.Overlay))
         register(painter("other-file", appliesTo = { it.endsWith(".java") }))
 
         assertEquals(
@@ -93,6 +94,11 @@ class EditorPainterHostTest {
         assertEquals(
             listOf("above"),
             EditorPainterRegistry.forFile("App.kt", EditorPaintLayer.AboveText).map { it.id },
+        )
+        assertEquals(
+            listOf("minimap"),
+            EditorPainterRegistry.forFile("App.kt", EditorPaintLayer.Overlay).map { it.id },
+            "the layer over the sticky headers is its own list",
         )
         // The file-gated painter claims only what its predicate claims; the ungated ones claim everything.
         val forJava = EditorPainterRegistry.forFile("A.java", EditorPaintLayer.BelowText).map { it.id }

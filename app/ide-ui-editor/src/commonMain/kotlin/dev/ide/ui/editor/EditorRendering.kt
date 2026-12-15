@@ -312,22 +312,23 @@ internal fun DrawScope.drawEditor(
         drawRect(colors.currentLine, Offset(0f, lineTop(caretLine) + caretSubRow * lineH), Size(size.width, lineH))
     }
 
+    // Plugin painters. The context closes over this frame's layout closures, so it is built only when a
+    // painter is actually registered: on every other frame this is one null check.
+    val paintCtx = if (painters.isEmpty) null else CanvasPaintContext(
+        path = filePath,
+        visible = firstVisible..lastVisible,
+        doc = doc,
+        metrics = metrics,
+        gutterWidthPx = gutterWidth,
+        textLeftPx = textLeft,
+        foldModel = foldModel,
+        lineTopOf = f::lineTop,
+        xAt = { off -> f.xOf(doc.lineForOffset(off), off) },
+    )
+
     clipRect(left = gutterEdge, top = 0f, right = size.width, bottom = size.height) {
         drawBackdrop(f, conflicts, decoByLine)
 
-        // Plugin painters. The context closes over this frame's layout closures, so it is built only when a
-        // painter is actually registered: on every other frame this is one null check.
-        val paintCtx = if (painters.isEmpty) null else CanvasPaintContext(
-            path = filePath,
-            visible = firstVisible..lastVisible,
-            doc = doc,
-            metrics = metrics,
-            gutterWidthPx = gutterWidth,
-            textLeftPx = textLeft,
-            foldModel = foldModel,
-            lineTopOf = f::lineTop,
-            xAt = { off -> f.xOf(doc.lineForOffset(off), off) },
-        )
         if (paintCtx != null) runPainters(painters.belowText, paintCtx)
 
         drawHighlights(f, templateFields, occurrences, occurrenceWrites, findMatches, currentMatch, animatedSelection)
@@ -344,7 +345,11 @@ internal fun DrawScope.drawEditor(
 
     drawGutter(f, diagByLine, foldableStartLines, hoveredLine, numberLayout, foldStripWidth, season)
     drawHandles(f, handlesVisible, handleColor)
-    return drawStickyHeaders(f, stickyHeadersFor, numberLayout, foldStripWidth)
+    val codeTop = drawStickyHeaders(f, stickyHeadersFor, numberLayout, foldStripWidth)
+    // Overlay painters, last and unclipped: the sticky headers mask the full width of their rows, so viewport
+    // chrome (a minimap) drawn any earlier lost its top to them.
+    if (paintCtx != null) runPainters(painters.overlay, paintCtx)
+    return codeTop
 }
 
 private fun DrawScope.drawBackdrop(f: FrameGeo, conflicts: List<MergeConflict>, decoByLine: Map<Int, List<DecoSeg>>) {

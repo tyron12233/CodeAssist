@@ -127,6 +127,13 @@ enum class EditorPaintLayer {
      * code. A filled shape here will bury the text under it, which is the caller's problem.
      */
     AboveText,
+
+    /**
+     * Over everything the editor draws but the caret: the gutter, the selection handles and the sticky headers,
+     * whose full-width mask covers an [AboveText] painter. For chrome pinned to the viewport (a minimap, a
+     * ruler). Not clipped to the text area.
+     */
+    Overlay,
 }
 
 /**
