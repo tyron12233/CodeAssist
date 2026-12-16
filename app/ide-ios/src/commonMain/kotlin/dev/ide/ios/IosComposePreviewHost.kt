@@ -40,8 +40,19 @@ import kotlinx.coroutines.delay
  * the desktop and Android ones, at the frame rate interpreting allows.
  *
  * A new session is opened when the text, the variant, the size or the theme changes; the old one is closed.
+ *
+ * A lesson's snippet ([LessonPreview]) is drawn the same way, over the Learn Compose scratch instead of the
+ * project the editor has open.
  */
-internal class IosComposePreviewHost(private val backend: IosBackend) : ComposePreviewHost {
+internal class IosComposePreviewHost(
+    private val backend: IosBackend,
+    /**
+     * Where the Learn Compose scratch is, as (project root, main source file), prepared by whoever owns it (the
+     * engine). A lesson's snippet and a Preview Match round are drawn over that project. Null when there is no
+     * engine to ask, and the lesson preview then says so instead of drawing nothing.
+     */
+    private val lessonScratch: suspend () -> Pair<String, String>? = { null },
+) : ComposePreviewHost {
 
     @Composable
     override fun Preview(
@@ -53,8 +64,63 @@ internal class IosComposePreviewHost(private val backend: IosBackend) : ComposeP
         onBusy: (Boolean) -> Unit,
         modifier: Modifier,
     ) {
+        val config = preview.config
+        val background = if (config.showBackground) config.backgroundColor?.takeIf { it != 0L } ?: 0xFFFFFFFFL else 0L
+        Session(
+            // A new session when any of these changes; the size and density are added by the session itself.
+            keys = listOf(path, text, preview.variantId, dark),
+            label = preview.label,
+            onProblems = onProblems,
+            onBusy = onBusy,
+            modifier = modifier,
+        ) { width, height, density ->
+            backend.openComposePreview(
+                path, text, preview.functionName, width, height, density,
+                fontScale = config.fontScale ?: 1f,
+                dark = dark || config.nightMode == true,
+                background = background,
+            )
+        }
+    }
+
+    /**
+     * A self-contained snippet (its own imports and a `@Preview @Composable` entry), drawn over the Learn Compose
+     * scratch: the snippet stands in for that project's main file, so its imports resolve against the libraries
+     * the scratch declares. This is what a Learn lesson's live block and both panes of a Preview Match round are.
+     */
+    @Composable
+    override fun LessonPreview(
+        code: String,
+        dark: Boolean,
+        onProblems: (List<PreviewIssue>) -> Unit,
+        onBusy: (Boolean) -> Unit,
+        modifier: Modifier,
+    ) {
+        Session(keys = listOf(code, dark), label = null, onProblems = onProblems, onBusy = onBusy, modifier = modifier) { width, height, density ->
+            val entry = previewEntry(code)
+                ?: return@Session IosPreviewSession(null, IosPreviewFrame(null, listOf("There is no @Preview function to draw.")))
+            val (root, main) = lessonScratch()
+                ?: return@Session IosPreviewSession(null, IosPreviewFrame(null, listOf("The preview could not be prepared. Check the connection and try again.")))
+            backend.openComposePreview(main, code, entry, width, height, density, dark = dark, root = root)
+        }
+    }
+
+    /**
+     * One live preview session shown as frames: opened by [open] whenever [keys] or the slot's size change,
+     * redrawn while it has work pending, sent the touches that land on it, and closed when it leaves.
+     */
+    @Composable
+    private fun Session(
+        keys: List<Any?>,
+        label: String?,
+        onProblems: (List<PreviewIssue>) -> Unit,
+        onBusy: (Boolean) -> Unit,
+        modifier: Modifier,
+        open: suspend (width: Int, height: Int, density: Float) -> IosPreviewSession,
+    ) {
         val report by rememberUpdatedState(onProblems)
         val busy by rememberUpdatedState(onBusy)
+        val opener by rememberUpdatedState(open)
         BoxWithConstraints(modifier) {
             val density = LocalDensity.current.density
             val width = if (constraints.hasBoundedWidth) constraints.maxWidth else (360 * density).toInt()
@@ -69,20 +135,13 @@ internal class IosComposePreviewHost(private val backend: IosBackend) : ComposeP
                 if (result.problems.isNotEmpty()) report(result.problems.map { PreviewIssue(PreviewIssueLevel.ERROR, "Preview", it) })
             }
 
-            LaunchedEffect(path, text, preview.variantId, width, height, dark) {
+            LaunchedEffect(keys, width, height) {
                 // Opening cannot be stopped once it is on the preview thread, so wait out a burst of keystrokes
                 // first: a newer key cancels this effect during the delay, before any work is queued.
                 delay(DEBOUNCE_MS)
                 busy(true)
                 try {
-                    val config = preview.config
-                    val background = if (config.showBackground) config.backgroundColor?.takeIf { it != 0L } ?: 0xFFFFFFFFL else 0L
-                    val opened = backend.openComposePreview(
-                        path, text, preview.functionName, width, height, density,
-                        fontScale = config.fontScale ?: 1f,
-                        dark = dark || config.nightMode == true,
-                        background = background,
-                    )
+                    val opened = opener(width, height, density)
                     session?.let { backend.closeComposePreview(it) }
                     session = opened.session
                     report(emptyList())
@@ -111,9 +170,9 @@ internal class IosComposePreviewHost(private val backend: IosBackend) : ComposeP
             // What the preview is doing while it works: the first render of a project resolves its libraries
             // and loads Compose into the VM, which takes long enough that a bare spinner looks stuck.
             val stage by backend.previewStage.collectAsState()
-            stage?.let { label ->
+            stage?.let { stageLabel ->
                 Text(
-                    label + "...",
+                    stageLabel + "...",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.BottomCenter).zIndex(1f)
@@ -125,7 +184,7 @@ internal class IosComposePreviewHost(private val backend: IosBackend) : ComposeP
             frame?.let { image ->
                 Image(
                     image,
-                    contentDescription = preview.label,
+                    contentDescription = label,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize().pointerInput(session) {
                         val id = session ?: return@pointerInput
@@ -149,6 +208,16 @@ internal class IosComposePreviewHost(private val backend: IosBackend) : ComposeP
                 )
             }
         }
+    }
+
+    internal companion object {
+        /**
+         * The function a snippet's `@Preview` marks: the first `fun` after the annotation, past any other
+         * annotations between them (`@Composable`, a second `@Preview`). Null when there is none.
+         */
+        fun previewEntry(code: String): String? =
+            Regex("""@Preview\b(?:\s*\([^)]*\))?(?:\s*@[A-Za-z_][\w.]*(?:\s*\([^)]*\))?)*\s*(?:(?:private|internal|public)\s+)?fun\s+([A-Za-z_]\w*)\s*\(""")
+                .find(code)?.groupValues?.get(1)
     }
 }
 

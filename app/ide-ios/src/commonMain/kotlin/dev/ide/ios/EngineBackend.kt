@@ -32,6 +32,9 @@ internal class EngineBackend private constructor(
 
     override val store: StoreService get() = local.store
 
+    /** This host's own backend, for a self-check that drives the preview without a screen. */
+    internal val localBackend: IosBackend get() = local
+
     // The AI agent's chat is a Compose plugin, so it is registered here, while the agent it drives runs in the
     // engine (`agent` reaches it across the channel like every other service). On the JVM hosts it arrives
     // with ide-core's built-in plugins, which on iOS live inside the engine.

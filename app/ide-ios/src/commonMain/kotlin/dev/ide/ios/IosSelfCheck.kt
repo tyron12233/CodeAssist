@@ -86,6 +86,28 @@ internal object IosSelfCheck {
                 backend.projects.saveOpenTabs(dev.ide.ui.backend.UiOpenTabs(listOf(tab), 0))
                 "saved ${path.substringAfterLast('/')} as the open tab"
             }
+            // Draws a lesson snippet the way a Preview Match round does, with no screen involved: the scratch from
+            // the engine, this host's own lowering, the VM's render. The picture lands in Documents.
+            "lesson" -> {
+                val local = (backend as? EngineBackend)?.localBackend ?: return "not an engine backend"
+                val warmed = backend.matches.warmUp()
+                val scratch = backend.matches.scratch() ?: return "FAILED no scratch (warm-up said $warmed)"
+                val code = LESSON_SNIPPET
+                val entry = IosComposePreviewHost.previewEntry(code) ?: return "FAILED no entry"
+                val mark = TimeSource.Monotonic.markNow()
+                val first = local.openComposePreview(scratch.mainPath, code, entry, 720, 640, 2f, root = scratch.rootPath)
+                val firstMs = mark.elapsedNow().inWholeMilliseconds
+                val png = first.frame.png ?: return "FAILED after $firstMs ms: ${first.frame.problems}"
+                IosFiles.writeBytes(IosFiles.join(IosFiles.documentsDir(), "lesson-preview.png"), png)
+                first.session?.let { local.closeComposePreview(it) }
+                // The second one is what a round pays on every pause in typing.
+                val again = TimeSource.Monotonic.markNow()
+                val second = local.openComposePreview(scratch.mainPath, code.replace("Ready", "Again").replace("0xFF3F51B5", "0xFFE53935"), entry, 720, 640, 2f, root = scratch.rootPath)
+                val secondMs = again.elapsedNow().inWholeMilliseconds
+                second.frame.png?.let { IosFiles.writeBytes(IosFiles.join(IosFiles.documentsDir(), "lesson-preview-2.png"), it) }
+                second.session?.let { local.closeComposePreview(it) }
+                "warm-up $warmed, first render $firstMs ms (${png.size} bytes), problems ${first.frame.problems}; second $secondMs ms, problems ${second.frame.problems}"
+            }
             "bench" -> {
                 val calls = (backend as? EngineBackend)?.calls ?: return "not an engine backend"
                 val mark = TimeSource.Monotonic.markNow()
@@ -233,3 +255,41 @@ private val PROGRAMS = mapOf(
         }
     """.trimIndent(),
 )
+
+/** What the `lesson` step draws: the calls nearly every Preview Match screen makes. */
+private val LESSON_SNIPPET = """
+    import androidx.compose.foundation.background
+    import androidx.compose.foundation.layout.Box
+    import androidx.compose.foundation.layout.Column
+    import androidx.compose.foundation.layout.Row
+    import androidx.compose.foundation.layout.padding
+    import androidx.compose.foundation.layout.size
+    import androidx.compose.foundation.shape.CircleShape
+    import androidx.compose.material3.Button
+    import androidx.compose.material3.Text
+    import androidx.compose.runtime.Composable
+    import androidx.compose.ui.Modifier
+    import androidx.compose.ui.draw.clip
+    import androidx.compose.ui.graphics.Color
+    import androidx.compose.ui.tooling.preview.Preview
+    import androidx.compose.ui.unit.dp
+    import androidx.compose.ui.unit.sp
+
+    // Top-level values and a helper composable, as every round's scaffold has.
+    val Brand = Color(0xFF3F51B5)
+    val Ink = Color(0xFF1B1B1F)
+
+    @Composable
+    fun Dot(color: Color) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(color))
+    }
+
+    @Preview
+    @Composable
+    fun Attempt() {
+        Column(Modifier.padding(24.dp)) {
+            Row { Dot(Brand); Text("Ready", fontSize = 20.sp, color = Ink) }
+            Button(onClick = {}) { Text("Go") }
+        }
+    }
+""".trimIndent()

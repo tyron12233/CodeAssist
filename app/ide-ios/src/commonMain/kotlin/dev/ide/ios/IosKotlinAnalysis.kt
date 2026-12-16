@@ -300,6 +300,10 @@ internal class IosKotlinAnalysis(
      * in the file or did not lower.
      */
     fun lowerPreview(path: String, text: String, functionName: String): ByteArray? {
+        // The file's own top-level declarations (a `val` colour, a helper composable) are found through the
+        // symbol model, which reads the overlay and not [text]: without this push a preview lowered before any
+        // other pass had run on the buffer met "unresolved name" for every one of them, and drew nothing.
+        updateDocument(path, text)
         val file = parsed(path, text)
         val model = previewLowering.crossFileModel(file)
         val entry = model.program["$functionName/0"] ?: return null

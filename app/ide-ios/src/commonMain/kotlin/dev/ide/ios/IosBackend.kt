@@ -85,6 +85,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import dev.ide.platform.log.Log
 import kotlin.time.TimeSource
@@ -511,6 +512,13 @@ class IosBackend(
     @kotlin.concurrent.Volatile
     internal var followedRoot: String? = null
 
+    /** One opener at a time: a round asks for its two previews together, and both name the same project. */
+    private val previewOpen = kotlinx.coroutines.sync.Mutex()
+
+    private suspend fun openForPreview(root: String) = previewOpen.withLock {
+        if (active?.rootPath != root) previewStage("Preparing the preview") { openProject(root) }
+    }
+
     private suspend fun follow() {
         val root = followedRoot ?: return
         if (active?.rootPath != root) previewStage("Preparing the preview") { openProject(root) }
@@ -564,14 +572,31 @@ class IosBackend(
         fontScale: Float = 1f,
         dark: Boolean = false,
         background: Long = 0L,
+        /**
+         * The project [path] belongs to when it is not the one being followed: a lesson's snippet, or a Preview
+         * Match round, is drawn over the Learn scratch whatever project the editor has open. This backend opens
+         * it for itself, and goes back to the followed project the next time an editor preview is asked for.
+         */
+        root: String? = null,
     ): IosPreviewSession {
         val total = TimeSource.Monotonic.markNow()
         val runtime = previewRuntimeJars()
         if (runtime.isEmpty()) return IosPreviewSession(null, IosPreviewFrame(null, listOf("This build of the app does not carry the preview runtime.")))
         try {
-            follow()
+            if (root == null) follow() else openForPreview(root)
             val blob = previewStage("Lowering $functionName") {
-                withAnalysis(null) { it.lowerPreview(path, text, functionName) }
+                if (root == null) {
+                    withAnalysis(null) { it.lowerPreview(path, text, functionName) }
+                } else {
+                    // A snippet's own top-level declarations (a round's colours and helper composables) are
+                    // resolved through the buffer for its path, not through the text handed to the lowering, so
+                    // the snippet has to BE that buffer while it is lowered. Two snippets share the one path (a
+                    // round's target and its attempt), hence one at a time.
+                    previewOpen.withLock {
+                        updateDocument(path, text)
+                        withAnalysis(null) { it.lowerPreview(path, text, functionName) }
+                    }
+                }
             } ?: return IosPreviewSession(null, IosPreviewFrame(null, listOf("`$functionName` could not be lowered for preview.")))
             val libraries = previewStage("Resolving preview libraries") { previewLibraryJars() }
             if (libraries.isEmpty()) {
