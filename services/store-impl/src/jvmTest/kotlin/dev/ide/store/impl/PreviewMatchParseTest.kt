@@ -76,4 +76,26 @@ class PreviewMatchParseTest {
         assertEquals("There are no rounds to play yet", SupabasePreviewMatches.explain("no_targets"))
         assertEquals("Sign in to play", SupabasePreviewMatches.explain("auth"))
     }
+
+    @Test
+    fun hostingAFriendlyRoundCarriesTheCodeAndTheRoundSaysItIsNotRated() {
+        val waiting = assertNotNull(parse("""{"ok":true,"state":"waiting","league":"classic","rating":1000,"code":"ABC234","waitedMs":0,"serverNowMs":1}"""))
+        assertEquals("ABC234", waiting.inviteCode)
+        assertTrue(waiting.rated, "nothing says otherwise while waiting")
+
+        val friendly = assertNotNull(parse("""{"ok":true,"state":"countdown","matchId":"m-2","league":"classic","rated":false,"serverNowMs":1,"startsAtMs":2,"endsAtMs":3}"""))
+        assertFalse(friendly.rated)
+        assertNull(friendly.inviteCode)
+
+        // An answer from before friendly rounds existed has no such field; those rounds were all rated.
+        assertTrue(assertNotNull(parse("""{"ok":true,"state":"running","matchId":"m-3","serverNowMs":1,"startsAtMs":0,"endsAtMs":3}""")).rated)
+    }
+
+    @Test
+    fun aRefusedInviteExplainsItself() {
+        assertNull(parse("""{"ok":false,"reason":"host_away"}"""))
+        assertTrue("no longer waiting" in SupabasePreviewMatches.explain("host_away"))
+        assertTrue("does not match" in SupabasePreviewMatches.explain("invite_gone"))
+        assertTrue("your own code" in SupabasePreviewMatches.explain("own_invite"))
+    }
 }

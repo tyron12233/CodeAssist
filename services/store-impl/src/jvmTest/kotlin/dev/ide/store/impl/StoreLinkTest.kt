@@ -81,4 +81,20 @@ class StoreLinkTest {
         assertEquals("codeassist://store/kmp-starter", StoreLink.forItem("kmp-starter"))
         assertEquals("kmp-starter", StoreLink.itemId(StoreLink.forItem("kmp-starter")))
     }
+
+    @Test
+    fun aMatchInviteLinkCarriesItsCodeAndIsNotAStoreLink() {
+        val link = dev.ide.store.MatchLink.forCode("ABC234")
+        assertEquals("codeassist://match/ABC234", link)
+        assertTrue(dev.ide.store.MatchLink.isMatchLink(link))
+        assertEquals("ABC234", dev.ide.store.MatchLink.code(link))
+        // Typed or pasted with decoration, in any case.
+        assertEquals("ABC234", dev.ide.store.MatchLink.code("CODEASSIST://match/abc-234/?from=chat"))
+        assertNull(dev.ide.store.MatchLink.code("codeassist://match"))
+        assertTrue(dev.ide.store.MatchLink.isMatchLink("codeassist://match"))
+        assertFalse(dev.ide.store.MatchLink.isMatchLink("codeassist://matches/ABC234"))
+        assertFalse(StoreLink.isStoreLink(link))
+        assertFalse(StoreAuth.isAuthRedirect(link))
+        assertFalse(dev.ide.store.MatchLink.isMatchLink(StoreLink.forItem("match")))
+    }
 }

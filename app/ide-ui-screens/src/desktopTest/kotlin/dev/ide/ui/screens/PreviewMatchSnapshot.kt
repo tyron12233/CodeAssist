@@ -115,20 +115,23 @@ class PreviewMatchSnapshot {
         override suspend fun warmUp() = true
         override suspend fun standing(league: UiMatchLeague) = UiMatchStanding(league, rating = 1024, played = 7, won = 4, targets = 5)
         override suspend fun join(league: UiMatchLeague, ghost: Boolean) =
-            if (waiting) UiMatchState(phase = UiMatchPhase.WAITING, serverNowMs = System.currentTimeMillis()) else round(0)
-        override suspend fun poll(matchId: String, percent: Int?, source: String?) = round(if (finished) 96 else percent ?: 0)
+            if (waiting) UiMatchState(phase = UiMatchPhase.WAITING, serverNowMs = System.currentTimeMillis()) else round(0).copy(league = this.league)
+        override suspend fun poll(matchId: String, percent: Int?, source: String?) = round(if (finished) 96 else percent ?: 0).copy(league = league)
+        var league = UiMatchLeague.CLASSIC
+        override suspend fun invite(league: UiMatchLeague) = UiMatchState(phase = UiMatchPhase.WAITING, serverNowMs = System.currentTimeMillis(), inviteCode = "KP7W3M")
     }
 
     private fun shoot(
         name: String, server: Server, prepare: (PreviewMatchState) -> Unit,
         /** Frames to let run once the stage is reached, 40 ms each: how far into its animation the picture is taken. */
         settle: Int = 8,
+        height: Int = 1784,
         until: (PreviewMatchState) -> Boolean,
     ): PreviewMatchState {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val state = PreviewMatchState(server, scope, now = System::currentTimeMillis, pollEveryMs = 250)
         val backend = object : StubBackend() { override val matches: MatchService = server }
-        val scene = ImageComposeScene(width = 824, height = 1784, density = Density(2f)) {
+        val scene = ImageComposeScene(width = 824, height = height, density = Density(2f)) {
             CodeAssistTheme(dark = true) {
                 PreviewMatchContent(state, backend, Host(), signedIn = true, onSignIn = {}, onExit = {})
             }
@@ -168,6 +171,10 @@ class PreviewMatchSnapshot {
         // The other way round: a loss, which has no confetti and its own words.
         shoot("match-6-result-lost", Server().also { it.finished = true; it.lost = true }, prepare = { it.search { "" } }, settle = 110) { it.stage == MatchStage.FINISHED }
         assertEquals(UiMatchOutcome.YOU, done.match.outcome)
+        // Tall enough to show the whole lobby, with the friend card at its foot.
+        shoot("match-7-lobby-friend", Server(), prepare = {}, height = 2500) { it.stage == MatchStage.LOBBY }
+        val hosting = shoot("match-8-invite", Server(), prepare = { it.host { "" } }) { it.stage == MatchStage.SEARCHING && it.inviteCode != null }
+        assertEquals("KP7W3M", hosting.inviteCode)
     }
 
     private companion object {

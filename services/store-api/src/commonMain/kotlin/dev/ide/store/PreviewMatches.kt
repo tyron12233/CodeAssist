@@ -67,6 +67,10 @@ data class PreviewMatchState(
     val opponent: PreviewSide = PreviewSide(),
     val outcome: PreviewOutcome? = null,
     val waitedMs: Long = 0,
+    /** While hosting a friendly round: the code to pass on. Null in every other state. */
+    val inviteCode: String? = null,
+    /** False for a friendly round, which moves no rating. */
+    val rated: Boolean = true,
 )
 
 /** The player's standing in one league, and whether there is anything to play ([targets]). */
@@ -92,6 +96,14 @@ interface PreviewMatchService {
     fun poll(matchId: String, percent: Int? = null, source: String? = null): StoreResult<PreviewMatchState>
 
     fun standing(league: PreviewLeague): StoreResult<PreviewStanding>
+
+    /**
+     * Play a friend. With [code] null this player hosts: the answer carries [PreviewMatchState.inviteCode] to
+     * pass on, and the call is repeated every second or two while the code is on screen, turning into the round
+     * once someone enters it. With a [code], join its host's round (in the host's league).
+     */
+    fun invite(code: String?, league: PreviewLeague): StoreResult<PreviewMatchState> =
+        StoreResult.Unavailable("Playing a friend is not available in this build")
 
     object Unsupported : PreviewMatchService {
         private fun <T> off(): StoreResult<T> = StoreResult.Unavailable("Preview Match is not available in this build")

@@ -562,6 +562,11 @@ class IdeServicesBackend(
     override val matches: dev.ide.ui.backend.MatchService = dev.ide.core.backend.MatchBackend(
         manager?.applicationContainer?.getServiceOrNull(PREVIEW_MATCH_SERVICE) ?: dev.ide.store.PreviewMatchService.Unsupported,
         warm = { learnBackend.warmComposePreview() },
+        model = { system, prompt ->
+            (agent as? AgentBackend)?.oneShot(system, prompt)
+                ?: Result.failure(IllegalStateException("The AI agent is turned off. Turn it on in Settings, Plugins."))
+        },
+        scratchLocation = { learnBackend.composeScratchLocation() },
     )
 
     // Held as the concrete type so the Compose preview host can reach its ide-core-only lesson-lowering methods

@@ -42,7 +42,11 @@ class IosHost {
     private var checked = false
 
     /** Compose previews, rendered by [backend] in the VM. */
-    val composePreviewHost: dev.ide.ui.ComposePreviewHost = IosComposePreviewHost(backend)
+    val composePreviewHost: dev.ide.ui.ComposePreviewHost = IosComposePreviewHost(
+        backend,
+        // The scratch is the engine's: it makes the project and declares its libraries, and this host reads it.
+        lessonScratch = { ideBackend.matches.scratch()?.let { it.rootPath to it.mainPath } },
+    )
 
     /**
      * The store item a `codeassist://store/<id>` link asked for, or "" for the Store tab itself.
@@ -71,7 +75,19 @@ class IosHost {
             pendingStoreItem = StoreLink.itemId(url) ?: ""
             true
         }
+        dev.ide.store.MatchLink.isMatchLink(url) -> {
+            dev.ide.store.MatchLink.code(url)?.let { pendingMatchInvite = it }
+            true
+        }
         else -> false
+    }
+
+    /** A Preview Match invite code a `codeassist://match/<code>` link carried, until the app has taken it. */
+    var pendingMatchInvite: String? by mutableStateOf(null)
+        private set
+
+    fun matchInviteHandled() {
+        pendingMatchInvite = null
     }
 
     /** Called once the app has acted on [pendingStoreItem]. */

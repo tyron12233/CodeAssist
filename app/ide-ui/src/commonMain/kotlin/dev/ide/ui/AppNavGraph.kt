@@ -1310,6 +1310,8 @@ private fun PreviewMatchRoute(app: CodeAssistAppState, host: dev.ide.ui.ComposeP
         signedIn = signedIn,
         onSignIn = { signInVisible = true },
         onExit = app::exitPreviewMatch,
+        inviteCode = app.pendingMatchInvite,
+        onInviteHandled = { app.pendingMatchInvite = null },
     )
     if (signInVisible) {
         StoreSignInSheet(

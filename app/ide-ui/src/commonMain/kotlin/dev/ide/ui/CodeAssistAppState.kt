@@ -1298,9 +1298,16 @@ class CodeAssistAppState(
     }
 
     /** Preview Match: a live round against another player, opened from the Challenges tab. */
-    fun openPreviewMatch() {
+    fun openPreviewMatch(invite: String? = null) {
+        if (invite != null) pendingMatchInvite = invite
         screen = Screen.PreviewMatch
     }
+
+    /**
+     * An invite code the app was opened with, held until the Preview Match lobby is ready to join with it (the
+     * preview has to warm up first, and the player may have to sign in).
+     */
+    var pendingMatchInvite by mutableStateOf<String?>(null)
 
     fun exitPreviewMatch() {
         screen = Screen.Projects

@@ -23,6 +23,8 @@ fun MainViewController(): UIViewController = ComposeUIViewController {
         fileActions = host.fileActions,
         openStoreItemId = host.pendingStoreItem,
         onStoreItemIdHandled = host::storeItemHandled,
+        openMatchInvite = host.pendingMatchInvite,
+        onMatchInviteHandled = host::matchInviteHandled,
     )
 }
 

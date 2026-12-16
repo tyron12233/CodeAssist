@@ -58,6 +58,9 @@ class SupabasePreviewMatches(
             )
         }
 
+    override fun invite(code: String?, league: PreviewLeague): StoreResult<PreviewMatchState> =
+        rpc("preview_match_invite", JsonWriter.obj("p_code" to code, "p_league" to league.wire)).flatMap { state(it, league) }
+
     private fun <T, R> StoreResult<T>.map(f: (T) -> R): StoreResult<R> = flatMap { StoreResult.Ok(f(it)) }
 
     private fun <T, R> StoreResult<T>.flatMap(f: (T) -> StoreResult<R>): StoreResult<R> = when (this) {
@@ -101,6 +104,9 @@ class SupabasePreviewMatches(
             "no_targets" -> "There are no rounds to play yet"
             "not_found" -> "That round is over"
             "league" -> "That league does not exist"
+            "invite_gone" -> "That code does not match an open invite"
+            "host_away" -> "Whoever sent that code is no longer waiting"
+            "own_invite" -> "That is your own code. Send it to a friend"
             else -> "Could not reach the match server"
         }
 
@@ -146,6 +152,9 @@ class SupabasePreviewMatches(
                     else -> null
                 },
                 waitedMs = JsonReader.long(root, "waitedMs"),
+                inviteCode = JsonReader.str(root, "code"),
+                // Absent from an answer written before friendly rounds existed, where every round was rated.
+                rated = (JsonReader.obj(root)?.get("rated") as? Boolean) ?: true,
             )
         }
 

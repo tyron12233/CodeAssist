@@ -132,6 +132,38 @@ object StoreLink {
 }
 
 /**
+ * A link that carries a Preview Match invite: `codeassist://match/<code>` opens the game and joins the friendly
+ * round of whoever is hosting that code. The code alone works too (it can be typed in the lobby); the link is
+ * for a chat where tapping is easier than typing.
+ */
+object MatchLink {
+    const val HOST = "match"
+    const val PREFIX = "${StoreAuth.SCHEME}://$HOST"
+
+    fun forCode(code: String): String = "$PREFIX/$code"
+
+    /** Matched by whole host, like [StoreLink], so `codeassist://matches` is not taken for one. */
+    fun isMatchLink(url: String?): Boolean {
+        if (url == null) return false
+        if (url.equals(PREFIX, ignoreCase = true)) return true
+        val next = url.getOrNull(PREFIX.length)
+        return url.startsWith(PREFIX, ignoreCase = true) && (next == '/' || next == '?' || next == '#')
+    }
+
+    /** The invite code in [url], upper-cased, or null when it names the game itself or is not a match link. */
+    fun code(url: String?): String? {
+        if (!isMatchLink(url)) return null
+        return url!!.substring(PREFIX.length)
+            .substringBefore('?')
+            .substringBefore('#')
+            .trim('/')
+            .filter { it.isLetterOrDigit() }
+            .uppercase()
+            .ifEmpty { null }
+    }
+}
+
+/**
  * One step of an OAuth sign-in.
  *
  * The flow cannot complete in one call: the client has to open a browser, the user consents, and the

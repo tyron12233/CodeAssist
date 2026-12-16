@@ -30,8 +30,8 @@ enum class MatchStage {
 
 /**
  * One visit to Preview Match, from warm-up to the result: it warms the preview, looks for an opponent (and falls
- * back to a recorded run when nobody is waiting), then keeps the round's heartbeat, reporting this side's match
- * percentage and reading the other's.
+ * back to a recorded run when nobody is waiting) or waits for a friend to enter its code, then keeps the round's
+ * heartbeat, reporting this side's match percentage and reading the other's.
  *
  * It owns no rendering. The screen feeds it the latest score through [report] and the attempt's text through
  * [source]; everything else it decides from what the server answers, so two devices in the same round agree on
@@ -68,6 +68,17 @@ class PreviewMatchState(
 
     /** When the current search began (local clock), zero when not searching. */
     var searchingSinceMs by mutableStateOf(0L)
+        private set
+
+    /**
+     * The code this player is hosting a friendly round with, while they wait for a friend to enter it. Null when
+     * the wait is for a stranger, and once the round has begun.
+     */
+    var inviteCode by mutableStateOf<String?>(null)
+        private set
+
+    /** True while the wait is for a friend (hosting a code, or joining one), not for a stranger. */
+    var friendly by mutableStateOf(false)
         private set
 
     /** Milliseconds until a search gives up on a live opponent and asks for a recorded run; zero once it has. */
@@ -111,11 +122,21 @@ class PreviewMatchState(
     val canSearch: Boolean get() = stage == MatchStage.LOBBY && !warmFailed
 
     /** Look for an opponent; [attemptSource] is read whenever the attempt's code is sent. */
-    fun search(attemptSource: () -> String) {
+    fun search(attemptSource: () -> String) = seek(attemptSource, host = false)
+
+    /**
+     * Host a friendly round: [inviteCode] appears with the first answer, and the wait lasts until a friend enters
+     * it (or [cancel]). No recorded run steps in; the point is the friend.
+     */
+    fun host(attemptSource: () -> String) = seek(attemptSource, host = true)
+
+    private fun seek(attemptSource: () -> String, host: Boolean) {
         if (!canSearch) return
         source = attemptSource
         percent = 0
         error = null
+        inviteCode = null
+        friendly = host
         stage = MatchStage.SEARCHING
         job?.cancel()
         val started = now()
@@ -123,14 +144,37 @@ class PreviewMatchState(
         job = scope.launch {
             var found: UiMatchState? = null
             while (isActive && found == null) {
-                val answer = service.join(league, ghost = now() - started >= ghostAfterMs)
+                val answer = if (host) service.invite(league) else service.join(league, ghost = now() - started >= ghostAfterMs)
                 when {
-                    answer.error != null -> { error = answer.error; stage = MatchStage.LOBBY; return@launch }
+                    answer.error != null -> { error = answer.error; stage = MatchStage.LOBBY; inviteCode = null; return@launch }
                     answer.phase != UiMatchPhase.WAITING -> found = answer
-                    else -> delay(searchEveryMs)
+                    else -> { inviteCode = answer.inviteCode; delay(searchEveryMs) }
                 }
             }
+            inviteCode = null
             run(found ?: return@launch)
+        }
+    }
+
+    /** Join the friendly round of whoever handed over [code]. One answer: the round, or why not. */
+    fun accept(code: String, attemptSource: () -> String) {
+        if (!canSearch || code.isBlank()) return
+        source = attemptSource
+        percent = 0
+        error = null
+        inviteCode = null
+        friendly = true
+        stage = MatchStage.SEARCHING
+        job?.cancel()
+        searchingSinceMs = now()
+        job = scope.launch {
+            val answer = service.acceptInvite(code)
+            if (answer.error != null || answer.phase == UiMatchPhase.WAITING) {
+                error = answer.error ?: "That code did not start a round"
+                stage = MatchStage.LOBBY
+                return@launch
+            }
+            run(answer)
         }
     }
 
@@ -138,6 +182,7 @@ class PreviewMatchState(
     fun cancel() {
         job?.cancel()
         val wasSearching = stage == MatchStage.SEARCHING
+        inviteCode = null
         stage = MatchStage.LOBBY
         if (wasSearching) scope.launch { service.leave() }
     }

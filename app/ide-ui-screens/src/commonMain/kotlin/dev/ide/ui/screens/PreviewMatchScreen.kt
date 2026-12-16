@@ -24,10 +24,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,6 +54,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +63,7 @@ import dev.ide.ui.backend.EditorService
 import dev.ide.ui.backend.IdeBackend
 import dev.ide.ui.backend.UiCompletionResult
 import dev.ide.ui.backend.UiDiagnostic
+import dev.ide.ui.backend.UiMatchLeague
 import dev.ide.ui.backend.UiMatchOutcome
 import dev.ide.ui.backend.UiMatchSide
 import dev.ide.ui.backend.UiMatchState
@@ -74,6 +79,10 @@ import dev.ide.ui.editor.preview.match.PreviewMatchScore
 import dev.ide.ui.generated.resources.Res
 import dev.ide.ui.generated.resources.back
 import dev.ide.ui.generated.resources.match_again
+import dev.ide.ui.generated.resources.match_ai_hint
+import dev.ide.ui.generated.resources.match_ai_send
+import dev.ide.ui.generated.resources.match_ai_undo
+import dev.ide.ui.generated.resources.match_ai_working
 import dev.ide.ui.generated.resources.match_cancel
 import dev.ide.ui.generated.resources.match_draw_title
 import dev.ide.ui.generated.resources.match_find
@@ -112,6 +121,7 @@ import dev.ide.ui.theme.Ide
 import dev.ide.ui.theme.Symbol
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -132,13 +142,16 @@ fun PreviewMatchScreen(
     onSignIn: () -> Unit,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
+    /** An invite code the app was opened with (a tapped `codeassist://match/<code>`): joined once the lobby is ready. */
+    inviteCode: String? = null,
+    onInviteHandled: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val state = remember(backend) { PreviewMatchState(backend.matches, scope, ::nowMillis) }
     LaunchedEffect(state, signedIn) { state.open() }
     // Leaving the screen leaves the queue; a round already running simply runs out on the server.
     DisposableEffect(state) { onDispose { state.cancel() } }
-    PreviewMatchContent(state, backend, host, signedIn, onSignIn, onExit, modifier)
+    PreviewMatchContent(state, backend, host, signedIn, onSignIn, onExit, modifier, inviteCode, onInviteHandled)
 }
 
 /** The screen over a [state] someone else owns: the entry point above, and a snapshot that scripts one. */
@@ -151,15 +164,30 @@ internal fun PreviewMatchContent(
     onSignIn: () -> Unit,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
+    inviteCode: String? = null,
+    onInviteHandled: () -> Unit = {},
 ) {
     // The attempt's text, kept here so a search can hand the state a way to read the latest of it.
     var attempt by remember { mutableStateOf("") }
+    // A tapped invite waits for the warm-up (and a sign-in, if one is needed) and is then used exactly once.
+    LaunchedEffect(inviteCode, state.stage, signedIn) {
+        val code = inviteCode ?: return@LaunchedEffect
+        if (state.stage == MatchStage.LOBBY && signedIn && host != null && state.canSearch) {
+            onInviteHandled()
+            state.accept(code) { attempt }
+        }
+    }
 
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         MatchTopBar(state, onExit)
         when (state.stage) {
             MatchStage.WARMING -> Waiting(stringResource(Res.string.match_warming), stringResource(Res.string.match_warming_detail))
-            MatchStage.LOBBY -> MatchLobby(state, host != null, signedIn, onSignIn, onFind = { state.search { attempt } })
+            MatchStage.LOBBY -> MatchLobby(
+                state, host != null, signedIn, onSignIn,
+                onFind = { state.search { attempt } },
+                onHost = { state.host { attempt } },
+                onJoin = { code -> state.accept(code) { attempt } },
+            )
             MatchStage.SEARCHING -> MatchSearching(state)
             MatchStage.COUNTDOWN, MatchStage.RUNNING, MatchStage.FINISHED ->
                 if (host != null) Round(backend, host, state, onAttempt = { attempt = it })
@@ -335,6 +363,10 @@ private fun Round(backend: IdeBackend, host: ComposePreviewHost, state: PreviewM
             }
         }
 
+        // The AI league's half of the screen: say what to build and the model rewrites the file. Hidden while a
+        // hold button has the previews large, like the editor it sits on.
+        if (running && !comparing && match.league == UiMatchLeague.AI) AskAiBar(backend, session)
+
         when (state.stage) {
             MatchStage.COUNTDOWN -> Countdown(state)
             MatchStage.FINISHED -> MatchResult(state, opponentName(state.match.opponent))
@@ -347,6 +379,68 @@ private fun Round(backend: IdeBackend, host: ComposePreviewHost, state: PreviewM
         }
     }
 }
+
+/**
+ * The AI league's prompt line. What is typed goes to the model the player set up for the agent, together with the
+ * file as it stands, and the answer replaces the file. The model is never shown the target, so the round is won
+ * by describing a screen well. Undo puts back what was there before the last answer, because a model that
+ * misunderstood can cost more than it gave.
+ */
+@Composable
+private fun AskAiBar(backend: IdeBackend, session: EditorSession) {
+    val scope = rememberCoroutineScope()
+    var ask by remember(session) { mutableStateOf("") }
+    var working by remember(session) { mutableStateOf(false) }
+    var problem by remember(session) { mutableStateOf<String?>(null) }
+    var before by remember(session) { mutableStateOf<String?>(null) }
+
+    fun send() {
+        val wanted = ask.trim()
+        if (wanted.isEmpty() || working) return
+        working = true
+        problem = null
+        scope.launch {
+            val was = session.doc.text
+            val answer = backend.matches.assist(was, wanted)
+            working = false
+            val code = answer.code
+            if (code == null) { problem = answer.error; return@launch }
+            before = was
+            session.setText(code)
+            ask = ""
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = ask,
+                onValueChange = { ask = it.take(MAX_ASK_CHARS) },
+                modifier = Modifier.weight(1f),
+                enabled = !working,
+                singleLine = true,
+                placeholder = { Text(stringResource(if (working) Res.string.match_ai_working else Res.string.match_ai_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { send() }),
+            )
+            if (working) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 3.dp, modifier = Modifier.size(24.dp))
+            } else {
+                before?.let { previous ->
+                    TextButton(onClick = { session.setText(previous); before = null }) { Text(stringResource(Res.string.match_ai_undo), maxLines = 1) }
+                }
+                Button(onClick = ::send, enabled = ask.isNotBlank()) {
+                    Symbol(CaSymbols.hub, contentDescription = null, size = 18.dp, filled = true)
+                    Text(stringResource(Res.string.match_ai_send), Modifier.padding(start = 6.dp), maxLines = 1)
+                }
+            }
+        }
+        problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+/** The longest request sent to the model: a description of a screen, not a document. */
+private const val MAX_ASK_CHARS = 600
 
 /** How tall the two previews are while the editor has the screen. */
 private val THUMBNAIL_HEIGHT = 132.dp

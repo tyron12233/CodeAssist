@@ -88,6 +88,9 @@ open class MainActivity : ComponentActivity() {
      */
     private val storeLink = mutableStateOf<String?>(null)
 
+    /** A Preview Match invite code from a `codeassist://match/...` link, held like [storeLink] and for the same reason. */
+    private val matchInvite = mutableStateOf<String?>(null)
+
     /** What a tapped tray notification is about, pending the composition that can open it. Held here for the
      *  same reason [storeLink] is. */
     private val notificationTarget = mutableStateOf<dev.ide.ui.backend.UiNotificationTarget?>(null)
@@ -136,7 +139,7 @@ open class MainActivity : ComponentActivity() {
         AppIcons.host = AndroidAppIcons(applicationContext)
         // Before extractStream: a sign-in redirect is an ACTION_VIEW with a URI, which would otherwise be
         // taken for a file to import.
-        if (!takeAuthRedirect(intent) && !takeStoreLink(intent) && !takeAgentReturn(intent) && !takeNotificationTap(intent)) {
+        if (!takeAuthRedirect(intent) && !takeStoreLink(intent) && !takeMatchLink(intent) && !takeAgentReturn(intent) && !takeNotificationTap(intent)) {
             inbound.value = extractStream(intent)
         }
         // Gather UMP consent BEFORE initializing the Ads SDK (mediation + EEA/UK requirement). Failure resolves
@@ -428,6 +431,8 @@ open class MainActivity : ComponentActivity() {
                         importPackagePath = importPackagePath,
                         openStoreItemId = storeLink.value,
                         onStoreItemIdHandled = { storeLink.value = null },
+                        openMatchInvite = matchInvite.value,
+                        onMatchInviteHandled = { matchInvite.value = null },
                         openNotificationTarget = notificationTarget.value,
                         onNotificationTargetHandled = { notificationTarget.value = null },
                         onProjectOpenChange = { projectOpen.value = it },
@@ -539,6 +544,7 @@ open class MainActivity : ComponentActivity() {
         setIntent(intent)
         if (takeAuthRedirect(intent)) return
         if (takeStoreLink(intent)) return
+        if (takeMatchLink(intent)) return
         if (takeAgentReturn(intent)) return
         if (takeNotificationTap(intent)) return
         extractStream(intent)?.let { inbound.value = it }
@@ -557,6 +563,16 @@ open class MainActivity : ComponentActivity() {
         if (!dev.ide.store.StoreLink.isStoreLink(url)) return false
         // A bare `codeassist://store` names no item, which the app reads as "the Store tab".
         storeLink.value = dev.ide.store.StoreLink.itemId(url) ?: ""
+        intent.data = null
+        return true
+    }
+
+    /** Claim [intent] if it is a Preview Match invite link. A link with no code in it only brings the app forward. */
+    private fun takeMatchLink(intent: Intent?): Boolean {
+        if (intent?.action != Intent.ACTION_VIEW) return false
+        val url = intent.data?.toString()
+        if (!dev.ide.store.MatchLink.isMatchLink(url)) return false
+        dev.ide.store.MatchLink.code(url)?.let { matchInvite.value = it }
         intent.data = null
         return true
     }

@@ -721,6 +721,22 @@ internal class LearnBackend(
         return lowerCompose(WARM_SNIPPET) != null
     }
 
+    /**
+     * Where the Compose scratch is on disk, as (project root, main source file), with its libraries declared and
+     * its main file present. For a host that reads the project itself to draw a lesson's preview. Null without a
+     * project manager, or when the scratch could not be made.
+     */
+    suspend fun composeScratchLocation(): Pair<String, String>? {
+        if (ctx.manager == null) return null
+        return withContext(Dispatchers.Default) {
+            runCatching {
+                val services = scratchFor("kotlin-compose") ?: return@runCatching null
+                val main = ensureMain(services, "kotlin-compose")
+                services.store.rootPath.toString() to main.toString()
+            }.getOrNull()
+        }
+    }
+
     /** Whether the Compose scratch can resolve library composables yet: the one-time `androidx.compose.*`
      *  download + attach may still be in flight on first run, during which `Text`/`Column`/`remember` resolve
      *  to 0 candidates. The preview host polls this to show a "Preparing" state and retry instead of latching

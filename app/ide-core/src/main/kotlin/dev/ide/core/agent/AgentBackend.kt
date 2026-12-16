@@ -687,6 +687,54 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
      */
     private val keyPools = ConcurrentHashMap<String, ApiKeyPool>()
 
+    /**
+     * One answer from the model the user has set up, with no tools, no session and nothing added to the chat:
+     * [system] and one [prompt] in, the answer's text out. For features that want a model's help without the
+     * agent (a Preview Match round in the AI league). It spends the same key, or the same free-tier credits, as a
+     * message to the agent would. Fails, with a message fit to show, when no provider is set up.
+     */
+    suspend fun oneShot(system: String, prompt: String, maxTokens: Int = ONE_SHOT_MAX_TOKENS): Result<String> {
+        val cfg = resolveConfig()
+        val provider = registry.provider(cfg.clientProviderId)
+            ?: return Result.failure(IllegalStateException("Unknown AI provider '${cfg.selectedId}'."))
+        if (!cfg.ready) {
+            return Result.failure(
+                IllegalStateException(
+                    when (cfg.selectedId) {
+                        GATEWAY -> "Add the gateway's base URL in the AI tab first."
+                        FREE_AI -> "Sign in to use CodeAssist Free AI, or add an API key in the AI tab."
+                        else -> "Add an API key in the AI tab first."
+                    },
+                ),
+            )
+        }
+        val model = cfg.model.ifBlank { provider.defaultModel }
+        val client = KeyFailoverClient(keyPoolFor(cfg, model)) { key ->
+            provider.client(ProviderConfig(key, cfg.baseUrl, cfg.caCertificatePem))
+        }
+        val request = dev.ide.agent.LlmRequest(
+            model = model, system = system, messages = listOf(dev.ide.agent.LlmMessage.user(prompt)),
+            maxTokens = maxTokens, thinking = false,
+        )
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val text = StringBuilder()
+            var failure: String? = null
+            runCatching {
+                client.chat(request).collect { event ->
+                    when (event) {
+                        is dev.ide.agent.LlmStreamEvent.TextDelta -> text.append(event.text)
+                        is dev.ide.agent.LlmStreamEvent.Failed -> failure = event.message
+                        else -> Unit
+                    }
+                }
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it else failure = it.message ?: it.toString() }
+            when {
+                text.isNotBlank() -> Result.success(text.toString())
+                else -> Result.failure(IllegalStateException(failure ?: "The model returned nothing."))
+            }
+        }
+    }
+
     private fun keyPoolFor(cfg: ResolvedConfig, model: String): ApiKeyPool =
         keyPools.getOrPut("${cfg.selectedId}|$model|${cfg.keys.hashCode()}") { ApiKeyPool(cfg.keys) }
 
@@ -1769,5 +1817,8 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         const val DEFAULT_MAX_ITERATIONS = 24
         /** Per-response output-token cap; the "settings.ai.maxTokens" pref overrides it. */
         const val DEFAULT_MAX_TOKENS = 8192
+
+        /** Room for one whole small file, which is all a one-shot answer is. */
+        const val ONE_SHOT_MAX_TOKENS = 4096
     }
 }

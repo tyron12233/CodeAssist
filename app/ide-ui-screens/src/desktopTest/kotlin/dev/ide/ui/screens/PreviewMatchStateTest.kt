@@ -64,6 +64,24 @@ class PreviewMatchStateTest {
             if (startsAt == 0L) startsAt = nowMs() + 6_000
             return round()
         }
+        /** How many times the host has asked; a friend "enters the code" once [friendArrives] is set. */
+        var invites = 0
+        var friendArrives = false
+        var accepted = mutableListOf<String>()
+        override suspend fun invite(league: UiMatchLeague): UiMatchState {
+            invites++
+            if (!friendArrives) return UiMatchState(phase = UiMatchPhase.WAITING, serverNowMs = nowMs(), inviteCode = "ABC234")
+            opponentWaiting = true
+            if (startsAt == 0L) startsAt = nowMs() + 6_000
+            return round().copy(rated = false)
+        }
+        override suspend fun acceptInvite(code: String): UiMatchState {
+            accepted += code
+            if (code != "ABC234") return UiMatchState(error = "That code does not match an open invite")
+            opponentWaiting = true
+            if (startsAt == 0L) startsAt = nowMs() + 6_000
+            return round().copy(rated = false)
+        }
         override suspend fun poll(matchId: String, percent: Int?, source: String?): UiMatchState {
             polls += percent to source
             if (failPolls) return UiMatchState(error = "offline")
@@ -186,5 +204,60 @@ class PreviewMatchStateTest {
         assertEquals(MatchStage.LOBBY, s.stage)
         assertEquals("offline", s.error)
         assertNull(s.match.outcome)
+    }
+
+    @Test
+    fun hostingShowsACodeAndWaitsForAFriendHoweverLongItTakes() = runTest {
+        val server = Server(this)
+        val s = state(server)
+        s.open(); runCurrent()
+        s.host { "" }; runCurrent()
+        assertEquals(MatchStage.SEARCHING, s.stage)
+        assertEquals("ABC234", s.inviteCode)
+        assertTrue(s.friendly)
+
+        // Well past the point where a search for a stranger would have taken a recorded run.
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(MatchStage.SEARCHING, s.stage)
+        assertTrue(server.joins.isEmpty(), "hosting never joins the public queue")
+        assertTrue(server.invites > 10, "the invite is kept alive while it is on screen")
+
+        server.friendArrives = true
+        advanceTimeBy(2_000); runCurrent()
+        assertEquals(MatchStage.COUNTDOWN, s.stage)
+        assertNull(s.inviteCode, "the code is spent once the round begins")
+        assertFalse(s.match.rated)
+    }
+
+    @Test
+    fun cancellingAnInviteLeavesAndClearsTheCode() = runTest {
+        val server = Server(this)
+        val s = state(server)
+        s.open(); runCurrent()
+        s.host { "" }; runCurrent()
+        s.cancel(); runCurrent()
+        assertEquals(MatchStage.LOBBY, s.stage)
+        assertNull(s.inviteCode)
+        assertEquals(1, server.left)
+        val asked = server.invites
+        advanceTimeBy(10_000); runCurrent()
+        assertEquals(asked, server.invites, "nothing keeps asking after a cancel")
+    }
+
+    @Test
+    fun enteringACodeStartsTheRoundAndAWrongOneSaysWhy() = runTest {
+        val server = Server(this)
+        val s = state(server)
+        s.open(); runCurrent()
+        s.accept("NOPE22") { "" }; runCurrent()
+        assertEquals(MatchStage.LOBBY, s.stage)
+        assertEquals("That code does not match an open invite", s.error)
+
+        s.accept("ABC234") { "" }; runCurrent()
+        assertEquals(MatchStage.COUNTDOWN, s.stage)
+        assertNull(s.error)
+        assertEquals(listOf("NOPE22", "ABC234"), server.accepted)
+        s.accept("", { "" }); runCurrent()
+        assertEquals(2, server.accepted.size, "a blank code asks nothing")
     }
 }

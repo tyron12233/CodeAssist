@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ide.ui.backend.UiMatchOutcome
@@ -58,6 +59,7 @@ import dev.ide.ui.generated.resources.match_lost_title
 import dev.ide.ui.generated.resources.match_rank_next
 import dev.ide.ui.generated.resources.match_rank_top
 import dev.ide.ui.generated.resources.match_rank_up
+import dev.ide.ui.generated.resources.match_friendly
 import dev.ide.ui.generated.resources.match_rating
 import dev.ide.ui.generated.resources.match_show_their_code
 import dev.ide.ui.generated.resources.match_won_buzzer
@@ -111,7 +113,14 @@ internal fun MatchResult(state: PreviewMatchState, opponent: String) {
             )
             val before = match.you.rating
             val after = match.you.ratingAfter
-            if (before != null && after != null) RatingRoll(before, after, rating.value)
+            if (!match.rated) {
+                Text(
+                    stringResource(Res.string.match_friendly), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else if (before != null && after != null) {
+                RatingRoll(before, after, rating.value)
+            }
             match.opponent.source?.takeIf { it.isNotBlank() }?.let { TheirCode(it) }
             Button(onClick = state::again, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                 Symbol(CaSymbols.bolt, contentDescription = null, size = 22.dp, filled = true)

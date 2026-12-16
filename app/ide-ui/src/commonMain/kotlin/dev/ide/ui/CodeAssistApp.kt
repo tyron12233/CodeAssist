@@ -84,6 +84,11 @@ fun CodeAssistApp(
     /** Called once [openStoreItemId] has been acted on, so the host can clear it. Without that the same
      *  id arriving twice would not re-fire, a link being tapped twice being the ordinary case. */
     onStoreItemIdHandled: () -> Unit = {},
+    /** A Preview Match invite code handed in from outside the app (a `codeassist://match/<code>` link). Preview
+     *  Match opens and joins that round when it changes to a non-null value. */
+    openMatchInvite: String? = null,
+    /** Called once [openMatchInvite] has been taken, so the host can clear it and the same link works twice. */
+    onMatchInviteHandled: () -> Unit = {},
     /** The target of a tapped tray notification (Android), acted on when it changes to a non-null value. */
     openNotificationTarget: dev.ide.ui.backend.UiNotificationTarget? = null,
     /** Called once [openNotificationTarget] has been acted on, so the host can clear it. */
@@ -128,6 +133,10 @@ fun CodeAssistApp(
     // same link again is a fresh null -> id change and opens it again.
     LaunchedEffect(openStoreItemId) {
         openStoreItemId?.let { app.openStoreItemById(it); onStoreItemIdHandled() }
+    }
+    // A Preview Match invite, the same way: the app keeps the code until the lobby can use it.
+    LaunchedEffect(openMatchInvite) {
+        openMatchInvite?.let { app.openPreviewMatch(invite = it); onMatchInviteHandled() }
     }
     // A tapped tray notification, the same way: acted on once, then cleared through the host.
     LaunchedEffect(openNotificationTarget) {

@@ -8,7 +8,13 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -40,16 +47,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import dev.ide.ui.backend.UiMatchLeague
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,6 +73,22 @@ import androidx.compose.ui.unit.sp
 import dev.ide.ui.generated.resources.Res
 import dev.ide.ui.generated.resources.match_cancel
 import dev.ide.ui.generated.resources.match_find
+import dev.ide.ui.generated.resources.match_friend
+import dev.ide.ui.generated.resources.match_friend_copied
+import dev.ide.ui.generated.resources.match_friend_copy
+import dev.ide.ui.generated.resources.match_friend_detail
+import dev.ide.ui.generated.resources.match_friend_host
+import dev.ide.ui.generated.resources.match_friend_join
+import dev.ide.ui.generated.resources.match_friend_joining
+import dev.ide.ui.generated.resources.match_friend_message
+import dev.ide.ui.generated.resources.match_friend_or
+import dev.ide.ui.generated.resources.match_friend_waiting
+import dev.ide.ui.generated.resources.match_friend_waiting_detail
+import dev.ide.ui.generated.resources.match_friend_your_code
+import dev.ide.ui.generated.resources.match_league_ai
+import dev.ide.ui.generated.resources.match_league_ai_detail
+import dev.ide.ui.generated.resources.match_league_classic
+import dev.ide.ui.generated.resources.match_league_classic_detail
 import dev.ide.ui.generated.resources.match_first_round
 import dev.ide.ui.generated.resources.match_hero_title
 import dev.ide.ui.generated.resources.match_how_title
@@ -128,12 +159,21 @@ internal enum class MatchRank(val from: Int, val label: StringResource) {
  * player stands, and one button.
  */
 @Composable
-internal fun MatchLobby(state: PreviewMatchState, supported: Boolean, signedIn: Boolean, onSignIn: () -> Unit, onFind: () -> Unit) {
+internal fun MatchLobby(
+    state: PreviewMatchState,
+    supported: Boolean,
+    signedIn: Boolean,
+    onSignIn: () -> Unit,
+    onFind: () -> Unit,
+    onHost: () -> Unit = {},
+    onJoin: (String) -> Unit = {},
+) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         VersusHero()
+        if (AI_LEAGUE_OFFERED && signedIn && supported) LeaguePicker(state.league, state::chooseLeague)
         if (signedIn && state.standing.error == null) RankCard(state.standing.rating, state.standing.played, state.standing.won)
         HowItGoes()
 
@@ -157,8 +197,169 @@ internal fun MatchLobby(state: PreviewMatchState, supported: Boolean, signedIn: 
                 Text(stringResource(Res.string.match_find), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
         }
+        if (supported && signedIn && !state.warmFailed) FriendCard(enabled = state.canSearch && blocked == null, onHost = onHost, onJoin = onJoin)
     }
 }
+
+/**
+ * Which ladder the next round counts for: Classic, typed by hand, or AI, where the player tells a model what to
+ * build. Each has its own rating, so the card below follows the choice.
+ */
+@Composable
+private fun LeaguePicker(league: UiMatchLeague, onPick: (UiMatchLeague) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LeagueOption(
+            stringResource(Res.string.match_league_classic), stringResource(Res.string.match_league_classic_detail),
+            CaSymbols.edit, league == UiMatchLeague.CLASSIC, Modifier.weight(1f),
+        ) { onPick(UiMatchLeague.CLASSIC) }
+        LeagueOption(
+            stringResource(Res.string.match_league_ai), stringResource(Res.string.match_league_ai_detail),
+            CaSymbols.hub, league == UiMatchLeague.AI, Modifier.weight(1f),
+        ) { onPick(UiMatchLeague.AI) }
+    }
+}
+
+@Composable
+private fun LeagueOption(title: String, detail: String, glyph: Char, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(Ca.radius.lg)
+    val primary = MaterialTheme.colorScheme.primary
+    Row(
+        modifier.fillMaxHeight().clip(shape)
+            .background(if (selected) primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(if (selected) 2.dp else 1.dp, if (selected) primary else MaterialTheme.colorScheme.outlineVariant, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Symbol(glyph, contentDescription = null, size = 22.dp, tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant, filled = selected)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * Playing someone in particular. Two things happen on this card, one on each friend's phone: one asks for a code
+ * to send, the other types the code they were sent. They are kept visibly apart (a button, then six boxes) so
+ * neither friend has to work out which half is theirs.
+ */
+@Composable
+private fun FriendCard(enabled: Boolean, onHost: () -> Unit, onJoin: (String) -> Unit) {
+    var code by remember { mutableStateOf("") }
+    val primary = MaterialTheme.colorScheme.primary
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    val shape = RoundedCornerShape(Ca.radius.xl)
+    Column(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(Brush.linearGradient(listOf(tertiary.copy(alpha = 0.20f), MaterialTheme.colorScheme.surfaceContainerLow, primary.copy(alpha = 0.10f))))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Two seats, already side by side.
+            Box(Modifier.size(width = 62.dp, height = 40.dp)) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(primary), contentAlignment = Alignment.Center) {
+                    Symbol(CaSymbols.person, contentDescription = null, size = 22.dp, tint = MaterialTheme.colorScheme.onPrimary, filled = true)
+                }
+                Box(
+                    Modifier.align(Alignment.CenterEnd).size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(2.dp)
+                        .clip(CircleShape).background(tertiary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Symbol(CaSymbols.person, contentDescription = null, size = 20.dp, tint = MaterialTheme.colorScheme.onTertiary, filled = true)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(Res.string.match_friend), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(Res.string.match_friend_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        FilledTonalButton(onClick = onHost, enabled = enabled, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+            Symbol(CaSymbols.link, contentDescription = null, size = 20.dp)
+            Text(stringResource(Res.string.match_friend_host), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.weight(1f).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+            Text(stringResource(Res.string.match_friend_or), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
+            Box(Modifier.weight(1f).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+        }
+
+        val ready = enabled && code.length == INVITE_CODE_LENGTH
+        CodeBoxes(
+            code = code,
+            // Only what a code can hold, in the case it is written in, so a pasted "abc-234" just works.
+            onChange = { typed -> code = typed.filter { it.isLetterOrDigit() }.uppercase().take(INVITE_CODE_LENGTH) },
+            onDone = { if (ready) onJoin(code) },
+        )
+        // Only there once it can be pressed: until then the boxes are the whole instruction.
+        AnimatedVisibility(visible = code.length == INVITE_CODE_LENGTH) {
+            Button(onClick = { onJoin(code) }, enabled = ready, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                Symbol(CaSymbols.bolt, contentDescription = null, size = 20.dp, filled = true)
+                Text(stringResource(Res.string.match_friend_join), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+    }
+}
+
+/**
+ * A code as six boxes. One text field underneath takes the typing (so paste, backspace and the keyboard behave
+ * as they do anywhere); the boxes are how it is drawn, with the next box to fill picked out while it has focus.
+ * With [onChange] null it only shows [code], which is how a host sees theirs.
+ */
+@Composable
+private fun CodeBoxes(code: String, onChange: ((String) -> Unit)? = null, onDone: () -> Unit = {}) {
+    var focused by remember { mutableStateOf(false) }
+    val boxes: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (i in 0 until INVITE_CODE_LENGTH) {
+                val letter = code.getOrNull(i)
+                val next = onChange != null && focused && i == code.length.coerceAtMost(INVITE_CODE_LENGTH - 1)
+                val shape = RoundedCornerShape(Ca.radius.md)
+                Box(
+                    Modifier.weight(1f).height(56.dp).clip(shape)
+                        .background(if (letter != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(if (next) 2.dp else 1.dp, if (next) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        letter?.toString() ?: "",
+                        style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black,
+                        color = if (onChange == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+    }
+    if (onChange == null) { boxes(); return }
+    BasicTextField(
+        value = code,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+        singleLine = true,
+        // The boxes are the text; the field's own is not drawn, and neither is a caret wandering under them.
+        textStyle = TextStyle(color = Color.Transparent),
+        cursorBrush = SolidColor(Color.Transparent),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Go),
+        keyboardActions = KeyboardActions(onGo = { onDone() }),
+        decorationBox = { boxes() },
+    )
+}
+
+/**
+ * Whether the lobby offers the AI league. Off for now: the league, its rating and the round's Ask AI line are all
+ * still here, and with no way to pick it every round is a Classic one.
+ */
+internal const val AI_LEAGUE_OFFERED = false
+
+/** How long an invite code is (see `preview_invites.code`). */
+internal const val INVITE_CODE_LENGTH = 6
+
+/** The link form of an invite, as `dev.ide.store.MatchLink` reads it. */
+internal fun inviteLink(code: String): String = "codeassist://match/$code"
 
 /** Two little phones: an attempt that keeps building itself toward the target next to it, and a score that climbs. */
 @Composable
@@ -352,11 +553,11 @@ internal fun MatchSearching(state: PreviewMatchState) {
     val tip = tips[((elapsed / 4000) % tips.size).toInt()]
 
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(if (state.friendly) 16.dp else 20.dp, Alignment.CenterVertically),
     ) {
-        Row(Modifier.fillMaxWidth().height(170.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(if (state.friendly) 130.dp else 170.dp), verticalAlignment = Alignment.CenterVertically) {
             // You: a solid seat, with rings going out from it.
             Box(Modifier.size(130.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
@@ -382,22 +583,27 @@ internal fun MatchSearching(state: PreviewMatchState) {
                 Canvas(Modifier.size(72.dp).rotate(spin)) {
                     drawCircle(outline, style = Stroke(3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(9.dp.toPx(), 7.dp.toPx()))))
                 }
-                Symbol(CaSymbols.search, contentDescription = null, size = 30.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Symbol(if (state.friendly) CaSymbols.person else CaSymbols.search, contentDescription = null, size = 30.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
-        Text(stringResource(Res.string.match_searching), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface)
-        Text(
-            stringResource(Res.string.match_search_elapsed, "${elapsed / 60_000}:${((elapsed / 1000) % 60).toString().padStart(2, '0')}"),
-            style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            if (toGhost > 0) stringResource(Res.string.match_search_ghost_in, ((toGhost + 999) / 1000).toInt()) else stringResource(Res.string.match_search_ghost_now),
-            Modifier.clip(RoundedCornerShape(Ca.radius.pill)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface,
-        )
+        if (state.friendly) {
+            FriendWait(state.inviteCode)
+        } else {
+            Text(stringResource(Res.string.match_searching), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                stringResource(Res.string.match_search_elapsed, "${elapsed / 60_000}:${((elapsed / 1000) % 60).toString().padStart(2, '0')}"),
+                style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                if (toGhost > 0) stringResource(Res.string.match_search_ghost_in, ((toGhost + 999) / 1000).toInt()) else stringResource(Res.string.match_search_ghost_now),
+                Modifier.clip(RoundedCornerShape(Ca.radius.pill)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
 
-        Column(
+        // Tips are for the wait for a stranger; the wait for a friend already has its own card to read.
+        if (!state.friendly) Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(Ca.radius.lg)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -409,5 +615,45 @@ internal fun MatchSearching(state: PreviewMatchState) {
         }
 
         TextButton(onClick = state::cancel) { Text(stringResource(Res.string.match_cancel)) }
+    }
+}
+
+/**
+ * The wait for a friend. Hosting ([code] set) it is the code, in the same six boxes the friend will fill in, and
+ * one button that copies an invite saying where to enter it; joining (no code) it is one line while the answer
+ * comes back.
+ */
+@Composable
+private fun FriendWait(code: String?) {
+    if (code == null) {
+        Text(stringResource(Res.string.match_friend_joining), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface)
+        return
+    }
+    @Suppress("DEPRECATION") val clipboard = LocalClipboardManager.current
+    val message = stringResource(Res.string.match_friend_message, code, inviteLink(code))
+    var copied by remember(code) { mutableStateOf(false) }
+    LaunchedEffect(copied) { if (copied) { delay(1800); copied = false } }
+
+    Text(stringResource(Res.string.match_friend_waiting), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Ca.radius.xl))
+            .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), MaterialTheme.colorScheme.surfaceContainerLow)))
+            .padding(18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(stringResource(Res.string.match_friend_your_code), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
+        CodeBoxes(code)
+        Text(
+            stringResource(Res.string.match_friend_waiting_detail),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+        )
+        Button(onClick = { clipboard.setText(AnnotatedString(message)); copied = true }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+            Symbol(if (copied) CaSymbols.check else CaSymbols.link, contentDescription = null, size = 20.dp)
+            Text(
+                stringResource(if (copied) Res.string.match_friend_copied else Res.string.match_friend_copy),
+                Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+            )
+        }
     }
 }

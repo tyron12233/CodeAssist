@@ -60,7 +60,20 @@ data class UiMatchState(
     val outcome: UiMatchOutcome? = null,
     val waitedMs: Long = 0,
     val error: String? = null,
+    /** While hosting a friendly round: the code to pass on. */
+    val inviteCode: String? = null,
+    /** False for a friendly round, which moves no rating. */
+    val rated: Boolean = true,
 )
+
+/**
+ * Where the project a round renders with is on disk: its [rootPath] and the source file ([mainPath]) a round's
+ * code stands in for. For a host that draws previews itself, from its own reading of the project (iOS).
+ */
+data class UiMatchScratch(val rootPath: String, val mainPath: String)
+
+/** What the AI made of a request in an AI-league round: the whole new [code], or why there is none. */
+data class UiMatchAssist(val code: String? = null, val error: String? = null)
 
 /** The player's standing in a league. [targets] is how many screens there are to play; zero means none yet. */
 data class UiMatchStanding(
@@ -95,6 +108,28 @@ interface MatchService {
         UiMatchState(error = "Preview Match is not available")
 
     suspend fun standing(league: UiMatchLeague): UiMatchStanding = UiMatchStanding(league, error = "Preview Match is not available")
+
+    /**
+     * The project a round renders with, prepared (its Compose libraries resolved) if it was not already. Null
+     * when it could not be. Hosts that render through the engine never need it.
+     */
+    suspend fun scratch(): UiMatchScratch? = null
+
+    /**
+     * Host a friendly round: the answer carries [UiMatchState.inviteCode] to pass on. Called every second or two
+     * while the code is on screen; it turns into the round once someone enters the code. Not rated.
+     */
+    suspend fun invite(league: UiMatchLeague): UiMatchState = UiMatchState(error = "Preview Match is not available")
+
+    /** Join the round of whoever handed over [code]. */
+    suspend fun acceptInvite(code: String): UiMatchState = UiMatchState(error = "Preview Match is not available")
+
+    /**
+     * The AI league's helper: [code] is the attempt as it stands and [instruction] what the player asked for in
+     * their own words. The model the player has set up for the agent rewrites the file and the whole of it comes
+     * back. It is never shown the target: describing what to build is the player's half of the round.
+     */
+    suspend fun assist(code: String, instruction: String): UiMatchAssist = UiMatchAssist(error = "The AI is not available")
 
     object Unsupported : MatchService
 }
