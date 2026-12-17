@@ -905,6 +905,9 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="store_retry">Retry</string>
     <string name="store_signin_title">Publish to the store</string>
     <string name="store_signin_why">Publishing needs an account so a project has an owner and a moderator has someone to answer. Browsing and installing never do.</string>
+    <string name="store_signin_general_title">Sign in to CodeAssist</string>
+    <string name="store_signin_general_why">One account for reviews, following, challenges and publishing. Browsing and installing never need one.</string>
+    <string name="store_signin_waiting_browser">Finish in your browser</string>
     <string name="store_signin_github">Continue with GitHub</string>
     <string name="store_signin_google">Continue with Google</string>
     <string name="store_signin_waiting_title">Waiting for GitHub</string>
@@ -1750,6 +1753,9 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="keystore_assign_to_build">Assign to a build (project signing)</string>
     <string name="keystore_empty">No keystores yet. Create or import one to sign release builds.</string>
     <string name="keystore_deleted">Deleted %1$s</string>
+    <string name="keystore_delete_title">Delete %1$s?</string>
+    <string name="keystore_delete_body">An app signed with this keystore can only be updated by signing with it again. If this is the only copy, apps you have published with it can never be updated. This can't be undone.</string>
+    <string name="keystore_delete_confirm">Delete keystore</string>
     <string name="keystore_row_subtitle">%1$s · key: %2$s</string>
     <string name="keystore_copy_fingerprint">Copy %1$s fingerprint</string>
     <string name="keystore_fingerprint_copied">%1$s copied</string>
@@ -3035,6 +3041,10 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="match_rating_change">Rating %1$d → %2$d</string>
     <string name="match_their_code">Their code</string>
     <string name="match_again">Play again</string>
+    <string name="match_leave_title">Leave this round?</string>
+    <string name="match_leave_body">The round keeps going without you and ends with the score you have now. You can't rejoin it.</string>
+    <string name="match_leave_confirm">Leave</string>
+    <string name="match_leave_stay">Keep playing</string>
     <string name="match_won_knockout">First past the line.</string>
     <string name="match_won_buzzer">Closest at the buzzer.</string>
     <string name="match_lost_knockout">%1$s got there first.</string>
@@ -3083,7 +3093,7 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="challenge_solved">Solved</string>
     <string name="challenge_solved_cd">solved</string>
     <string name="challenge_offline_title">Cannot reach the challenge server</string>
-    <string name="challenge_offline_body">Check your connection and pull to refresh.</string>
+    <string name="challenge_offline_body">Check your connection, then try again.</string>
     <string name="challenge_none_title">No challenge today</string>
     <string name="challenge_none_body">The next one arrives at midnight UTC.</string>
     <string name="challenge_difficulty_easy">Easy</string>
@@ -3104,6 +3114,8 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="challenge_input">Input</string>
     <string name="challenge_output">Output</string>
     <string name="challenge_reset">Reset</string>
+    <string name="challenge_reset_title">Reset your code?</string>
+    <string name="challenge_reset_body">This replaces what you have written with the starting code.</string>
     <string name="challenge_indexing">Indexing, suggestions are still catching up</string>
     <string name="challenge_preparing">Preparing your workspace</string>
     <string name="challenge_run_failed">The run failed.</string>

@@ -194,6 +194,19 @@ class PreviewMatchState(
         scope.launch { standing = service.standing(league) }
     }
 
+    /**
+     * Straight into the next round after a result: the same search the lobby's button starts, without the
+     * trip through the lobby. A friendly round has no queue to rejoin (the friend would need a new code), so
+     * it lands in the lobby as [again] does.
+     */
+    fun rematch() {
+        if (stage != MatchStage.FINISHED) return
+        val wasFriendly = friendly
+        val attempt = source
+        again()
+        if (!wasFriendly) search(attempt)
+    }
+
     /** The screen's latest score for the attempt. Sent with the next heartbeat. */
     fun report(score: Int) {
         if (stage == MatchStage.RUNNING) percent = score.coerceIn(0, 100)

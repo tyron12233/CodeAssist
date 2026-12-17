@@ -35,6 +35,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -190,6 +192,7 @@ fun SubmitProjectScreen(
     var templateIcon by remember(chosen?.rootPath) { mutableStateOf(false) }
     val iconScope = rememberCoroutineScope()
     var sending by remember { mutableStateOf(false) }
+    var submitted by remember { mutableStateOf(false) }
     val holiday = dev.ide.ui.holiday.LocalHolidayLedger.current
     var message by remember { mutableStateOf<String?>(null) }
     // What went wrong with the SEND, shown next to the button that was pressed. It used to share [message],
@@ -326,6 +329,14 @@ fun SubmitProjectScreen(
     // screen is about.
     LaunchedEffect(chosen?.rootPath) {
         val root = chosen?.rootPath ?: return@LaunchedEffect
+        // What was typed for this project the last time the form was open, if it was left unsent. Only into
+        // an untouched form, and never over a listing the caller asked to update, which fills itself.
+        val kept = if (initialItemSlug == null) SubmitDraftMemory.kept[root] else null
+        if (kept != null && draft == UiSubmissionDraft()) {
+            draft = kept.draft
+            tagsText = kept.tagsText
+            if (screenshots.isEmpty()) screenshots += kept.screenshots
+        }
         packing = true
         message = null
         packaged = runCatching { backend.store.packProject(root) }.getOrNull()
@@ -691,6 +702,18 @@ fun SubmitProjectScreen(
         )
     }
 
+    // Leaving the form unsent keeps what was typed, so a trip out to fix something the form asked for (the
+    // app icon, a screenshot) does not cost the title, description and translations already written.
+    val shotsNow = rememberUpdatedState(screenshots)
+    DisposableEffect(Unit) {
+        onDispose {
+            val root = chosen?.rootPath
+            if (root != null && !submitted && initialItemSlug == null) {
+                SubmitDraftMemory.kept[root] = SubmitDraftKept(draft, tagsText, shotsNow.value.toList())
+            }
+        }
+    }
+
     // The upload itself, kept out of the click handler so leaving the button does not cancel it.
     LaunchedEffect(sending) {
         if (!sending) return@LaunchedEffect
@@ -705,6 +728,8 @@ fun SubmitProjectScreen(
             return@LaunchedEffect
         }
         message = result.message
+        submitted = true
+        chosen?.rootPath?.let { SubmitDraftMemory.kept.remove(it) }
         holiday?.record(dev.ide.ui.holiday.HolidayActivity.Publish)
         // The decision arrives days later, with the app closed, as a notification. Until now the only
         // thing that ever asked for the permission was the first build, so a publisher who had never
@@ -1088,3 +1113,14 @@ internal val LISTING_LANGUAGE_NAMES: Map<String, String> = linkedMapOf(
 )
 
 internal fun listingLanguageName(tag: String): String = LISTING_LANGUAGE_NAMES[tag] ?: tag
+
+/** An unsent form's text for one project: the draft, the tags as typed, and the screenshots picked. */
+private class SubmitDraftKept(val draft: UiSubmissionDraft, val tagsText: String, val screenshots: List<String>)
+
+/**
+ * Unsent submission forms, by project root, for as long as the app is running. Held outside the screen
+ * because the screen's own state ends when it is left, and the form itself can send the publisher away.
+ */
+private object SubmitDraftMemory {
+    val kept = mutableMapOf<String, SubmitDraftKept>()
+}

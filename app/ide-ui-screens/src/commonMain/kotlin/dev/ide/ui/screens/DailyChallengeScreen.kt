@@ -31,6 +31,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +65,7 @@ import dev.ide.ui.generated.resources.challenge_meta_time
 import dev.ide.ui.generated.resources.challenge_none_body
 import dev.ide.ui.generated.resources.challenge_none_title
 import dev.ide.ui.generated.resources.challenge_offline_body
+import dev.ide.ui.generated.resources.retry
 import dev.ide.ui.generated.resources.challenge_offline_title
 import dev.ide.ui.generated.resources.challenge_previous_days
 import dev.ide.ui.generated.resources.challenge_sign_in_to_solve
@@ -111,7 +116,8 @@ fun DailyChallengeScreen(
     /** Opens Preview Match; null where the host has no match backend, and the card is left out. */
     onOpenMatch: (() -> Unit)? = null,
 ) {
-    val state = rememberChallengeTab(backend, epoch)
+    var retry by remember { mutableStateOf(0) }
+    val state = rememberChallengeTab(backend, epoch, retry)
     val day = state.day
 
     val settled = !(state.loading && day.problem == null)
@@ -128,7 +134,7 @@ fun DailyChallengeScreen(
         if (!settled) {
             item { LoadingCard() }
         } else if (!day.scheduled) {
-            item { NothingScheduledCard(offline = state.offline) }
+            item { NothingScheduledCard(offline = state.offline, onRetry = { retry++ }) }
         } else {
             item {
                 TodayHero(
@@ -584,7 +590,7 @@ private fun PreviewMatchCard(onOpen: () -> Unit) {
 }
 
 @Composable
-private fun NothingScheduledCard(offline: Boolean) {
+private fun NothingScheduledCard(offline: Boolean, onRetry: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(cardShape(0)).background(MaterialTheme.colorScheme.surfaceContainerLow)
             .padding(24.dp),
@@ -609,5 +615,8 @@ private fun NothingScheduledCard(offline: Boolean) {
             color = MaterialTheme.colorScheme.outline,
             textAlign = TextAlign.Center,
         )
+        if (offline) {
+            Button(onClick = onRetry, modifier = Modifier.padding(top = 4.dp)) { Text(stringResource(Res.string.retry)) }
+        }
     }
 }

@@ -2696,7 +2696,7 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="challenge_solved">Selesai</string>
     <string name="challenge_solved_cd">selesai</string>
     <string name="challenge_offline_title">Tidak dapat menjangkau server tantangan</string>
-    <string name="challenge_offline_body">Periksa koneksi Anda dan tarik untuk menyegarkan.</string>
+    <string name="challenge_offline_body">Periksa koneksi Anda, lalu coba lagi.</string>
     <string name="challenge_none_title">Tidak ada tantangan hari ini</string>
     <string name="challenge_none_body">Tantangan berikutnya tiba pada tengah malam UTC.</string>
     <string name="challenge_difficulty_easy">Mudah</string>

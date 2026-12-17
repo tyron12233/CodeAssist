@@ -2807,7 +2807,7 @@
     <string name="challenge_solved">المحلولة</string>
     <string name="challenge_solved_cd">محلولة</string>
     <string name="challenge_offline_title">تعذّر الوصول إلى خادم التحديات</string>
-    <string name="challenge_offline_body">تحقق من اتصالك واسحب للتحديث.</string>
+    <string name="challenge_offline_body">تحقق من اتصالك ثم حاول مرة أخرى.</string>
     <string name="challenge_none_title">لا يوجد تحدٍّ اليوم</string>
     <string name="challenge_none_body">يصل التحدي التالي عند منتصف الليل بتوقيت UTC.</string>
     <string name="challenge_difficulty_easy">سهل</string>

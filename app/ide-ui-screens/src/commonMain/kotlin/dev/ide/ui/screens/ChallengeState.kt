@@ -28,11 +28,14 @@ class ChallengeTabState(
     val offline: Boolean = false,
 )
 
-/** Loads the tab's three payloads, re-running whenever [epoch] changes (a solve, a sign-in, a refresh). */
+/**
+ * Loads the tab's three payloads, re-running whenever [epoch] changes (a solve, a sign-in, a refresh) or
+ * [retry] does (the tab's own "Try again" after a failed load).
+ */
 @Composable
-fun rememberChallengeTab(backend: IdeBackend, epoch: Int): ChallengeTabState {
+fun rememberChallengeTab(backend: IdeBackend, epoch: Int, retry: Int = 0): ChallengeTabState {
     var state by remember(backend) { mutableStateOf(ChallengeTabState()) }
-    LaunchedEffect(backend, epoch) {
+    LaunchedEffect(backend, epoch, retry) {
         state = ChallengeTabState(day = state.day, board = state.board, profile = state.profile, loading = true)
         val loaded = coroutineScope {
             val day = async { runCatching { backend.challenges.day() }.getOrDefault(UiChallengeDay()) }

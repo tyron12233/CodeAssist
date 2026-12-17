@@ -183,6 +183,21 @@ class PreviewMatchStateTest {
     }
 
     @Test
+    fun playAgainSearchesForTheNextRoundRatherThanStoppingInTheLobby() = runTest {
+        val server = Server(this, seconds = 10).apply { opponentWaiting = true; theirs = 55 }
+        val s = state(server)
+        s.open(); runCurrent()
+        s.search { "first" }; runCurrent()
+        advanceTimeBy(17_500); runCurrent()
+        assertEquals(MatchStage.FINISHED, s.stage)
+        val joinsBefore = server.joins.size
+        s.rematch(); runCurrent()
+        assertTrue(server.joins.size > joinsBefore, "the queue is joined again without a tap in the lobby")
+        assertTrue(s.stage != MatchStage.LOBBY && s.stage != MatchStage.WARMING, "the player is not left in the lobby")
+        s.cancel(); runCurrent()
+    }
+
+    @Test
     fun cancellingASearchLeavesTheQueueAndALostConnectionEndsTheRoundHere() = runTest {
         val server = Server(this)
         val s = state(server)

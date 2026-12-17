@@ -32,6 +32,9 @@
     <string name="chat_mode_ask">Ask each</string>
     <string name="chat_mode_auto">Auto-accept</string>
     <string name="chat_mode_plan">Plan only</string>
+    <string name="chat_mode_ask_desc">Asks before each change to your files</string>
+    <string name="chat_mode_plan_desc">Reads and proposes, changes nothing</string>
+    <string name="chat_mode_auto_desc">Changes files without asking</string>
     <string name="chat_perm_title">Allow this change?</string>
     <string name="chat_allow">Allow</string>
     <string name="chat_allow_session">Allow for this session</string>

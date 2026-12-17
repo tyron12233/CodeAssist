@@ -2854,7 +2854,7 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="challenge_solved">Resueltos</string>
     <string name="challenge_solved_cd">resuelto</string>
     <string name="challenge_offline_title">No se puede conectar con el servidor de retos</string>
-    <string name="challenge_offline_body">Comprueba tu conexión y desliza para actualizar.</string>
+    <string name="challenge_offline_body">Comprueba tu conexión e inténtalo de nuevo.</string>
     <string name="challenge_none_title">Hoy no hay reto</string>
     <string name="challenge_none_body">El siguiente llega a medianoche UTC.</string>
     <string name="challenge_difficulty_easy">Fácil</string>

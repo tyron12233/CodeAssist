@@ -79,6 +79,10 @@ import dev.ide.ui.editor.preview.match.PreviewMatchScore
 import dev.ide.ui.generated.resources.Res
 import dev.ide.ui.generated.resources.back
 import dev.ide.ui.generated.resources.match_again
+import dev.ide.ui.generated.resources.match_leave_body
+import dev.ide.ui.generated.resources.match_leave_confirm
+import dev.ide.ui.generated.resources.match_leave_stay
+import dev.ide.ui.generated.resources.match_leave_title
 import dev.ide.ui.generated.resources.match_ai_hint
 import dev.ide.ui.generated.resources.match_ai_send
 import dev.ide.ui.generated.resources.match_ai_undo
@@ -116,6 +120,7 @@ import dev.ide.ui.generated.resources.match_you
 import dev.ide.ui.generated.resources.match_yours
 import dev.ide.ui.icons.CaSymbols
 import dev.ide.ui.platform.nowMillis
+import dev.ide.ui.platform.PlatformBackHandler
 import dev.ide.ui.theme.Ca
 import dev.ide.ui.theme.Ide
 import dev.ide.ui.theme.Symbol
@@ -178,8 +183,24 @@ internal fun PreviewMatchContent(
         }
     }
 
+    // Walking out of a live round cannot be undone: it runs out on the server with whatever was scored, and
+    // there is no way back in. So both the arrow and the system back ask first, and only then.
+    val inRound = state.stage == MatchStage.COUNTDOWN || state.stage == MatchStage.RUNNING
+    var confirmLeave by remember { mutableStateOf(false) }
+    PlatformBackHandler(enabled = inRound) { confirmLeave = true }
+    if (confirmLeave && inRound) {
+        ConfirmActionDialog(
+            title = stringResource(Res.string.match_leave_title),
+            body = stringResource(Res.string.match_leave_body),
+            confirmLabel = stringResource(Res.string.match_leave_confirm),
+            dismissLabel = stringResource(Res.string.match_leave_stay),
+            onConfirm = { confirmLeave = false; onExit() },
+            onDismiss = { confirmLeave = false },
+        )
+    }
+
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        MatchTopBar(state, onExit)
+        MatchTopBar(state, onExit = { if (inRound) confirmLeave = true else onExit() })
         when (state.stage) {
             MatchStage.WARMING -> Waiting(stringResource(Res.string.match_warming), stringResource(Res.string.match_warming_detail))
             MatchStage.LOBBY -> MatchLobby(

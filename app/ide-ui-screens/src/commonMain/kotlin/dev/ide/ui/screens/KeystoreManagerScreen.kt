@@ -61,6 +61,9 @@ import dev.ide.ui.generated.resources.keystore_country
 import dev.ide.ui.generated.resources.keystore_create_button
 import dev.ide.ui.generated.resources.keystore_create_title
 import dev.ide.ui.generated.resources.keystore_deleted
+import dev.ide.ui.generated.resources.keystore_delete_title
+import dev.ide.ui.generated.resources.keystore_delete_body
+import dev.ide.ui.generated.resources.keystore_delete_confirm
 import dev.ide.ui.generated.resources.keystore_empty
 import dev.ide.ui.generated.resources.keystore_expires
 import dev.ide.ui.generated.resources.keystore_full_name
@@ -102,6 +105,7 @@ fun KeystoreManagerScreen(
 ) {
     // Loads on every (re)entry — returning from the Create/Import screens remounts this and refreshes the list.
     val state = rememberKeystoreManagerState(backend)
+    var pendingDelete by remember { mutableStateOf<UiKeystore?>(null) }
 
     ExpressiveScaffold(title = stringResource(Res.string.keystore_manager_title), onBack = onBack) { innerPadding ->
         Column(Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -144,9 +148,20 @@ fun KeystoreManagerScreen(
                     stringResource(Res.string.keystore_empty),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(4.dp),
                 )
-                else -> state.keystores.forEach { ks -> KeystoreCard(ks) { state.delete(ks) } }
+                else -> state.keystores.forEach { ks -> KeystoreCard(ks) { pendingDelete = ks } }
             }
         }
+    }
+    // A keystore is the one thing here that cannot be made again: an app signed with it can only ever be
+    // updated by the same key. So removing one is asked about, never a single tap.
+    pendingDelete?.let { ks ->
+        ConfirmActionDialog(
+            title = stringResource(Res.string.keystore_delete_title, ks.name),
+            body = stringResource(Res.string.keystore_delete_body),
+            confirmLabel = stringResource(Res.string.keystore_delete_confirm),
+            onConfirm = { pendingDelete = null; state.delete(ks) },
+            onDismiss = { pendingDelete = null },
+        )
     }
 }
 
@@ -208,7 +223,7 @@ internal fun KeystoreCard(ks: UiKeystore, onDelete: () -> Unit) {
                 Text(ks.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(Res.string.keystore_row_subtitle, ks.fileName, ks.keyAlias), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            IconButtonCa(CaIcons.close, stringResource(Res.string.delete), onDelete, boxSize = 30, iconSize = 15, tint = MaterialTheme.colorScheme.outline)
+            IconButtonCa(CaIcons.trash, stringResource(Res.string.delete), onDelete, boxSize = 34, iconSize = 16, tint = MaterialTheme.colorScheme.outline)
         }
         val subject = ks.certSubject
         if (subject != null) {

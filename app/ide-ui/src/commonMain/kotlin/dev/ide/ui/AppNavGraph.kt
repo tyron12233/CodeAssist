@@ -460,15 +460,25 @@ private fun AppRoute(
 
         Screen.PreviewMatch -> PreviewMatchRoute(app, state.composePreviewHost, fileActions)
 
-        Screen.PublisherProfile -> PublisherProfileScreen(
-            backend = backend,
-            handle = ((page as? String) ?: app.publisherHandle).orEmpty(),
-            onBack = app::navigateBack,
-            onOpenItem = app::openStoreItem,
-            // Following needs an account; null would hide the button, which is not the same as it
-            // being unavailable, so it asks instead.
-            onNeedSignIn = { app.navigateTo(Screen.Projects) },
-        )
+        Screen.PublisherProfile -> {
+            var signInVisible by remember { mutableStateOf(false) }
+            PublisherProfileScreen(
+                backend = backend,
+                handle = ((page as? String) ?: app.publisherHandle).orEmpty(),
+                onBack = app::navigateBack,
+                onOpenItem = app::openStoreItem,
+                // Following needs an account; null would hide the button, which is not the same as it
+                // being unavailable, so it asks instead, over the profile the reader is on.
+                onNeedSignIn = { signInVisible = true },
+            )
+            if (signInVisible) {
+                StoreSignInSheet(
+                    backend = backend,
+                    onDismiss = { signInVisible = false },
+                    onOpenUrl = if (fileActions.canOpenUrl) ({ url: String -> fileActions.openUrl(url) }) else null,
+                )
+            }
+        }
 
         Screen.You -> YouScreen(
             backend = backend,
@@ -1156,6 +1166,8 @@ internal class StoreFeedMemory {
 private fun StoreRoute(app: CodeAssistAppState, fileActions: FileActions) {
     // Publishing asks for an account at the moment it is needed, not at launch.
     var signInVisible by remember { mutableStateOf(false) }
+    // Whether that sheet was asked for in order to publish, which is the only time it talks about publishing.
+    var signInToPublish by remember { mutableStateOf(false) }
     // The search is a mode of this tab rather than a route of its own, so returning from it keeps the
     // feed's scroll position. Its entry used to re-select the tab it was already on, which is to say the
     // store had a search box that did nothing.
@@ -1244,7 +1256,15 @@ private fun StoreRoute(app: CodeAssistAppState, fileActions: FileActions) {
             },
             bundled = bundledItems,
             onUseBundled = { item -> item.templateId?.let(app::createProject) },
-            onPublish = { signInVisible = true },
+            // Already signed in, publishing needs nothing from the sheet, so it goes straight to the form.
+            onPublish = {
+                if (app.backend.store.authState().value.signedIn && app.backend.store.submissionsAvailable()) {
+                    app.openSubmitProject()
+                } else {
+                    signInToPublish = true
+                    signInVisible = true
+                }
+            },
             // The switch was inert: nothing was passed, so it defaulted to false and a no-op handler. It now
             // reflects and writes a real broadcast subscription on the device row.
             notifyOnLaunch = notifyLaunch,
@@ -1264,7 +1284,10 @@ private fun StoreRoute(app: CodeAssistAppState, fileActions: FileActions) {
             // Signed in this opens the account's own page; signed out it is the sign-in sheet, because there is
             // no page to show until there is an account.
             onAccount = if (app.backend.store.authProviders().isNotEmpty()) {
-                ({ if (app.backend.store.authState().value.signedIn) app.openYou() else signInVisible = true })
+                ({
+                    if (app.backend.store.authState().value.signedIn) app.openYou()
+                    else { signInToPublish = false; signInVisible = true }
+                })
             } else {
                 null
             },
@@ -1292,6 +1315,7 @@ private fun StoreRoute(app: CodeAssistAppState, fileActions: FileActions) {
             onSubmitProject = if (app.backend.store.submissionsAvailable()) ({ app.openSubmitProject() }) else null,
             // Null when the host cannot open a browser, which the sheet reports rather than working around.
             onOpenUrl = if (fileActions.canOpenUrl) ({ url: String -> fileActions.openUrl(url) }) else null,
+            publishing = signInToPublish,
         )
     }
 }

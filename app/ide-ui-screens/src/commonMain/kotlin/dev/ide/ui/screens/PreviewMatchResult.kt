@@ -122,7 +122,7 @@ internal fun MatchResult(state: PreviewMatchState, opponent: String) {
                 RatingRoll(before, after, rating.value)
             }
             match.opponent.source?.takeIf { it.isNotBlank() }?.let { TheirCode(it) }
-            Button(onClick = state::again, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+            Button(onClick = state::rematch, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                 Symbol(CaSymbols.bolt, contentDescription = null, size = 22.dp, filled = true)
                 Text(stringResource(Res.string.match_again), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }

@@ -181,6 +181,9 @@ import dev.ide.agent.ui.generated.resources.chat_usage
 import dev.ide.agent.ui.generated.resources.chat_empty_body
 import dev.ide.agent.ui.generated.resources.chat_empty_title
 import dev.ide.agent.ui.generated.resources.chat_mode_ask
+import dev.ide.agent.ui.generated.resources.chat_mode_ask_desc
+import dev.ide.agent.ui.generated.resources.chat_mode_auto_desc
+import dev.ide.agent.ui.generated.resources.chat_mode_plan_desc
 import dev.ide.agent.ui.generated.resources.chat_mode_auto
 import dev.ide.agent.ui.generated.resources.chat_mode_plan
 import dev.ide.agent.ui.generated.resources.chat_need_key
@@ -310,8 +313,8 @@ fun ChatDrawer(
     val onPickModel: (String) -> Unit = { backend.agent.setModel(it); cfg = backend.agent.config() }
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxSize()) {
-            val onCycleMode = {
-                backend.agent.setPermissionMode(nextMode(cfg.mode))
+            val onSetMode: (UiAgentPermissionMode) -> Unit = {
+                backend.agent.setPermissionMode(it)
                 cfg = backend.agent.config()
             }
             // In a tool window the host header carries the title and the hide button; the model picker, the mode
@@ -321,7 +324,7 @@ fun ChatDrawer(
                     ModelPicker(cfg = cfg, models = headerModels, open = modelMenuOpen, onOpen = { modelMenuOpen = it })
                 },
                 actions = {
-                    ModeChip(cfg.mode, onCycleMode)
+                    ModeChip(cfg.mode, onSetMode)
                     ChatMenu(
                         onNew = { backend.agent.newSession() },
                         onHistory = { showHistory = true },
@@ -344,7 +347,7 @@ fun ChatDrawer(
                         onUsage = { showUsage = true },
                         onConnections = { showConnections = true },
                         onUseWithClaude = openClaude,
-                        onCycleMode = onCycleMode,
+                        onSetMode = onSetMode,
                         onNew = { backend.agent.newSession() },
                         onClose = onClose,
                         onBack = onBack,
@@ -573,7 +576,7 @@ private fun ChatHeader(
     onUsage: () -> Unit,
     onConnections: () -> Unit,
     onUseWithClaude: (() -> Unit)?,
-    onCycleMode: () -> Unit,
+    onSetMode: (UiAgentPermissionMode) -> Unit,
     onNew: () -> Unit,
     onClose: (() -> Unit)?,
     onBack: (() -> Unit)? = null,
@@ -604,7 +607,7 @@ private fun ChatHeader(
             ModelPicker(cfg = cfg, models = models, open = modelMenuOpen, onOpen = onModelMenu)
         }
         headerActions?.invoke(this)
-        ModeChip(cfg.mode, onCycleMode)
+        ModeChip(cfg.mode, onSetMode)
         ChatMenu(
             onNew = onNew, onHistory = onHistory, onManage = onManage, onUsage = onUsage, onConnections = onConnections,
             onUseWithClaude = onUseWithClaude,
@@ -614,13 +617,14 @@ private fun ChatHeader(
 }
 
 /**
- * The permission mode chip. It cycles on tap, and is tinted by how much it lets the agent do: a session left on
+ * The permission mode chip. A tap opens the three modes, each with a line saying what it lets the agent do: a
+ * tap that cycled put a session on auto-accept by accident, one stray touch from the default. It is tinted by how much it lets the agent do: a session left on
  * auto-accept applies edits without asking, which should be visible in the header rather than something you have
  * to open settings to discover. The dense house chip keeps a compact header intact where an M3 chip's own padding
  * would crowd out the title.
  */
 @Composable
-private fun ModeChip(mode: UiAgentPermissionMode, onCycleMode: () -> Unit) {
+private fun ModeChip(mode: UiAgentPermissionMode, onSetMode: (UiAgentPermissionMode) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val modeFill = when (mode) {
         UiAgentPermissionMode.AUTO_ACCEPT -> scheme.tertiaryContainer
@@ -632,12 +636,39 @@ private fun ModeChip(mode: UiAgentPermissionMode, onCycleMode: () -> Unit) {
         UiAgentPermissionMode.PLAN_ONLY -> scheme.onSecondaryContainer
         UiAgentPermissionMode.ASK_EACH -> scheme.onSurfaceVariant
     }
-    Chip(
-        text = modeLabel(mode),
-        modifier = Modifier.clip(RoundedCornerShape(Ca.radius.pill)).clickable(onClick = onCycleMode),
-        fill = modeFill,
-        textColor = modeText,
-    )
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Chip(
+            text = modeLabel(mode),
+            modifier = Modifier.clip(RoundedCornerShape(Ca.radius.pill)).clickable { open = true },
+            fill = modeFill,
+            textColor = modeText,
+        )
+        CaDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(
+                UiAgentPermissionMode.ASK_EACH to Res.string.chat_mode_ask_desc,
+                UiAgentPermissionMode.PLAN_ONLY to Res.string.chat_mode_plan_desc,
+                UiAgentPermissionMode.AUTO_ACCEPT to Res.string.chat_mode_auto_desc,
+            ).forEach { (option, desc) ->
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(
+                                modeLabel(option), style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (option == mode) FontWeight.SemiBold else FontWeight.Normal,
+                                color = scheme.onSurface,
+                            )
+                            Text(stringResource(desc), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        }
+                    },
+                    trailingIcon = {
+                        if (option == mode) Icon(CaIcons.check, null, Modifier.size(16.dp), tint = scheme.primary)
+                    },
+                    onClick = { open = false; if (option != mode) onSetMode(option) },
+                )
+            }
+        }
+    }
 }
 
 /** The header's occasional actions, in one menu so the title and the model name keep room to read. */
@@ -1703,9 +1734,4 @@ private fun modeLabel(mode: UiAgentPermissionMode): String = when (mode) {
     UiAgentPermissionMode.PLAN_ONLY -> stringResource(Res.string.chat_mode_plan)
 }
 
-private fun nextMode(mode: UiAgentPermissionMode): UiAgentPermissionMode = when (mode) {
-    UiAgentPermissionMode.ASK_EACH -> UiAgentPermissionMode.AUTO_ACCEPT
-    UiAgentPermissionMode.AUTO_ACCEPT -> UiAgentPermissionMode.PLAN_ONLY
-    UiAgentPermissionMode.PLAN_ONLY -> UiAgentPermissionMode.ASK_EACH
-}
 

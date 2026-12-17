@@ -2822,7 +2822,7 @@
     <string name="challenge_solved">已解决</string>
     <string name="challenge_solved_cd">已解决</string>
     <string name="challenge_offline_title">无法连接到挑战服务器</string>
-    <string name="challenge_offline_body">请检查网络连接后下拉刷新。</string>
+    <string name="challenge_offline_body">请检查网络连接后重试。</string>
     <string name="challenge_none_title">今天没有挑战</string>
     <string name="challenge_none_body">下一道题将于 UTC 午夜发布。</string>
     <string name="challenge_difficulty_easy">简单</string>

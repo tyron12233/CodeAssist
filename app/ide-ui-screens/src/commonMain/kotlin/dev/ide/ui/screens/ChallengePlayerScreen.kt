@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +78,8 @@ import dev.ide.ui.generated.resources.challenge_pane_code
 import dev.ide.ui.generated.resources.challenge_pane_problem
 import dev.ide.ui.generated.resources.challenge_preparing
 import dev.ide.ui.generated.resources.challenge_reset
+import dev.ide.ui.generated.resources.challenge_reset_body
+import dev.ide.ui.generated.resources.challenge_reset_title
 import dev.ide.ui.generated.resources.challenge_run_examples
 import dev.ide.ui.generated.resources.challenge_run_failed
 import dev.ide.ui.generated.resources.challenge_running
@@ -158,9 +161,21 @@ private fun Solver(
         mutableStateOf(day.you.language ?: problem.featuredLanguage)
     }
     val material = problem.materials[language]
+    val stub = material?.stub.orEmpty()
+    // What was typed is kept per language, so switching language, leaving the screen, or the app being
+    // closed brings the same code back rather than the stub. A new day's problem replaces the old draft.
     var session by remember(problem.id, language) {
-        mutableStateOf(EditorSession(material?.stub.orEmpty(), language.toEditorLanguage()))
+        mutableStateOf(EditorSession(readChallengeDraft(backend, "${problem.id}", language.name) ?: stub, language.toEditorLanguage()))
     }
+    val draftSession = session
+    LaunchedEffect(draftSession, draftSession.textRevision) {
+        delay(600)
+        writeChallengeDraft(backend, "${problem.id}", language.name, draftSession.doc.text, stub)
+    }
+    DisposableEffect(draftSession) {
+        onDispose { writeChallengeDraft(backend, "${problem.id}", language.name, draftSession.doc.text, stub) }
+    }
+    var confirmReset by remember(problem.id) { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
     val holiday = dev.ide.ui.holiday.LocalHolidayLedger.current
@@ -207,6 +222,19 @@ private fun Solver(
         )
     }
 
+    if (confirmReset) {
+        ConfirmActionDialog(
+            title = stringResource(Res.string.challenge_reset_title),
+            body = stringResource(Res.string.challenge_reset_body),
+            confirmLabel = stringResource(Res.string.challenge_reset),
+            onConfirm = {
+                confirmReset = false
+                session = EditorSession(stub, language.toEditorLanguage())
+            },
+            onDismiss = { confirmReset = false },
+        )
+    }
+
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         SolverTopBar(problem = problem, startedAtMs = day.you.startedAtMs, onExit = onExit)
         PaneSwitch(pane) { pane = it }
@@ -223,7 +251,8 @@ private fun Solver(
                     ready = ready,
                     indexing = indexing,
                     localRun = localRun,
-                    onResetStub = { session = EditorSession(material?.stub.orEmpty(), language.toEditorLanguage()) },
+                    // Nothing to lose while the buffer is still the stub, so only real work is asked about.
+                    onResetStub = { if (session.doc.text != stub) confirmReset = true },
                 )
             }
         }
@@ -698,4 +727,25 @@ private class ChallengeEditorBackend(
         override suspend fun hintsAt(path: String, text: String, startOffset: Int, endOffset: Int): List<UiInlayHint> =
             real.challenges.hints(language, text, startOffset, endOffset)
     }
+}
+
+private fun challengeDraftKey(language: String) = "challenge.draft.$language"
+
+/** The saved draft for [problemId] in [language], or null when there is none or it belongs to another problem. */
+private fun readChallengeDraft(backend: IdeBackend, problemId: String, language: String): String? {
+    val saved = backend.settings.preference(challengeDraftKey(language)) ?: return null
+    val split = saved.indexOf('\n')
+    if (split < 0 || saved.substring(0, split) != problemId) return null
+    return saved.substring(split + 1).takeIf { it.isNotBlank() }
+}
+
+/**
+ * Keeps [code] as the draft for [problemId] in [language]. One slot per language, so drafts never pile up:
+ * the next problem overwrites the last. Code equal to the [stub] is stored as no draft, which is also how a
+ * reset clears it.
+ */
+private fun writeChallengeDraft(backend: IdeBackend, problemId: String, language: String, code: String, stub: String) {
+    val key = challengeDraftKey(language)
+    val value = if (code == stub) "" else "$problemId\n$code"
+    if ((backend.settings.preference(key) ?: "") != value) backend.settings.setPreference(key, value)
 }

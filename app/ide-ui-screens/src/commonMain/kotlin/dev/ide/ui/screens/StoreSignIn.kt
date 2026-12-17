@@ -37,10 +37,12 @@ import dev.ide.ui.generated.resources.store_signin_sign_out
 import dev.ide.ui.generated.resources.store_signin_signed_in_as
 import dev.ide.ui.generated.resources.store_signin_submit_soon
 import dev.ide.ui.generated.resources.store_signin_title
+import dev.ide.ui.generated.resources.store_signin_general_title
+import dev.ide.ui.generated.resources.store_signin_general_why
+import dev.ide.ui.generated.resources.store_signin_waiting_browser
 import dev.ide.ui.generated.resources.store_signin_unavailable_body
 import dev.ide.ui.generated.resources.store_signin_unavailable_title
 import dev.ide.ui.generated.resources.store_signin_waiting_body
-import dev.ide.ui.generated.resources.store_signin_waiting_title
 import dev.ide.ui.generated.resources.store_signin_why
 import dev.ide.ui.generated.resources.submit_send
 import androidx.compose.runtime.LaunchedEffect
@@ -77,8 +79,16 @@ fun StoreSignInSheet(
      * someone is signed in, and says the account in use is kept.
      */
     addAccount: Boolean = false,
+    /**
+     * Whether the sheet was opened in order to publish. Only then does it talk about publishing; from a
+     * review, a follow, a challenge or a match it asks for an account in general terms, since telling
+     * someone who tapped "Follow" that they are about to publish is simply wrong.
+     */
+    publishing: Boolean = false,
 ) {
     val state by backend.store.authState().collectAsState()
+    // The provider this sheet sent the user to, so "open the browser again" reopens that one.
+    var chosen by remember { mutableStateOf<String?>(null) }
     // Who was in use when the sheet opened, for the "stays saved" line, and whether this sheet has sent the user
     // to the browser yet: before that, an add sheet offers the providers rather than "signed in as".
     val startedWith = remember { state.account }
@@ -121,9 +131,9 @@ fun StoreSignInSheet(
                         Spacer(Modifier.height(10.dp))
                         Body(stringResource(Res.string.store_signin_add_body, startedWith.label))
                     } else {
-                        Heading(stringResource(Res.string.store_signin_title))
+                        Heading(stringResource(if (publishing) Res.string.store_signin_title else Res.string.store_signin_general_title))
                         Spacer(Modifier.height(10.dp))
-                        Body(stringResource(Res.string.store_signin_why))
+                        Body(stringResource(if (publishing) Res.string.store_signin_why else Res.string.store_signin_general_why))
                     }
                     if (state.phase == UiSignInPhase.Failed) {
                         Spacer(Modifier.height(14.dp))
@@ -153,7 +163,7 @@ fun StoreSignInSheet(
                         PrimaryActionButton(
                             label = stringResource(Res.string.store_signin_github),
                             glyph = CaSymbols.forkRight,
-                            onClick = { began = true; backend.store.beginSignIn(GITHUB)?.let(onOpenUrl) },
+                            onClick = { began = true; chosen = GITHUB; backend.store.beginSignIn(GITHUB)?.let(onOpenUrl) },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -162,7 +172,7 @@ fun StoreSignInSheet(
                         PrimaryActionButton(
                             label = stringResource(Res.string.store_signin_google),
                             glyph = CaSymbols.accountCircle,
-                            onClick = { began = true; backend.store.beginSignIn(GOOGLE)?.let(onOpenUrl) },
+                            onClick = { began = true; chosen = GOOGLE; backend.store.beginSignIn(GOOGLE)?.let(onOpenUrl) },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -171,7 +181,7 @@ fun StoreSignInSheet(
                 }
 
                 state.phase == UiSignInPhase.AwaitingBrowser -> {
-                    Heading(stringResource(Res.string.store_signin_waiting_title))
+                    Heading(stringResource(Res.string.store_signin_waiting_browser))
                     Spacer(Modifier.height(10.dp))
                     Body(stringResource(Res.string.store_signin_waiting_body))
                     Spacer(Modifier.height(22.dp))
@@ -180,9 +190,10 @@ fun StoreSignInSheet(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(
                             onClick = {
-                                // Whichever provider this build is offering, not GitHub by name: with
-                                // Google enabled, a Google sign-in must reopen Google.
-                                providers.firstOrNull()?.let { p ->
+                                // The provider that was picked, not GitHub by name: a Google sign-in must
+                                // reopen Google. The first on offer only when the pick did not survive
+                                // (the sheet was rebuilt while the browser was open).
+                                (chosen?.takeIf { it in providers } ?: providers.firstOrNull())?.let { p ->
                                     backend.store.beginSignIn(p)?.let(onOpenUrl)
                                 }
                             },
@@ -217,9 +228,14 @@ fun StoreSignInSheet(
                         )
                         Spacer(Modifier.height(10.dp))
                     }
-                    Body(stringResource(Res.string.store_signin_submit_soon))
-                    Spacer(Modifier.height(20.dp))
-                    if (onSubmitProject != null) {
+                    // The line about submitting belongs only to a sheet that was opened to publish.
+                    if (publishing && onSubmitProject != null) {
+                        Body(stringResource(Res.string.store_signin_submit_soon))
+                        Spacer(Modifier.height(20.dp))
+                    } else {
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    if (publishing && onSubmitProject != null) {
                         PrimaryActionButton(
                             label = stringResource(Res.string.submit_send),
                             glyph = CaSymbols.upload,

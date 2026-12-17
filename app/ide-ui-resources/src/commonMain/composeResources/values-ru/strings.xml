@@ -2839,7 +2839,7 @@
     <string name="challenge_solved">Решено</string>
     <string name="challenge_solved_cd">решено</string>
     <string name="challenge_offline_title">Нет связи с сервером задач</string>
-    <string name="challenge_offline_body">Проверьте подключение и потяните вниз, чтобы обновить.</string>
+    <string name="challenge_offline_body">Проверьте подключение и повторите попытку.</string>
     <string name="challenge_none_title">Сегодня задачи нет</string>
     <string name="challenge_none_body">Следующая появится в полночь по UTC.</string>
     <string name="challenge_difficulty_easy">Лёгкая</string>

@@ -2823,7 +2823,7 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="challenge_solved">Resolvidos</string>
     <string name="challenge_solved_cd">resolvido</string>
     <string name="challenge_offline_title">Não é possível acessar o servidor de desafios</string>
-    <string name="challenge_offline_body">Verifique sua conexão e puxe para atualizar.</string>
+    <string name="challenge_offline_body">Verifique sua conexão e tente novamente.</string>
     <string name="challenge_none_title">Nenhum desafio hoje</string>
     <string name="challenge_none_body">O próximo chega à meia-noite UTC.</string>
     <string name="challenge_difficulty_easy">Fácil</string>
