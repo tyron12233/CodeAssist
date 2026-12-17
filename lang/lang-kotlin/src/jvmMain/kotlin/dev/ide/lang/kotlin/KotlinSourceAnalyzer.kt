@@ -643,6 +643,10 @@ class KotlinSourceAnalyzer(ctx: CompilationContext) : SourceAnalyzer, Disposable
 
     fun suspendModifierFix(file: VirtualFile, offset: Int): KotlinImportFix? = features.suspendModifierFix(file, offset)
 
+    fun argumentNamesFix(file: VirtualFile, offset: Int): KotlinImportFix? = features.argumentNamesFix(file, offset)
+
+    fun lambdaToReferenceFix(file: VirtualFile, offset: Int): KotlinImportFix? = features.lambdaToReferenceFix(file, offset)
+
     /** The quick fixes for one of this analyzer's diagnostics; see [KotlinEditorFeatures.diagnosticFixes]. */
     fun diagnosticFixes(file: VirtualFile, code: String, start: Int, end: Int, message: String): List<KotlinImportFix> =
         features.diagnosticFixes(file, code, start, end, message)

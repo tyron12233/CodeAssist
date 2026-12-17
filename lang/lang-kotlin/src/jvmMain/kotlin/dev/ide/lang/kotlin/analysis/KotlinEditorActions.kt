@@ -466,7 +466,7 @@ class KotlinExplicitTypeActionProvider : ActionProvider {
  * Unwritable results (an error type, `Unit` from a statement, a platform capture) return null so the
  * intention makes no edit rather than a wrong one.
  */
-private fun renderKotlinType(type: TypeRef): String? {
+internal fun renderKotlinType(type: TypeRef): String? {
     val qn = type.qualifiedName
     if (qn.isBlank() || qn == "kotlin.Unit" || qn == "kotlin.Nothing" || '#' in qn || '&' in qn) return null
     if ("error" in qn.lowercase() || "capture" in qn) return null

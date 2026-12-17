@@ -1,4 +1,4 @@
-package dev.ide.lang.jdt
+package dev.ide.lang.java
 
 import dev.ide.analysis.ActionProvider
 import dev.ide.analysis.AnalysisTarget
@@ -8,11 +8,10 @@ import dev.ide.index.IndexService
 import dev.ide.lang.SourceAnalyzer
 import dev.ide.lang.dom.ParsedFile
 import dev.ide.lang.dom.TextRange
-import dev.ide.lang.jdt.analysis.GenerateAccessorsActionProvider
-import dev.ide.lang.jdt.analysis.GenerateConstructorActionProvider
-import dev.ide.lang.jdt.analysis.GenerateEqualsHashCodeActionProvider
-import dev.ide.lang.jdt.analysis.GenerateToStringActionProvider
-import dev.ide.lang.java.JavaSourceAnalyzer
+import dev.ide.lang.java.analysis.GenerateAccessorsActionProvider
+import dev.ide.lang.java.analysis.GenerateConstructorActionProvider
+import dev.ide.lang.java.analysis.GenerateEqualsHashCodeActionProvider
+import dev.ide.lang.java.analysis.GenerateToStringActionProvider
 import dev.ide.lang.java.env.JavaEnvironment
 import dev.ide.model.Module
 import dev.ide.vfs.local.LocalFileSystem
@@ -174,7 +173,7 @@ class JavaGenerateActionsTest {
             val fix = provider.actions(ctx).singleOrNull()
                 ?: error("expected one action, got ${provider.actions(ctx).map { it.title }}")
             val text = ctx.target.parsed.text().toString()
-            val edits = runSync { fix.computeEdits(Ctx(ctx.target)) }.edits.values.flatten()
+            val edits = kotlinx.coroutines.runBlocking { fix.computeEdits(Ctx(ctx.target)) }.edits.values.flatten()
             var out = text
             for (e in edits.sortedByDescending { it.offset }) {
                 out = out.substring(0, e.offset) + e.newText + out.substring(e.offset + e.oldLength)
@@ -186,15 +185,13 @@ class JavaGenerateActionsTest {
         val at = codeWithCaret.indexOf('|')
         require(at >= 0) { "the fixture must mark the caret with |" }
         val src = codeWithCaret.removeRange(at, at + 1)
-        // The tree the editor hands a provider is :lang-java's, so that is what these run over: the
-        // generators have to find their JDT node from a target that carries none.
-        val dir = Files.createTempDirectory("jdt-generate").toFile()
+        val dir = Files.createTempDirectory("java-generate").toFile()
         val source = File(dir, "app/Sample.java").also { it.parentFile.mkdirs(); it.writeText(src) }
         val env = JavaEnvironment.create(emptyList(), listOf(dir), File(System.getProperty("java.home")))
         return try {
             val analyzer = JavaSourceAnalyzer(env)
             val file = LocalFileSystem(dir.toPath()).fileFor(source.path) as VirtualFile
-            val parsed = runSync { analyzer.parsedFile(file) }
+            val parsed = kotlinx.coroutines.runBlocking { analyzer.parsedFile(file) }
             block(EditorActionContext.of(Target(file, parsed, analyzer), TextRange(at, at)))
         } finally {
             env.close()

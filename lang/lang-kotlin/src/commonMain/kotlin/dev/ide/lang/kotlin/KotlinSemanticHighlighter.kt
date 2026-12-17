@@ -340,6 +340,7 @@ class KotlinSemanticHighlighter(
                 is KtAnnotationEntry -> {
                     val at = psi.textRange.startOffset
                     emit(dev.ide.kotlin.syntax.psi.TextRange(at, at + 1), HighlightKind.ANNOTATION)
+                    if (psi.shortName?.asString() == "Query") classifyRoomQuery(psi, ::emit)
                 }
 
                 // `this` / `super` (optionally labeled, `this@Outer`): color the keyword itself so it reads as a
@@ -414,6 +415,30 @@ class KotlinSemanticHighlighter(
      *  delimiters (`$` of `$name`, `${`/`}` of `${expr}`). Every Kotlin string is a template expression, so this
      *  also covers escapes in plain strings. The interpolated EXPRESSION itself (`name`, `p.x`) is a normal PSI
      *  subtree the main walk descends into and classifies — so we emit only the delimiters here, never the value. */
+    /**
+     * The SQL inside a Room `@Query("...")`: its keywords as keywords and its `:name` bind variables as
+     * parameters, so the query reads as code rather than as one flat string. Only for a literal with no
+     * escapes or templates, where an offset in the text is an offset in the source.
+     */
+    private fun classifyRoomQuery(
+        entry: KtAnnotationEntry,
+        emit: (dev.ide.kotlin.syntax.psi.TextRange?, HighlightKind, Set<HighlightModifier>) -> Unit,
+    ) {
+        val template = entry.valueArguments.singleOrNull()?.getArgumentExpression() as? KtStringTemplateExpression ?: return
+        if (template.entries.any { it !is dev.ide.kotlin.syntax.psi.KtLiteralStringTemplateEntry }) return
+        val source = template.text
+        val quote = if (source.startsWith("\"\"\"")) 3 else 1
+        if (source.length < quote * 2) return
+        val sql = source.substring(quote, source.length - quote)
+        val base = template.textRange.startOffset + quote
+        for (keyword in dev.ide.lang.resolve.RoomQueries.keywordRanges(sql)) {
+            emit(dev.ide.kotlin.syntax.psi.TextRange(base + keyword.first, base + keyword.last + 1), HighlightKind.KEYWORD, emptySet())
+        }
+        for (bind in dev.ide.lang.resolve.RoomQueries.bindVariableRanges(sql)) {
+            emit(dev.ide.kotlin.syntax.psi.TextRange(base + bind.first, base + bind.last + 1), HighlightKind.PARAMETER, emptySet())
+        }
+    }
+
     private fun classifyStringTemplate(
         psi: KtStringTemplateExpression,
         emit: (dev.ide.kotlin.syntax.psi.TextRange?, HighlightKind, Set<HighlightModifier>) -> Unit

@@ -241,6 +241,10 @@ class JavaSourceAnalyzer private constructor(
         javaIncrementalParser.latestIfText(file.path, text)?.javaFile ?: env.parse(file.name, text)
 
     /** Go-to targets of [kind] for the symbol at [offset] in [file]'s live [text]. */
+    /** [text], the content of the Java source [file], as Kotlin source; see [dev.ide.lang.java.convert.JavaToKotlin]. */
+    fun convertToKotlin(file: VirtualFile, text: CharSequence): String =
+        IntellijPsiHost.withParseLock { dev.ide.lang.java.convert.JavaToKotlin.convert(psiOf(file, text)) }
+
     fun navigationTargets(file: VirtualFile, text: CharSequence, offset: Int, kind: JavaNavKind): List<JavaNavTarget> =
         IntellijPsiHost.withParseLock { navigation.targets(psiOf(file, text), offset, kind) }
 

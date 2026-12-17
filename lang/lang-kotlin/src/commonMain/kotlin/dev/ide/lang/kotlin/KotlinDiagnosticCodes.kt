@@ -135,6 +135,12 @@ object KotlinDiagnosticCodes {
     /** A `catch` clause unreachable because an earlier clause catches a supertype of its exception. */
     const val UNREACHABLE_CATCH = "kt.unreachableCatch"
 
+    /** A regular expression literal the regex engine rejects (`Regex("[a-")`). Not a compiler diagnostic. */
+    const val INVALID_REGEX = "kt.invalidRegex"
+
+    /** A Room `@Query` whose text or bind variables do not hold together. Not a compiler diagnostic. */
+    const val ROOM_QUERY = "kt.roomQuery"
+
     /** A type reference with the wrong number of type arguments for its classifier (`Map<Int>`, `List<A, B>`). */
     const val TYPE_ARGUMENT_COUNT = "kt.typeArgumentCount"
     /** A type argument that violates its type parameter's upper bound (`Box<String>` where `Box<T : Number>`). */

@@ -159,6 +159,7 @@ internal object JavaSemanticDiagnostics {
                 super.visitMethod(method)
                 checkControlFlow(method, out)
                 JavaDeclarationChecks.checkMethod(method, out)
+                JavaLiteralChecks.checkMethod(method, out)
             }
 
             // A block-bodied lambda and an instance/static initializer are executable scopes of their own,
@@ -187,6 +188,7 @@ internal object JavaSemanticDiagnostics {
                 val anchor = expression.methodExpression.referenceNameElement ?: return
                 expression.resolveMethod()?.let { reportUnhandled(anchor, it.throwsList.referencedTypes.toList(), out) }
                 checkApplicability(expression, anchor, out)
+                JavaLiteralChecks.checkCall(expression, out)
             }
 
             override fun visitPolyadicExpression(expression: PsiPolyadicExpression) {

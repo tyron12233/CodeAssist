@@ -1147,7 +1147,96 @@ class KotlinEditorFeatures(
         return null
     }
 
-    /** The innermost class/object enclosing [offset] (the abstract-not-implemented diagnostic anchors on its name). */
+    /**
+     * "Add names to call arguments" for the call at [offset]: every positional argument in the parentheses
+     * gains the name of the parameter it fills. Null unless the caret is on the callee or directly in the
+     * argument list, the call resolves, and every positional argument can be named: a `vararg` run, a Java
+     * callee (which takes no named arguments) and overloads that disagree on a name all decline.
+     */
+    fun argumentNamesFix(file: VirtualFile, offset: Int): KotlinImportFix? {
+        val parsed = parsedFor(file.path) ?: return null
+        val ktFile = parsed.ktFile
+        var n: KtElement? = ktFile.findElementAt(offset.coerceIn(0, (ktFile.textLength - 1).coerceAtLeast(0)))
+        var call: KtCallExpression? = null
+        while (n != null) {
+            if (n is KtCallExpression) {
+                call = n
+                break
+            }
+            n = n.parent
+        }
+        if (call == null) return null
+        val list = call.valueArgumentList ?: return null
+        val calleeStart = call.calleeExpression?.textRange?.startOffset ?: return null
+        if (offset < calleeStart || offset > list.textRange.endOffset) return null
+        val positional = list.arguments.withIndex().filter { it.value.getArgumentName() == null }
+        if (positional.isEmpty()) return null
+
+        refreshOverlay(); syncFocal(parsed)
+        val resolver = KotlinResolver(ktFile, parsed, service)
+        val candidates = listOfNotNull(resolver.calleeFunctionOf(call)).ifEmpty { resolver.callTargets(call) }
+        if (candidates.isEmpty() || candidates.any { it.origin.file?.name?.endsWith(".java") == true }) return null
+        val edits = ArrayList<DocumentEdit>()
+        for ((index, argument) in positional) {
+            val names = HashSet<String>()
+            for (candidate in candidates) {
+                val parameter = resolver.argParamIndex(argument, index, candidate)
+                if (parameter == candidate.varargParamIndex) return null
+                val name = candidate.paramNames.getOrNull(parameter) ?: return null
+                if (name.isEmpty() || resolver.isSyntheticParamName(name)) return null
+                names += name
+            }
+            val name = names.singleOrNull() ?: return null
+            edits += DocumentEdit(argument.textRange.startOffset, 0, "$name = ")
+        }
+        return KotlinImportFix("Add names to call arguments", edits)
+    }
+
+    /**
+     * "Convert lambda to reference" for the lambda at [offset]: `{ foo(it) }` and `{ a, b -> foo(a, b) }`
+     * become `::foo`, and a trailing lambda moves into the parentheses, where a reference has to sit. Null
+     * unless the body is one unqualified call passing exactly the lambda's parameters in order, and that call
+     * has a single target: with overloads the reference could pick a different one than the call did.
+     */
+    fun lambdaToReferenceFix(file: VirtualFile, offset: Int): KotlinImportFix? {
+        val parsed = parsedFor(file.path) ?: return null
+        val ktFile = parsed.ktFile
+        var n: KtElement? = ktFile.findElementAt(offset.coerceIn(0, (ktFile.textLength - 1).coerceAtLeast(0)))
+        while (n != null && n !is dev.ide.kotlin.syntax.psi.KtLambdaExpression) n = n.parent
+        val lambda = n as? dev.ide.kotlin.syntax.psi.KtLambdaExpression ?: return null
+        val call = lambda.bodyExpression?.statements?.singleOrNull() as? KtCallExpression ?: return null
+        val callee = call.calleeExpression as? dev.ide.kotlin.syntax.psi.KtNameReferenceExpression ?: return null
+        if (call.lambdaArguments.isNotEmpty() || call.typeArgumentList != null) return null
+        val passed = call.valueArgumentList?.arguments ?: return null
+        if (passed.any { it.getArgumentName() != null }) return null
+        val passedNames = passed.map { (it.getArgumentExpression() as? dev.ide.kotlin.syntax.psi.KtNameReferenceExpression)?.getReferencedName() ?: return null }
+        val declared = lambda.valueParameters.map { it.name ?: return null }
+        if (passedNames != declared.ifEmpty { listOf("it") }) return null
+
+        refreshOverlay(); syncFocal(parsed)
+        val resolver = KotlinResolver(ktFile, parsed, service)
+        // The same function can be listed once per view of it, so overloads are told apart by signature.
+        if (resolver.calleeFunctionOf(call) == null || resolver.callTargets(call).map { it.signature }.distinct().size != 1) return null
+        val reference = "::" + callee.text
+        val argument = lambda.parent as? KtLambdaArgument
+        val outer = argument?.parent as? KtCallExpression
+        val edit = when {
+            argument == null || outer == null -> DocumentEdit(lambda.textRange.startOffset, lambda.textRange.length, reference)
+            else -> {
+                val end = argument.textRange.endOffset
+                val list = outer.valueArgumentList
+                if (list != null) {
+                    val closing = list.textRange.endOffset - 1
+                    DocumentEdit(closing, end - closing, (if (list.arguments.isEmpty()) "" else ", ") + reference + ")")
+                } else {
+                    val from = (outer.typeArgumentList ?: outer.calleeExpression ?: return null).textRange.endOffset
+                    DocumentEdit(from, end - from, "($reference)")
+                }
+            }
+        }
+        return KotlinImportFix("Convert lambda to reference", listOf(edit))
+    }
+
     private fun classCovering(ktFile: KtFile, offset: Int): KtClassOrObject? {
         var n: KtElement? =
             ktFile.findElementAt(offset.coerceIn(0, (ktFile.textLength - 1).coerceAtLeast(0)))

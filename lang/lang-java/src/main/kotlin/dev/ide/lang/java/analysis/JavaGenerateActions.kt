@@ -1,4 +1,4 @@
-package dev.ide.lang.jdt.analysis
+package dev.ide.lang.java.analysis
 
 import dev.ide.analysis.ActionProvider
 import dev.ide.analysis.CodeActionKind
@@ -7,19 +7,20 @@ import dev.ide.analysis.FixContext
 import dev.ide.analysis.QuickFix
 import dev.ide.analysis.WorkspaceEdit
 import dev.ide.lang.LanguageId
+import com.intellij.psi.PsiAnonymousClass
+import com.intellij.psi.PsiArrayType
+import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiClassInitializer
+import com.intellij.psi.PsiCodeBlock
+import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiLambdaExpression
+import com.intellij.psi.PsiMethod
+import com.intellij.psi.PsiModifier
+import com.intellij.psi.PsiPrimitiveType
+import com.intellij.psi.PsiTypeParameter
 import dev.ide.lang.incremental.DocumentEdit
-import dev.ide.lang.jdt.dom.JdtDomNode
-import dev.ide.lang.jdt.dom.JdtParsedFile
-import dev.ide.lang.jdt.dom.JdtSyntaxParser
-import dev.ide.lang.dom.NodeKind
-import org.eclipse.jdt.core.dom.ASTNode
-import org.eclipse.jdt.core.dom.AbstractTypeDeclaration
-import org.eclipse.jdt.core.dom.Block
-import org.eclipse.jdt.core.dom.FieldDeclaration
-import org.eclipse.jdt.core.dom.MethodDeclaration
-import org.eclipse.jdt.core.dom.Modifier
-import org.eclipse.jdt.core.dom.TypeDeclaration
-import org.eclipse.jdt.core.dom.VariableDeclarationFragment
+import dev.ide.lang.java.parse.JavaParsedFile
+import dev.ide.psi.IntellijPsiHost
 
 /**
  * The "generate member" intentions for Java: a constructor, `equals`/`hashCode`, `toString`, and accessors,
@@ -27,24 +28,24 @@ import org.eclipse.jdt.core.dom.VariableDeclarationFragment
  *
  * All four are offered with the caret in a class body but outside any method, which is where a member is
  * about to be written. Reading the fields needs real declarations (a type, a name, and the modifiers that
- * say whether it is an instance field), so these walk the JDT AST under [JdtDomNode.node] rather than
- * pattern-matching declaration text. The generated code is plain Java 8, since the on-device toolchain
+ * say whether it is an instance field), so these read the class's PSI rather than pattern-matching
+ * declaration text. The generated code is plain Java 8, since the on-device toolchain
  * targets a language level where `var`, records and `Objects.requireNonNull` overloads cannot be assumed.
  */
-private val JAVA = LanguageId("java")
+private val GENERATE_LANGUAGES = setOf(LanguageId("java"))
 
 /** One instance field: what every generator needs to know about it. */
 private class Field(val name: String, val type: String, val isArray: Boolean, val isPrimitive: Boolean)
 
 /** `public <Class>(<type> <name>, ...)` assigning every instance field, inserted at the end of the body. */
-class GenerateConstructorActionProvider : ActionProvider {
-    override val languages = setOf(JAVA)
+internal class GenerateConstructorActionProvider : ActionProvider {
+    override val languages = GENERATE_LANGUAGES
 
     override fun actions(ctx: EditorActionContext): List<QuickFix> {
         val site = generationSite(ctx) ?: return emptyList()
         if (site.fields.isEmpty()) return emptyList()
         // A constructor taking exactly these fields already exists; offering a duplicate would not compile.
-        if (site.type.methods.any { it.isConstructor && it.parameters().size == site.fields.size }) {
+        if (site.fields.size in site.constructorArities) {
             return emptyList()
         }
         return listOf(
@@ -61,13 +62,13 @@ class GenerateConstructorActionProvider : ActionProvider {
 }
 
 /** `equals` and `hashCode` over every instance field, generated as a pair so they cannot disagree. */
-class GenerateEqualsHashCodeActionProvider : ActionProvider {
-    override val languages = setOf(JAVA)
+internal class GenerateEqualsHashCodeActionProvider : ActionProvider {
+    override val languages = GENERATE_LANGUAGES
 
     override fun actions(ctx: EditorActionContext): List<QuickFix> {
         val site = generationSite(ctx) ?: return emptyList()
         if (site.fields.isEmpty()) return emptyList()
-        if (site.type.methods.any { it.name.identifier == "equals" || it.name.identifier == "hashCode" }) {
+        if ("equals" in site.methodNames || "hashCode" in site.methodNames) {
             return emptyList()
         }
         return listOf(
@@ -112,13 +113,13 @@ class GenerateEqualsHashCodeActionProvider : ActionProvider {
 }
 
 /** `toString` listing every instance field, in the `Class{field=value}` shape. */
-class GenerateToStringActionProvider : ActionProvider {
-    override val languages = setOf(JAVA)
+internal class GenerateToStringActionProvider : ActionProvider {
+    override val languages = GENERATE_LANGUAGES
 
     override fun actions(ctx: EditorActionContext): List<QuickFix> {
         val site = generationSite(ctx) ?: return emptyList()
         if (site.fields.isEmpty()) return emptyList()
-        if (site.type.methods.any { it.name.identifier == "toString" }) return emptyList()
+        if ("toString" in site.methodNames) return emptyList()
         return listOf(
             generated("Generate 'toString()'", site) { member, body ->
                 val parts = site.fields.mapIndexed { i, f ->
@@ -138,12 +139,12 @@ class GenerateToStringActionProvider : ActionProvider {
 }
 
 /** A getter and, for a non-final field, a setter for each instance field that has neither. */
-class GenerateAccessorsActionProvider : ActionProvider {
-    override val languages = setOf(JAVA)
+internal class GenerateAccessorsActionProvider : ActionProvider {
+    override val languages = GENERATE_LANGUAGES
 
     override fun actions(ctx: EditorActionContext): List<QuickFix> {
         val site = generationSite(ctx) ?: return emptyList()
-        val existing = site.type.methods.mapTo(HashSet()) { it.name.identifier }
+        val existing = site.methodNames
         val missing = site.fields.filter { accessorName("get", it) !in existing && accessorName("is", it) !in existing }
         if (missing.isEmpty()) return emptyList()
         return listOf(
@@ -176,90 +177,83 @@ class GenerateAccessorsActionProvider : ActionProvider {
 // Shared
 // ---------------------------------------------------------------------------------------------------
 
-/** Where a member is about to be generated: the class, its name, its instance fields, and the insert point. */
+/**
+ * Where a member is about to be generated: the class's name, its instance fields, the members it already
+ * has, and the insert point. Plain data read off the PSI under the parse lock, so an action built from it
+ * holds no tree.
+ */
 private class Site(
-    val type: TypeDeclaration,
     val name: String,
     val fields: List<Field>,
     val finalFields: Set<String>,
+    val methodNames: Set<String>,
+    val constructorArities: Set<Int>,
     val insertAt: Int,
     val indent: String,
 )
 
 /**
  * The class to generate into, or null when the caret is not at a member position: outside any class, or
- * inside a method body (where the user is writing statements, not members).
+ * inside a method body, an initializer or a lambda (where the user is writing statements, not members).
  */
-private fun generationSite(ctx: EditorActionContext): Site? {
-    var n: ASTNode? = astNodeAt(ctx) ?: return null
-    var type: TypeDeclaration? = null
+private fun generationSite(ctx: EditorActionContext): Site? = IntellijPsiHost.withParseLock {
+    val file = (ctx.target.parsed as? JavaParsedFile)?.javaFile ?: return@withParseLock null
+    val length = file.textLength
+    var n: PsiElement? = file.findElementAt(ctx.range.start.coerceIn(0, (length - 1).coerceAtLeast(0)))
+    var type: PsiClass? = null
     while (n != null) {
-        if (n is Block && n.parent is MethodDeclaration) return null
-        if (n is TypeDeclaration) { type = n; break }
-        if (n is AbstractTypeDeclaration) return null // an enum or annotation: different member shapes
+        if (n is PsiLambdaExpression || n is PsiClassInitializer) return@withParseLock null
+        if (n is PsiCodeBlock && n.parent is PsiMethod) return@withParseLock null
+        if (n is PsiClass && n !is PsiTypeParameter) { type = n; break }
         n = n.parent
     }
-    val decl = type ?: return null
-    val name = decl.name.identifier
+    val decl = type ?: return@withParseLock null
+    // An enum, annotation, interface or record has different member shapes; an anonymous class has no name.
+    if (decl is PsiAnonymousClass || decl.isEnum || decl.isAnnotationType || decl.isInterface || decl.isRecord) {
+        return@withParseLock null
+    }
+    val name = decl.name ?: return@withParseLock null
+    val close = decl.rBrace?.textRange?.startOffset ?: return@withParseLock null
 
     val fields = ArrayList<Field>()
     val finals = HashSet<String>()
     for (field in decl.fields) {
-        @Suppress("UNCHECKED_CAST")
-        val modifiers = field.modifiers() as List<Any>
-        if (modifiers.any { it is Modifier && it.isStatic }) continue
-        val isFinal = modifiers.any { it is Modifier && it.isFinal }
-        val typeText = field.type.toString()
-        val isArray = field.type.isArrayType
-        val isPrimitive = field.type.isPrimitiveType
-        @Suppress("UNCHECKED_CAST")
-        for (fragment in field.fragments() as List<VariableDeclarationFragment>) {
-            val fieldName = fragment.name.identifier
-            // `int[] a` and `int a[]` both declare an array; the extra dimensions live on the fragment.
-            val extraDims = fragment.extraDimensions
-            fields.add(
-                Field(
-                    name = fieldName,
-                    type = typeText + "[]".repeat(extraDims),
-                    isArray = isArray || extraDims > 0,
-                    isPrimitive = isPrimitive && extraDims == 0,
-                ),
-            )
-            if (isFinal) finals.add(fieldName)
-        }
+        if (field.hasModifierProperty(PsiModifier.STATIC)) continue
+        val type = field.type
+        // `int[] a` and `int a[]` both declare an array; the written type covers only the first form.
+        val written = field.typeElement?.text ?: type.presentableText
+        val writtenDims = written.count { it == '[' }
+        fields.add(
+            Field(
+                name = field.name,
+                type = written + "[]".repeat((type.arrayDimensions - writtenDims).coerceAtLeast(0)),
+                isArray = type is PsiArrayType,
+                isPrimitive = type is PsiPrimitiveType,
+            ),
+        )
+        if (field.hasModifierProperty(PsiModifier.FINAL)) finals.add(field.name)
     }
-
-    // Insert just before the closing brace of the class body.
-    val end = decl.startPosition + decl.length
     val text = ctx.target.parsed.text()
-    var close = (end - 1).coerceIn(0, text.length - 1)
-    while (close > 0 && text[close] != '}') close--
-    val indent = lineIndent(text, decl.startPosition)
-    return Site(decl, name, fields, finals, close, indent)
+    val indent = generateLineIndent(text, (decl.nameIdentifier ?: decl).textRange.startOffset)
+    Site(
+        name = name,
+        fields = fields,
+        finalFields = finals,
+        methodNames = decl.methods.mapTo(HashSet()) { it.name },
+        constructorArities = decl.constructors.mapTo(HashSet()) { it.parameterList.parametersCount },
+        insertAt = close,
+        indent = indent,
+    )
 }
 
-/**
- * The JDT AST node under the caret. The editor's Java tree is `:lang-java`'s, which carries no JDT node, so
- * the buffer is parsed here (syntax only, no classpath) and the node found by offset; a target that already
- * is a JDT tree is used as it stands.
- *
- * This runs on the listing path, on every caret move and once per provider, so two things keep it cheap:
- * the neutral tree rules out a caret that is not at a member position before anything is parsed, and the
- * one parse is shared by the four providers.
- */
-private fun astNodeAt(ctx: EditorActionContext): ASTNode? {
-    (ctx.node as? JdtDomNode)?.let { return it.node }
-    val chain = listOf(ctx.node) + ctx.ancestors
-    val inMember = chain.any { it.kind == NodeKind.BLOCK }
-    if (inMember || chain.none { it.kind == NodeKind.CLASS_DECL }) return null
-    val text = ctx.target.parsed.text().toString()
-    val parsed = lastParse?.takeIf { it.first == text }?.second
-        ?: JdtSyntaxParser.parse(ctx.target.file, text).also { lastParse = text to it }
-    return (parsed.nodeAt(ctx.range.start) as? JdtDomNode)?.node
+/** The leading whitespace of the line containing [offset]. */
+private fun generateLineIndent(text: CharSequence, offset: Int): String {
+    var start = offset.coerceIn(0, text.length)
+    while (start > 0 && text[start - 1] != '\n') start--
+    var end = start
+    while (end < text.length && (text[end] == ' ' || text[end] == '\t')) end++
+    return text.subSequence(start, end).toString()
 }
-
-/** The most recent buffer parsed by [astNodeAt], so one listing pass parses once rather than four times. */
-@Volatile private var lastParse: Pair<String, JdtParsedFile>? = null
 
 /**
  * A [QuickFix] inserting a generated member at [Site.insertAt], with a blank line before it when the class

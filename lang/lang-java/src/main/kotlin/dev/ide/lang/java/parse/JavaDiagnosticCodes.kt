@@ -71,6 +71,12 @@ object JavaDiagnosticCodes {
     /** A binary/polyadic operator applied to an operand of an incompatible type (`"x" - 1`). */
     const val BAD_OPERAND = "java.badOperand"
 
+    /** A regular expression literal the regex engine rejects (`Pattern.compile("[a-")`). A warning. */
+    const val INVALID_REGEX = "java.invalidRegex"
+
+    /** A Room `@Query` whose text or bind variables do not hold together. A warning. */
+    const val ROOM_QUERY = "java.roomQuery"
+
     /** A source feature newer than the module's Java language level (`var` at 8, a record at 11). */
     const val LANGUAGE_LEVEL = "java.languageLevel"
 

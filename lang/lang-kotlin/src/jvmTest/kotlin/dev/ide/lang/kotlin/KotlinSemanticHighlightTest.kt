@@ -4,6 +4,7 @@ import dev.ide.lang.highlight.HighlightModifier
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Path
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -20,6 +21,15 @@ class KotlinSemanticHighlightTest {
         analyzer.incrementalParser.parseFull(doc)
         return runBlocking { analyzer.semanticHighlighter!!.highlight(doc.file) }
             .map { Tok(code.substring(it.range.start, it.range.end), it.kind.id, it.modifiers) }
+    }
+
+    @Test
+    fun roomQueryKeywordsAndBindVariablesAreColoured() {
+        val code = "annotation class Query(val value: String)\ninterface Dao {\n" +
+            "    @Query(\"SELECT name FROM user WHERE id = :id\")\n    fun name(id: Long): String\n}\n"
+        val toks = tokens("Dao.kt", code)
+        assertEquals(listOf("SELECT", "FROM", "WHERE"), toks.filter { it.kind == "keyword" }.map { it.text })
+        assertTrue(toks.any { it.text == ":id" && it.kind == "parameter" }, "got $toks")
     }
 
     @Test

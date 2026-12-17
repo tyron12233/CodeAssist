@@ -45,6 +45,33 @@ class JavaDiagnosticsTest {
         return JavaParsedFile(env.parse("com/foo/Use.java", src), fs.fileFor(f.toPath()), 1L)
     }
 
+    private fun flagged(src: String, code: String): List<String> =
+        diagnose(src).diagnostics.filter { it.code == code }.map { src.substring(it.range.start, it.range.end) }
+
+    @Test
+    fun aBrokenRegexLiteralIsFlagged() {
+        val head = "package com.foo;\nimport java.util.regex.Pattern;\nclass Use {\n"
+        assertEquals(
+            listOf("\"[a-\"", "\"(x\""),
+            flagged(head + "  Object a = Pattern.compile(\"[a-\");\n  boolean b = \"s\".matches(\"(x\");\n}", JavaDiagnosticCodes.INVALID_REGEX),
+        )
+        assertTrue(flagged(head + "  Object a = Pattern.compile(\"\\\\d+[a-z]*\");\n  String[] p = \"a,b\".split(\",\");\n}", JavaDiagnosticCodes.INVALID_REGEX).isEmpty())
+        // A method that merely shares the name is not a regex method.
+        assertTrue(flagged("package com.foo;\nclass Use {\n  String compile(String s) { return s; }\n  String x = compile(\"[a-\");\n}", JavaDiagnosticCodes.INVALID_REGEX).isEmpty())
+    }
+
+    @Test
+    fun aRoomQueryIsCheckedAgainstTheMethodsParameters() {
+        val head = "package com.foo;\n@interface Query { String value(); }\ninterface Dao {\n"
+        assertTrue(flagged(head + "  @Query(\"SELECT * FROM user WHERE id = :id\")\n  Object byId(long id);\n}", JavaDiagnosticCodes.ROOM_QUERY).isEmpty())
+        assertEquals(
+            listOf(":userId", "id"),
+            flagged(head + "  @Query(\"SELECT * FROM user WHERE id = :userId\")\n  Object byId(long id);\n}", JavaDiagnosticCodes.ROOM_QUERY),
+        )
+        // Joined literals are one query.
+        assertTrue(flagged(head + "  @Query(\"SELECT * FROM user \" + \"WHERE id = :id\")\n  Object byId(long id);\n}", JavaDiagnosticCodes.ROOM_QUERY).isEmpty())
+    }
+
     @Test
     fun unresolvedSymbolIsReported() {
         val d = diagnose("package com.foo;\nclass Use { void m() { int x = undefinedVar; } }").diagnostics

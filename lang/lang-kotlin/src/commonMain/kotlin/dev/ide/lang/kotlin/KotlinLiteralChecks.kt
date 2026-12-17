@@ -112,7 +112,7 @@ internal object KotlinLiteralChecks {
 
     /** `escapedStringToCharacter`: the character an escape sequence (starting with `\`) stands for, or null when
      *  the language defines no such escape. */
-    private fun escapedStringToCharacter(text: String): Char? {
+    internal fun escapedStringToCharacter(text: String): Char? {
         if (text.isEmpty() || text[0] != '\\') return null
         val escape = text.substring(1)
         return when (escape.length) {

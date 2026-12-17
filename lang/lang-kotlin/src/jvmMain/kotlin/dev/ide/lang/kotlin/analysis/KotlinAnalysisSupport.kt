@@ -185,5 +185,17 @@ object KotlinAnalysisSupport {
         extensions.register(ACTION_PROVIDER_EP, KotlinExtractFunctionActionProvider(), plugin)
         extensions.register(ACTION_PROVIDER_EP, KotlinGenerateEqualsActionProvider(), plugin)
         extensions.register(ACTION_PROVIDER_EP, KotlinGenerateToStringActionProvider(), plugin)
+        // Rewrites between equivalent spellings (see KotlinIntentions).
+        extensions.register(ACTION_PROVIDER_EP, KotlinInvertIfActionProvider(), plugin)
+        extensions.register(ACTION_PROVIDER_EP, KotlinFlipBinaryActionProvider(), plugin)
+        extensions.register(ACTION_PROVIDER_EP, KotlinDeMorganActionProvider(), plugin)
+        extensions.register(ACTION_PROVIDER_EP, KotlinConcatToTemplateActionProvider(), plugin)
+        extensions.register(ACTION_PROVIDER_EP, KotlinIfWhenActionProvider(), plugin)
+        extensions.register(ACTION_PROVIDER_EP, KotlinSplitJoinDeclarationActionProvider(), plugin)
+        extensions.register(ACTION_PROVIDER_EP, KotlinTrailingLambdaActionProvider(), plugin)
+        extensions.register(ACTION_PROVIDER_EP, KotlinInlineVariableActionProvider(), plugin)
+        extensions.register(ACTION_PROVIDER_EP, KotlinInlineFunctionActionProvider(), plugin)
+        extensions.register(ACTION_PROVIDER_EP, KotlinArgumentNamesActionProvider(), plugin)
+        extensions.register(ACTION_PROVIDER_EP, KotlinLambdaToReferenceActionProvider(), plugin)
     }
 }
