@@ -46,11 +46,26 @@ class DexArchiveProjectRExclusionTest {
         }
     }
 
-    /** Emit a minimal, valid `.class` (the project scope runs it through ASM to strip Kotlin metadata). */
-    private fun writeClass(root: Path, rel: String) {
+    /** A [PerClassDexer] that also remembers which classes each call was handed as the program. */
+    private class RecordingDexer(private val inner: PerClassDexer = PerClassDexer()) : Dexer by inner {
+        val programs = ArrayList<Set<String>>()
+        override fun dexArchive(inputs: List<Path>, classpath: List<Path>, androidJar: Path, minApi: Int, release: Boolean, outDir: Path, threads: Int, desugaredLibConfig: Path?): ToolResult {
+            programs += inputs.filter { Files.exists(it) }.flatMapTo(HashSet()) { jar ->
+                ZipFile(jar.toFile()).use { zf -> zf.entries().asSequence().map { it.name }.filter { it.endsWith(".class") }.toList() }
+            }
+            return inner.dexArchive(inputs, classpath, androidJar, minApi, release, outDir, threads, desugaredLibConfig)
+        }
+    }
+
+    /**
+     * Emit a minimal, valid `.class` (the project scope runs it through ASM to strip Kotlin metadata). A
+     * different [field] gives different bytes, which is what an edit looks like to the dex step.
+     */
+    private fun writeClass(root: Path, rel: String, field: String? = null) {
         val internal = rel.removeSuffix(".class")
         val cw = ClassWriter(0)
         cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC or Opcodes.ACC_SUPER, internal, null, "java/lang/Object", null)
+        if (field != null) cw.visitField(Opcodes.ACC_PRIVATE, field, "I", null, null)?.visitEnd()
         cw.visitEnd()
         val f = root.resolve(rel); Files.createDirectories(f.parent); Files.write(f, cw.toByteArray())
     }
@@ -92,6 +107,50 @@ class DexArchiveProjectRExclusionTest {
             assertFalse(dexed("androidx/appcompat/R.dex"), "extra-package R must not be dexed in the project scope")
             assertFalse(dexed("androidx/appcompat/R\$styleable.dex"), "extra-package R\$styleable must not be dexed in the project scope")
             assertFalse(dexed("com/google/android/material/R\$attr.dex"), "extra-package R\$attr must not be dexed in the project scope")
+        }
+    }
+
+    /**
+     * Issue #1834: an edit that changes an outer class's bytes but leaves a nested class's identical must
+     * still hand D8 the whole nest, at a min API where no desugaring classpath is built. D8 otherwise fails
+     * with "requires its nest mates ... (unavailable) to be on program or class path" until the build output
+     * is deleted.
+     */
+    @Test
+    fun anEditedClassIsRedexedWithItsUnchangedNestMates() = runBlocking {
+        withTempDir("dex-nest-mates") { tmp ->
+            val classes = tmp.resolve("classes")
+            writeClass(classes, "app/HierarchyAdapter.class")
+            writeClass(classes, "app/HierarchyAdapter\$1.class")
+            writeClass(classes, "app/HierarchyAdapter\$Listener.class")
+            writeClass(classes, "app/HierarchyAdapterKt.class")
+            writeClass(classes, "app/Other.class")
+            val dexer = RecordingDexer()
+            fun build() = DexArchiveBuilderTask(
+                TaskName(":app:dexBuilder"),
+                projectClasses = listOf(classes), subProjectJars = emptyList(), externalJars = emptyList(),
+                androidJar = tmp.resolve("android.jar"), minApi = 26, release = false,
+                stagingJar = tmp.resolve("staging/project.jar"),
+                projectDexRoot = tmp.resolve("project-dex"), subDexRoot = tmp.resolve("sub"), extDexRoot = tmp.resolve("ext"),
+                dexer = dexer,
+            )
+            assertEquals(TaskResult.Success, build().execute(SimpleTaskContext()))
+            assertEquals(5, dexer.programs.last().size, "the first build dexes everything")
+
+            // The edit: only the outer class's bytes differ.
+            writeClass(classes, "app/HierarchyAdapter.class", field = "edited")
+            assertEquals(TaskResult.Success, build().execute(SimpleTaskContext()))
+            assertEquals(
+                setOf("app/HierarchyAdapter.class", "app/HierarchyAdapter\$1.class", "app/HierarchyAdapter\$Listener.class"),
+                dexer.programs.last(),
+                "the nest goes together; a neighbour that only shares a name prefix, and unrelated classes, stay cached",
+            )
+
+            // And the other way round: an edited member brings its outer class and siblings.
+            writeClass(classes, "app/HierarchyAdapter\$1.class", field = "edited")
+            assertEquals(TaskResult.Success, build().execute(SimpleTaskContext()))
+            assertEquals(3, dexer.programs.last().size)
+            assertTrue("app/HierarchyAdapter.class" in dexer.programs.last())
         }
     }
 }

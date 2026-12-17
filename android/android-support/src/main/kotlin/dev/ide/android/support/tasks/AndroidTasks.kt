@@ -1274,7 +1274,19 @@ internal class DexArchiveBuilderTask(
         val current =
             byRel.mapValues { (_, f) -> DexArchives.fileHash(f) + (if (cfg.isEmpty()) "" else ":$cfg") + rules }
         val previous = DexArchives.readClassManifest(projectDexRoot)
-        val changed = current.keys.filter { previous[it] != current[it] }      // new or modified
+        val modified = current.keys.filter { previous[it] != current[it] }     // new or modified
+        // A changed class is re-dexed together with every class of its own source-level nest (the outer class
+        // and all of its `Outer$...` members), changed or not. From Java 11 the members of a nest name each
+        // other (NestHost / NestMembers) and reach each other's privates directly, which D8 has to desugar at
+        // EVERY min API, so it refuses a class whose nest mates it cannot see ("requires its nest mates ...
+        // (unavailable) to be on program or class path"). An edit that changes the outer class's bytes but
+        // leaves a nested listener's identical used to send only the outer class, and the build failed until
+        // the output was deleted. Matched by name, so a `$` that is not nesting merely re-dexes a class or two
+        // more than it had to.
+        val changed = if (modified.isEmpty() || modified.size == current.size) modified else {
+            val nests = modified.mapTo(HashSet()) { DexArchives.nestOf(it) }
+            current.keys.filter { DexArchives.nestOf(it) in nests }
+        }
         val removed = previous.keys - current.keys
         (changed + removed).forEach { DexArchives.deleteClassDex(projectDexRoot, it) }
         ctx.debug("dexBuilder project scope: ${byRel.size} class file(s) [$rootSummary]; ${changed.size} to (re)dex")
@@ -1528,6 +1540,16 @@ internal object DexArchives {
     /** The per-bucket completeness sentinel ([markBucketVerified]). Not a `.dex`, so it is invisible to
      *  [countDex], to [DexMergeTask]'s dex collection, and to the packager. */
     private const val BUCKET_SENTINEL = ".dexbucket"
+
+    /**
+     * The source-level nest a class file belongs to, as the relpath of its outermost class without `.class`:
+     * `a/Outer$1.class` and `a/Outer$Inner$Deep.class` are both in `a/Outer`.
+     */
+    fun nestOf(rel: String): String {
+        val slash = rel.lastIndexOf('/')
+        val dollar = rel.indexOf('$', slash + 1)
+        return if (dollar > slash + 1) rel.substring(0, dollar) else rel.removeSuffix(".class")
+    }
 
     /**
      * Build a duplicate-free desugaring classpath from [candidates]. D8 aborts when two classpath entries
