@@ -312,6 +312,7 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="filetree_rename">Rename</string>
     <string name="filetree_move">Move</string>
     <string name="filetree_copy">Copy</string>
+    <string name="filetree_convert_to_kotlin">Convert to Kotlin</string>
     <string name="filetree_delete">Delete</string>
     <string name="filetree_cut">Cut</string>
     <string name="filetree_paste">Paste</string>
@@ -1390,6 +1391,12 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="edoverlay_cut">Cut</string>
     <string name="edoverlay_paste">Paste</string>
     <string name="edoverlay_select_all">Select all</string>
+    <string name="edoverlay_select_occurrences">Select all occurrences</string>
+    <string name="edoverlay_occurrences">%1$d occurrences</string>
+    <string name="edoverlay_occurrences_hint">%1$d occurrences · Enter to keep, Esc to undo</string>
+    <string name="edoverlay_column_selection">Edit as column</string>
+    <string name="edoverlay_column_lines">%1$d lines</string>
+    <string name="edoverlay_column_lines_hint">%1$d lines · Enter to keep, Esc to undo</string>
     <string name="edoverlay_quick_documentation">Quick documentation</string>
     <string name="nav_go_to">Go to</string>
     <string name="nav_declaration">Declaration</string>
@@ -1397,6 +1404,13 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="nav_type_declaration">Type declaration</string>
     <string name="nav_super">Super</string>
     <string name="nav_usages">Usages</string>
+    <string name="nav_callers">Callers</string>
+    <string name="nav_change_signature">Change signature</string>
+    <string name="edoverlay_change_signature">Change signature of %1$s</string>
+    <string name="edoverlay_change_signature_hint">Edit the parameters. Enter to apply, Esc to cancel</string>
+    <string name="edoverlay_changing_signature">Updating the calls…</string>
+    <string name="nav_type_hierarchy">Type hierarchy</string>
+    <string name="nav_quick_definition">Quick definition</string>
     <string name="nav_related">Related files</string>
     <string name="nav_refactor">Refactor</string>
     <string name="nav_none">Nothing found in source.</string>
@@ -2363,6 +2377,8 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="set_editor_wrap_desc">Soft-wrap long lines at the viewport edge instead of scrolling horizontally</string>
     <string name="set_editor_wrap_indent">Indent wrapped lines</string>
     <string name="set_editor_wrap_indent_desc">Align a wrapped line's continuation rows to its indentation (when word wrap is on)</string>
+    <string name="set_editor_method_separators">Method separators</string>
+    <string name="set_editor_method_separators_desc">Draw a thin line above each function and constructor</string>
     <string name="set_editor_hscrollbar">Horizontal scrollbar</string>
     <string name="set_editor_hscrollbar_desc">Show a draggable bar along the bottom edge while a line runs past the view (word wrap leaves nothing to scroll)</string>
     <string name="set_editor_scroll_gutter">Scroll line numbers with the code</string>
@@ -2899,6 +2915,7 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="block_scope_none">This scope adds nothing to call.</string>
     <string name="switcher_title">Switcher</string>
     <string name="switcher_recent_title">Recent Files</string>
+    <string name="switcher_locations_title">Recent Locations</string>
     <string name="switcher_hint">Release Ctrl to open · Del closes a tab</string>
     <string name="switcher_recent_hint">Type to filter · Enter opens · Esc closes</string>
     <string name="switcher_no_match">No matching files</string>

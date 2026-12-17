@@ -3108,6 +3108,51 @@ class IdeServices private constructor(
         }
     }
 
+    /**
+     * "N usages" after each type and function declared in `[startOffset, endOffset)` of [file]'s buffer
+     * (IntelliJ's code vision), placed at the end of the declaration's line. Each count is a project-wide
+     * search, so a count is kept for [USAGE_COUNT_TTL_MS] and at most [USAGE_COUNT_BATCH] new ones are found per
+     * call; the rest arrive on the following passes. Off unless the setting is on (the caller checks).
+     */
+    fun usageCountHints(file: Path, text: String, startOffset: Int, endOffset: Int): List<dev.ide.lang.hints.InlayHint> {
+        if (moduleForEditableFile(file) == null) return emptyList()
+        val items = runCatching { fileStructure(file, text) }.getOrDefault(emptyList())
+        val now = System.currentTimeMillis()
+        val key = normPath(file).toString()
+        var searched = 0
+        val out = ArrayList<dev.ide.lang.hints.InlayHint>()
+        for (item in items) {
+            if (item.nameOffset !in startOffset..endOffset) continue
+            when (item.kind) {
+                dev.ide.lang.resolve.SymbolKind.CLASS, dev.ide.lang.resolve.SymbolKind.INTERFACE,
+                dev.ide.lang.resolve.SymbolKind.ENUM, dev.ide.lang.resolve.SymbolKind.RECORD,
+                dev.ide.lang.resolve.SymbolKind.METHOD,
+                -> Unit
+                else -> continue
+            }
+            val id = "$key#${item.depth}:${item.kind}:${item.name}"
+            val known = usageCounts[id]?.takeIf { now - it.second < USAGE_COUNT_TTL_MS }
+            val count = known?.first ?: run {
+                if (searched >= USAGE_COUNT_BATCH) return@run null
+                searched++
+                runCatching { refactor.usages(file, text, item.nameOffset).size }.getOrNull()?.also { usageCounts[id] = it to now }
+            } ?: continue
+            val lineEnd = text.indexOf('\n', item.nameOffset).let { if (it < 0) text.length else it }
+            val label = when (count) {
+                0 -> "no usages"
+                1 -> "1 usage"
+                else -> "$count usages"
+            }
+            out += dev.ide.lang.hints.InlayHint(
+                lineEnd, listOf(dev.ide.lang.hints.InlayHintPart(label)), dev.ide.lang.hints.InlayHintKind.OTHER, paddingLeft = true,
+            )
+        }
+        return out
+    }
+
+    /** Usage counts by declaration (file, depth, kind and name), each with when it was found. */
+    private val usageCounts = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Long>>()
+
     /** Type-aware semantic-highlight tokens for [text], bound to [file]'s module (empty if outside the project
      *  or the backend has no highlighter). Runs on the engine thread, like analysis/hints. */
     fun semanticTokens(file: Path, text: String): List<dev.ide.lang.highlight.SemanticToken> {
@@ -3488,6 +3533,8 @@ class IdeServices private constructor(
                 .onFailure { navigationLog.warn("find usages failed in $file", it) }.getOrNull().orEmpty()
             if (usages.isNotEmpty()) return usages.map { (path, range) -> usageNavTarget(path, range.start) }
         }
+        if (kind == dev.ide.lang.kotlin.NavKind.CALLERS) return callerTargets(file, text, offset)
+        if (kind == dev.ide.lang.kotlin.NavKind.TYPE_HIERARCHY) return typeHierarchyTargets(file, text, offset)
         val targets = kotlinEditor.navigationTargets(file, text, offset, kind)
         if (targets.isNotEmpty()) return targets
         val java = javaNavKind(kind)?.let { k ->
@@ -3587,6 +3634,123 @@ class IdeServices private constructor(
     private val navigationLog by lazy { Log.logger("ide.navigation") }
 
     /** A Find Usages row: `File.kt:line  the line's code`, landing on [offset] in [path]. */
+    /**
+     * The type at [offset] with its supertypes above it and its subtypes below, as one list whose labels are
+     * indented by depth (IntelliJ's Type Hierarchy, flattened for the Go-to results). Composed from the Super
+     * and Implementations lookups, asked again at each project type found; a library type is listed but not
+     * expanded, and both directions are bounded so a widely implemented interface stays a short answer.
+     */
+    private fun typeHierarchyTargets(file: Path, text: String, offset: Int): List<dev.ide.lang.kotlin.NavTarget> {
+        val self = navigationTargets(file, text, offset, dev.ide.lang.kotlin.NavKind.DECLARATION)
+            .firstOrNull { it.kind in TYPE_TARGET_KINDS }
+            ?: declaredTypeAt(file, text, offset)
+            ?: return emptyList()
+        fun step(of: dev.ide.lang.kotlin.NavTarget, kind: dev.ide.lang.kotlin.NavKind): List<dev.ide.lang.kotlin.NavTarget> {
+            if (of.file.path.startsWith("library://")) return emptyList()
+            val path = runCatching { Paths.get(of.file.path) }.getOrNull() ?: return emptyList()
+            val source = openDocuments[path.toAbsolutePath().normalize()] ?: runCatching { path.readText() }.getOrNull() ?: return emptyList()
+            return runCatching { navigationTargets(path, source, typeNameOffset(source, of), kind) }.getOrDefault(emptyList())
+                .filter { it.kind in TYPE_TARGET_KINDS || it.kind == "library" }
+        }
+        fun key(t: dev.ide.lang.kotlin.NavTarget) = t.file.path to t.offset
+
+        // Supertypes, nearest first, each level once.
+        val levels = ArrayList<List<dev.ide.lang.kotlin.NavTarget>>()
+        val seen = hashSetOf(key(self))
+        var frontier = listOf(self)
+        while (levels.size < HIERARCHY_MAX_SUPER_DEPTH) {
+            val next = frontier.flatMap { step(it, dev.ide.lang.kotlin.NavKind.SUPER) }.filter { seen.add(key(it)) }
+            if (next.isEmpty()) break
+            levels += next
+            frontier = next
+        }
+        val out = ArrayList<dev.ide.lang.kotlin.NavTarget>()
+        fun row(t: dev.ide.lang.kotlin.NavTarget, depth: Int, marker: String = "") =
+            out.add(t.copy(label = "  ".repeat(depth) + marker + t.label))
+        levels.asReversed().forEachIndexed { depth, level -> level.forEach { row(it, depth) } }
+        val selfDepth = levels.size
+        row(self, selfDepth, "\u25CF ")
+        fun subtypes(of: dev.ide.lang.kotlin.NavTarget, depth: Int) {
+            if (depth - selfDepth > HIERARCHY_MAX_SUB_DEPTH) return
+            for (sub in step(of, dev.ide.lang.kotlin.NavKind.IMPLEMENTATION)) {
+                if (out.size >= HIERARCHY_MAX_ROWS || !seen.add(key(sub))) continue
+                row(sub, depth)
+                subtypes(sub, depth + 1)
+            }
+        }
+        subtypes(self, selfDepth + 1)
+        return out
+    }
+
+    /** The type declared at [offset], when the caret is on a declaration's own name (which resolves to nothing). */
+    private fun declaredTypeAt(file: Path, text: String, offset: Int): dev.ide.lang.kotlin.NavTarget? {
+        val item = runCatching { fileStructure(file, text) }.getOrDefault(emptyList()).firstOrNull {
+            offset >= it.nameOffset && offset <= it.nameOffset + it.name.length && when (it.kind) {
+                dev.ide.lang.resolve.SymbolKind.CLASS, dev.ide.lang.resolve.SymbolKind.INTERFACE,
+                dev.ide.lang.resolve.SymbolKind.ENUM, dev.ide.lang.resolve.SymbolKind.RECORD,
+                dev.ide.lang.resolve.SymbolKind.ANNOTATION_TYPE,
+                -> true
+                else -> false
+            }
+        } ?: return null
+        return dev.ide.lang.kotlin.NavTarget(store.vfs.fileFor(file), item.nameOffset, item.name, item.kind.name.lowercase())
+    }
+
+    /**
+     * Where to ask about the type [target] names: its name, which is what the lookups key on. A target may
+     * point at the start of the declaration (its modifiers), so the name is found from there.
+     */
+    private fun typeNameOffset(source: String, target: dev.ide.lang.kotlin.NavTarget): Int {
+        val name = target.label.trim().substringBefore(' ').substringBefore('<').substringAfterLast('.')
+        if (name.isEmpty()) return target.offset
+        val at = source.indexOf(name, target.offset.coerceIn(0, source.length))
+        return if (at >= 0 && at - target.offset < 400) at else target.offset
+    }
+
+    /**
+     * The call sites of the function at [offset], each named after the function it is called from (one
+     * level of IntelliJ's Call Hierarchy; following a result and asking again walks further up). Built on the
+     * usages search, keeping the usages that sit inside a function body: an import or a declaration that
+     * mentions the name is not a caller.
+     */
+    private fun callerTargets(file: Path, text: String, offset: Int): List<dev.ide.lang.kotlin.NavTarget> {
+        val usages = runCatching { refactor.usages(file, text, offset) }
+            .onFailure { navigationLog.warn("call hierarchy failed in $file", it) }.getOrNull().orEmpty()
+        val structures = HashMap<Path, List<dev.ide.lang.resolve.StructureItem>>()
+        val texts = HashMap<Path, String>()
+        return usages.mapNotNull { (path, range) ->
+            val source = texts.getOrPut(path) {
+                openDocuments[path.toAbsolutePath().normalize()] ?: runCatching { path.readText() }.getOrNull().orEmpty()
+            }
+            val items = structures.getOrPut(path) { runCatching { fileStructure(path, source) }.getOrDefault(emptyList()) }
+            val caller = enclosingCallable(items, range.start) ?: return@mapNotNull null
+            val line = source.substring(0, range.start.coerceIn(0, source.length)).count { it == '\n' } + 1
+            dev.ide.lang.kotlin.NavTarget(store.vfs.fileFor(path), range.start, "$caller  ${path.fileName}:$line", "method")
+        }
+    }
+
+    /**
+     * The function or constructor whose body holds [offset], as `Owner.name`, or null when [offset] is not
+     * inside one or is the name of the declaration itself. [items] are a file's structure in document order.
+     */
+    private fun enclosingCallable(items: List<dev.ide.lang.resolve.StructureItem>, offset: Int): String? {
+        var callable: dev.ide.lang.resolve.StructureItem? = null
+        var owner: dev.ide.lang.resolve.StructureItem? = null
+        for (item in items) {
+            if (item.nameOffset > offset || item.endOffset < offset) continue
+            when (item.kind) {
+                dev.ide.lang.resolve.SymbolKind.METHOD, dev.ide.lang.resolve.SymbolKind.CONSTRUCTOR -> callable = item
+                dev.ide.lang.resolve.SymbolKind.CLASS, dev.ide.lang.resolve.SymbolKind.INTERFACE,
+                dev.ide.lang.resolve.SymbolKind.ENUM, dev.ide.lang.resolve.SymbolKind.RECORD,
+                -> { owner = item; callable = null }
+                else -> {}
+            }
+        }
+        val found = callable ?: return null
+        if (offset < found.nameOffset + found.name.length) return null
+        return if (owner != null && owner.depth < found.depth) "${owner.name}.${found.name}" else found.name
+    }
+
     private fun usageNavTarget(path: Path, offset: Int): dev.ide.lang.kotlin.NavTarget {
         val text = openDocuments[path.toAbsolutePath().normalize()] ?: runCatching { path.readText() }.getOrNull().orEmpty()
         val at = offset.coerceIn(0, text.length)
@@ -3964,6 +4128,14 @@ class IdeServices private constructor(
     suspend fun rename(file: Path, text: String, offset: Int, newName: String): RenameOutcome =
         androidEditor.rename.rename(file, text, offset, newName) ?: refactor.rename(file, text, offset, newName)
 
+    /** The function at [offset] for Change Signature, as (name, parameter list text); see [RefactorService]. */
+    fun prepareChangeSignature(file: Path, text: String, offset: Int): Pair<String, String>? =
+        refactor.prepareChangeSignature(file, text, offset)
+
+    /** Change the parameters of the Kotlin function at [offset] and rearrange its calls to match. */
+    suspend fun changeSignature(file: Path, text: String, offset: Int, newParameters: String): RenameOutcome =
+        refactor.changeSignature(file, text, offset, newParameters)
+
     /** Rename project resource [type]/[oldName] everywhere it is named, with no caret to start from. */
     suspend fun renameResource(type: ResourceType, oldName: String, newName: String): RenameOutcome =
         androidEditor.rename.renameResource(type, oldName, newName)
@@ -4188,6 +4360,28 @@ class IdeServices private constructor(
         }.getOrDefault(false)
         if (ok) events.fileDeleted(abs) // reaction: drop overlays under it, invalidate analyzers, re-sync
         return ok
+    }
+
+    /**
+     * Write the Kotlin conversion of the Java source file [target] beside it, as `Foo.kt`. The text converted
+     * is the open buffer's when the file is open with unsaved edits. `Foo.java` is left in place: removing it
+     * is the caller's step, through [deletePaths], so it goes to the trash and can be undone like any delete.
+     * Returns the new file, or null when [target] is not a Java source in a module, a `.kt` of that name
+     * already exists, or the conversion failed (nothing is changed).
+     */
+    fun convertJavaToKotlin(target: Path): Path? {
+        val abs = normPath(target)
+        if (!abs.toString().endsWith(".java") || !Files.isRegularFile(abs)) return null
+        val analyzer = javaAnalyzerFor(abs) ?: return null
+        val destination = abs.resolveSibling(abs.fileName.toString().removeSuffix(".java") + ".kt")
+        if (Files.exists(destination)) return null
+        val source = openDocuments[abs] ?: runCatching { abs.readText() }.getOrNull() ?: return null
+        val kotlin = runCatching { analyzer.convertToKotlin(store.vfs.fileFor(abs), source) }
+            .onFailure { navigationLog.warn("Java to Kotlin conversion failed for $abs", it) }
+            .getOrNull()?.takeIf { it.isNotBlank() } ?: return null
+        if (runCatching { Files.writeString(destination, kotlin) }.isFailure) return null
+        events.fileCreated(destination)
+        return destination
     }
 
     /**
@@ -6338,6 +6532,15 @@ class IdeServices private constructor(
         /** Entries [kotlinLightClassLocation] keeps before starting over; a sweep needs one per member. */
         private const val LIGHT_CLASS_OFFSET_MEMO_MAX = 512
         /** The go-to kinds a [dev.ide.analysis.NavigationProvider] answers, as the editor's own. */
+        /** The go-to target kinds that name a type, across the Kotlin and Java backends. */
+        private val TYPE_TARGET_KINDS = setOf(
+            "class", "interface", "enum", "object", "record", "annotation_type", "enum_class", "annotation_class",
+        )
+        private const val HIERARCHY_MAX_SUPER_DEPTH = 8
+        private const val USAGE_COUNT_TTL_MS = 30_000L
+        private const val USAGE_COUNT_BATCH = 6
+        private const val HIERARCHY_MAX_SUB_DEPTH = 4
+        private const val HIERARCHY_MAX_ROWS = 200
         private val PLUGIN_NAV_KINDS = listOf(
             dev.ide.lang.kotlin.NavKind.IMPLEMENTATION to dev.ide.analysis.NavigationKind.IMPLEMENTATION,
             dev.ide.lang.kotlin.NavKind.TYPE_DECLARATION to dev.ide.analysis.NavigationKind.TYPE_DECLARATION,

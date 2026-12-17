@@ -276,6 +276,91 @@ internal class RefactorService(
     }
 
     /**
+     * The Kotlin function at [offset] (its declaration or a call of it) as Change Signature starts from it: its
+     * name and its parameter list as text, for the user to edit. Null when there is no function declared in
+     * project Kotlin there.
+     */
+    fun prepareChangeSignature(file: Path, text: String, offset: Int): Pair<String, String>? {
+        if (ctx.analysisDisabled(file) || !isKotlin(file)) return null
+        val site = signatureSite(file, text, offset) ?: return null
+        return site.declaration.name to site.declaration.parametersText
+    }
+
+    private class SignatureSite(
+        val target: KotlinUsageTarget,
+        val path: Path,
+        val text: String,
+        val nameOffset: Int,
+        val declaration: dev.ide.lang.kotlin.KotlinChangeSignature.Declaration,
+    )
+
+    private fun signatureSite(file: Path, text: String, offset: Int): SignatureSite? {
+        val target = kotlin.usageTarget(file, text, offset, forRename = true)?.takeIf { it.renameable && it.kind == "function" } ?: return null
+        // An override family has a declaration per class; changing one of them alone would break the others.
+        val (declared, range) = target.declarations.singleOrNull() ?: return null
+        val path = Paths.get(declared).toAbsolutePath().normalize()
+        if (!path.toString().endsWith(".kt")) return null
+        val source = (if (path == file.toAbsolutePath().normalize()) text else textOf(path)) ?: return null
+        val declaration = dev.ide.lang.kotlin.KotlinChangeSignature.declarationAt(path.fileName.toString(), source, range.start) ?: return null
+        return SignatureSite(target, path, source, range.start, declaration)
+    }
+
+    /**
+     * Give the Kotlin function at [offset] the parameter list [newParameters] and rearrange every Kotlin call
+     * of it to match; see [dev.ide.lang.kotlin.KotlinChangeSignature] for what a call becomes. Calls it cannot
+     * rearrange safely, and calls from Java, are left as they are and counted in the message, so nothing is
+     * rewritten into something else.
+     */
+    suspend fun changeSignature(file: Path, text: String, offset: Int, newParameters: String): RenameOutcome {
+        if (ctx.analysisDisabled(file)) return RenameOutcome(false, "Code analysis is unavailable for this file.")
+        if (!isKotlin(file)) return RenameOutcome(false, "Change Signature works on Kotlin functions.")
+        val focal = file.toAbsolutePath().normalize()
+        ctx.updateDocument(focal, text)
+        val site = signatureSite(file, text, offset)
+            ?: return RenameOutcome(false, "Place the caret on a function declared in this project's Kotlin code.")
+        val signature = dev.ide.lang.kotlin.KotlinChangeSignature
+        val updated = signature.parseParameters(newParameters.trim())
+            ?: return RenameOutcome(false, "'$newParameters' is not a valid parameter list.")
+        val old = site.declaration.parameters
+        if (updated.map { it.text } == old.map { it.text }) return RenameOutcome(false, "The parameters are unchanged.")
+
+        val edits = LinkedHashMap<Path, MutableList<dev.ide.lang.kotlin.KotlinChangeSignature.Edit>>()
+        edits.getOrPut(site.path) { ArrayList() } += signature.rewriteDeclaration(site.declaration, updated)
+        var skipped = 0
+        val texts = HashMap<Path, String>()
+        texts[site.path] = site.text
+        for ((path, range) in kotlinTargetUsages(site.target)) {
+            if (path == site.path && range.start == site.nameOffset) continue
+            if (!path.toString().endsWith(".kt")) { skipped++; continue }
+            val source = texts.getOrPut(path) { (if (path == focal) text else textOf(path)) ?: "" }
+            val edit = signature.rewriteCall(path.fileName.toString(), source, range.start, old, updated)
+            if (edit == null) skipped++ else edits.getOrPut(path) { ArrayList() } += edit
+        }
+
+        val changed = ArrayList<Path>()
+        var calls = 0
+        for ((path, list) in edits) {
+            val sb = StringBuilder(texts[path] ?: continue)
+            // Nested calls of the same function give ranges inside one another; the outer one is skipped rather
+            // than written over the inner.
+            var limit = Int.MAX_VALUE
+            for (edit in list.sortedByDescending { it.start }) {
+                if (edit.end > limit || edit.start < 0 || edit.end > sb.length) { skipped++; continue }
+                sb.replace(edit.start, edit.end, edit.text)
+                limit = edit.start
+                calls++
+            }
+            val result = sb.toString()
+            ctx.updateDocument(path, result)
+            runCatching { path.writeText(result) }
+            changed.add(path)
+        }
+        ctx.events.filesMutated(changed, null)
+        val note = if (skipped == 0) "" else ". $skipped use${if (skipped == 1) " was" else "s were"} left unchanged; check ${if (skipped == 1) "it" else "them"} by hand."
+        return RenameOutcome(true, "Changed the signature of '${site.declaration.name}'$note", calls, changed.size)
+    }
+
+    /**
      * Rename the symbol under the caret to [newName] across the whole project, Java and Kotlin, then apply the
      * multi-file edit to disk + the editor overlay. When a top-level type whose name matches its file is
      * renamed, the file is renamed too (its new path is returned so the editor can reopen it). Re-indexes and

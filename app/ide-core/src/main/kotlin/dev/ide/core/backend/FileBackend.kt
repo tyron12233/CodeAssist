@@ -708,6 +708,11 @@ internal class FileBackend(private val ctx: BackendContext) : FileService {
             UiRenameResult(r.success, r.message, r.occurrences, r.filesChanged, r.newPath)
         }
 
+    override suspend fun convertJavaToKotlin(path: String): String? =
+        withContext(ctx.engineDispatcher) {
+            ctx.services.convertJavaToKotlin(Paths.get(path))?.toString()?.also { ctx.bumpFileSystemEpoch() }
+        }
+
     override fun movePath(path: String, destDir: String): String? =
         ctx.services.movePath(Paths.get(path), Paths.get(destDir))?.toString()?.also { ctx.bumpFileSystemEpoch() }
 

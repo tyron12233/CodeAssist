@@ -2117,6 +2117,51 @@ class EditorSessionTest {
     }
 
     @Test
+    fun pasteReportsTheRangeItInserted() {
+        val s = session("val a = \n", 8)
+        var pasted: Pair<Int, Int>? = null
+        s.onPasted = { start, end -> pasted = start to end }
+        s.paste("listOf(1)")
+        assertEquals("val a = listOf(1)\n", s.doc.text)
+        assertEquals(8 to 17, pasted)
+    }
+
+    @Test
+    fun toggleCaseSwitchesTheSelectionAndBack() {
+        val s = session("val fooBar = 1", 0)
+        s.setSelectionRange(4, 10)
+        s.toggleCase()
+        assertEquals("val FOOBAR = 1", s.doc.text)
+        assertEquals(TextRange(4, 10), s.selection)
+        s.toggleCase()
+        assertEquals("val foobar = 1", s.doc.text)
+    }
+
+    @Test
+    fun toggleCaseTakesTheWordAtACollapsedCaret() {
+        val s = session("val foo_bar = 1", 6)
+        s.toggleCase()
+        assertEquals("val FOO_BAR = 1", s.doc.text)
+        assertEquals(TextRange(6), s.selection)
+    }
+
+    @Test
+    fun sortLinesOrdersTheSelectedLinesIgnoringCase() {
+        val s = session("x\nbeta\nAlpha\ngamma\ny", 0)
+        s.setSelectionRange(2, 18) // beta..gamma
+        s.sortLines()
+        assertEquals("x\nAlpha\nbeta\ngamma\ny", s.doc.text)
+        assertEquals(TextRange(2, 18), s.selection)
+    }
+
+    @Test
+    fun sortLinesNeedsMoreThanOneLine() {
+        val s = session("b\na", 0)
+        s.sortLines()
+        assertEquals("b\na", s.doc.text)
+    }
+
+    @Test
     fun joinLinesCollapsesIndentToSpace() {
         val s = session("foo\n  bar", 0)
         s.joinLines()

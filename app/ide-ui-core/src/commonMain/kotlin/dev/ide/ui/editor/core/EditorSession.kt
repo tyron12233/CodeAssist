@@ -939,13 +939,22 @@ class EditorSession(
      * ([smartPaste]); anything else goes in as typed text would.
      */
     fun paste(text: String) {
+        val from = selection.min
         val edit = smartPaste(doc.chars, selection.min, selection.max, text, language)
-        if (edit == null) { commitText(text); return }
-        replaceRange(edit.start, edit.end, edit.text, TextRange(edit.caret))
-        // The buffer moved by other than what was handed over (indentation was rewritten), so an IME that
-        // mirrors the text has to read it again.
-        resyncIme()
+        if (edit == null) {
+            commitText(text)
+        } else {
+            replaceRange(edit.start, edit.end, edit.text, TextRange(edit.caret))
+            // The buffer moved by other than what was handed over (indentation was rewritten), so an IME that
+            // mirrors the text has to read it again.
+            resyncIme()
+        }
+        val to = selection.max
+        if (to > from) onPasted?.invoke(from, to)
     }
+
+    /** Text was pasted into `[start, end)`: the host's cue to add the imports the pasted code needs. */
+    var onPasted: ((start: Int, end: Int) -> Unit)? = null
 
     /** Type [text] at the selection. Single chars get the smart-edit rules (auto-close, skip-over…). */
     fun commitText(text: String) {
@@ -1395,6 +1404,46 @@ class EditorSession(
         }
         updateSelectionAndComposing(TextRange(if (caret < 0) selection.min else caret), null)
         endBatch()
+        resyncIme()
+    }
+
+    /**
+     * Switch the selection between upper and lower case, or the word at the caret when nothing is selected.
+     * Text with any lowercase letter goes to upper case; text already in upper case goes to lower. The
+     * selection is kept, so a second press switches back.
+     */
+    fun toggleCase() {
+        val sel = selection
+        var start = sel.min
+        var end = sel.max
+        if (sel.collapsed) {
+            while (start > 0 && isWordChar(doc.charAt(start - 1))) start--
+            while (end < doc.length && isWordChar(doc.charAt(end))) end++
+            if (start == end) return
+        }
+        val text = doc.substring(start, end)
+        val toggled = if (text.any { it.isLowerCase() }) text.uppercase() else text.lowercase()
+        // A case mapping that changes the length (the German sharp s) would move everything after it.
+        if (toggled == text || toggled.length != text.length) return
+        replaceRange(start, end, toggled, sel)
+        resyncIme()
+    }
+
+    private fun isWordChar(c: Char): Boolean = c.isLetterOrDigit() || c == '_'
+
+    /**
+     * Sort the lines the selection spans, ignoring case and falling back to exact order for lines that
+     * differ only in case. Needs a selection over at least two lines; the sorted block stays selected.
+     */
+    fun sortLines() {
+        val range = selectedLineRange()
+        if (range.last <= range.first) return
+        val start = doc.lineStart(range.first)
+        val end = doc.lineEnd(range.last)
+        val lines = doc.substring(start, end).split("\n")
+        val sorted = lines.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { line: String -> line }.thenBy { it })
+        if (sorted == lines) return
+        replaceRange(start, end, sorted.joinToString("\n"), TextRange(start, end))
         resyncIme()
     }
 

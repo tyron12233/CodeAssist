@@ -16,6 +16,7 @@ import dev.ide.ui.backend.UiQuickDoc
 internal class EditorPopupState {
     var gotoLineOpen by mutableStateOf(false)
     var quickDoc by mutableStateOf<UiQuickDoc?>(null)
+    var quickDefinition by mutableStateOf<QuickDefinition?>(null)
     var rename by mutableStateOf<RenameUiState?>(null)
     var renameBusy by mutableStateOf(false)
     var renameError by mutableStateOf<String?>(null)

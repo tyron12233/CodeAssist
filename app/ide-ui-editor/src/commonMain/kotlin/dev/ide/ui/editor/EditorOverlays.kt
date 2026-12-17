@@ -103,7 +103,16 @@ import dev.ide.ui.generated.resources.edoverlay_inline_rename_hint
 import dev.ide.ui.generated.resources.edoverlay_renaming_elsewhere
 import dev.ide.ui.generated.resources.cancel
 import dev.ide.ui.generated.resources.rename
+import dev.ide.ui.generated.resources.edoverlay_change_signature
+import dev.ide.ui.generated.resources.edoverlay_change_signature_hint
+import dev.ide.ui.generated.resources.edoverlay_changing_signature
+import dev.ide.ui.generated.resources.edoverlay_column_lines
+import dev.ide.ui.generated.resources.edoverlay_column_lines_hint
+import dev.ide.ui.generated.resources.edoverlay_column_selection
+import dev.ide.ui.generated.resources.edoverlay_occurrences
+import dev.ide.ui.generated.resources.edoverlay_occurrences_hint
 import dev.ide.ui.generated.resources.edoverlay_select_all
+import dev.ide.ui.generated.resources.edoverlay_select_occurrences
 import dev.ide.ui.icons.CaIcons
 import dev.ide.ui.theme.Ca
 import dev.ide.ui.platform.hasHardwareKeyboard
@@ -115,7 +124,17 @@ import org.jetbrains.compose.resources.stringResource
 // data + callbacks from CodeEditor — moved out so the canvas file stays focused on the editor itself.
 
 /** What the rename prompt is editing: where the caret was, the symbol's old name + kind, and the typed name. */
-internal data class RenameUiState(val offset: Int, val oldName: String, val kind: String, val newName: String)
+internal data class RenameUiState(
+    val offset: Int,
+    val oldName: String,
+    val kind: String,
+    val newName: String,
+    /**
+     * The prompt is Change Signature rather than a rename: [oldName] and [newName] are a function's parameter
+     * list, and [kind] is the function's name.
+     */
+    val signature: Boolean = false,
+)
 
 /** The last good completion render state, latched so the popup window survives a keystroke's transient gaps. */
 internal data class ShownCompletion(val tokenStart: Int, val items: List<UiCompletionItem>, val prefix: String)
@@ -144,7 +163,7 @@ internal fun RenamePopup(
             .border(1.dp, Ide.colors.glassEdge, RoundedCornerShape(Ca.radius.lg))
             .padding(16.dp),
     ) {
-        Text(stringResource(Res.string.edoverlay_rename_kind, state.kind), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(if (state.signature) Res.string.edoverlay_change_signature else Res.string.edoverlay_rename_kind, state.kind), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.size(8.dp))
         Box(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(Ca.radius.control))
@@ -177,14 +196,20 @@ internal fun RenamePopup(
         // The keys are named only where there are keys; the buttons below are the way through without them.
         if (busy || hasHardwareKeyboard()) {
             Spacer(Modifier.size(6.dp))
-            Text(if (busy) stringResource(Res.string.edoverlay_renaming) else stringResource(Res.string.edoverlay_rename_hint, state.oldName),
+            Text(
+                when {
+                    busy && state.signature -> stringResource(Res.string.edoverlay_changing_signature)
+                    busy -> stringResource(Res.string.edoverlay_renaming)
+                    state.signature -> stringResource(Res.string.edoverlay_change_signature_hint)
+                    else -> stringResource(Res.string.edoverlay_rename_hint, state.oldName)
+                },
                 color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelSmall)
         }
         if (!busy) {
             Spacer(Modifier.size(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 BarButton(stringResource(Res.string.cancel), MaterialTheme.colorScheme.onSurfaceVariant, onCancel)
-                BarButton(stringResource(Res.string.rename), MaterialTheme.colorScheme.primary, onCommit)
+                BarButton(stringResource(if (state.signature) Res.string.edoverlay_inline_rename_apply else Res.string.rename), MaterialTheme.colorScheme.primary, onCommit)
             }
         }
     }
@@ -202,6 +227,10 @@ internal fun InlineRenameBar(
     error: String?,
     onApply: () -> Unit,
     onCancel: () -> Unit,
+    /** Set while occurrences of a piece of text are edited together, instead of a symbol being renamed. */
+    occurrences: Int? = null,
+    /** Set while a column of lines is edited together. */
+    columnLines: Int? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -216,6 +245,10 @@ internal fun InlineRenameBar(
             busy -> stringResource(Res.string.edoverlay_renaming_elsewhere)
             // The keys are named only where there are keys: a phone has no Escape, and its Enter is the
             // keyboard's own action key. There the buttons (and system Back, which cancels) are the way out.
+            columnLines != null && hasHardwareKeyboard() -> stringResource(Res.string.edoverlay_column_lines_hint, columnLines)
+            columnLines != null -> stringResource(Res.string.edoverlay_column_lines, columnLines)
+            occurrences != null && hasHardwareKeyboard() -> stringResource(Res.string.edoverlay_occurrences_hint, occurrences)
+            occurrences != null -> stringResource(Res.string.edoverlay_occurrences, occurrences)
             kind != null && hasHardwareKeyboard() -> stringResource(Res.string.edoverlay_inline_rename_hint, kind)
             kind != null -> stringResource(Res.string.edoverlay_rename_kind, kind)
             else -> ""
@@ -510,6 +543,10 @@ internal fun SelectionToolbar(
     onDocs: (() -> Unit)? = null,
     onMenu: (() -> Unit)? = null,
     onPasteHistory: (() -> Unit)? = null,
+    /** Edit every occurrence of the selection at once. */
+    onOccurrences: (() -> Unit)? = null,
+    /** Edit the selected lines as a column. */
+    onColumn: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(Ca.radius.pill)
     Row(
@@ -532,7 +569,13 @@ internal fun SelectionToolbar(
             ToolbarIconItem(CaIcons.clock, stringResource(Res.string.paste_history_title), i++, MaterialTheme.colorScheme.onSurfaceVariant, onPasteHistory)
         }
         ToolbarTextItem(stringResource(Res.string.edoverlay_select_all), i++, onSelectAll)
-        if (onMenu != null || onDocs != null) ToolbarDivider()
+        if (onMenu != null || onDocs != null || onOccurrences != null || onColumn != null) ToolbarDivider()
+        if (onColumn != null) {
+            ToolbarIconItem(CaIcons.layers, stringResource(Res.string.edoverlay_column_selection), i++, MaterialTheme.colorScheme.onSurfaceVariant, onColumn)
+        }
+        if (onOccurrences != null) {
+            ToolbarIconItem(CaIcons.layers, stringResource(Res.string.edoverlay_select_occurrences), i++, MaterialTheme.colorScheme.onSurfaceVariant, onOccurrences)
+        }
         // Quick documentation for the symbol under the caret (the touch path for Ctrl-Q).
         if (onDocs != null) {
             ToolbarIconItem(CaIcons.info, stringResource(Res.string.edoverlay_quick_documentation), i++, MaterialTheme.colorScheme.onSurfaceVariant, onDocs)

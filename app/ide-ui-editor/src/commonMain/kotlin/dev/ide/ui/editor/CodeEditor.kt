@@ -71,7 +71,9 @@ import dev.ide.ui.backend.UiCompletionItem
 import dev.ide.ui.backend.UiAction
 import dev.ide.ui.backend.UiMenuGroup
 import dev.ide.ui.backend.UiActionItem
+import dev.ide.ui.backend.UiActionKind
 import dev.ide.ui.backend.UiNavKind
+import dev.ide.ui.backend.UiSeverity
 import dev.ide.ui.backend.UiNavOption
 import dev.ide.ui.backend.UiNavTarget
 import dev.ide.ui.backend.UiQuickDoc
@@ -187,6 +189,10 @@ fun CodeEditor(
     wordWrap: Boolean = false,
     /** Indent wrapped continuation rows to the line's own indent (Settings → Editor); only when [wordWrap]. */
     wrapIndent: Boolean = true,
+    /** Draw a thin line above each function and constructor (Settings → Editor). */
+    methodSeparators: Boolean = false,
+    /** After a paste, import the pasted names that have exactly one candidate (Settings → Editor). */
+    importOnPaste: Boolean = true,
     /** Show a draggable bar along the bottom edge while a line runs past the view (Settings → Editor). */
     horizontalScrollbar: Boolean = true,
     /** Let the line-number gutter scroll sideways with the code instead of staying pinned (Settings → Editor; off). */
@@ -242,6 +248,8 @@ fun CodeEditor(
             softKeyboardSuggestions,
             wordWrap,
             wrapIndent,
+            methodSeparators,
+            importOnPaste,
             horizontalScrollbar,
             scrollGutter,
             inlineBlame,
@@ -280,6 +288,8 @@ private fun CodeEditorContent(
     softKeyboardSuggestions: Boolean = true,
     wordWrap: Boolean = false,
     wrapIndent: Boolean = true,
+    methodSeparators: Boolean = false,
+    importOnPaste: Boolean = true,
     horizontalScrollbar: Boolean = true,
     scrollGutter: Boolean = false,
     inlineBlame: Boolean = true,
@@ -322,6 +332,7 @@ private fun CodeEditorContent(
     val renderState =
         rememberEditorRenderState(session, measurer, density, colors, editorColors, typography, zoom, fontLigatures)
     val geometry = rememberEditorGeometry(session, renderState, editorIme, wordWrap, wrapIndent, passive)
+    renderState.methodSeparators = methodSeparators
     geometry.gutterScrolls = scrollGutter
     // Publish the visible lines for viewport-first work. Read in a snapshot flow, not in composition, so a
     // scroll frame does not recompose the editor.
@@ -395,6 +406,7 @@ private fun CodeEditorContent(
     val popups = remember(path) { EditorPopupState() }
     var gotoLineOpen by popups::gotoLineOpen
     var quickDoc by popups::quickDoc
+    var quickDefinition by popups::quickDefinition
     // Paste from History (Ctrl/⌘-Shift-V, the caret toolbar's clock, the symbol bar's Clipboard key).
     var pasteHistoryOpen by remember(editorSession) { mutableStateOf(false) }
     val seenPasteRequests = remember(editorSession) { intArrayOf(editorSession.pasteHistoryRequests) }
@@ -448,14 +460,50 @@ private fun CodeEditorContent(
             // so a symbol (one that resolves to a declaration, or can be renamed) gets the entry with no targets
             // yet and the search runs when it is picked.
             val symbol = renameable != null || resolved.any { it.kind == UiNavKind.DECLARATION }
-            val options = if (symbol && resolved.none { it.kind == UiNavKind.USAGES }) {
-                (resolved + UiNavOption(UiNavKind.USAGES, emptyList())).sortedBy { it.kind.ordinal }
+            val withUsages = if (symbol && resolved.none { it.kind == UiNavKind.USAGES }) {
+                resolved + UiNavOption(UiNavKind.USAGES, emptyList())
             } else resolved
+            // Callers ride on the same search, so they are offered the same way, for something callable.
+            // On a declaration's own name nothing resolves, and the rename target is what says what it is.
+            val callable = renameable?.kind in CALLABLE_KINDS ||
+                resolved.any { o -> o.kind == UiNavKind.DECLARATION && o.targets.any { it.kind in CALLABLE_KINDS } }
+            val isType = renameable?.kind in TYPE_KINDS ||
+                resolved.any { o -> o.kind == UiNavKind.DECLARATION && o.targets.any { it.kind in TYPE_KINDS } }
+            val options = buildList {
+                addAll(withUsages)
+                if (callable) add(UiNavOption(UiNavKind.CALLERS, emptyList()))
+                if (isType) add(UiNavOption(UiNavKind.TYPE_HIERARCHY, emptyList()))
+            }.sortedBy { it.kind.ordinal }
             navMenu = NavMenuState.Menu(options, renameable)
             // Resolve the code actions too. Nothing is resolved proactively off a diagnostic line, so
             // without this the menu's Quick fixes / Intentions / Actions sections would be empty exactly
             // where the user opened it to find them.
             acts.resolveContextMenu()
+        }
+    }
+
+    /** Show the source of the declaration the caret's symbol resolves to, without leaving this file. */
+    fun showQuickDefinition() {
+        backend.diagnostics.countFeature(UiFeatures.navigation("QUICK_DEFINITION"))
+        val caret = editorSession.selection.start
+        val doc = editorSession.doc
+        scope.launch {
+            val text = doc.awaitText()
+            val target = runCatching { backend.editor.navigationTargets(path, text, caret, UiNavKind.DECLARATION) }
+                .getOrDefault(emptyList()).firstOrNull()
+            // A compiled library class has no file to read here; opening it is the way to see it.
+            if (target == null || target.path.startsWith("library://")) {
+                quickDefinition = null
+                return@launch
+            }
+            quickDefinition = runCatching {
+                val source = if (target.path == path) text else withContext(Dispatchers.Default) { backend.files.readFile(target.path) }
+                val symbols = backend.editor.fileStructure(target.path, source)
+                val (line, code) = definitionExcerpt(source, target.offset, symbols)
+                val name = target.path.substringAfterLast('/').substringAfterLast('\\')
+                QuickDefinition(target.path, target.offset, name, line, code)
+            }.getOrNull()
+            quickDoc = null
         }
     }
 
@@ -540,6 +588,99 @@ private fun CodeEditorContent(
         }
     }
 
+    /**
+     * Add the imports pasted code needs (IntelliJ's insert imports on paste): for each name in the pasted
+     * range that does not resolve and has exactly one thing it could be importing, that import. A name with
+     * several candidates is left for the user to choose, as is everything once they have typed again.
+     */
+    fun importAfterPaste(start: Int, end: Int) {
+        if (!importOnPaste || readOnly || largeFile || passive) return
+        if (!(path.endsWith(".kt") || path.endsWith(".kts") || path.endsWith(".java"))) return
+        if (end - start < MIN_PASTE_FOR_IMPORTS || end - start > MAX_PASTE_FOR_IMPORTS) return
+        val doc = editorSession.doc
+        scope.launch {
+            val revision = editorSession.textRevision
+            val text = doc.awaitText()
+            val problems = runCatching { backend.editor.analyze(path, text) }.getOrNull() ?: return@launch
+            val unresolved = problems
+                .filter { it.severity == UiSeverity.Error && it.startOffset >= start && it.endOffset <= end }
+                .distinctBy { it.startOffset }
+                .take(MAX_IMPORTS_PER_PASTE)
+            val inserted = HashSet<String>()
+            val merged = LinkedHashMap<Pair<Int, Int>, StringBuilder>()
+            for (problem in unresolved) {
+                val imports = runCatching { backend.editor.actionsAt(path, text, problem.startOffset, problem.endOffset) }
+                    .getOrDefault(emptyList())
+                    .filter { it.kind == UiActionKind.QUICK_FIX && it.actionId == null && it.title.startsWith(IMPORT_FIX_PREFIX) }
+                val only = imports.singleOrNull() ?: continue
+                if (!inserted.add(only.title)) continue
+                val edits = runCatching { backend.editor.applyAction(path, text, problem.startOffset, problem.endOffset, only.id) }
+                    .getOrNull() ?: continue
+                if (edits.others.isNotEmpty()) continue
+                for (e in edits.focal) merged.getOrPut(e.start to e.end) { StringBuilder() }.append(e.newText)
+            }
+            if (merged.isEmpty() || editorSession.doc !== doc || editorSession.textRevision != revision) return@launch
+            val length = doc.length
+            val edits = merged.map { (range, added) ->
+                val from = range.first.coerceIn(0, length)
+                RangeEdit(from, range.second.coerceIn(from, length), added.toString(), from + added.length)
+            }
+            editorSession.applyEdits(edits, TextRange(caretAfterEdits(editorSession.selection.start, edits)))
+        }
+    }
+
+    /**
+     * Column editing: a selection over several lines becomes a block edited on every line at once, and with
+     * no selection the caret gains a twin on the next line ([delta] 1) or the previous (-1), one more each
+     * call. Enter keeps what was typed, Escape puts the block back.
+     */
+    fun editColumn(delta: Int) {
+        val live = inlineRename
+        if (live != null) {
+            if (live.column) live.addColumnLine(delta)
+            return
+        }
+        if (readOnly || renameBusy) return
+        val startDoc = editorSession.doc
+        scope.launch {
+            val text = startDoc.awaitText()
+            if (editorSession.doc !== startDoc || inlineRename != null) return@launch
+            val session = InlineRenameSession.columnOrNull(editorSession, text, delta) ?: return@launch
+            backend.diagnostics.countFeature(UiFeatures.navigation("COLUMN_EDIT"))
+            completion.dismiss(); snippet = null
+            renameError = null
+            editorSession.engineSyncHeld = true
+            inlineRename = session
+            session.selectPrimary()
+        }
+    }
+
+    /**
+     * Edit several occurrences of the selected text (or the word at the caret) at once: what is typed into one
+     * goes into all of them. [all] takes every occurrence in the file; otherwise the next one, and each further
+     * call the one after. Enter keeps the edit, Escape puts the text back.
+     */
+    fun editOccurrences(all: Boolean) {
+        val live = inlineRename
+        if (live != null) {
+            if (live.local && !all && live.addNextOccurrence()) live.mirror()
+            return
+        }
+        if (readOnly || renameBusy) return
+        val startDoc = editorSession.doc
+        scope.launch {
+            val text = startDoc.awaitText()
+            if (editorSession.doc !== startDoc || inlineRename != null) return@launch
+            val session = InlineRenameSession.occurrencesOrNull(editorSession, text, all) ?: return@launch
+            backend.diagnostics.countFeature(UiFeatures.navigation(if (all) "ALL_OCCURRENCES" else "NEXT_OCCURRENCE"))
+            completion.dismiss(); snippet = null
+            renameError = null
+            editorSession.engineSyncHeld = true
+            inlineRename = session
+            session.selectPrimary()
+        }
+    }
+
     val renameInvalidMsg = stringResource(Res.string.edoverlay_rename_invalid, "%s")
     val renameFailedMsg = stringResource(Res.string.rename_failed)
 
@@ -559,6 +700,13 @@ private fun CodeEditorContent(
     fun commitInlineRename() {
         val s = inlineRename ?: return
         val name = s.currentName()
+        if (s.local) {
+            // Nothing outside this buffer follows an occurrence edit, so confirming is just leaving it as typed.
+            inlineRename = null
+            renameError = null
+            editorSession.engineSyncHeld = false
+            return
+        }
         if (name.isBlank() || name == s.oldName) { cancelInlineRename(); return }
         if (!isRenameableIdentifier(name)) { renameError = renameInvalidMsg.replace("%s", name); return }
         inlineRename = null
@@ -581,17 +729,34 @@ private fun CodeEditorContent(
         }
     }
 
+    /** Open the Change Signature prompt on the function at the caret: its parameter list, to be edited. */
+    fun startChangeSignature() {
+        if (renameBusy || inlineRename != null || readOnly) return
+        val startDoc = editorSession.doc
+        val caret = editorSession.selection.start
+        scope.launch {
+            val text = startDoc.awaitText()
+            val target = runCatching { backend.editor.prepareChangeSignature(path, text, caret) }.getOrNull() ?: return@launch
+            renameError = null
+            completion.dismiss(); snippet = null
+            rename = RenameUiState(caret, target.oldName, target.kind, target.oldName, signature = true)
+        }
+    }
+
     fun commitRename() {
         val r = rename ?: return
-        if (renameBusy || r.newName.isBlank() || r.newName == r.oldName) {
+        // An empty parameter list is a signature; an empty name is not a name.
+        if (renameBusy || (r.newName.isBlank() && !r.signature) || r.newName == r.oldName) {
             rename = null; return
         }
         renameBusy = true; renameError = null
         val renameDoc = editorSession.doc
         scope.launch {
             val text = renameDoc.awaitText()
-            val result = runCatching { backend.editor.rename(path, text, r.offset, r.newName) }
-                .getOrElse { UiRenameResult(false, it.message ?: renameFailedMsg) }
+            val result = runCatching {
+                if (r.signature) backend.editor.changeSignature(path, text, r.offset, r.newName)
+                else backend.editor.rename(path, text, r.offset, r.newName)
+            }.getOrElse { UiRenameResult(false, it.message ?: renameFailedMsg) }
             renameBusy = false
             if (result.success) {
                 backend.diagnostics.countFeature(UiFeatures.RENAME)
@@ -793,6 +958,7 @@ private fun CodeEditorContent(
         // Soft-keyboard Tab (the touch symbol bar) accepts the highlighted completion when the popup is up,
         // mirroring the hardware-Tab path (onPreviewKey); the caller falls back to indent when this returns false.
         editorSession.acceptCompletionIfShowing = { if (showPopup) { accept(); true } else false }
+        editorSession.onPasted = { start, end -> importAfterPaste(start, end) }
         // Soft-keyboard Enter: the IME path (commitText "\n" / performEditorAction) bypasses onPreviewKey, so it
         // consults this, and does what the hardware key does there, in the same order: an in-place rename is
         // confirmed, a showing completion is accepted (in a live template, accept() then advances it), a live
@@ -954,6 +1120,7 @@ private fun CodeEditorContent(
     fun handleKey(ev: KeyEvent): Boolean {
         if (ev.type != KeyEventType.KeyDown) return false
         quickDoc = null // any editing/navigation key dismisses the quick-doc popup
+        quickDefinition = null
         val word = ev.isCtrlPressed || ev.isAltPressed
         val select = ev.isShiftPressed
         val shortcut = ev.isCtrlPressed || ev.isMetaPressed
@@ -1129,6 +1296,13 @@ private fun CodeEditorContent(
                 completion.dismiss()
             }
 
+            EditorCommands.CHANGE_SIGNATURE -> startChangeSignature()
+
+            EditorCommands.QUICK_DEFINITION -> {
+                showQuickDefinition()
+                completion.dismiss()
+            }
+
             // A single target jumps; several open a picker. Declaration also resolves an Android resource
             // reference.
             EditorCommands.GO_TO_DECLARATION -> runNav(UiNavKind.DECLARATION)
@@ -1136,6 +1310,8 @@ private fun CodeEditorContent(
             EditorCommands.GO_TO_TYPE_DECLARATION -> runNav(UiNavKind.TYPE_DECLARATION)
             EditorCommands.GO_TO_SUPER -> runNav(UiNavKind.SUPER)
             EditorCommands.FIND_USAGES -> runNav(UiNavKind.USAGES)
+            EditorCommands.CALL_HIERARCHY -> runNav(UiNavKind.CALLERS)
+            EditorCommands.TYPE_HIERARCHY -> runNav(UiNavKind.TYPE_HIERARCHY)
             EditorCommands.GO_TO_RELATED -> runNav(UiNavKind.RELATED)
 
             EditorCommands.COMPLETE_CODE -> if (!readOnly) completion.reopen(immediate = true)
@@ -1161,6 +1337,12 @@ private fun CodeEditorContent(
             }
 
             EditorCommands.JOIN_LINES -> editorSession.joinLines()
+            EditorCommands.ADD_NEXT_OCCURRENCE -> editOccurrences(all = false)
+            EditorCommands.SELECT_ALL_OCCURRENCES -> editOccurrences(all = true)
+            EditorCommands.COLUMN_SELECTION, EditorCommands.CLONE_CARET_BELOW -> editColumn(1)
+            EditorCommands.CLONE_CARET_ABOVE -> editColumn(-1)
+            EditorCommands.TOGGLE_CASE -> editorSession.toggleCase()
+            EditorCommands.SORT_LINES -> editorSession.sortLines()
             EditorCommands.TOGGLE_BOOKMARK -> editorSession.toggleBookmark()
 
             EditorCommands.MOVE_LINE_UP -> editorSession.moveLines(-1)
@@ -1279,8 +1461,15 @@ private fun CodeEditorContent(
         }
         // Escape dismisses an open quick-doc popup before anything else can claim it, as it did when this was
         // a chain of conditions: the popup is modal-ish, and its Escape is not a command.
-        if (quickDoc != null && ev.key == Key.Escape) {
+        if ((quickDoc != null || quickDefinition != null) && ev.key == Key.Escape) {
             quickDoc = null
+            quickDefinition = null
+            return true
+        }
+        // The Go-to menu and its results close on Escape too: opened from the keyboard, they should not need a
+        // tap to put away.
+        if (popups.navMenu != null && ev.key == Key.Escape) {
+            popups.navMenu = null
             return true
         }
         // The keymap owns the named commands. What it does not claim falls through to the modal handlers
@@ -1412,13 +1601,14 @@ private fun CodeEditorContent(
             bracketPair = bracketPair,
             occurrences = occurrences,
             conflicts = conflicts,
-            templateFields = { snippet?.fieldRanges().orEmpty() + popups.inlineRename?.fieldRanges().orEmpty() },
+            // An empty field of a column edit is drawn as a caret; a template's empty stop is not one.
+            templateFields = { snippet?.fieldRanges().orEmpty().filter { !it.isEmpty() } + popups.inlineRename?.fieldRanges().orEmpty() },
             painters = painters,
             drawColors = drawColors,
             handleColor = colors.accent,
             season = season,
             onFocusedChange = { isFocused = it; if (it) onFocused() },
-            onDismissQuickDoc = { quickDoc = null },
+            onDismissQuickDoc = { quickDoc = null; quickDefinition = null },
             onPreviewKey = ::onPreviewKey,
             onPreImeKey = ::onPreImeKey,
             onKey = ::handleKey,
@@ -1470,6 +1660,8 @@ private fun CodeEditorContent(
             onPreview = onPreview,
             onNavigate = onNavigate,
             onShowQuickDoc = { showQuickDoc() },
+            onEditOccurrences = { editOccurrences(all = true) },
+            onEditColumn = { editColumn(1) },
             onOpenNavMenu = { openNavMenu() },
             onAccept = { accept(it) },
         )
@@ -1645,6 +1837,8 @@ private fun BoxScope.EditorOverlayLayers(
     onPreview: (variantId: String) -> Unit,
     onNavigate: (path: String, offset: Int) -> Unit,
     onShowQuickDoc: () -> Unit,
+    onEditOccurrences: () -> Unit,
+    onEditColumn: () -> Unit,
     onOpenNavMenu: () -> Unit,
     onAccept: (UiCompletionItem?) -> Unit,
 ) {
@@ -1902,6 +2096,8 @@ private fun BoxScope.EditorOverlayLayers(
         interaction = interaction,
         lineHeightPx = metrics.lineHeight,
         onDocs = onShowQuickDoc,
+        onOccurrences = { interaction.handlesVisible = false; onEditOccurrences() },
+        onColumn = { interaction.handlesVisible = false; onEditColumn() },
         onMenu = { interaction.handlesVisible = false; onOpenNavMenu() },
         onPasteHistory = { interaction.handlesVisible = false; setPasteHistoryOpen(true) },
     )
@@ -2094,6 +2290,7 @@ private fun EditorCanvasLayer(
                     painters = painters,
                     indentColsFor = renderState::indentColsFor,
                     stickyHeadersFor = { renderState.stickyHeadersFor(geometry.editorStructure.value, it) },
+                    separatorLines = renderState.separatorLinesFor(geometry.editorStructure.value),
                     colors = drawColors,
                     handlesVisible = interaction.handlesVisible && interaction.lastInputWasTouch,
                     handleColor = handleColor,
@@ -2175,6 +2372,15 @@ private fun BoxScope.EditorDialogsLayer(
     // quick-documentation popup — a floating card; dismissed by Esc, a tap, or a navigation/edit key.
     quickDoc?.let { QuickDocPopup(it, Modifier.align(Alignment.TopCenter).padding(top = 56.dp)) }
 
+    // quick-definition popup: the declaration's source in place, dismissed the same way.
+    popups.quickDefinition?.let { definition ->
+        QuickDefinitionPopup(
+            definition,
+            onOpen = { popups.quickDefinition = null; commands.onNavigateTo(definition.path, definition.offset) },
+            Modifier.align(Alignment.TopCenter).padding(top = 56.dp),
+        )
+    }
+
     // in-place rename: a slim bar saying what Enter and Esc do (and buttons for them, on touch), then what is
     // left to do once confirmed; the name itself is edited in the code
     val inline = popups.inlineRename
@@ -2183,6 +2389,8 @@ private fun BoxScope.EditorDialogsLayer(
     if (inline != null || (renameBusy && rename == null) || (renameError != null && rename == null)) {
         InlineRenameBar(
             kind = inline?.kind,
+            occurrences = inline?.takeIf { it.local && !it.column }?.count,
+            columnLines = inline?.takeIf { it.column }?.count,
             busy = renameBusy,
             error = renameError,
             onApply = { commands.onCommitInlineRename() },
@@ -2293,9 +2501,9 @@ private fun BoxScope.EditorDialogsLayer(
         metrics = metrics,
         gutterWidthPx = gutterWidthPx,
         onOption = { opt ->
-            if (opt.kind == UiNavKind.USAGES && opt.targets.isEmpty()) {
+            if (opt.kind in LAZY_NAV_KINDS && opt.targets.isEmpty()) {
                 navMenu = null
-                commands.onRunNav(UiNavKind.USAGES) // the lazily-searched entry (see openNavMenu)
+                commands.onRunNav(opt.kind) // a lazily-searched entry (see openNavMenu)
             } else if (opt.targets.size == 1) {
                 navMenu = null
                 commands.onNavUsed(opt.kind)
@@ -2308,6 +2516,8 @@ private fun BoxScope.EditorDialogsLayer(
         onAction = { a -> val i = acts.available.indexOf(a); navMenu = null; if (i >= 0) acts.applyAt(i) },
         onPick = { navMenu = null; commands.onNavigateTo(it.path, it.offset) },
         onRename = { navMenu = null; commands.onStartRename() },
+        onQuickDefinition = { navMenu = null; commands.onEditorCommand(EditorCommands.QUICK_DEFINITION) },
+        onChangeSignature = { navMenu = null; commands.onEditorCommand(EditorCommands.CHANGE_SIGNATURE) },
         onDismiss = { navMenu = null },
     )
 
@@ -2539,6 +2749,8 @@ private fun NavMenuLayer(
     onAction: (UiAction) -> Unit,
     onPick: (UiNavTarget) -> Unit,
     onRename: () -> Unit,
+    onQuickDefinition: () -> Unit,
+    onChangeSignature: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     if (state == null || !engaged) return
@@ -2558,7 +2770,7 @@ private fun NavMenuLayer(
     Popup(popupPositionProvider = positionProvider, onDismissRequest = onDismiss) {
         BoxWithConstraints {
             val width = if (maxWidth < 600.dp) (maxWidth * 0.9f).coerceIn(240.dp, 360.dp) else 360.dp
-            NavMenu(state, actions, width, onOption, onAction, onPick, menu, onMenuAction, onRename)
+            NavMenu(state, actions, width, onOption, onAction, onPick, menu, onMenuAction, onRename, onQuickDefinition, onChangeSignature)
         }
     }
 }
@@ -2662,3 +2874,20 @@ private class PluginKeys {
 private class PreImeSwallow {
     var key: Key? = null
 }
+
+/** The declaration kinds that can be called, as the backend names them on a go-to target. */
+private val CALLABLE_KINDS = setOf("method", "function", "constructor")
+
+/** The declaration kinds that name a type, as the backend names them on a go-to target. */
+private val TYPE_KINDS = setOf("class", "interface", "enum", "object", "record", "annotation_type", "enum_class", "annotation_class")
+
+/** The Go-to entries listed without targets and searched only when picked. */
+private val LAZY_NAV_KINDS = setOf(UiNavKind.USAGES, UiNavKind.CALLERS, UiNavKind.TYPE_HIERARCHY)
+
+/** How an import quick fix is titled by the language backends ("Import com.example.Foo"). */
+private const val IMPORT_FIX_PREFIX = "Import "
+
+// A paste shorter than a name cannot need an import, and a very large one is not worth analysing for them.
+private const val MIN_PASTE_FOR_IMPORTS = 3
+private const val MAX_PASTE_FOR_IMPORTS = 20_000
+private const val MAX_IMPORTS_PER_PASTE = 12

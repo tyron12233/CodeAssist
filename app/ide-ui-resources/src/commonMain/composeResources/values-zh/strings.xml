@@ -304,6 +304,7 @@
     <string name="filetree_rename">重命名</string>
     <string name="filetree_move">移动</string>
     <string name="filetree_copy">复制</string>
+    <string name="filetree_convert_to_kotlin">转换为 Kotlin</string>
     <string name="filetree_delete">删除</string>
     <string name="filetree_cut">剪切</string>
     <string name="filetree_paste">粘贴</string>
@@ -1349,6 +1350,12 @@
     <string name="edoverlay_cut">剪切</string>
     <string name="edoverlay_paste">粘贴</string>
     <string name="edoverlay_select_all">全选</string>
+    <string name="edoverlay_select_occurrences">选择所有匹配项</string>
+    <string name="edoverlay_occurrences">%1$d 个匹配项</string>
+    <string name="edoverlay_occurrences_hint">%1$d 个匹配项 · Enter 保留，Esc 撤销</string>
+    <string name="edoverlay_column_selection">按列编辑</string>
+    <string name="edoverlay_column_lines">%1$d 行</string>
+    <string name="edoverlay_column_lines_hint">%1$d 行 · Enter 保留，Esc 撤销</string>
     <string name="edoverlay_quick_documentation">快速文档</string>
     <string name="nav_go_to">转到</string>
     <string name="nav_declaration">声明</string>
@@ -1356,6 +1363,13 @@
     <string name="nav_type_declaration">类型声明</string>
     <string name="nav_super">父类</string>
     <string name="nav_usages">用法</string>
+    <string name="nav_callers">调用方</string>
+    <string name="nav_change_signature">更改签名</string>
+    <string name="edoverlay_change_signature">更改 %1$s 的签名</string>
+    <string name="edoverlay_change_signature_hint">编辑参数。Enter 应用，Esc 取消</string>
+    <string name="edoverlay_changing_signature">正在更新调用…</string>
+    <string name="nav_type_hierarchy">类型层次结构</string>
+    <string name="nav_quick_definition">快速定义</string>
     <string name="nav_related">相关文件</string>
     <string name="nav_refactor">重构</string>
     <string name="nav_none">源码中未找到。</string>
@@ -2093,6 +2107,8 @@
     <string name="set_editor_wrap_desc">在视口边缘软换行长行，而不是横向滚动</string>
     <string name="set_editor_wrap_indent">缩进换行后的行</string>
     <string name="set_editor_wrap_indent_desc">将换行行的后续行对齐到其缩进（当自动换行开启时）</string>
+    <string name="set_editor_method_separators">方法分隔线</string>
+    <string name="set_editor_method_separators_desc">在每个函数和构造函数上方绘制一条细线</string>
     <string name="set_editor_hscrollbar">水平滚动条</string>
     <string name="set_editor_hscrollbar_desc">当行超出视图时在底部边缘显示可拖动条（自动换行时无需滚动）</string>
     <string name="set_editor_scroll_gutter">行号随代码滚动</string>
@@ -2731,6 +2747,7 @@
     <string name="settings_colors_subtitle">语法、界面与行号栏颜色</string>
     <string name="switcher_title">切换器</string>
     <string name="switcher_recent_title">最近的文件</string>
+    <string name="switcher_locations_title">最近位置</string>
     <string name="switcher_hint">松开 Ctrl 打开 · Del 关闭标签页</string>
     <string name="switcher_recent_hint">输入以筛选 · Enter 打开 · Esc 关闭</string>
     <string name="switcher_no_match">没有匹配的文件</string>

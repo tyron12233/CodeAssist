@@ -284,6 +284,8 @@ internal fun SelectionToolbarLayer(
     interaction: EditorInteraction,
     lineHeightPx: Float,
     onDocs: () -> Unit,
+    onOccurrences: () -> Unit,
+    onColumn: () -> Unit,
     onMenu: () -> Unit,
     onPasteHistory: () -> Unit,
 ) {
@@ -328,6 +330,10 @@ internal fun SelectionToolbarLayer(
                 interaction.handlesVisible = false
             },
             onSelectAll = { session.selectAll() },
+            // Only for a selection within one line: that is what can occur again.
+            onOccurrences = onOccurrences.takeIf { !session.selection.collapsed && session.selectedText()?.contains('\n') == false },
+            // A selection over several lines can be edited as a column instead.
+            onColumn = onColumn.takeIf { !session.selection.collapsed && session.selectedText()?.contains('\n') == true },
             onDocs = { interaction.handlesVisible = false; onDocs() },
             onMenu = onMenu,
             // With nothing selected the toolbar is short, so the history fits; it needs something to show.

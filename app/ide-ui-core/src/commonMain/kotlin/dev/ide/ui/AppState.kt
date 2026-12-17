@@ -136,6 +136,9 @@ internal fun editorViewModeOf(id: String?): EditorViewMode? =
  *  A path with this prefix has no disk file — it never participates in save / disk-sync / persistence. */
 internal const val LIBRARY_SCHEME = "library://"
 
+
+/** Counts edits across every tab, so the most recently edited one can be told apart. Main thread only. */
+private var editClock = 0L
 /** Largest file (in chars) the block editor will open; bigger ones stay in the code editor. */
 const val BLOCKS_MAX_CHARS = 60_000
 
@@ -191,8 +194,20 @@ class OpenFile(
     init {
         // The session owns the buffer and its diagnostics (it shifts them on every edit). The tab only needs
         // the edit signal for save-state: mark dirty in O(1); the precise revert-to-saved check is deferred.
-        session.onTextEdit = { modified = true }
+        session.onTextEdit = { edit ->
+            modified = true
+            lastEditOffset = edit.start + edit.added
+            lastEditOrder = ++editClock
+        }
     }
+
+    /** Where this tab's buffer was last changed (the end of the inserted text), or -1 when it never was. */
+    var lastEditOffset: Int = -1
+        private set
+
+    /** Orders [lastEditOffset] against the other tabs': the highest belongs to the most recent edit. */
+    var lastEditOrder: Long = 0
+        private set
 
     /** The current buffer text, materialized lazily from the rope. Debounce reads — don't call per keystroke. */
     val text: String get() = session.doc.text
@@ -1060,6 +1075,8 @@ class IdeUiState(
     var wordWrapEnabled by mutableStateOf(false)
     /** Indent wrapped continuation rows to the line's own indent (IntelliJ-style); only when wrapping. */
     var wrapIndentEnabled by mutableStateOf(true)
+    var methodSeparatorsEnabled by mutableStateOf(false)
+    var importOnPasteEnabled by mutableStateOf(true)
     /** Draggable bar along the editor's bottom edge while a line runs past the view; none while wrapping. */
     var horizontalScrollbarEnabled by mutableStateOf(true)
     /** The line-number gutter scrolls sideways with the code instead of staying pinned at the left edge. */
@@ -1151,6 +1168,8 @@ class IdeUiState(
         reparseDelayMs = s.reparseDelayMs
         wordWrapEnabled = s.wordWrap
         wrapIndentEnabled = s.wrapIndent
+        methodSeparatorsEnabled = s.methodSeparators
+        importOnPasteEnabled = s.importOnPaste
         horizontalScrollbarEnabled = s.horizontalScrollbar
         scrollGutterEnabled = s.scrollGutter
         caretStyle = s.caretStyle
@@ -1236,6 +1255,37 @@ class IdeUiState(
         if (index !in openFiles.indices || index == activeIndex) return
         recordPlace()
         activeIndex = index
+    }
+
+    /**
+     * Go to where text was last changed, in whichever open tab that was (IntelliJ's Last Edit Location).
+     * False when no open tab has been edited, or the caret is already on that line.
+     */
+    fun goToLastEdit(): Boolean {
+        val tab = openFiles.filter { it.lastEditOffset >= 0 }.maxByOrNull { it.lastEditOrder } ?: return false
+        val offset = tab.lastEditOffset.coerceIn(0, tab.session.doc.length)
+        val here = currentPlace()
+        if (here != null && here.path == tab.path && here.line == tab.session.doc.lineForOffset(offset)) return false
+        recordPlace()
+        panes.reveal(tab)
+        tab.session.setCaret(offset)
+        return true
+    }
+
+    /**
+     * Where the user has been, most recent first: the places Back would return to. The current line is left out,
+     * since being offered where one already is reads as a mistake.
+     */
+    fun recentPlaces(): List<NavPlace> {
+        val here = currentPlace()
+        return navHistory.recent().filter { here == null || it.path != here.path || it.line != here.line }
+    }
+
+    /** The line of code at [place], for showing beside it, when its file is open (no disk read for a list). */
+    fun placeSnippet(place: NavPlace): String? {
+        val doc = openFiles.firstOrNull { it.path == place.path }?.session?.doc ?: return null
+        val line = doc.lineForOffset(place.offset.coerceIn(0, doc.length))
+        return doc.substring(doc.lineStart(line), doc.lineEnd(line)).trim().take(80)
     }
 
     /** Return to where the user was before the last jump. False when there is nowhere to go back to. */
@@ -1840,6 +1890,24 @@ class IdeUiState(
         val r = backend.files.renamePath(path, newName)
         if (r.success) { rebaseTabs(path, r.newPath ?: path); refreshCleanTabs(); loadTree() }
         return r
+    }
+
+    /**
+     * Convert the Java file at [path] to Kotlin and show the result: the new `.kt` opens and the Java file is
+     * deleted the undoable way, so a conversion that disappoints can be taken back.
+     */
+    fun requestConvertToKotlin(path: String) {
+        scope.launch { convertToKotlin(path) }
+    }
+
+    /** [requestConvertToKotlin], awaited. False when the backend could not convert the file. */
+    suspend fun convertToKotlin(path: String): Boolean {
+        val converted = backend.files.convertJavaToKotlin(path) ?: return false
+        // The Java file goes the way any deleted file does: to the trash, with the notice that offers Undo.
+        deletePaths(listOf(path))
+        loadTree()
+        openSuspend(converted, converted.substringAfterLast('/').substringAfterLast('\\'))
+        return true
     }
 
     /** After a refactoring elsewhere moved files ([moved]: old → new absolute path) and rewrote others: open

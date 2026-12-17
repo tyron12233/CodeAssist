@@ -93,6 +93,8 @@ internal fun NavKind.toUi(): UiNavKind = when (this) {
     NavKind.TYPE_DECLARATION -> UiNavKind.TYPE_DECLARATION
     NavKind.SUPER -> UiNavKind.SUPER
     NavKind.USAGES -> UiNavKind.USAGES
+    NavKind.CALLERS -> UiNavKind.CALLERS
+    NavKind.TYPE_HIERARCHY -> UiNavKind.TYPE_HIERARCHY
     NavKind.RELATED -> UiNavKind.RELATED
 }
 
@@ -102,6 +104,8 @@ internal fun UiNavKind.toEngine(): NavKind = when (this) {
     UiNavKind.TYPE_DECLARATION -> NavKind.TYPE_DECLARATION
     UiNavKind.SUPER -> NavKind.SUPER
     UiNavKind.USAGES -> NavKind.USAGES
+    UiNavKind.CALLERS -> NavKind.CALLERS
+    UiNavKind.TYPE_HIERARCHY -> NavKind.TYPE_HIERARCHY
     UiNavKind.RELATED -> NavKind.RELATED
 }
 

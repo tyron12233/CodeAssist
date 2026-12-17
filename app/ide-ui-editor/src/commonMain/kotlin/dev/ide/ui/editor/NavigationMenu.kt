@@ -53,7 +53,10 @@ import dev.ide.ui.generated.resources.codeaction_quick_fixes
 import dev.ide.ui.generated.resources.ctxmenu_actions
 import dev.ide.ui.generated.resources.ctxmenu_intentions
 import dev.ide.ui.generated.resources.edoverlay_rename_kind
+import dev.ide.ui.generated.resources.nav_callers
+import dev.ide.ui.generated.resources.nav_change_signature
 import dev.ide.ui.generated.resources.nav_declaration
+import dev.ide.ui.generated.resources.nav_quick_definition
 import dev.ide.ui.generated.resources.nav_go_to
 import dev.ide.ui.generated.resources.nav_implementations
 import dev.ide.ui.generated.resources.nav_none
@@ -61,6 +64,7 @@ import dev.ide.ui.generated.resources.nav_refactor
 import dev.ide.ui.generated.resources.nav_related
 import dev.ide.ui.generated.resources.nav_super
 import dev.ide.ui.generated.resources.nav_type_declaration
+import dev.ide.ui.generated.resources.nav_type_hierarchy
 import dev.ide.ui.generated.resources.nav_usages
 import dev.ide.ui.icons.CaIcons
 import dev.ide.ui.theme.Ca
@@ -98,6 +102,10 @@ fun NavMenu(
     onMenuAction: (UiActionItem) -> Unit = {},
     /** Start renaming the caret's symbol (offered when [NavMenuState.Menu.rename] is set). */
     onRename: () -> Unit = {},
+    /** Show the declaration's source in place (offered beside a resolved Declaration). */
+    onQuickDefinition: () -> Unit = {},
+    /** Open Change Signature (offered beside Rename on a function). */
+    onChangeSignature: () -> Unit = {},
 ) {
     Column(
         Modifier.width(width)
@@ -117,10 +125,16 @@ fun NavMenu(
                         if (state.options.isNotEmpty()) {
                             SectionHeader(stringResource(Res.string.nav_go_to))
                             state.options.forEach { opt -> MenuRow(navIcon(opt.kind), navLabel(opt.kind)) { onOption(opt) } }
+                            if (state.options.any { it.kind == UiNavKind.DECLARATION && it.targets.isNotEmpty() }) {
+                                MenuRow(CaIcons.eye, stringResource(Res.string.nav_quick_definition)) { onQuickDefinition() }
+                            }
                         }
                         state.rename?.let { r ->
                             SectionHeader(stringResource(Res.string.nav_refactor))
                             MenuRow(CaIcons.docText, stringResource(Res.string.edoverlay_rename_kind, r.kind)) { onRename() }
+                            if (r.kind == "function") {
+                                MenuRow(CaIcons.code, stringResource(Res.string.nav_change_signature)) { onChangeSignature() }
+                            }
                         }
                         if (quickFixes.isNotEmpty()) {
                             SectionHeader(stringResource(Res.string.codeaction_quick_fixes))
@@ -209,6 +223,8 @@ private fun navLabel(kind: UiNavKind): String = when (kind) {
     UiNavKind.TYPE_DECLARATION -> stringResource(Res.string.nav_type_declaration)
     UiNavKind.SUPER -> stringResource(Res.string.nav_super)
     UiNavKind.USAGES -> stringResource(Res.string.nav_usages)
+    UiNavKind.CALLERS -> stringResource(Res.string.nav_callers)
+    UiNavKind.TYPE_HIERARCHY -> stringResource(Res.string.nav_type_hierarchy)
     UiNavKind.RELATED -> stringResource(Res.string.nav_related)
 }
 
@@ -218,6 +234,8 @@ private fun navIcon(kind: UiNavKind): ImageVector = when (kind) {
     UiNavKind.TYPE_DECLARATION -> CaIcons.box
     UiNavKind.SUPER -> CaIcons.pin
     UiNavKind.USAGES -> CaIcons.search
+    UiNavKind.CALLERS -> CaIcons.layers
+    UiNavKind.TYPE_HIERARCHY -> CaIcons.layers
     UiNavKind.RELATED -> CaIcons.file
 }
 

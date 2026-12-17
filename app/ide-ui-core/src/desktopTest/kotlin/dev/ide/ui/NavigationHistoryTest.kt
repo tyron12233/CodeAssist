@@ -115,4 +115,13 @@ class NavigationHistoryTest {
         assertTrue(state.navigateBack())
         assertEquals(TextRange(0), state.active?.session?.selection, "before the in-file jump: the top of B.kt")
     }
+
+    @Test
+    fun recentListsThePlacesBackWouldVisitNewestFirst() {
+        val history = NavigationHistory()
+        history.record(NavPlace("a.kt", 0, 0))
+        history.record(NavPlace("b.kt", 40, 3))
+        history.record(NavPlace("a.kt", 5, 0)) // the same line of a.kt again, later
+        assertEquals(listOf(NavPlace("a.kt", 5, 0), NavPlace("b.kt", 40, 3)), history.recent())
+    }
 }

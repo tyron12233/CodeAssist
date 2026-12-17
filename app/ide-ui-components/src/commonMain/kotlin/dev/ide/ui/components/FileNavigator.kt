@@ -112,6 +112,7 @@ import dev.ide.ui.generated.resources.filetree_export
 import dev.ide.ui.generated.resources.filetree_reveal_in_file_manager
 import dev.ide.ui.generated.resources.filetree_rename
 import dev.ide.ui.generated.resources.filetree_move
+import dev.ide.ui.generated.resources.filetree_convert_to_kotlin
 import dev.ide.ui.generated.resources.filetree_copy
 import dev.ide.ui.generated.resources.filetree_delete
 import dev.ide.ui.generated.resources.filetree_aidl_file
@@ -204,6 +205,8 @@ fun FileNavigator(
     /** Save a copy of a file out to a user-chosen location ("Save As"); wired to [dev.ide.ui.backend.FileActions.exportFile]. */
     canExport: Boolean = false,
     onExport: (TreeNode) -> Unit = {},
+    /** Convert a Java source file to Kotlin; offered on `.java` files when set. */
+    onConvertToKotlin: ((TreeNode) -> Unit)? = null,
     canModify: Boolean = false,
     onRename: (TreeNode) -> Unit = {},
     onMove: (TreeNode) -> Unit = {},
@@ -249,7 +252,8 @@ fun FileNavigator(
         contextMenuFor,
         onContextAction,
         canExport,
-        onExport
+        onExport,
+        onConvertToKotlin,
     )
     val rootDir = root.dirPath
     val selection = LocalTreeStateSeed.current?.selection ?: remember { TreeSelection() }
@@ -650,6 +654,7 @@ private class FileRowActions(
     val onContextAction: (String, TreeNode) -> Unit = { _, _ -> },
     val canExport: Boolean = false,
     val onExport: (TreeNode) -> Unit = {},
+    val onConvertToKotlin: ((TreeNode) -> Unit)? = null,
 )
 
 /** The label shown in the scope dropdown for a view mode. */
@@ -1254,6 +1259,10 @@ private fun RowMenuItems(
         } else {
             FileActionItem(CaIcons.arrowRight, stringResource(Res.string.filetree_move)) { close(); ctx.onMove(node) }
             FileActionItem(CaIcons.copy, stringResource(Res.string.filetree_copy)) { close(); ctx.onCopy(node) }
+        }
+        val convert = ctx.onConvertToKotlin
+        if (convert != null && node.kind == NodeKind.File && node.filePath?.endsWith(".java") == true) {
+            FileActionItem(CaIcons.code, stringResource(Res.string.filetree_convert_to_kotlin)) { close(); convert(node) }
         }
     }
     if (grouped) {

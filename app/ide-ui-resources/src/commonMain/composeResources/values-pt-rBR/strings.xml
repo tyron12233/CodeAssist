@@ -198,6 +198,7 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="filetree_rename">Renomear</string>
     <string name="filetree_move">Mover</string>
     <string name="filetree_copy">Copiar</string>
+    <string name="filetree_convert_to_kotlin">Converter para Kotlin</string>
     <string name="filetree_delete">Excluir</string>
     <string name="filetree_cut">Recortar</string>
     <string name="filetree_paste">Colar</string>
@@ -646,6 +647,12 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="edoverlay_cut">Recortar</string>
     <string name="edoverlay_paste">Colar</string>
     <string name="edoverlay_select_all">Selecionar tudo</string>
+    <string name="edoverlay_select_occurrences">Selecionar todas as ocorrências</string>
+    <string name="edoverlay_occurrences">%1$d ocorrências</string>
+    <string name="edoverlay_occurrences_hint">%1$d ocorrências · Enter para manter, Esc para desfazer</string>
+    <string name="edoverlay_column_selection">Editar como coluna</string>
+    <string name="edoverlay_column_lines">%1$d linhas</string>
+    <string name="edoverlay_column_lines_hint">%1$d linhas · Enter para manter, Esc para desfazer</string>
     <string name="edoverlay_quick_documentation">Documentação rápida</string>
 
     <!-- dialogs: NewFileDialog -->
@@ -1289,6 +1296,8 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="set_editor_wrap_desc">Quebrar linhas longas na borda da janela em vez de rolar horizontalmente</string>
     <string name="set_editor_wrap_indent">Indentar linhas quebradas</string>
     <string name="set_editor_wrap_indent_desc">Alinhar as linhas de continuação de uma linha quebrada à sua indentação (quando a quebra de linha está ativada)</string>
+    <string name="set_editor_method_separators">Separadores de métodos</string>
+    <string name="set_editor_method_separators_desc">Desenha uma linha fina acima de cada função e construtor</string>
     <string name="set_editor_two_axis">Rolagem em dois eixos</string>
     <string name="set_editor_two_axis_desc">Arraste em qualquer direção para rolar nos dois eixos ao mesmo tempo (toque)</string>
     <string name="set_editor_pinch">Pinçar para ampliar</string>
@@ -2158,6 +2167,13 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="nav_type_declaration">Declaração do tipo</string>
     <string name="nav_super">Super</string>
     <string name="nav_usages">Usos</string>
+    <string name="nav_callers">Chamadores</string>
+    <string name="nav_change_signature">Alterar assinatura</string>
+    <string name="edoverlay_change_signature">Alterar a assinatura de %1$s</string>
+    <string name="edoverlay_change_signature_hint">Edite os parâmetros. Enter para aplicar, Esc para cancelar</string>
+    <string name="edoverlay_changing_signature">Atualizando as chamadas…</string>
+    <string name="nav_type_hierarchy">Hierarquia de tipos</string>
+    <string name="nav_quick_definition">Definição rápida</string>
     <string name="nav_related">Arquivos relacionados</string>
     <string name="nav_refactor">Refatorar</string>
     <string name="nav_none">Nada encontrado no código-fonte.</string>
@@ -2727,6 +2743,7 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="block_scope_none">Este escopo não adiciona nada para chamar.</string>
     <string name="switcher_title">Alternador</string>
     <string name="switcher_recent_title">Arquivos recentes</string>
+    <string name="switcher_locations_title">Locais recentes</string>
     <string name="switcher_hint">Solte Ctrl para abrir · Del fecha uma aba</string>
     <string name="switcher_recent_hint">Digite para filtrar · Enter abre · Esc fecha</string>
     <string name="switcher_no_match">Nenhum arquivo correspondente</string>

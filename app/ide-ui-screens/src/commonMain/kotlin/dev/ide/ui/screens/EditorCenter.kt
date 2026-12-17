@@ -549,6 +549,8 @@ internal fun EditorCenter(
                                 softKeyboardSuggestions = state.softKeyboardSuggestions,
                                 wordWrap = state.wordWrapEnabled,
                                 wrapIndent = state.wrapIndentEnabled,
+                                methodSeparators = state.methodSeparatorsEnabled,
+                                importOnPaste = state.importOnPasteEnabled,
                                 horizontalScrollbar = state.horizontalScrollbarEnabled,
                                 scrollGutter = state.scrollGutterEnabled,
                                 inlineBlame = state.inlineBlameEnabled,

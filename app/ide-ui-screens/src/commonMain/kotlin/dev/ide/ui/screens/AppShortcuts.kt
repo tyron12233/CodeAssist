@@ -72,6 +72,7 @@ import dev.ide.ui.generated.resources.shortcut_nothing_to_reopen
 import dev.ide.ui.generated.resources.switcher_hint
 import dev.ide.ui.generated.resources.switcher_no_match
 import dev.ide.ui.generated.resources.switcher_recent_hint
+import dev.ide.ui.generated.resources.switcher_locations_title
 import dev.ide.ui.generated.resources.switcher_recent_title
 import dev.ide.ui.generated.resources.switcher_title
 import dev.ide.ui.theme.Ca
@@ -148,6 +149,11 @@ internal fun BoxScope.AppShortcutsHost(
         val item = switcher.visible.getOrNull(index)
         switcher.close()
         if (item == null) return
+        if (item.offset != null) {
+            state.openAt(item.path, item.offset)
+            focusEditor()
+            return
+        }
         val open = state.openFiles.indexOfFirst { it.path == item.path }
         when {
             open >= 0 -> { state.selectTab(open); focusEditor() }
@@ -177,7 +183,8 @@ internal fun BoxScope.AppShortcutsHost(
             // where it edits the filter).
             ev.key == Key.Delete || (ev.key == Key.Backspace && !switcher.sticky) -> {
                 val item = switcher.visible.getOrNull(switcher.selected)
-                state.openFiles.firstOrNull { it.path == item?.path }?.let { tab ->
+                // A place is not a tab: there is nothing of its own to close.
+                state.openFiles.firstOrNull { it.path == item?.path && item.offset == null }?.let { tab ->
                     state.close(tab)
                     // Unsaved edits: the save prompt takes over, and it needs the keyboard the switcher holds.
                     if (tab in state.openFiles) { switcher.close(); return@let }
@@ -206,6 +213,7 @@ internal fun BoxScope.AppShortcutsHost(
         }
         if (items.isEmpty()) return false
         switcher.items = items
+        switcher.places = false
         switcher.sticky = sticky
         switcher.filter = ""
         // The current file is first; start on the one before it, so a quick Ctrl+Tab flips between the two.
@@ -214,6 +222,25 @@ internal fun BoxScope.AppShortcutsHost(
             backwards -> items.lastIndex
             else -> 1
         }
+        switcher.open = true
+        return true
+    }
+
+    fun openLocations(): Boolean {
+        val items = state.recentPlaces().map { place ->
+            val file = place.path.substringAfterLast('/').substringAfterLast('\\')
+            SwitcherItem(
+                place.path, "$file:${place.line + 1}",
+                open = state.openFiles.any { it.path == place.path }, modified = false,
+                offset = place.offset, detail = state.placeSnippet(place),
+            )
+        }
+        if (items.isEmpty()) return false
+        switcher.items = items
+        switcher.places = true
+        switcher.sticky = true
+        switcher.filter = ""
+        switcher.selected = 0
         switcher.open = true
         return true
     }
@@ -272,6 +299,11 @@ internal fun BoxScope.AppShortcutsHost(
 
                 id == AppCommands.NAVIGATE_BACK -> return@Runner state.navigateBack()
                 id == AppCommands.NAVIGATE_FORWARD -> return@Runner state.navigateForward()
+                id == AppCommands.RECENT_LOCATIONS -> return@Runner openLocations()
+                id == AppCommands.LAST_EDIT_LOCATION -> {
+                    if (!state.goToLastEdit()) return@Runner false
+                    focusEditor()
+                }
                 id == AppCommands.SEARCH_EVERYWHERE -> openPalette(null)
                 id == AppCommands.GO_TO_FILE -> openPalette("Files")
                 id == AppCommands.GO_TO_CLASS -> openPalette("Symbols")
@@ -418,7 +450,16 @@ private val PALETTE_EXCLUDED = setOf(
 )
 
 
-internal data class SwitcherItem(val path: String, val name: String, val open: Boolean, val modified: Boolean)
+internal data class SwitcherItem(
+    val path: String,
+    val name: String,
+    val open: Boolean,
+    val modified: Boolean,
+    /** Set for a place rather than a file (Recent Locations): where in [path] picking it goes. */
+    val offset: Int? = null,
+    /** The line of code at a place, shown where a file shows its folder. */
+    val detail: String? = null,
+)
 
 /** The Ctrl+Tab switcher (commits when Ctrl is released) or, [sticky], Ctrl+E's Recent Files (stays open). */
 @Stable
@@ -428,9 +469,13 @@ internal class FileSwitcherState {
     var items by mutableStateOf<List<SwitcherItem>>(emptyList())
     var selected by mutableIntStateOf(0)
     var filter by mutableStateOf("")
+    /** Listing places (Recent Locations) rather than files. */
+    var places by mutableStateOf(false)
 
     val visible: List<SwitcherItem>
-        get() = if (filter.isEmpty()) items else items.filter { it.name.contains(filter, ignoreCase = true) }
+        get() = if (filter.isEmpty()) items else items.filter {
+            it.name.contains(filter, ignoreCase = true) || it.detail?.contains(filter, ignoreCase = true) == true
+        }
 
     fun close() {
         open = false
@@ -460,7 +505,13 @@ private fun FileSwitcher(state: FileSwitcherState, onPick: (Int) -> Unit, onDism
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    stringResource(if (state.sticky) Res.string.switcher_recent_title else Res.string.switcher_title),
+                    stringResource(
+                        when {
+                            state.places -> Res.string.switcher_locations_title
+                            state.sticky -> Res.string.switcher_recent_title
+                            else -> Res.string.switcher_title
+                        },
+                    ),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -469,7 +520,13 @@ private fun FileSwitcher(state: FileSwitcherState, onPick: (Int) -> Unit, onDism
                 if (state.filter.isNotEmpty()) {
                     Text(state.filter, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                 } else {
-                    ShortcutHint(if (state.sticky) AppCommands.RECENT_FILES else AppCommands.SWITCHER)
+                    ShortcutHint(
+                        when {
+                            state.places -> AppCommands.RECENT_LOCATIONS
+                            state.sticky -> AppCommands.RECENT_FILES
+                            else -> AppCommands.SWITCHER
+                        },
+                    )
                 }
             }
             if (items.isEmpty()) {
@@ -481,7 +538,7 @@ private fun FileSwitcher(state: FileSwitcherState, onPick: (Int) -> Unit, onDism
                 )
             }
             LazyColumn(Modifier.fillMaxWidth().heightInRows(items.size), state = list) {
-                itemsIndexedKeyed(items, key = { _, it -> it.path }) { index, item ->
+                itemsIndexedKeyed(items, key = { _, it -> if (it.offset == null) it.path else "${it.path}@${it.offset}" }) { index, item ->
                     SwitcherRow(item, selected = index == state.selected, onClick = { onPick(index) })
                 }
             }
@@ -536,9 +593,10 @@ private fun SwitcherRow(item: SwitcherItem, selected: Boolean, onClick: () -> Un
             if (item.modified) Box(Modifier.size(6.dp).background(Ide.colors.warning, CircleShape))
         }
         Text(
-            item.path.substringBeforeLast('/').substringAfterLast('/'),
+            item.detail ?: item.path.substringBeforeLast('/').substringAfterLast('/'),
+            modifier = if (item.detail != null) Modifier.weight(1.4f, fill = false) else Modifier,
             color = scheme.outline,
-            style = MaterialTheme.typography.labelSmall,
+            style = if (item.detail != null) MaterialTheme.typography.labelSmall.copy(fontFamily = Ide.type.codeFamily) else MaterialTheme.typography.labelSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

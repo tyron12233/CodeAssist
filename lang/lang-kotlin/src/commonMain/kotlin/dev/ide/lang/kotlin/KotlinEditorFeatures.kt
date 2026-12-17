@@ -236,7 +236,7 @@ class KotlinEditorFeatures(
         NavKind.IMPLEMENTATION -> (if (typeRefFqn == null) memberImplementationTargets(symbol, leaf) else null)
             ?: implementationTargets(typeRefFqn ?: contextTypeFqn(symbol, leaf))
         NavKind.SUPER -> superTargets(symbol, leaf)
-        NavKind.USAGES, NavKind.RELATED -> emptyList()
+        NavKind.USAGES, NavKind.CALLERS, NavKind.TYPE_HIERARCHY, NavKind.RELATED -> emptyList()
     }
 
     /** Go to Declaration: a TYPE reference under the caret → its type declaration; else the resolved symbol's

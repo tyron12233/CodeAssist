@@ -200,6 +200,7 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="filetree_rename">Ganti nama</string>
     <string name="filetree_move">Pindahkan</string>
     <string name="filetree_copy">Salin</string>
+    <string name="filetree_convert_to_kotlin">Konversi ke Kotlin</string>
     <string name="filetree_delete">Hapus</string>
     <string name="filetree_cut">Potong</string>
     <string name="filetree_paste">Tempel</string>
@@ -628,6 +629,12 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="edoverlay_cut">Potong</string>
     <string name="edoverlay_paste">Tempel</string>
     <string name="edoverlay_select_all">Pilih semua</string>
+    <string name="edoverlay_select_occurrences">Pilih semua kemunculan</string>
+    <string name="edoverlay_occurrences">%1$d kemunculan</string>
+    <string name="edoverlay_occurrences_hint">%1$d kemunculan · Enter untuk simpan, Esc untuk batalkan</string>
+    <string name="edoverlay_column_selection">Sunting sebagai kolom</string>
+    <string name="edoverlay_column_lines">%1$d baris</string>
+    <string name="edoverlay_column_lines_hint">%1$d baris · Enter untuk simpan, Esc untuk batalkan</string>
     <string name="edoverlay_quick_documentation">Dokumentasi cepat</string>
     <string name="newfile_title">File baru</string>
     <string name="newfile_new_folder">Folder baru</string>
@@ -1230,6 +1237,8 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="set_editor_wrap_desc">Bungkus lunak baris panjang di tepi viewport alih-alih menggulir horizontal</string>
     <string name="set_editor_wrap_indent">Indentasi baris yang dibungkus</string>
     <string name="set_editor_wrap_indent_desc">Sejajarkan baris kelanjutan dari baris yang dibungkus ke indentasinya (saat bungkus kata aktif)</string>
+    <string name="set_editor_method_separators">Pemisah metode</string>
+    <string name="set_editor_method_separators_desc">Gambar garis tipis di atas setiap fungsi dan konstruktor</string>
     <string name="set_editor_two_axis">Gulir dua sumbu</string>
     <string name="set_editor_two_axis_desc">Seret ke arah mana pun untuk menggulir kedua sumbu sekaligus (sentuh)</string>
     <string name="set_editor_pinch">Cubit untuk zoom</string>
@@ -2045,6 +2054,13 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="nav_type_declaration">Deklarasi tipe</string>
     <string name="nav_super">Super</string>
     <string name="nav_usages">Penggunaan</string>
+    <string name="nav_callers">Pemanggil</string>
+    <string name="nav_change_signature">Ubah signature</string>
+    <string name="edoverlay_change_signature">Ubah signature %1$s</string>
+    <string name="edoverlay_change_signature_hint">Sunting parameter. Enter untuk terapkan, Esc untuk batal</string>
+    <string name="edoverlay_changing_signature">Memperbarui pemanggilan…</string>
+    <string name="nav_type_hierarchy">Hierarki tipe</string>
+    <string name="nav_quick_definition">Definisi cepat</string>
     <string name="nav_related">File terkait</string>
     <string name="nav_refactor">Refaktor</string>
     <string name="nav_none">Tidak ada yang ditemukan di sumber.</string>
@@ -2610,6 +2626,7 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="block_scope_none">Cakupan ini tidak menambahkan apa pun untuk dipanggil.</string>
     <string name="switcher_title">Pengalih</string>
     <string name="switcher_recent_title">File Terbaru</string>
+    <string name="switcher_locations_title">Lokasi terbaru</string>
     <string name="switcher_hint">Lepas Ctrl untuk membuka · Del menutup tab</string>
     <string name="switcher_recent_hint">Ketik untuk memfilter · Enter membuka · Esc menutup</string>
     <string name="switcher_no_match">Tidak ada file yang cocok</string>

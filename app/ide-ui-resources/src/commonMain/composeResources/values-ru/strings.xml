@@ -182,6 +182,7 @@
     <string name="filetree_rename">Переименовать</string>
     <string name="filetree_move">Переместить</string>
     <string name="filetree_copy">Копировать</string>
+    <string name="filetree_convert_to_kotlin">Преобразовать в Kotlin</string>
     <string name="filetree_delete">Удалить</string>
     <string name="filetree_cut">Вырезать</string>
     <string name="filetree_paste">Вставить</string>
@@ -616,6 +617,12 @@
     <string name="edoverlay_cut">Вырезать</string>
     <string name="edoverlay_paste">Вставить</string>
     <string name="edoverlay_select_all">Выделить всё</string>
+    <string name="edoverlay_select_occurrences">Выбрать все вхождения</string>
+    <string name="edoverlay_occurrences">Вхождений: %1$d</string>
+    <string name="edoverlay_occurrences_hint">Вхождений: %1$d · Enter: сохранить, Esc: отменить</string>
+    <string name="edoverlay_column_selection">Редактировать как столбец</string>
+    <string name="edoverlay_column_lines">Строк: %1$d</string>
+    <string name="edoverlay_column_lines_hint">Строк: %1$d · Enter: сохранить, Esc: отменить</string>
     <string name="edoverlay_quick_documentation">Быстрая документация</string>
     <string name="newfile_title">Создать файл</string>
     <string name="newfile_new_folder">Создать папку</string>
@@ -1239,6 +1246,8 @@
     <string name="set_editor_wrap_desc">Мягко переносить длинные строки у края области просмотра вместо горизонтальной прокрутки</string>
     <string name="set_editor_wrap_indent">Отступ у перенесённых строк</string>
     <string name="set_editor_wrap_indent_desc">Выравнивать продолжения перенесённой строки по её отступу (когда включён перенос по словам)</string>
+    <string name="set_editor_method_separators">Разделители методов</string>
+    <string name="set_editor_method_separators_desc">Рисовать тонкую линию над каждой функцией и конструктором</string>
     <string name="set_editor_two_axis">Прокрутка по двум осям</string>
     <string name="set_editor_two_axis_desc">Перетаскивайте в любом направлении, чтобы прокручивать сразу по обеим осям (касание)</string>
     <string name="set_editor_pinch">Масштабирование щипком</string>
@@ -2167,6 +2176,13 @@
     <string name="nav_type_declaration">Объявление типа</string>
     <string name="nav_super">Родительский элемент</string>
     <string name="nav_usages">Использования</string>
+    <string name="nav_callers">Вызывающие</string>
+    <string name="nav_change_signature">Изменить сигнатуру</string>
+    <string name="edoverlay_change_signature">Изменить сигнатуру %1$s</string>
+    <string name="edoverlay_change_signature_hint">Измените параметры. Enter: применить, Esc: отмена</string>
+    <string name="edoverlay_changing_signature">Обновление вызовов…</string>
+    <string name="nav_type_hierarchy">Иерархия типов</string>
+    <string name="nav_quick_definition">Быстрое определение</string>
     <string name="nav_related">Связанные файлы</string>
     <string name="nav_refactor">Рефакторинг</string>
     <string name="nav_none">В исходниках ничего не найдено.</string>
@@ -2738,6 +2754,7 @@
     <string name="block_scope_none">Эта область не добавляет ничего для вызова.</string>
     <string name="switcher_title">Переключатель</string>
     <string name="switcher_recent_title">Недавние файлы</string>
+    <string name="switcher_locations_title">Недавние места</string>
     <string name="switcher_hint">Отпустите Ctrl, чтобы открыть · Del закрывает вкладку</string>
     <string name="switcher_recent_hint">Вводите для фильтрации · Enter открывает · Esc закрывает</string>
     <string name="switcher_no_match">Нет подходящих файлов</string>

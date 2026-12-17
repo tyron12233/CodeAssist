@@ -49,6 +49,13 @@ interface FileService {
     suspend fun renamePath(path: String, newName: String): UiRenameResult =
         UiRenameResult(false, "Rename is not supported by this backend")
 
+    /**
+     * Write the Kotlin conversion of a Java source file beside it (`Foo.kt` next to `Foo.java`); returns the
+     * new path, or null when it could not be converted. The Java file is left for the caller to delete.
+     * Bumps [fileSystemEpoch].
+     */
+    suspend fun convertJavaToKotlin(path: String): String? = null
+
     /** Move a file/dir into [destDir]; returns the new path or null. Bumps [fileSystemEpoch]. */
     fun movePath(path: String, destDir: String): String? = null
 

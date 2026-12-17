@@ -58,15 +58,23 @@ val EDITOR_KEY_DEFAULTS: List<EditorKeyDefault> = listOf(
     EditorKeyDefault("editor.replace", "R", primary = true),
     EditorKeyDefault("editor.goToLine", "G", primary = true),
     EditorKeyDefault("editor.quickDoc", "Q", primary = true),
+    // IntelliJ's Quick Definition.
+    EditorKeyDefault("editor.quickDefinition", "I", primary = true, shift = true),
     EditorKeyDefault("editor.goToDeclaration", "B", primary = true),
     EditorKeyDefault("editor.goToImplementation", "B", primary = true, alt = true),
     EditorKeyDefault("editor.goToTypeDeclaration", "B", primary = true, shift = true),
     EditorKeyDefault("editor.goToSuper", "U", primary = true),
     EditorKeyDefault("editor.findUsages", "F7", alt = true),
+    // IntelliJ's Call Hierarchy is Ctrl+Alt+H, which the plugin guide uses as its example binding, so Shift is added.
+    EditorKeyDefault("editor.callHierarchy", "H", primary = true, shift = true, alt = true),
+    // IntelliJ's Type Hierarchy is Ctrl+H; Command+H hides the app on a Mac, so Shift is added here too.
+    EditorKeyDefault("editor.typeHierarchy", "H", primary = true, shift = true),
     EditorKeyDefault("editor.goToRelated", "Home", primary = true, alt = true),
     EditorKeyDefault("editor.completeCode", "Space", primary = true),
     EditorKeyDefault("editor.parameterInfo", "P", primary = true),
     EditorKeyDefault("editor.rename", "F2"),
+    // IntelliJ's Change Signature.
+    EditorKeyDefault("editor.changeSignature", "F6", primary = true),
     EditorKeyDefault("editor.renameAlternate", "F6", shift = true),
     EditorKeyDefault("editor.nextDiagnostic", "F8"),
     EditorKeyDefault("editor.previousDiagnostic", "F8", shift = true),
@@ -75,6 +83,16 @@ val EDITOR_KEY_DEFAULTS: List<EditorKeyDefault> = listOf(
     EditorKeyDefault("editor.duplicateLine", "D", primary = true),
     EditorKeyDefault("editor.deleteLine", "K", primary = true, shift = true),
     EditorKeyDefault("editor.joinLines", "J", primary = true, shift = true),
+    // IntelliJ's Add Selection for Next Occurrence and Select All Occurrences.
+    EditorKeyDefault("editor.addNextOccurrence", "J", alt = true),
+    EditorKeyDefault("editor.selectAllOccurrences", "J", primary = true, shift = true, alt = true),
+    // IntelliJ's Column Selection Mode (its macOS binding) and Clone Caret Below / Above.
+    EditorKeyDefault("editor.columnSelection", "8", primary = true, shift = true),
+    EditorKeyDefault("editor.cloneCaretBelow", "Down", primary = true, alt = true),
+    EditorKeyDefault("editor.cloneCaretAbove", "Up", primary = true, alt = true),
+    // IntelliJ's Toggle Case. Sort Lines has no IntelliJ default; this one is otherwise free.
+    EditorKeyDefault("editor.toggleCase", "U", primary = true, shift = true),
+    EditorKeyDefault("editor.sortLines", "L", alt = true, shift = true),
     // IntelliJ's Toggle Bookmark.
     EditorKeyDefault("editor.toggleBookmark", "F11"),
     EditorKeyDefault("editor.moveLineUp", "Up", alt = true, shift = true),

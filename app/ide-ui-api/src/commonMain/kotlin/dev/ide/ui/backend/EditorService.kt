@@ -185,6 +185,16 @@ interface EditorService {
     /** The renameable symbol under the caret at [offset], or null. */
     suspend fun prepareRename(path: String, text: String, offset: Int): UiRenameTarget? = null
 
+    /**
+     * The function at [offset] that Change Signature can work on: [UiRenameTarget.oldName] is its parameter
+     * list as text, for the user to edit, and [UiRenameTarget.kind] its name. Null when there is none.
+     */
+    suspend fun prepareChangeSignature(path: String, text: String, offset: Int): UiRenameTarget? = null
+
+    /** Give the function at [offset] the parameter list [newParameters] and rearrange its calls to match. */
+    suspend fun changeSignature(path: String, text: String, offset: Int, newParameters: String): UiRenameResult =
+        UiRenameResult(false, "Change Signature is not supported by this backend")
+
     /** Rename the symbol under [offset] to [newName] project-wide. Bumps [FileService.fileSystemEpoch]. */
     suspend fun rename(path: String, text: String, offset: Int, newName: String): UiRenameResult =
         UiRenameResult(false, "Rename is not supported by this backend")

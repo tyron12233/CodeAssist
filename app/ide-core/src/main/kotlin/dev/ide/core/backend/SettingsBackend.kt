@@ -680,6 +680,8 @@ internal class SettingsBackend(private val ctx: BackendContext) : SettingsServic
         reparseDelayMs = if (dev.ide.platform.DeviceMemory.isLow) maxOf(reparseDelayMs, LOW_MEMORY_MIN_REPARSE_DELAY_MS) else reparseDelayMs,
         wordWrap = wordWrap,
         wrapIndent = wrapIndent,
+        methodSeparators = methodSeparators,
+        importOnPaste = importOnPaste,
         horizontalScrollbar = horizontalScrollbar,
         scrollGutter = scrollGutter,
         caretStyle = caretStyle,

@@ -62,6 +62,114 @@ class FindUsagesRenameTest {
     } }
 
     @Test
+    fun callersAreNamedAfterTheFunctionThatCalls() { withTempDir("callers-kt") { dir ->
+        IdeServices.bootstrapJavaDemo(dir).use { ide ->
+            val (circle, _, greeter) = setUp(ide)
+            fun callers(file: Path, needle: String): List<String> {
+                val text = Files.readString(file)
+                return ide.navigationTargets(file, text, text.indexOf(needle), NavKind.CALLERS).map { it.label }
+            }
+            eventually("area's caller in Use.kt is found") { callers(circle, "area").isNotEmpty() }
+            assertEquals(listOf("use  Use.kt:6"), callers(circle, "area"))
+            // A Java method called from Kotlin: the caller is the Kotlin function.
+            assertTrue(callers(greeter, "greet(").any { it == "use  Use.kt:5" }, "got ${callers(greeter, "greet(")}")
+        }
+    } }
+
+    @Test
+    fun typeHierarchyListsSupertypesAboveAndSubtypesBelow() { withTempDir("hierarchy-kt") { dir ->
+        IdeServices.bootstrapJavaDemo(dir).use { ide ->
+            setUp(ide)
+            val shapes = ide.coreSrc().resolve("com/example/core/Shapes.kt")
+            val source = "package com.example.core\n\ninterface Shape\n\nopen class Round : Shape\n\nclass Ball : Round()\n\nclass Coin : Round()\n"
+            ide.save(shapes, source)
+            fun hierarchy() = ide.navigationTargets(shapes, source, source.indexOf("Round"), NavKind.TYPE_HIERARCHY).map { it.label }
+            eventually("Round's subtypes are indexed") { hierarchy().size == 4 }
+            assertEquals(
+                listOf("Shape  \u00B7  com.example.core", "  \u25CF Round", "    Ball  \u00B7  com.example.core", "    Coin  \u00B7  com.example.core"),
+                hierarchy(),
+            )
+            // From a use of the type, not only its declaration.
+            val use = source.lastIndexOf("Round")
+            assertEquals(4, ide.navigationTargets(shapes, source, use, NavKind.TYPE_HIERARCHY).size)
+        }
+    } }
+
+    @Test
+    fun aJavaFileIsConvertedToKotlinInPlace() { withTempDir("j2k") { dir ->
+        IdeServices.bootstrapJavaDemo(dir).use { ide ->
+            setUp(ide)
+            val java = ide.coreSrc().resolve("com/example/core/Counter.java")
+            ide.save(
+                java,
+                "package com.example.core;\n\nimport java.util.ArrayList;\nimport java.util.List;\n\npublic class Counter {\n" +
+                    "    private final String label;\n    private final List<String> seen = new ArrayList<>();\n    private long total;\n\n" +
+                    "    public Counter(String label) {\n        this.label = label;\n    }\n\n" +
+                    "    public long add(String item, int weight) {\n        if (item == null || item.length() == 0) {\n            return total;\n        }\n" +
+                    "        seen.add(item);\n        for (int i = 0; i < weight; i++) {\n            total += seen.size();\n        }\n" +
+                    "        return total;\n    }\n\n    public String describe() {\n        return label + \": \" + total;\n    }\n}\n",
+            )
+            val kotlin = assertNotNull(ide.convertJavaToKotlin(java))
+            assertEquals("Counter.kt", kotlin.fileName.toString())
+            assertTrue(Files.exists(java), "the Java file is the caller's to delete, undoably")
+            val text = Files.readString(kotlin)
+            assertTrue("class Counter(private val label: String)" in text, text)
+            // The converted file has to be Kotlin the analyzer accepts.
+            val errors = runBlocking { ide.analyzeDiagnostics(kotlin, text) }.filter { it.severity == dev.ide.lang.dom.Severity.ERROR }
+            assertTrue(errors.isEmpty(), "converted file has errors: ${errors.map { it.message }}\n$text")
+            // A taken name is not overwritten.
+            assertEquals(null, ide.convertJavaToKotlin(java))
+        }
+    } }
+
+    @Test
+    fun usageCountsFollowEachDeclaration() { withTempDir("vision") { dir ->
+        IdeServices.bootstrapJavaDemo(dir).use { ide ->
+            val (circle, _, _) = setUp(ide)
+            val text = Files.readString(circle)
+            fun counts() = ide.usageCountHints(circle, text, 0, text.length).map { h ->
+                text.substring(text.lastIndexOf('\n', h.offset - 1) + 1, h.offset).trim() to h.parts.joinToString("") { it.text }
+            }
+            eventually("Circle's usage is counted") { counts().any { it.second == "1 usage" } }
+            assertEquals(
+                listOf("class Circle(val r: Double) {" to "1 usage", "fun area() = r * r" to "1 usage"),
+                counts(),
+            )
+        }
+    } }
+
+    @Test
+    fun changeSignatureRewritesTheDeclarationAndItsCallsAcrossFiles() { withTempDir("signature") { dir ->
+        IdeServices.bootstrapJavaDemo(dir).use { ide ->
+            setUp(ide)
+            val src = ide.coreSrc().resolve("com/example/core")
+            val shapes = src.resolve("Area.kt")
+            val callers = src.resolve("AreaUse.kt")
+            val declared = "package com.example.core\n\nfun area(width: Int, height: Int): Int = width * height\n\nfun square(n: Int) = area(n, n)\n"
+            ide.save(shapes, declared)
+            ide.save(callers, "package com.example.core\n\nfun total(): Int = area(2, 3) + area(height = 5, width = 4)\n")
+            val at = declared.indexOf("area")
+            eventually("area resolves with its callers") {
+                ide.navigationTargets(shapes, declared, at, NavKind.USAGES).size == 3
+            }
+            assertEquals("area" to "width: Int, height: Int", ide.prepareChangeSignature(shapes, declared, at))
+
+            val outcome = runBlocking { ide.changeSignature(shapes, declared, at, "height: Int, width: Int, scale: Int = 1") }
+            assertTrue(outcome.success, outcome.message)
+            assertEquals(
+                "package com.example.core\n\nfun area(height: Int, width: Int, scale: Int = 1): Int = width * height\n\nfun square(n: Int) = area(n, n)\n",
+                Files.readString(shapes),
+            )
+            assertEquals(
+                "package com.example.core\n\nfun total(): Int = area(3, 2) + area(5, 4)\n",
+                Files.readString(callers),
+            )
+            val refused = runBlocking { ide.changeSignature(shapes, Files.readString(shapes), at, "a: Int) { }; fun g(") }
+            assertFalse(refused.success)
+        }
+    } }
+
+    @Test
     fun renamesAKotlinClassAndItsFile() { withTempDir("rename-kt") { dir ->
         IdeServices.bootstrapJavaDemo(dir).use { ide ->
             val (circle, use, _) = setUp(ide)

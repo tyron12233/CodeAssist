@@ -215,6 +215,7 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="filetree_rename">Renombrar</string>
     <string name="filetree_move">Mover</string>
     <string name="filetree_copy">Copiar</string>
+    <string name="filetree_convert_to_kotlin">Convertir a Kotlin</string>
     <string name="filetree_delete">Eliminar</string>
     <string name="filetree_cut">Cortar</string>
     <string name="filetree_paste">Pegar</string>
@@ -693,6 +694,12 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="edoverlay_cut">Cortar</string>
     <string name="edoverlay_paste">Pegar</string>
     <string name="edoverlay_select_all">Seleccionar todo</string>
+    <string name="edoverlay_select_occurrences">Seleccionar todas las apariciones</string>
+    <string name="edoverlay_occurrences">%1$d apariciones</string>
+    <string name="edoverlay_occurrences_hint">%1$d apariciones · Enter para conservar, Esc para deshacer</string>
+    <string name="edoverlay_column_selection">Editar como columna</string>
+    <string name="edoverlay_column_lines">%1$d líneas</string>
+    <string name="edoverlay_column_lines_hint">%1$d líneas · Enter para conservar, Esc para deshacer</string>
     <string name="edoverlay_quick_documentation">Documentación rápida</string>
 
     <!-- New file / folder -->
@@ -1338,6 +1345,8 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="set_editor_wrap_desc">Ajusta suavemente las líneas largas en el borde de la vista en lugar de desplazarse horizontalmente</string>
     <string name="set_editor_wrap_indent">Sangrar líneas ajustadas</string>
     <string name="set_editor_wrap_indent_desc">Alinea las filas de continuación de una línea ajustada con su sangría (cuando el ajuste de línea está activado)</string>
+    <string name="set_editor_method_separators">Separadores de métodos</string>
+    <string name="set_editor_method_separators_desc">Dibuja una línea fina sobre cada función y constructor</string>
     <string name="set_editor_two_axis">Desplazamiento en dos ejes</string>
     <string name="set_editor_two_axis_desc">Arrastra en cualquier dirección para desplazarte en ambos ejes a la vez (táctil)</string>
     <string name="set_editor_pinch">Pellizcar para hacer zoom</string>
@@ -2262,6 +2271,13 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="nav_type_declaration">Declaración de tipo</string>
     <string name="nav_super">Super</string>
     <string name="nav_usages">Usos</string>
+    <string name="nav_callers">Llamadores</string>
+    <string name="nav_change_signature">Cambiar firma</string>
+    <string name="edoverlay_change_signature">Cambiar la firma de %1$s</string>
+    <string name="edoverlay_change_signature_hint">Edita los parámetros. Enter para aplicar, Esc para cancelar</string>
+    <string name="edoverlay_changing_signature">Actualizando las llamadas…</string>
+    <string name="nav_type_hierarchy">Jerarquía de tipos</string>
+    <string name="nav_quick_definition">Definición rápida</string>
     <string name="nav_related">Archivos relacionados</string>
     <string name="nav_refactor">Refactorizar</string>
     <string name="nav_none">No se encontró nada en el código fuente.</string>
@@ -2758,6 +2774,7 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="settings_colors_subtitle">Colores de sintaxis, superficies y margen</string>
     <string name="switcher_title">Selector</string>
     <string name="switcher_recent_title">Archivos recientes</string>
+    <string name="switcher_locations_title">Ubicaciones recientes</string>
     <string name="switcher_hint">Suelta Ctrl para abrir · Supr cierra una pestaña</string>
     <string name="switcher_recent_hint">Escribe para filtrar · Intro abre · Esc cierra</string>
     <string name="switcher_no_match">No hay archivos coincidentes</string>

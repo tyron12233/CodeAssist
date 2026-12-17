@@ -251,6 +251,8 @@ internal fun DrawScope.drawEditor(
     indentColsFor: (Int) -> Int,
     /** Sticky-header declarations enclosing the given top visible line — memoized by the caller across frames. */
     stickyHeadersFor: (Int) -> List<UiFileSymbol>,
+    /** The lines a method separator is drawn above, sorted; empty when the setting is off. */
+    separatorLines: IntArray = IntArray(0),
     colors: EditorDrawColors,
     handlesVisible: Boolean,
     handleColor: Color,
@@ -333,6 +335,7 @@ internal fun DrawScope.drawEditor(
 
         drawHighlights(f, templateFields, occurrences, occurrenceWrites, findMatches, currentMatch, animatedSelection)
         drawIndentGuides(f, indentColsFor)
+        if (separatorLines.isNotEmpty()) drawMethodSeparators(f, separatorLines)
         drawTextLines(f, compositeLayoutFor)
         drawSquiggles(f, diagByLine, season)
         drawMarkDecorations(f, decoByLine)
@@ -403,9 +406,14 @@ private fun DrawScope.drawHighlights(f: FrameGeo, templateFields: List<IntRange>
         // template placeholder never spans a line break).
         if (templateFields.isNotEmpty()) {
             for (r in templateFields) {
-                if (r.isEmpty()) continue
-                val line = doc.lineForOffset(r.first)
+                val line = doc.lineForOffset(r.first.coerceIn(0, doc.length))
                 if (line < firstVisible || line > lastVisible || foldModel.isHidden(line)) continue
+                if (r.isEmpty()) {
+                    // An empty field is a place text will go on this line: one of a column edit's carets.
+                    val x = xOf(line, r.first.coerceIn(doc.lineStart(line), doc.lineEnd(line)))
+                    if (x >= gutterEdge) drawRect(colors.caret, Offset(x, lineTop(line)), Size(EXTRA_CARET_WIDTH, lineH))
+                    continue
+                }
                 val vStart = rawToVisual(line, r.first - doc.lineStart(line))
                 val vEnd = rawToVisual(line, (r.last + 1) - doc.lineStart(line))
                 fillRange(line, vStart, vEnd, colors.templateField, trailingMarker = false)
@@ -470,6 +478,20 @@ private fun DrawScope.drawHighlights(f: FrameGeo, templateFields: List<IntRange>
                 val vEnd = if (line == eLine) rawToVisual(line, selMax - doc.lineStart(line)) else -1
                 fillRange(line, vStart, vEnd, colors.selection, trailingMarker = true) // marker = selected line break
             }
+        }
+    }
+}
+
+/**
+ * A hairline across the text area above each line in [lines] (sorted). In the line numbers' colour, thinned:
+ * the indent guides' own colour is meant to be barely there, and a separator has to be found at a glance.
+ */
+private fun DrawScope.drawMethodSeparators(f: FrameGeo, lines: IntArray) {
+    with(f) {
+        for (line in visibleLines) {
+            if (lines.binarySearch(line) < 0) continue
+            val y = lineTop(line)
+            drawLine(colors.gutterText.copy(alpha = SEPARATOR_ALPHA), Offset(gutterEdge, y), Offset(size.width, y), strokeWidth = 1f)
         }
     }
 }
@@ -1006,3 +1028,9 @@ private fun DrawScope.wavyUnderline(
 private val squigglePath = Path()
 
 private val SquiggleStroke = Stroke(width = 1.4f)
+
+/** How wide a column edit's extra carets are drawn, in pixels. */
+private const val EXTRA_CARET_WIDTH = 3f
+
+/** How strongly a method separator is drawn, as a share of the line-number colour. */
+private const val SEPARATOR_ALPHA = 0.45f

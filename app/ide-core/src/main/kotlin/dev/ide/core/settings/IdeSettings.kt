@@ -45,12 +45,20 @@ data class IdeSettings(
      *  does). On by default — `true` leaves the font's defaults (ligatures show); `false` disables them. */
     val fontLigatures: Boolean = true,
     val inlayHints: Boolean = true,
+    /** Fold each multi-line doc comment to one line holding its first sentence, folded to begin with. */
+    val renderedDocComments: Boolean = false,
+    /** Show how often each type and function is used, after its declaration (a project-wide search each). */
+    val usageCounts: Boolean = false,
     val semanticHighlighting: Boolean = true,
     val codeFolding: Boolean = true,
     /** Soft-wrap long lines at the viewport edge (off = one row per line + horizontal scroll). */
     val wordWrap: Boolean = false,
     /** Indent wrapped continuation rows to the line's own indent (IntelliJ-style); only when [wordWrap]. */
     val wrapIndent: Boolean = true,
+    /** After a paste, import the pasted names that do not resolve and have exactly one candidate. */
+    val importOnPaste: Boolean = true,
+    /** Draw a thin line above each function and constructor (IntelliJ's method separators). */
+    val methodSeparators: Boolean = false,
     /** Draggable bar along the editor's bottom edge while a line runs past the view; none when [wordWrap]. */
     val horizontalScrollbar: Boolean = true,
     /** The line-number gutter scrolls sideways with the code instead of staying pinned at the left edge. */

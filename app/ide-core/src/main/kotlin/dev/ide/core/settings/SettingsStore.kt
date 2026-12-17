@@ -42,10 +42,14 @@ class SettingsStore(
             codeFont = oneOf("editor.codeFont", d.codeFont, IdeSettings.CODE_FONT_JETBRAINS, IdeSettings.CODE_FONT_MONOSPACE),
             fontLigatures = bool("editor.fontLigatures", d.fontLigatures),
             inlayHints = bool("editor.inlayHints", d.inlayHints),
+            renderedDocComments = bool("editor.renderedDocComments", d.renderedDocComments),
+            usageCounts = bool("editor.usageCounts", d.usageCounts),
             semanticHighlighting = bool("editor.semanticHighlighting", d.semanticHighlighting),
             codeFolding = bool("editor.codeFolding", d.codeFolding),
             wordWrap = bool("editor.wordWrap", d.wordWrap),
             wrapIndent = bool("editor.wrapIndent", d.wrapIndent),
+            importOnPaste = bool("editor.importOnPaste", d.importOnPaste),
+            methodSeparators = bool("editor.methodSeparators", d.methodSeparators),
             horizontalScrollbar = bool("editor.horizontalScrollbar", d.horizontalScrollbar),
             scrollGutter = bool("editor.scrollGutter", d.scrollGutter),
             caretStyle = oneOf("editor.caretStyle", d.caretStyle, IdeSettings.CARET_LINE, IdeSettings.CARET_BLOCK, IdeSettings.CARET_UNDERLINE, IdeSettings.CARET_CANDLE),
@@ -162,10 +166,14 @@ class SettingsStore(
         put("editor.codeFont", s.codeFont)
         put("editor.fontLigatures", s.fontLigatures.toString())
         put("editor.inlayHints", s.inlayHints.toString())
+        put("editor.renderedDocComments", s.renderedDocComments.toString())
+        put("editor.usageCounts", s.usageCounts.toString())
         put("editor.semanticHighlighting", s.semanticHighlighting.toString())
         put("editor.codeFolding", s.codeFolding.toString())
         put("editor.wordWrap", s.wordWrap.toString())
         put("editor.wrapIndent", s.wrapIndent.toString())
+        put("editor.importOnPaste", s.importOnPaste.toString())
+        put("editor.methodSeparators", s.methodSeparators.toString())
         put("editor.horizontalScrollbar", s.horizontalScrollbar.toString())
         put("editor.scrollGutter", s.scrollGutter.toString())
         put("editor.caretStyle", s.caretStyle)

@@ -1901,7 +1901,7 @@ data class UiDefinition(val path: String, val offset: Int)
 
 /** The source navigation actions the editor offers. [USAGES] lists where the symbol is referenced; [RELATED]
  *  pairs a layout with the classes that inflate it, and a class with its layouts. */
-enum class UiNavKind { DECLARATION, IMPLEMENTATION, TYPE_DECLARATION, SUPER, USAGES, RELATED }
+enum class UiNavKind { DECLARATION, IMPLEMENTATION, TYPE_DECLARATION, SUPER, USAGES, CALLERS, TYPE_HIERARCHY, RELATED }
 
 /** One navigation destination: open [path] at [offset]. [label] names it in the multi-target picker and
  *  [kind] (a lowercase symbol/declaration kind, e.g. "class"/"method") picks its icon. */
@@ -2351,6 +2351,10 @@ data class UiSettings(
     val wordWrap: Boolean = false,
     /** Indent wrapped continuation rows to the line's own indent (IntelliJ-style); only when [wordWrap]. */
     val wrapIndent: Boolean = true,
+    /** Draw a thin line above each function and constructor. */
+    val methodSeparators: Boolean = false,
+    /** After a paste, import the pasted names that have exactly one candidate. */
+    val importOnPaste: Boolean = true,
     /** Draggable bar along the editor's bottom edge while a line runs past the view; none when [wordWrap]. */
     val horizontalScrollbar: Boolean = true,
     /** The line-number gutter scrolls sideways with the code instead of staying pinned at the left edge. */

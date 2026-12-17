@@ -344,6 +344,7 @@
     <string name="filetree_rename">إعادة تسمية</string>
     <string name="filetree_move">نقل</string>
     <string name="filetree_copy">نسخ</string>
+    <string name="filetree_convert_to_kotlin">تحويل إلى Kotlin</string>
     <string name="filetree_delete">حذف</string>
     <string name="filetree_cut">قص</string>
     <string name="filetree_paste">لصق</string>
@@ -1442,6 +1443,12 @@
     <string name="edoverlay_cut">قص</string>
     <string name="edoverlay_paste">لصق</string>
     <string name="edoverlay_select_all">تحديد الكل</string>
+    <string name="edoverlay_select_occurrences">تحديد كل التكرارات</string>
+    <string name="edoverlay_occurrences">%1$d تكرارات</string>
+    <string name="edoverlay_occurrences_hint">%1$d تكرارات · Enter للإبقاء، Esc للتراجع</string>
+    <string name="edoverlay_column_selection">تحرير كعمود</string>
+    <string name="edoverlay_column_lines">%1$d أسطر</string>
+    <string name="edoverlay_column_lines_hint">%1$d أسطر · Enter للإبقاء، Esc للتراجع</string>
     <string name="edoverlay_quick_documentation">توثيق سريع</string>
     <string name="nav_go_to">الانتقال إلى</string>
     <string name="nav_declaration">التصريح</string>
@@ -1449,6 +1456,13 @@
     <string name="nav_type_declaration">تصريح النوع</string>
     <string name="nav_super">الأصل</string>
     <string name="nav_usages">الاستخدامات</string>
+    <string name="nav_callers">المستدعون</string>
+    <string name="nav_change_signature">تغيير التوقيع</string>
+    <string name="edoverlay_change_signature">تغيير توقيع %1$s</string>
+    <string name="edoverlay_change_signature_hint">عدّل المعاملات. Enter للتطبيق، Esc للإلغاء</string>
+    <string name="edoverlay_changing_signature">جارٍ تحديث الاستدعاءات…</string>
+    <string name="nav_type_hierarchy">تسلسل الأنواع</string>
+    <string name="nav_quick_definition">تعريف سريع</string>
     <string name="nav_related">الملفات المرتبطة</string>
     <string name="nav_refactor">إعادة الهيكلة</string>
     <string name="nav_none">لم يُعثر على شيء في المصدر.</string>
@@ -2245,6 +2259,8 @@
     <string name="set_editor_wrap_desc">لف الأسطر الطويلة بمرونة عند حافة العرض بدلاً من التمرير أفقيًا</string>
     <string name="set_editor_wrap_indent">مسافة بادئة للأسطر الملفوفة</string>
     <string name="set_editor_wrap_indent_desc">محاذاة أسطر استمرار السطر الملفوف إلى مسافته البادئة (عند تفعيل التفاف النص)</string>
+    <string name="set_editor_method_separators">فواصل الدوال</string>
+    <string name="set_editor_method_separators_desc">رسم خط رفيع فوق كل دالة ومُنشئ</string>
     <string name="set_editor_hscrollbar">شريط التمرير الأفقي</string>
     <string name="set_editor_hscrollbar_desc">إظهار شريط قابل للسحب على الحافة السفلية حين يمتد سطر خارج العرض (لا يترك التفاف النص ما يُمرَّر)</string>
     <string name="set_editor_scroll_gutter">تمرير أرقام الأسطر مع الكود</string>
@@ -2689,6 +2705,7 @@
     <string name="settings_colors_subtitle">ألوان الصياغة والسطح وهامش الأسطر</string>
     <string name="switcher_title">المبدّل</string>
     <string name="switcher_recent_title">الملفات الأخيرة</string>
+    <string name="switcher_locations_title">المواضع الأخيرة</string>
     <string name="switcher_hint">أفلت Ctrl للفتح · Del لإغلاق علامة التبويب</string>
     <string name="switcher_recent_hint">اكتب للتصفية · Enter للفتح · Esc للإغلاق</string>
     <string name="switcher_no_match">لا توجد ملفات مطابقة</string>

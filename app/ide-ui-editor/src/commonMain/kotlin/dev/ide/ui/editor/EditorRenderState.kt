@@ -1,5 +1,8 @@
 package dev.ide.ui.editor
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
@@ -96,6 +99,28 @@ internal class EditorRenderState(private val session: EditorSession) {
     private var stickyStructure: List<UiFileSymbol> = emptyList()
     private var stickyDoc: EditorDocument? = null
     private var stickyResult: List<UiFileSymbol> = emptyList()
+
+    /** Whether a line is drawn above each function (Settings, Editor). State, so a change repaints. */
+    var methodSeparators by mutableStateOf(false)
+    private var separatorStructure: List<UiFileSymbol>? = null
+    private var separatorDoc: EditorDocument? = null
+    private var separatorLines: IntArray = NO_LINES
+
+    /** The lines a method separator is drawn above, sorted; memoized like the sticky headers. */
+    fun separatorLinesFor(structure: List<UiFileSymbol>): IntArray {
+        if (!methodSeparators || structure.isEmpty()) return NO_LINES
+        val doc = session.doc
+        if (structure === separatorStructure && doc === separatorDoc) return separatorLines
+        separatorStructure = structure
+        separatorDoc = doc
+        separatorLines = methodSeparatorLines(
+            structure,
+            lineCount = doc.lineCount,
+            lineOf = { doc.lineForOffset(it.coerceIn(0, doc.length)) },
+            lineText = { doc.substring(doc.lineStart(it), doc.lineEnd(it)) },
+        )
+        return separatorLines
+    }
 
     /** Declarations enclosing [firstVisibleLine], pinned as sticky headers — memoized across frames (see above). */
     fun stickyHeadersFor(structure: List<UiFileSymbol>, firstVisibleLine: Int): List<UiFileSymbol> {
@@ -303,3 +328,38 @@ internal fun rememberEditorRenderState(
 
 /** Most gutter line-number layouts [EditorRenderState.numberLayout] keeps (a few screens' worth). */
 internal const val GUTTER_NUMBER_CACHE_MAX = 512
+
+private val NO_LINES = IntArray(0)
+
+private val CALLABLE_SYMBOL_KINDS = setOf("method", "constructor", "function")
+
+/**
+ * The lines a method separator goes above: the first line of each function or constructor in [structure],
+ * counting the annotations and doc comment directly above it as part of it. The first member of a class
+ * gets none, since the class's own opening line already sets it apart.
+ */
+internal fun methodSeparatorLines(
+    structure: List<UiFileSymbol>,
+    lineCount: Int,
+    lineOf: (Int) -> Int,
+    lineText: (Int) -> String,
+): IntArray {
+    val out = ArrayList<Int>()
+    for (symbol in structure) {
+        if (symbol.kind !in CALLABLE_SYMBOL_KINDS) continue
+        var line = lineOf(symbol.nameOffset)
+        if (line !in 0 until lineCount) continue
+        while (line > 0) {
+            val above = lineText(line - 1).trim()
+            val belongs = above.startsWith("@") || above.startsWith("//") || above.startsWith("/*") ||
+                above.startsWith("*")
+            if (!belongs) break
+            line--
+        }
+        var previous = line - 1
+        while (previous >= 0 && lineText(previous).isBlank()) previous--
+        if (previous < 0 || lineText(previous).trimEnd().endsWith("{")) continue
+        out += line
+    }
+    return out.distinct().sorted().toIntArray()
+}

@@ -46,6 +46,9 @@ class NavigationHistory(private val limit: Int = 100) {
     /** The place to go forward to from [current], or null when there is none. [current] is kept for [back]. */
     fun forward(current: NavPlace?): NavPlace? = step(forwardStack, backStack, current)
 
+    /** The places Back would walk through, most recent first, one per line of a file (Recent Locations). */
+    fun recent(): List<NavPlace> = backStack.asReversed().distinctBy { it.path to it.line }
+
     /** Forget the places whose path [gone] matches (the file was deleted), so Back does not open what is gone. */
     fun forget(gone: (String) -> Boolean) {
         backStack.removeAll { gone(it.path) }

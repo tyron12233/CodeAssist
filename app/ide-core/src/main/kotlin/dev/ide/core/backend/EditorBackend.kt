@@ -270,6 +270,8 @@ internal class EditorBackend(private val ctx: BackendContext) : EditorService {
         UiNavKind.TYPE_DECLARATION -> dev.ide.lang.kotlin.NavKind.TYPE_DECLARATION
         UiNavKind.SUPER -> dev.ide.lang.kotlin.NavKind.SUPER
         UiNavKind.USAGES -> dev.ide.lang.kotlin.NavKind.USAGES
+        UiNavKind.CALLERS -> dev.ide.lang.kotlin.NavKind.CALLERS
+        UiNavKind.TYPE_HIERARCHY -> dev.ide.lang.kotlin.NavKind.TYPE_HIERARCHY
         UiNavKind.RELATED -> dev.ide.lang.kotlin.NavKind.RELATED
     }
 
@@ -279,6 +281,8 @@ internal class EditorBackend(private val ctx: BackendContext) : EditorService {
         dev.ide.lang.kotlin.NavKind.TYPE_DECLARATION -> UiNavKind.TYPE_DECLARATION
         dev.ide.lang.kotlin.NavKind.SUPER -> UiNavKind.SUPER
         dev.ide.lang.kotlin.NavKind.USAGES -> UiNavKind.USAGES
+        dev.ide.lang.kotlin.NavKind.CALLERS -> UiNavKind.CALLERS
+        dev.ide.lang.kotlin.NavKind.TYPE_HIERARCHY -> UiNavKind.TYPE_HIERARCHY
         dev.ide.lang.kotlin.NavKind.RELATED -> UiNavKind.RELATED
     }
 
@@ -362,6 +366,22 @@ internal class EditorBackend(private val ctx: BackendContext) : EditorService {
         }
         recordLatency(Events.PASS_PERF, "rename", path, t0, started)
         log.info("rename: waited ${(started - t0) / 1_000_000} ms for the engine, ${(System.nanoTime() - started) / 1_000_000} ms on it")
+        return UiRenameResult(r.success, r.message, r.occurrences, r.filesChanged, r.newPath)
+    }
+
+    override suspend fun prepareChangeSignature(path: String, text: String, offset: Int): UiRenameTarget? =
+        userRequest("prepareChangeSignature", path) {
+            ctx.services.prepareChangeSignature(Paths.get(path), text, offset)?.let { (name, parameters) -> UiRenameTarget(parameters, name) }
+        }
+
+    override suspend fun changeSignature(path: String, text: String, offset: Int, newParameters: String): UiRenameResult {
+        // As a rename: on the interactive lane, and not cut short part-way through its multi-file write.
+        val r = withContext(kotlinx.coroutines.NonCancellable) {
+            ctx.interactive(op = op("changeSignature", path)) {
+                ctx.services.changeSignature(Paths.get(path), text, offset, newParameters)
+            }
+        }
+        if (r.success) ctx.bumpFileSystemEpoch()
         return UiRenameResult(r.success, r.message, r.occurrences, r.filesChanged, r.newPath)
     }
 
@@ -612,7 +632,12 @@ internal class EditorBackend(private val ctx: BackendContext) : EditorService {
             // only reappear on the next edit (the "type a space to get them back" bug).
             throw AnalysisPreempted()
         }
-        return hints.map { h ->
+        // Usage counts ride on the same pass, behind their own setting. A preemption or failure there costs only
+        // the counts: the type and parameter hints already found are still shown.
+        val counts = if (!settingsStore.load().usageCounts) emptyList() else runCatching {
+            ctx.background { ctx.services.usageCountHints(Paths.get(path), text, startOffset, endOffset) }
+        }.getOrDefault(emptyList())
+        return (hints + counts).map { h ->
             UiInlayHint(
                 offset = h.offset,
                 parts = h.parts.map { UiInlayPart(it.text) },
@@ -702,7 +727,18 @@ internal class EditorBackend(private val ctx: BackendContext) : EditorService {
         } catch (_: EngineCanceledException) {
             throw AnalysisPreempted() // preempted by completion — host retries, keeps current folds meanwhile
         }
-        return folds.map { f ->
+        // With doc comments rendered, each one folds to its summary sentence and starts out folded.
+        val rendered = settingsStore.load().renderedDocComments
+        return folds.map { original ->
+            val summary = if (rendered && original.kind == dev.ide.lang.folding.FoldKind.COMMENT) {
+                val start = original.range.start.coerceIn(0, text.length)
+                val end = original.range.end.coerceIn(start, text.length)
+                // A summary that cannot be made costs that one comment its rendering, never the file its folds.
+                runCatching { dev.ide.lang.folding.DocSummary.of(text.substring(start, end)) }.getOrNull()
+            } else null
+            val f = if (summary == null) original else dev.ide.lang.folding.FoldRegion(
+                original.range, "/** $summary */", original.kind, collapsedByDefault = true,
+            )
             UiFoldRegion(
                 startOffset = f.range.start,
                 endOffset = f.range.end,

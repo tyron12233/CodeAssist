@@ -357,6 +357,7 @@ private fun FilesPanelContent(
         onShare = { node -> node.filePath?.let { fileActions.share(it) } },
         canExport = fileActions.canExport,
         onExport = { node -> node.filePath?.let { fileActions.exportFile(it) } },
+        onConvertToKotlin = { node -> node.filePath?.let(state::requestConvertToKotlin) },
         canModify = true,
         onRename = { onFileOp(FileOpRequest(it, FileOpKind.Rename)) },
         onMove = { onFileOp(FileOpRequest(it, FileOpKind.Move)) },
