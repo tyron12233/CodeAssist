@@ -554,6 +554,10 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
             onActivity = { count -> relayInFlight = count; publishRelay() },
             resolveBaseUrl = ::resolveRelayBaseUrl,
             acceptVia = ::acceptRelayVia,
+            moveFailed = { previous ->
+                ctx.manager?.setPreference("settings.$AI_PAGE.$RELAY_HOME_PREF", previous)
+                log.info("Claude relay: the other relay would not take the link, staying on $previous")
+            },
         ).start()
     }
 
