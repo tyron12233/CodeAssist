@@ -859,6 +859,14 @@ internal fun CompactLayout(
         // so the console gets the screen it was opened for.
         if (state.consoleOpen && keyboardOpen && !consoleFocused) softKeyboard?.hide()
     }
+    // Opening or switching to another file is a move back to the code: an open console, which covers most of it
+    // on a phone, gives way. (Opening a problem's file from the console already closes it.)
+    val activePath = state.active?.path
+    var shownPath by remember { mutableStateOf(activePath) }
+    LaunchedEffect(activePath) {
+        if (activePath != null && activePath != shownPath && shownPath != null && state.consoleOpen) state.consoleOpen = false
+        shownPath = activePath
+    }
     LaunchedEffect(buildState.status) {
         if (isMobilePlatform && buildState.status != RunStatus.Idle && !state.consoleOpen &&
             state.backend.settings.preference(DOCK_HINT_PREF) != "true"

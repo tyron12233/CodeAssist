@@ -1,6 +1,9 @@
 package dev.ide.ui.components
 
 import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.graphics.drawOutline
 import kotlin.math.roundToInt
@@ -127,6 +130,10 @@ fun BuildDock(
         val height = remember { Animatable(barPx) }
         height.updateBounds(barPx, fullPx)
 
+        // Where the open console was last left, half or full: opening it again (the top-bar toggle, a Run) lands
+        // there rather than always on half, so someone who reads the log full-screen isn't dragging it up each time.
+        var restFull by rememberSaveable { mutableStateOf(false) }
+
         fun dragBy(deltaY: Float) {
             // Finger down (positive delta) shrinks the dock; up grows it.
             val target = (height.value - deltaY).coerceIn(barPx, fullPx)
@@ -146,6 +153,7 @@ fun BuildDock(
                 velocityY > flingPx -> if (height.value > halfPx) halfPx else barPx
                 else -> floatArrayOf(barPx, halfPx, fullPx).minBy { abs(it - height.value) }
             }
+            if (target > barPx + 1f) restFull = target >= fullPx - 1f
             try {
                 height.animateTo(target, tween(Motion.BASE, easing = Motion.quiet), initialVelocity = -velocityY)
             } finally {
@@ -154,11 +162,12 @@ fun BuildDock(
         }
 
         // External toggles (top-bar console button, Run auto-open, back press) animate the same height.
-        // Opening lands on half; a gesture-reached full detent is left where the user put it.
+        // Opening lands on the detent the console was last left at; one already above half stays where it is.
         LaunchedEffect(open, halfPx) {
             val target = when {
                 !open -> barPx
                 height.value > halfPx + 1f -> return@LaunchedEffect
+                restFull -> fullPx
                 else -> halfPx
             }
             if (height.value != target) height.animateTo(target, tween(Motion.BASE, easing = Motion.quiet))
