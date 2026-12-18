@@ -489,11 +489,27 @@ private fun DrawScope.drawHighlights(f: FrameGeo, templateFields: List<IntRange>
 private fun DrawScope.drawMethodSeparators(f: FrameGeo, lines: IntArray) {
     with(f) {
         for (line in visibleLines) {
-            if (lines.binarySearch(line) < 0) continue
+            if (!lines.containsSorted(line)) continue
             val y = lineTop(line)
             drawLine(colors.gutterText.copy(alpha = SEPARATOR_ALPHA), Offset(gutterEdge, y), Offset(size.width, y), strokeWidth = 1f)
         }
     }
+}
+
+/** Whether the sorted [IntArray] holds [value]. `IntArray.binarySearch` is JVM-only, and this file is common. */
+private fun IntArray.containsSorted(value: Int): Boolean {
+    var lo = 0
+    var hi = size - 1
+    while (lo <= hi) {
+        val mid = (lo + hi) ushr 1
+        val at = this[mid]
+        when {
+            at < value -> lo = mid + 1
+            at > value -> hi = mid - 1
+            else -> return true
+        }
+    }
+    return false
 }
 
 private fun DrawScope.drawIndentGuides(f: FrameGeo, indentColsFor: (Int) -> Int) {
