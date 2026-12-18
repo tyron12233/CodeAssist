@@ -61,6 +61,26 @@ class MavenDependencyResolverTest {
         assertEquals(listOf(coord("common", "2.0")), byName.getValue("b").dependsOn)
     }
 
+    /**
+     * A `-SNAPSHOT` dependency (Paper's `1.21.4-R0.1-SNAPSHOT`) resolves: the repository keeps its files under
+     * timestamped names its `maven-metadata.xml` gives, and asking for the plain `-SNAPSHOT` name was a 404.
+     */
+    @Test
+    fun aSnapshotResolvesToTheTimestampedFilesItsMetadataNames() {
+        val files = FakeRepo()
+        files.putSnapshot("paper-api", "1.21.4-R0.1-SNAPSHOT", "1.21.4-R0.1-20250316.123456-42")
+        files.putSnapshot("old-style", "2.0-SNAPSHOT", "2.0-20240101.000000-7", listed = false)
+
+        val (resolver, _) = newResolver(files)
+        val result = runBlocking {
+            resolver.resolve(listOf(coord("paper-api", "1.21.4-R0.1-SNAPSHOT"), coord("old-style", "2.0-SNAPSHOT")), listOf(repo), ConflictPolicy.NEWEST, noProgress)
+        }
+
+        assertTrue(result.unresolved.isEmpty(), "unexpected unresolved: ${result.unresolved}")
+        assertEquals(setOf("paper-api", "old-style"), result.resolved.map { it.coordinate.name }.toSet())
+        assertTrue(result.resolved.all { it.coordinate.version.endsWith("-SNAPSHOT") }, "the version stays the declared one")
+    }
+
     @Test
     fun managedProvidedScopeKeepsATransitiveOffTheClasspath() {
         // com.google.zxing:android-core declares `com.google.android:android` with NEITHER a version nor a
@@ -1527,6 +1547,24 @@ class MavenDependencyResolverTest {
             }
             byUrl["$endpoint?q=a%3A$name&rows=100&wt=json"] =
                 """{"response":{"numFound":${docs.size},"docs":[$json]}}""".toByteArray()
+        }
+
+        /**
+         * A `-SNAPSHOT` [version] as a remote repository keeps it: its POM and jar under the timestamped name
+         * [stamped] (`1.0-20250316.123456-42`), and the version directory's `maven-metadata.xml` naming them.
+         * With [listed] false the metadata gives only `<snapshot>` (Maven 2 style), not each file.
+         */
+        fun putSnapshot(name: String, version: String, stamped: String, listed: Boolean = true, group: String = "g") {
+            val dir = "$BASE/${group.replace('.', '/')}/$name/$version"
+            byUrl["$dir/$name-$stamped.pom"] = pom(group, name, version, "jar", emptyList()).toByteArray()
+            byUrl["$dir/$name-$stamped.jar"] = emptyJar()
+            val (timestamp, build) = stamped.removePrefix(version.removeSuffix("-SNAPSHOT") + "-").substringBeforeLast('-') to stamped.substringAfterLast('-')
+            val files = if (!listed) "" else listOf("jar", "pom").joinToString("") {
+                "<snapshotVersion><extension>$it</extension><value>$stamped</value><updated>1</updated></snapshotVersion>"
+            }
+            byUrl["$dir/maven-metadata.xml"] = ("<metadata><groupId>$group</groupId><artifactId>$name</artifactId><version>$version</version>" +
+                "<versioning><snapshot><timestamp>$timestamp</timestamp><buildNumber>$build</buildNumber></snapshot>" +
+                (if (listed) "<snapshotVersions>$files</snapshotVersions>" else "") + "</versioning></metadata>").toByteArray()
         }
 
         /** Publish under an arbitrary repository base, so a coordinate can exist in one repo and not another. */

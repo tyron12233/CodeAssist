@@ -99,6 +99,10 @@ class MavenDependencyResolver(
      *  read, and one range edge (e.g. OneSignal's AppCompat) is re-seen at every node that declares it. */
     private val rangeCache = ConcurrentMap<String, Memo<String>>()
 
+    /** A `-SNAPSHOT` version directory's `maven-metadata.xml`, per repository, read once a session. It names the
+     *  timestamped files the repository keeps for the snapshot (see [MavenSnapshots]); `Memo(null)` is none. */
+    private val snapshotMetadata = ConcurrentMap<String, Memo<String>>()
+
     /** Published-version index per artifact, backing [publishedVersions]. */
     private val versionIndex = ConcurrentMap<GA, List<String>>()
 
@@ -1162,13 +1166,15 @@ class MavenDependencyResolver(
         onBytes: (Long, Long) -> Unit = { _, _ -> },
     ): ArtifactFetch? {
         if (cache.exists(rel)) return ArtifactFetch(cache.fileFor(rel), fromNetwork = false)
-        // A recent confirmed 404 (e.g. a library with no -sources.jar) — don't re-probe the network for it.
-        if (cache.isKnownMissing(rel)) return null
+        // A recent confirmed 404 (e.g. a library with no -sources.jar) — don't re-probe the network for it. A
+        // snapshot is probed again: older versions asked for its plain `-SNAPSHOT` name and recorded that miss.
+        val snapshot = MavenSnapshots.isSnapshot(rel)
+        if (!snapshot && cache.isKnownMissing(rel)) return null
         val ordered = reposFor(coord, repos)
         var transient = false
         val path = cache.writeStreaming(rel) { tmp ->
             ordered.any { repo ->
-                val url = repo.url.removeSuffix("/") + "/" + rel
+                val url = repo.url.removeSuffix("/") + "/" + remoteRel(repo, rel)
                 log.debug("GET jar: $url")
                 val outcome = runCatching { fetcher.fetchTo(url, tmp, onBytes) }
                 // A thrown error (not a 404, which returns false) is the real "why it failed": host
@@ -1180,7 +1186,7 @@ class MavenDependencyResolver(
         if (path != null) return ArtifactFetch(path, fromNetwork = true)
         // No repo carried it. A clean miss (404 everywhere, no transient error) is genuinely absent → remember
         // it so the next open skips the network; a transient failure is NOT recorded (it may succeed online).
-        if (!transient) cache.recordMissing(rel)
+        if (!transient && !snapshot) cache.recordMissing(rel)
         return null
     }
 
@@ -1201,10 +1207,13 @@ class MavenDependencyResolver(
     /** Cache-first byte fetch of a Maven-layout [rel]ative path: try the disk store, then each repo. */
     private fun fetchBytes(rel: String, repos: List<Repository>): ByteArray? {
         cache.read(rel)?.let { return it }
-        if (cache.isKnownMissing(rel)) return null   // a recent 404 (e.g. an absent parent POM) — don't re-probe
+        val snapshot = MavenSnapshots.isSnapshot(rel)
+        // A recent 404 (e.g. an absent parent POM): don't re-probe. Not for a snapshot, which a version that read
+        // its plain `-SNAPSHOT` name recorded as missing everywhere.
+        if (!snapshot && cache.isKnownMissing(rel)) return null
         var transient = false
         for (repo in repos) {
-            val url = repo.url.removeSuffix("/") + "/" + rel
+            val url = repo.url.removeSuffix("/") + "/" + remoteRel(repo, rel)
             log.debug("GET pom: $url")
             val outcome = runCatching { fetcher.fetch(url) }
             // A thrown error (not a 404, which returns null) is the real cause of an unresolvable POM:
@@ -1215,8 +1224,22 @@ class MavenDependencyResolver(
         }
         // Confirmed absent across every repo (and no transient error) → remember the miss; a transient failure
         // is left unrecorded so it's retried online.
-        if (!transient) cache.recordMissing(rel)
+        if (!transient && !snapshot) cache.recordMissing(rel)
         return null
+    }
+
+    /**
+     * [rel] as [repo] names it: a `-SNAPSHOT` file under the timestamped name the version directory's
+     * `maven-metadata.xml` gives it, anything else (and a snapshot the repository keeps under its plain name)
+     * as it is.
+     */
+    private fun remoteRel(repo: Repository, rel: String): String {
+        val dir = MavenSnapshots.snapshotDir(rel) ?: return rel
+        val base = repo.url.removeSuffix("/")
+        val metadata = snapshotMetadata.getOrPut("$base/$dir") {
+            Memo(runCatching { fetcher.fetch("$base/$dir/maven-metadata.xml") }.getOrNull()?.decodeToString())
+        }.value ?: return rel
+        return MavenSnapshots.remoteRel(rel, metadata) ?: rel
     }
 
     /** The class root for a downloaded [artifact]: an AAR is exploded to its `classes.jar`; a jar is itself. */
