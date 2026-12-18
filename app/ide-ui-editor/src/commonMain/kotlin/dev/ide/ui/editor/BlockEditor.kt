@@ -481,6 +481,9 @@ internal class FunctionFormState(val existing: OutlineFunction?, val spec: Funct
 /** The key the Blocks view keeps its state under in [EditorSession.viewStates]. */
 private const val BLOCKS_VIEW = "blocks"
 
+/** How many recent file texts keep the scratch stacks they went with (see `scratchByText`). */
+private const val SCRATCH_HISTORY = 64
+
 internal class BlockEditorModel(
     val path: String,
     private val session: EditorSession,
@@ -537,6 +540,12 @@ internal class BlockEditorModel(
 
     suspend fun reproject() {
         val text = session.doc.text
+        // A change this editor did not make (undo, redo, typing in the code view) back to a text it has seen: the
+        // scratch stacks go back to how they were with it. Undoing a drag onto empty canvas restores the code in
+        // the function, so the stack that drag made must go too, or the same code shows twice.
+        if (scratchLoaded && !awaitingProjection && text != projectedText) {
+            scratchByText[textKey(text)]?.let { if (it != scratch.toList()) restoreScratch(it) }
+        }
         val projected = runCatching { backend.blocks.projectBlocks(path, text) }
         val root = projected.getOrNull()
         tree = root
@@ -544,6 +553,7 @@ internal class BlockEditorModel(
         projectedText = text
         outline = root?.let { buildOutline(it, text, kotlin) }
         awaitingProjection = false
+        rememberScratch(text)
         editing = null; selected = null
         pendingOpen?.let { (group, name) ->
             outline?.functions?.firstOrNull { it.group == group && it.name == name }?.let { open(it); pendingOpen = null }
@@ -579,7 +589,47 @@ internal class BlockEditorModel(
         val stacks = ScratchCodec.decode(runCatching { backend.blocks.loadScratchStacks(path) }.getOrNull())
         scratch.clear(); scratch.addAll(stacks)
         nextKey = (stacks.maxOfOrNull { it.key } ?: 0L) + 1
+        rememberScratch(projectedText)
         stacks.forEach { projectScratch(it) }
+    }
+
+    /**
+     * The scratch stacks as they were with each recent file text, by [textKey]. A drop that moves code between the
+     * file and a scratch stack is one text edit plus a scratch change, and the text's undo knows only the first.
+     */
+    private val scratchByText = LinkedHashMap<String, List<ScratchStack>>()
+    /** A drop is being resolved: its scratch changes belong with the text edit it may make, not the text in hand. */
+    private var dropping = false
+    private var editsIssued = 0
+
+    private fun textKey(text: String) = "${text.length}:${text.hashCode()}"
+
+    private fun rememberScratch(text: String) {
+        if (!scratchLoaded) return
+        val key = textKey(text)
+        scratchByText.remove(key)
+        scratchByText[key] = scratch.toList()
+        while (scratchByText.size > SCRATCH_HISTORY) scratchByText.remove(scratchByText.keys.first())
+    }
+
+    private suspend fun restoreScratch(stacks: List<ScratchStack>) {
+        scratch.clear(); scratch.addAll(stacks)
+        scratchRoots.keys.filter { k -> stacks.none { it.key == k } }.forEach { scratchRoots.remove(it) }
+        nextKey = maxOf(nextKey, (stacks.maxOfOrNull { it.key } ?: 0L) + 1)
+        scratchVersion++
+        for (st in stacks) if (scratchRoots[st.key]?.first != wrap.wrap(st.text, st.isValue)) projectScratch(st)
+    }
+
+    /**
+     * Runs a drop. The state before it is kept against the text in hand; when the drop changed only scratch
+     * stacks, the state after it replaces that, and when it edited the file the next projection records it.
+     */
+    private inline fun scratchTransaction(block: () -> Unit) {
+        rememberScratch(projectedText)
+        val before = editsIssued
+        dropping = true
+        try { block() } finally { dropping = false }
+        if (editsIssued == before) rememberScratch(projectedText)
     }
 
     private suspend fun projectScratch(s: ScratchStack) {
@@ -594,10 +644,12 @@ internal class BlockEditorModel(
         if (updated == null || updated.text.isBlank()) {
             if (i >= 0) scratch.removeAt(i)
             scratchRoots.remove(key); scratchVersion++
+            if (!dropping && !awaitingProjection) rememberScratch(projectedText)
             return
         }
         if (i >= 0) scratch[i] = updated else scratch += updated
         scope.launch { projectScratch(updated) }
+        if (!dropping && !awaitingProjection) rememberScratch(projectedText)
     }
 
     private fun addScratch(page: String, at: Offset, text: String, isValue: Boolean) =
@@ -705,6 +757,7 @@ internal class BlockEditorModel(
      */
     fun edit(doc: DocRef, edits: List<UiBlockEdit>, extra: List<UiTextEdit> = emptyList(), then: (() -> Unit)? = null) {
         if (awaitingProjection && doc == DocRef.File) return
+        if (doc == DocRef.File) editsIssued++
         editing = null; selected = null
         val text = docText(doc)
         scope.launch {
@@ -1074,10 +1127,12 @@ internal class BlockEditorModel(
      */
     fun drop(d: ActiveDrag, target: DropTarget?, landing: Offset, trash: Boolean, fn: OutlineFunction) {
         val page = pageOf(fn)
-        when (val p = d.payload) {
-            is DragPayload.Run -> dropRun(p, d, target, landing, trash, page)
-            is DragPayload.Value -> dropValue(p, target, landing, trash, page)
-            is DragPayload.Template -> dropTemplate(p.template, target, landing, page)
+        scratchTransaction {
+            when (val p = d.payload) {
+                is DragPayload.Run -> dropRun(p, d, target, landing, trash, page)
+                is DragPayload.Value -> dropValue(p, target, landing, trash, page)
+                is DragPayload.Template -> dropTemplate(p.template, target, landing, page)
+            }
         }
     }
 

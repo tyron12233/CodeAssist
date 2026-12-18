@@ -118,6 +118,37 @@ class BlockEditorFlowTest {
         assertTrue(m.scratch.isEmpty())
     }
 
+    /**
+     * Undoing a drag onto empty canvas puts the code back in the function, so the scratch stack it made goes too:
+     * otherwise the same code shows twice. Redo brings the stack back with the text.
+     */
+    @Test
+    fun undoingALooseDropTakesItsScratchStackAway() = runTest {
+        val session = EditorSession(source, languageFor("Main.kt"))
+        val m = BlockEditorModel(path, session, EngineBackend(), this)
+        m.measure = TextMeasure { t, role -> MText(t, role, t.length * 7f, 14f) }
+        m.geometry = BlockGeometry(1f)
+        m.loadScratch()
+        m.reproject()
+        val fn = function(m, "render")
+        val second = placedStatement(m, fn, "second()")
+        val drag = m.startDrag(CanvasIndex.Hit.Block(second), index(m, fn), second.rect.topLeft)!!
+        m.drop(drag, null, Offset(600f, 40f), trash = false, fn)
+        settle(m)
+        assertEquals(1, m.scratch.size)
+        assertTrue("second()" !in text(m), text(m))
+
+        assertTrue(session.undo())
+        settle(m)
+        assertEquals(source, text(m))
+        assertTrue(m.scratch.isEmpty(), "the stack the drag made went with the undo: ${m.scratch}")
+
+        assertTrue(session.redo())
+        settle(m)
+        assertTrue("second()" !in text(m), text(m))
+        assertEquals(1, m.scratch.size, "and came back with the redo")
+    }
+
     @Test
     fun aPaletteTemplateInsertsAndWraps() = flow { m ->
         var fn = function(m, "render")
