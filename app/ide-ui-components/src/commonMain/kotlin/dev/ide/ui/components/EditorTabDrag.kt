@@ -63,6 +63,12 @@ class EditorTabDragState(val onDrop: (DraggedTab, TabDrop) -> Unit) {
     var pointer by mutableStateOf(Offset.Zero)
         private set
     private val panes = mutableStateMapOf<Int, Rect>()
+    /**
+     * Whether the panes are laid out right to left. [PaneEdge.Left] and [PaneEdge.Right] are the pane's start and
+     * end sides wherever they are drawn (a split adds the new pane before or after in the row, which mirrors), so
+     * under RTL a pointer near the pane's physical left is near its end.
+     */
+    internal var rtl by mutableStateOf(false)
     private val strips = mutableStateMapOf<Int, Rect>()
 
     /** Where the tab would land if dropped now; null over no pane. */
@@ -72,7 +78,7 @@ class EditorTabDragState(val onDrop: (DraggedTab, TabDrop) -> Unit) {
             val p = pointer
             strips.entries.firstOrNull { it.value.contains(p) }?.let { return TabDrop(it.key, null) }
             val (id, r) = panes.entries.firstOrNull { it.value.contains(p) } ?: return null
-            return TabDrop(id, edgeAt(r, p))
+            return TabDrop(id, edgeAt(r, p, rtl))
         }
 
     internal fun start(tab: DraggedTab, at: Offset) {
@@ -98,16 +104,19 @@ class EditorTabDragState(val onDrop: (DraggedTab, TabDrop) -> Unit) {
         /** How far in from a pane's side still counts as that side, as a share of the pane. */
         const val EDGE_SHARE = 0.25f
 
-        /** The side of [r] that [p] is near, or null in the middle (drop into the pane). */
-        fun edgeAt(r: Rect, p: Offset): PaneEdge? {
+        /**
+         * The side of [r] that [p] is near, or null in the middle (drop into the pane). [rtl]: the pane is laid out
+         * right to left, so its physical left side is [PaneEdge.Right] (its end).
+         */
+        fun edgeAt(r: Rect, p: Offset, rtl: Boolean = false): PaneEdge? {
             if (r.width <= 0f || r.height <= 0f) return null
             val fx = (p.x - r.left) / r.width
             val fy = (p.y - r.top) / r.height
             val near = minOf(fx, 1f - fx, fy, 1f - fy)
             if (near > EDGE_SHARE) return null
             return when (near) {
-                fx -> PaneEdge.Left
-                1f - fx -> PaneEdge.Right
+                fx -> if (rtl) PaneEdge.Right else PaneEdge.Left
+                1f - fx -> if (rtl) PaneEdge.Left else PaneEdge.Right
                 fy -> PaneEdge.Top
                 else -> PaneEdge.Bottom
             }
@@ -190,6 +199,8 @@ fun Modifier.editorTabDragSource(tab: DraggedTab?, onDragStart: () -> Unit = {})
 fun Modifier.editorPaneDropArea(paneId: Int): Modifier = composed {
     val drag = LocalEditorTabDrag.current ?: return@composed this
     DisposableEffect(drag, paneId) { onDispose { drag.removePane(paneId) } }
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    androidx.compose.runtime.SideEffect { drag.rtl = rtl }
     this.onGloballyPositioned { drag.setPane(paneId, it.boundsInRoot()) }
 }
 

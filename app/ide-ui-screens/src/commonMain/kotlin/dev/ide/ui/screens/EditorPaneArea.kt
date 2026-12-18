@@ -187,9 +187,13 @@ private fun PaneSplit(
 @Composable
 private fun PaneDivider(vertical: Boolean, onDrag: (Float) -> Unit) {
     val grab = if (touchInput) 12.dp else 5.dp
+    // A drag's delta is physical, and the first pane of a side-by-side split is on the right under RTL: a delta
+    // toward the row's end grows it either way.
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val drag = Modifier.draggable(
         orientation = if (vertical) Orientation.Horizontal else Orientation.Vertical,
         state = rememberDraggableState { onDrag(it) },
+        reverseDirection = vertical && rtl,
     )
     val line = MaterialTheme.colorScheme.outlineVariant
     if (vertical) {

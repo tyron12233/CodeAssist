@@ -110,9 +110,13 @@ internal fun foldShare(fold: WindowFold, bounds: Rect, stacked: Boolean, handleP
 /** The draggable divider between the Split panes — a thin bar with a centered grip handle. */
 @Composable
 private fun SplitHandle(stacked: Boolean, onDrag: (Float) -> Unit) {
+    // A drag's delta is physical. Side by side, the editor is the row's first pane, which is on the right under
+    // RTL: a delta toward the end grows it either way.
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val drag = Modifier.draggable(
         orientation = if (stacked) androidx.compose.foundation.gestures.Orientation.Vertical else androidx.compose.foundation.gestures.Orientation.Horizontal,
         state = androidx.compose.foundation.gestures.rememberDraggableState { onDrag(it) },
+        reverseDirection = !stacked && rtl,
     )
     val grip = androidx.compose.foundation.shape.RoundedCornerShape(2.dp)
     if (stacked) {

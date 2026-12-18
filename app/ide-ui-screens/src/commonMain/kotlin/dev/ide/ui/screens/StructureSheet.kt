@@ -138,9 +138,15 @@ private fun StructureRow(sym: UiFileSymbol, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         KindBadge(sym.kind)
-        Text(sym.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-        if (!sym.detail.isNullOrEmpty()) {
-            Text(sym.detail!!, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        // The name and its signature are one piece of code, `onCreate (Bundle)`: under RTL a plain row would put
+        // the signature before the name.
+        dev.ide.ui.LtrContent {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(sym.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                if (!sym.detail.isNullOrEmpty()) {
+                    Text(sym.detail!!, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                }
+            }
         }
     }
 }
