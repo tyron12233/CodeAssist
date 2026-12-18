@@ -22,6 +22,11 @@
         <intent>
             <action android:name="dev.ide.codeassist.action.PLUGIN" />
         </intent>
+        <!-- Apps that install a Run's APK themselves (docs/external-installer.md), offered under Install with. -->
+        <intent>
+            <action android:name="dev.ide.codeassist.action.RUN_APK" />
+            <data android:mimeType="application/vnd.android.package-archive" />
+        </intent>
     </queries>
 
     <!-- The android "Run" builds a debug APK and installs it via PackageInstaller; the OS shows its own

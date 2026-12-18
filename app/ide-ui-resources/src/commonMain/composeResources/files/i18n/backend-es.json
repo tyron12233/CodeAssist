@@ -2146,5 +2146,8 @@
  "Let an AI app work on this project": "Permitir que una app de IA trabaje en este proyecto",
  "AI providers": "Proveedores de IA",
  "Choose which provider the agent uses and manage API keys, backup keys and custom endpoints.": "Elige qué proveedor usa el agente y gestiona las claves de API, las claves de respaldo y los endpoints personalizados.",
- "Manage": "Gestionar"
+ "Manage": "Gestionar",
+ "Install with": "Instalar con",
+ "What installs your app when you Run it. The system installer asks you to confirm each install; another app installs it its own way.": "Qué instala tu app cuando la ejecutas. El instalador del sistema te pide confirmar cada instalación; otra app la instala a su manera.",
+ "System installer": "Instalador del sistema"
 }

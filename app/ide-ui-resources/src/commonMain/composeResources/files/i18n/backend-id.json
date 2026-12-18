@@ -2146,5 +2146,8 @@
  "Let an AI app work on this project": "Izinkan aplikasi AI mengerjakan proyek ini",
  "AI providers": "Penyedia AI",
  "Choose which provider the agent uses and manage API keys, backup keys and custom endpoints.": "Pilih penyedia yang dipakai agen dan kelola kunci API, kunci cadangan, dan endpoint kustom.",
- "Manage": "Kelola"
+ "Manage": "Kelola",
+ "Install with": "Instal dengan",
+ "What installs your app when you Run it. The system installer asks you to confirm each install; another app installs it its own way.": "Yang menginstal aplikasi Anda saat Anda menjalankannya. Penginstal sistem meminta Anda mengonfirmasi setiap instalasi; aplikasi lain menginstalnya dengan caranya sendiri.",
+ "System installer": "Penginstal sistem"
 }

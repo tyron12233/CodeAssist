@@ -58,6 +58,14 @@ object BuiltInSettingsPages {
     /** Toggle key on the [BUILD_RUNTIME] page: route builds/runs through the isolated `:build` process. */
     const val SEPARATE_PROCESS = "separateProcess"
 
+    /**
+     * Choice key on the [BUILD_RUNTIME] page: what installs an android Run. [INSTALL_WITH_SYSTEM] is Android's
+     * package installer; any other value is the component name of an app found through
+     * [dev.ide.core.EXTERNAL_INSTALLERS]. Listed only while one is installed.
+     */
+    const val INSTALL_WITH = "installWith"
+    const val INSTALL_WITH_SYSTEM = "system"
+
     /** Toggle key on the [BUILD_RUNTIME] page: weave the IDE log bridge into DEBUG builds so a running app
      *  forwards its logs to the Logcat tab. Read per build (device only); default on. */
     const val INJECT_APP_LOG = "injectAppLog"

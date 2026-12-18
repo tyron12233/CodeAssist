@@ -2146,5 +2146,8 @@
  "Let an AI app work on this project": "允许 AI 应用处理此项目",
  "AI providers": "AI 提供商",
  "Choose which provider the agent uses and manage API keys, backup keys and custom endpoints.": "选择智能体使用的提供商，并管理 API 密钥、备用密钥和自定义端点。",
- "Manage": "管理"
+ "Manage": "管理",
+ "Install with": "安装方式",
+ "What installs your app when you Run it. The system installer asks you to confirm each install; another app installs it its own way.": "运行时用什么来安装你的应用。系统安装程序每次安装都会请你确认；其他应用会按自己的方式安装。",
+ "System installer": "系统安装程序"
 }

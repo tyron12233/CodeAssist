@@ -30,8 +30,16 @@ import java.nio.file.Path
  * handed to the UI process via [PackageLaunchBridge] — firing the activity from `:build` would trip Android's
  * background-activity-launch block. Only when no UI is reachable (isolation off / unbound) does it launch here.
  */
-class ApkInstallerImpl(context: Context) : ApkInstaller {
+class ApkInstallerImpl(
+    context: Context,
+    /**
+     * The "Install with" setting: null or [dev.ide.core.settings.BuiltInSettingsPages.INSTALL_WITH_SYSTEM] for
+     * the system installer, else the component name of an app that takes the APK itself ([ExternalApkInstaller]).
+     */
+    private val installWith: () -> String? = { null },
+) : ApkInstaller {
     private val context = context.applicationContext
+    private val external = ExternalApkInstaller(context)
 
     /** Launch-intent extras for a package being installed, until its install ends (see the extras overload). */
     private val pendingExtras = java.util.concurrent.ConcurrentHashMap<String, android.os.Bundle>()
@@ -58,6 +66,16 @@ class ApkInstallerImpl(context: Context) : ApkInstaller {
         if (!dev.ide.android.support.BuiltApks.isRecorded(apk)) {
             log("Not installing ${apk.fileName}: CodeAssist installs only APKs its own build made. Build the app again to install it.")
             return@withContext false
+        }
+        chosenInstaller(log)?.let { app ->
+            val handed = external.handOff(apk, packageName, android.content.ComponentName.unflattenFromString(app.id)!!, app.label, log) {
+                log("Installed $packageName.")
+                launchInstalled(packageName, log)
+            }
+            if (!handed) pendingExtras.remove(packageName)
+            // Never the system installer after this: the user chose the other app, and a second prompt for the
+            // same Run would be a surprise.
+            return@withContext handed
         }
         val pm = context.packageManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !pm.canRequestPackageInstalls()) {
@@ -102,6 +120,31 @@ class ApkInstallerImpl(context: Context) : ApkInstaller {
         }
         log("Installing ${apk.fileName}…")
         true
+    }
+
+    /**
+     * The app the user picked to install Runs with, or null for the system installer. A pick whose app has since
+     * been uninstalled falls back to the system installer, and says so.
+     */
+    private fun chosenInstaller(log: (String) -> Unit): dev.ide.core.InstallTarget? {
+        val choice = installWith()?.trim()
+        if (choice.isNullOrEmpty() || choice == dev.ide.core.settings.BuiltInSettingsPages.INSTALL_WITH_SYSTEM) return null
+        val app = external.available().firstOrNull { it.id == choice }
+        if (app == null) log("The app chosen to install Runs with is not installed any more, so the system installer is used.")
+        return app
+    }
+
+    /**
+     * Launch [packageName] once it is installed. Prefer the UI process for the launch (it has a foreground
+     * activity, so no background-activity-launch block, and it owns the "Launching…" build-console line). Fall back
+     * to launching here only when there's no UI to forward to (isolation off or unbound): ApkLauncher then retries
+     * while this process's PackageManager catches up.
+     */
+    private fun launchInstalled(packageName: String, log: (String) -> Unit) {
+        val extras = pendingExtras.remove(packageName)
+        if (!PackageLaunchBridge.forwardLaunch(packageName, extras)) {
+            FullScreenAdGate.runWhenClear { ApkLauncher.launch(context, packageName, extras, log) }
+        }
     }
 
     /**
@@ -205,14 +248,7 @@ class ApkInstallerImpl(context: Context) : ApkInstaller {
                     PackageInstaller.STATUS_SUCCESS -> {
                         log("Installed $packageName.")
                         dropReceiver(sessionId)
-                        // Prefer the UI process for the launch (it has a foreground activity → no
-                        // background-activity-launch block, and it owns the "Launching…" build-console line).
-                        // Fall back to launching here only when there's no UI to forward to (isolation off /
-                        // unbound) — ApkLauncher then retries while this process's PackageManager catches up.
-                        val extras = pendingExtras.remove(packageName)
-                        if (!PackageLaunchBridge.forwardLaunch(packageName, extras)) {
-                            FullScreenAdGate.runWhenClear { ApkLauncher.launch(context, packageName, extras, log) }
-                        }
+                        launchInstalled(packageName, log)
                     }
                     else -> {
                         val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)

@@ -232,6 +232,10 @@ object AndroidIde {
                 )
             }
         }
+        manager.applicationContainer.registerServiceIfAbsent(dev.ide.core.EXTERNAL_INSTALLERS) {
+            val installers = ExternalApkInstaller(context)
+            dev.ide.core.ExternalInstallers { installers.available() }
+        }
         manager.applicationContainer.registerServiceIfAbsent(dev.ide.core.PLUGIN_PACKAGES) {
             dev.ide.android.plugins.AndroidPluginPackages(appContext)
         }
@@ -457,8 +461,6 @@ object AndroidIde {
             context,
             VmProgramInterpreter(peerFactory = DexPeerFactory()),
         )
-        // Installs + launches a built APK (the android Run) via the system package installer.
-        val apkInstaller = ApkInstallerImpl(context)
         // The debug-only in-app log bridge: extract the bundled runtime jar (woven into debug builds); the
         // bridge inside the built app binds the IDE's exported AppLogSinkService over Binder and pushes its
         // logs to the IDE's Logcat tab. Best-effort — a missing/failed asset must NEVER stop the IDE from
@@ -495,6 +497,10 @@ object AndroidIde {
         val r8HeapKey = settingsPrefix + BuiltInSettingsPages.R8_MAX_HEAP
         val r8ModeKey = settingsPrefix + BuiltInSettingsPages.R8_MODE
         val r8ModeProvider = { managerRef.get()?.preference(r8ModeKey)?.trim() }
+        // Installs + launches a built APK (the android Run): the system package installer, or the app the user
+        // picked under "Install with" (see ExternalApkInstaller).
+        val installWithKey = settingsPrefix + BuiltInSettingsPages.INSTALL_WITH
+        val apkInstaller = ApkInstallerImpl(context, installWith = { managerRef.get()?.preference(installWithKey) })
         // The user's heap setting, else the measured device ceiling (so the default matches the slider), else
         // null → the built-in default. Shared by the forked R8 shrinker and the forked D8 merge dexer.
         val r8HeapProvider = {

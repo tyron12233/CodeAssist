@@ -7,4 +7,6 @@
     <files-path name="codeassist" path="codeassist/" />
     <!-- Where the camera writes a photo taken for the AI chat (see AndroidFileOps.newCameraTarget). -->
     <cache-path name="camera" path="camera/" />
+    <!-- A built APK handed to the app the user picked to install Runs with (see ExternalApkInstaller). -->
+    <cache-path name="handoff" path="handoff/" />
 </paths>

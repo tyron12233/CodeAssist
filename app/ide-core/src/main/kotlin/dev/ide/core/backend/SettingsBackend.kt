@@ -597,6 +597,7 @@ internal class SettingsBackend(private val ctx: BackendContext) : SettingsServic
             BuiltInSettingsPages.DEX_FORK_CONCURRENCY, "Max concurrent dex forks",
             forkConcDesc, forkConc, 0, 4, 1, null, true, dexGroup,
         )
+        installWithControl(pid)?.let { out += it }
         // Every other control the page declares (low memory mode, prebuilt libraries, app-log forwarding, the
         // Kotlin compiler VM) renders from its descriptor. Before, only the dynamic controls above were listed,
         // so those settings were read by the app but couldn't be seen or changed. They all act on the device's
@@ -605,6 +606,26 @@ internal class SettingsBackend(private val ctx: BackendContext) : SettingsServic
             page.controls().filter { it.key !in DYNAMIC_BUILD_RUNTIME_KEYS }.forEach { out += toUiControl(pid, it, project = false) }
         }
         return out
+    }
+
+    /**
+     * "Install with": the system installer, or an app that takes the APK from Run itself. Only while such an app
+     * is installed; a saved choice whose app is gone reads as the system installer, which is what Run then uses.
+     */
+    private fun installWithControl(pid: String): UiSettingControl? {
+        val apps = ctx.manager?.applicationContainer?.getServiceOrNull(dev.ide.core.EXTERNAL_INSTALLERS)
+            ?.let { runCatching { it.available() }.getOrNull() }.orEmpty()
+        if (apps.isEmpty()) return null
+        val saved = ctx.manager?.preference(settingKey(pid, BuiltInSettingsPages.INSTALL_WITH))?.trim()
+        val value = saved?.takeIf { s -> apps.any { it.id == s } } ?: BuiltInSettingsPages.INSTALL_WITH_SYSTEM
+        return UiSettingControl.Choice(
+            BuiltInSettingsPages.INSTALL_WITH, "Install with",
+            "What installs your app when you Run it. The system installer asks you to confirm each install; another app installs it its own way.",
+            value,
+            listOf(UiSettingControl.Choice.Option(BuiltInSettingsPages.INSTALL_WITH_SYSTEM, "System installer")) +
+                apps.map { UiSettingControl.Choice.Option(it.id, it.label) },
+            false, null,
+        )
     }
 
     private fun toUiControl(pageId: String, c: SettingControl, project: Boolean): UiSettingControl {

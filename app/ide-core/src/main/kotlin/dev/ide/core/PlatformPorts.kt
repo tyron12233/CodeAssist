@@ -90,6 +90,18 @@ val PREVIEW_MATCH_SERVICE = ServiceKey<dev.ide.store.PreviewMatchService>("platf
  *  unconfigured builds) leaves the page saying the list is unavailable. */
 val PLUGIN_DOWNLOAD_SERVICE = ServiceKey<dev.ide.store.PluginDownloadService>("platform.pluginDownloads")
 
+/**
+ * Other apps on the device that take a built APK from Run and install it themselves, through the documented
+ * `dev.ide.codeassist.action.RUN_APK` hand-off (docs/external-installer.md). Android only. The Build Runtime page
+ * offers them as "Install with" choices while at least one is installed, and lists nothing otherwise.
+ */
+val EXTERNAL_INSTALLERS = ServiceKey<ExternalInstallers>("platform.externalInstallers")
+
+/** The apps [EXTERNAL_INSTALLERS] finds: each one's [InstallTarget.id] is its activity's component name. */
+fun interface ExternalInstallers {
+    fun available(): List<InstallTarget>
+}
+
 /** What the host can tell about, and do with, an installed plugin app: its install facts, its system page,
  *  uninstalling it. Android only; absent elsewhere, where the detail page leaves those rows out. */
 val PLUGIN_PACKAGES = ServiceKey<dev.ide.core.plugins.PluginPackages>("platform.pluginPackages")
