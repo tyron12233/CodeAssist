@@ -193,6 +193,60 @@ class McpRelayClientTest {
     }
 
     /**
+     * Two relays that pass calls to each other, as in `test/peer.e2e.mjs` of the relay (A on 8791, B on 8792):
+     * `RELAY_PEER_A=http://127.0.0.1:8791 RELAY_PEER_B=http://127.0.0.1:8792`. The app is on B and Claude saved A's
+     * address: the first call crosses over, tells the app so, and the app moves to A once it has answered.
+     */
+    @Test
+    fun `an app moves to the relay in the address Claude saved`() {
+        val a = System.getenv("RELAY_PEER_A")?.trimEnd('/')
+        val b = System.getenv("RELAY_PEER_B")?.trimEnd('/')
+        assumeTrue(!a.isNullOrBlank() && !b.isNullOrBlank(), "no peer relays running; set RELAY_PEER_A and RELAY_PEER_B")
+        val fake = CodeAssistMcpServerTest.FakeWorkspace("src/Main.kt" to "fun main() {}")
+        val server = CodeAssistMcpServer.startHttpServer(workspace = fake, port = 0, tools = SimpleToolRegistry(builtinTools(fake)), gate = AllowAllGate)
+        val opens = java.util.concurrent.atomic.AtomicInteger()
+        val offered = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val secret = McpRelayClient.newSecret()
+        val link = McpRelayClient(
+            relayBaseUrl = "$b/v2", secret = secret, localUrl = "http://127.0.0.1:${server.port}/mcp",
+            token = { "test:relay-via" },
+            onState = { if (it == McpRelayClient.State.CONNECTED) opens.incrementAndGet() },
+            acceptVia = { offered += it; true },
+        ).start()
+        fun listThrough(root: String): List<String> {
+            val client = McpClient.sync(
+                HttpClientStreamableHttpTransport.builder(root).endpoint("/v2/c/$secret/mcp").jsonMapper(McpJsonDefaults.getMapper()).build(),
+            ).build()
+            try {
+                client.initialize()
+                return client.listTools().tools().map { it.name() }
+            } finally {
+                client.close()
+            }
+        }
+        try {
+            val deadline = { ms: Long -> System.currentTimeMillis() + ms }
+            var until = deadline(15_000)
+            while (opens.get() < 1 && System.currentTimeMillis() < until) Thread.sleep(50)
+            assertEquals(1, opens.get(), "connects to B; state=${link.state}")
+            assertTrue("read_file" in listThrough(a!!), "Claude's call on A is answered by the app on B")
+            assertEquals(listOf("$a/v2"), offered.distinct(), "told it came through A")
+            // The move itself reports the state again (the public URL changed), then the new socket opens.
+            until = deadline(15_000)
+            while (opens.get() < 3 && System.currentTimeMillis() < until) Thread.sleep(50)
+            assertEquals(3, opens.get(), "reconnected after the move; state=${link.state}")
+            assertEquals(McpRelayClient.State.CONNECTED, link.state)
+            assertEquals(McpRelayClient.publicUrl("$a/v2", secret), link.publicUrl, "the link shows A, as Claude has it")
+            val before = offered.size
+            assertTrue("read_file" in listThrough(a), "A answers from its own app now")
+            assertEquals(before, offered.size, "and no call crosses over any more")
+        } finally {
+            link.close()
+            server.close()
+        }
+    }
+
+    /**
      * A socket that opens and is closed again soon after keeps backing off, instead of the delay starting over at
      * one second on every open. Against the relay's old path past its cutoff, which keeps a 3.51+ app briefly and
      * then closes it: `RELAY_LEGACY_TEST_URL=http://127.0.0.1:8797`, started with `--var RELAY_TEST_AUTH:1

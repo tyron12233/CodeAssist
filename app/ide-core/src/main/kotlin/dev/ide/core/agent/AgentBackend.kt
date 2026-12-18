@@ -325,6 +325,8 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
     @Volatile private var relayClient: dev.ide.agent.mcp.McpRelayClient? = null
     @Volatile private var relayServer: HttpMcpServer? = null
     @Volatile private var relayInFlight = 0
+    /** When the link last moved to the relay its calls came through (see [acceptRelayVia]). */
+    @Volatile private var relayMovedAtMs = 0L
     private val _mcpRelay = MutableStateFlow(dev.ide.ui.backend.UiMcpRelay())
 
     /** The local FTP asset server, started when the AI settings "FTP server" toggle (or the `ftp_server`
@@ -445,34 +447,60 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
     // --- the hosted relay: the same tools at a public address, for Claude on the web and on a phone ---
 
     /**
-     * The relay's address, when this build has one, without going to the network: an override, else the address the backend last published
-     * (remembered from [resolveRelayBaseUrl]), else the one derived from the AI proxy's.
+     * The relay's address, when this build has one, without going to the network: an override, else the link's
+     * own relay ([RELAY_HOME_PREF]), else the address the backend last published (remembered from
+     * [resolveRelayBaseUrl]), else the one derived from the AI proxy's.
      */
     private fun relayBaseUrl(): String? =
         System.getProperty("codeassist.mcpRelayUrl")?.takeIf { it.isNotBlank() }
+            ?: relayHome()
             ?: pref(RELAY_URL_PREF)?.takeIf { it.startsWith("https://") }
             ?: builtInRelayBaseUrl()
+
+    private fun relayHome(): String? = pref(RELAY_HOME_PREF)?.takeIf { it.startsWith("https://") }
 
     private fun builtInRelayBaseUrl(): String? =
         freeAiCredits.proxyBaseUrl()?.takeIf { AI_PROXY_HOST in it }?.replace(AI_PROXY_HOST, MCP_RELAY_HOST)
 
     /**
-     * The relay's root for a connection attempt, on the relay's own thread: the address the backend publishes
-     * (`app_endpoints`), so the relay can move to another server without a release. Read again sooner while the
-     * relay in hand is refusing or unreachable. Remembered, so the next launch starts from it.
+     * The relay's root for a connection attempt, on the relay's own thread: the link's own relay, the one in the
+     * address its owner gave Claude. Claude's calls are counted by the relay in that address whichever relay the
+     * app is on, so the app stays there: moving it would only make every call cost both relays.
+     *
+     * A link gets its relay once: the address it was last shown with (an existing link, whose owner most likely
+     * pasted that one), else the one the backend publishes (`app_endpoints`) for a new link. It changes only when
+     * the link is reset, or when calls arrive through the other relay ([acceptRelayVia]). The published address is
+     * still read, and remembered, for the next new link.
      */
     private fun resolveRelayBaseUrl(): String? {
         if (System.getProperty("codeassist.mcpRelayUrl")?.isNotBlank() == true) return null
-        val state = relayClient?.state
-        val soon = state == dev.ide.agent.mcp.McpRelayClient.State.UNAVAILABLE ||
-            state == dev.ide.agent.mcp.McpRelayClient.State.OFFLINE
-        val published = runCatching { freeAiCredits.mcpRelayUrl(soon) }.getOrNull()
-        if (published.isNullOrBlank()) return null
-        if (published != pref(RELAY_URL_PREF)) {
+        val home = relayHome()
+        val shown = pref(RELAY_URL_PREF)?.takeIf { it.startsWith("https://") }
+        val published = runCatching { freeAiCredits.mcpRelayUrl(false) }.getOrNull()?.takeIf { it.isNotBlank() }
+        if (published != null && published != shown) {
             ctx.manager?.setPreference("settings.$AI_PAGE.$RELAY_URL_PREF", published)
             log.info("Claude relay address from the backend: $published")
         }
-        return published
+        if (home != null) return home
+        val chosen = shown ?: published ?: return null
+        ctx.manager?.setPreference("settings.$AI_PAGE.$RELAY_HOME_PREF", chosen)
+        return chosen
+    }
+
+    /**
+     * A call reached this app through another relay [via]: the one in the address Claude saved. Moves the link
+     * there, so its calls stop crossing between relays. At most once per [RELAY_MOVE_INTERVAL_MS], so a link saved
+     * under both addresses (two AI apps, say) does not keep the app moving between them.
+     */
+    private fun acceptRelayVia(via: String): Boolean {
+        if (System.getProperty("codeassist.mcpRelayUrl")?.isNotBlank() == true) return false
+        if (!Regex("^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*$").matches(via)) return false
+        val now = System.currentTimeMillis()
+        if (relayMovedAtMs != 0L && now - relayMovedAtMs < RELAY_MOVE_INTERVAL_MS) return false
+        relayMovedAtMs = now
+        ctx.manager?.setPreference("settings.$AI_PAGE.$RELAY_HOME_PREF", via)
+        log.info("Claude relay: calls arrive through $via, moving the link there")
+        return true
     }
 
     override val mcpRelay: StateFlow<dev.ide.ui.backend.UiMcpRelay> get() = _mcpRelay.asStateFlow()
@@ -485,6 +513,8 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
 
     override fun resetMcpRelayLink() {
         ctx.manager?.setPreference("settings.$AI_PAGE.$RELAY_SECRET_PREF", dev.ide.agent.mcp.McpRelayClient.newSecret())
+        // A new address for Claude, so the link may start on the relay the backend hands out now.
+        ctx.manager?.setPreference("settings.$AI_PAGE.$RELAY_HOME_PREF", pref(RELAY_URL_PREF)?.takeIf { it.startsWith("https://") } ?: "")
         if (relayClient != null) { stopRelay(); startRelay() }
         publishRelay()
     }
@@ -523,6 +553,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
             onState = { publishRelay() },
             onActivity = { count -> relayInFlight = count; publishRelay() },
             resolveBaseUrl = ::resolveRelayBaseUrl,
+            acceptVia = ::acceptRelayVia,
         ).start()
     }
 
@@ -1814,6 +1845,10 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         const val RELAY_SECRET_PREF = "claudeRelaySecret"
         /** The relay address the backend last published; see [resolveRelayBaseUrl]. */
         const val RELAY_URL_PREF = "claudeRelayUrl"
+        /** The relay of the link's current address, kept until the link is reset; see [resolveRelayBaseUrl]. */
+        const val RELAY_HOME_PREF = "claudeRelayHome"
+        /** The least time between two moves of the link to the relay its calls came through. */
+        private const val RELAY_MOVE_INTERVAL_MS = 30 * 60_000L
         private const val AI_PROXY_HOST = "codeassist-ai-proxy"
         private const val MCP_RELAY_HOST = "codeassist-mcp-relay"
 
