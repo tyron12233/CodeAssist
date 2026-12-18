@@ -7,6 +7,9 @@
     <string name="chat_mode_ask">Tanya</string>
     <string name="chat_mode_auto">Otomatis</string>
     <string name="chat_mode_plan">Rencana</string>
+    <string name="chat_mode_ask_desc">Bertanya sebelum setiap perubahan pada file Anda</string>
+    <string name="chat_mode_plan_desc">Membaca dan mengusulkan, tidak mengubah apa pun</string>
+    <string name="chat_mode_auto_desc">Mengubah file tanpa bertanya</string>
     <string name="chat_need_key">Tambahkan kunci API untuk mulai mengobrol.</string>
     <string name="chat_add_key">Tambah kunci API</string>
     <string name="chat_manage_keys">Kelola penyedia dan kunci</string>

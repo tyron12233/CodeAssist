@@ -32,6 +32,9 @@
     <string name="chat_mode_ask">逐项询问</string>
     <string name="chat_mode_auto">自动接受</string>
     <string name="chat_mode_plan">仅规划</string>
+    <string name="chat_mode_ask_desc">每次修改你的文件前先询问</string>
+    <string name="chat_mode_plan_desc">只读取并提出方案，不做任何修改</string>
+    <string name="chat_mode_auto_desc">直接修改文件，无需询问</string>
     <string name="chat_perm_title">允许此修改？</string>
     <string name="chat_allow">允许</string>
     <string name="chat_allow_session">本次会话中允许</string>

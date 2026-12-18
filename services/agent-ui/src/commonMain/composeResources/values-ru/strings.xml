@@ -7,6 +7,9 @@
     <string name="chat_mode_ask">Спросить</string>
     <string name="chat_mode_auto">Авто</string>
     <string name="chat_mode_plan">План</string>
+    <string name="chat_mode_ask_desc">Спрашивает перед каждым изменением файлов</string>
+    <string name="chat_mode_plan_desc">Читает и предлагает, ничего не меняет</string>
+    <string name="chat_mode_auto_desc">Меняет файлы без вопросов</string>
     <string name="chat_need_key">Добавьте API-ключ, чтобы начать чат.</string>
     <string name="chat_add_key">Добавить API-ключ</string>
     <string name="chat_manage_keys">Управление провайдерами и ключами</string>

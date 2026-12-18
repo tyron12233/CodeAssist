@@ -7,6 +7,9 @@
     <string name="chat_mode_ask">Perguntar</string>
     <string name="chat_mode_auto">Automático</string>
     <string name="chat_mode_plan">Plano</string>
+    <string name="chat_mode_ask_desc">Pergunta antes de cada alteração nos seus arquivos</string>
+    <string name="chat_mode_plan_desc">Lê e propõe, não altera nada</string>
+    <string name="chat_mode_auto_desc">Altera os arquivos sem perguntar</string>
     <string name="chat_need_key">Adicione uma chave de API para começar a conversar.</string>
     <string name="chat_add_key">Adicionar chave de API</string>
     <string name="chat_manage_keys">Gerenciar provedores e chaves</string>
