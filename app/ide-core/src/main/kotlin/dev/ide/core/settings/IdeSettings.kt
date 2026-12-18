@@ -126,6 +126,7 @@ data class IdeSettings(
             "ar" to "العربية",
             "es" to "Español",
             "id" to "Bahasa Indonesia",
+            "ja" to "日本語",
             "pt-BR" to "Português (Brasil)",
             "ru" to "Русский",
             "zh" to "简体中文",

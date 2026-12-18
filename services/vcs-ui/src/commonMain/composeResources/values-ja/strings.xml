@@ -1,0 +1,360 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Panel chrome -->
+    <string name="vcs_title">Git</string>
+    <string name="vcs_refresh">更新</string>
+    <string name="vcs_cancel">キャンセル</string>
+    <string name="vcs_copy">コピー</string>
+    <string name="vcs_copied">コピーしました</string>
+    <string name="vcs_open_in_browser">ブラウザーで開く</string>
+
+    <!-- Empty and error states -->
+    <string name="vcs_not_a_repo_title">バージョン管理されていません</string>
+    <string name="vcs_not_a_repo_body">このプロジェクトをGitで管理すると、変更の履歴を残したり、ブランチで作業したり、GitHubにプッシュしたりできます。</string>
+    <string name="vcs_init">リポジトリを作成</string>
+    <string name="vcs_clone">リポジトリをクローン</string>
+    <string name="vcs_no_project">バージョン管理を使うには、プロジェクトを開いてください。</string>
+    <string name="vcs_clean_title">コミットするものはありません</string>
+    <string name="vcs_clean_body">作業ツリーは最後のコミットと一致しています。</string>
+
+    <!-- Branch header -->
+    <string name="vcs_branch">ブランチ</string>
+    <string name="vcs_detached">デタッチされたHEAD</string>
+    <string name="vcs_no_commits">コミットはまだありません</string>
+    <string name="vcs_no_repo_branch">リポジトリなし</string>
+    <string name="vcs_up_to_date">最新の状態</string>
+    <string name="vcs_not_pushed_yet">未プッシュ</string>
+    <string name="vcs_fetch">フェッチ</string>
+    <string name="vcs_pull">プル</string>
+    <string name="vcs_push">プッシュ</string>
+    <string name="vcs_history">履歴</string>
+    <string name="vcs_file_history">このファイルの履歴</string>
+
+    <!-- Change sections -->
+    <string name="vcs_section_conflicts">コンフリクト</string>
+    <string name="vcs_section_staged">ステージ済み</string>
+    <string name="vcs_section_changes">変更</string>
+    <string name="vcs_stage">ステージ</string>
+    <string name="vcs_unstage">ステージ解除</string>
+    <string name="vcs_stage_all">すべてステージ</string>
+    <string name="vcs_unstage_all">すべてステージ解除</string>
+    <string name="vcs_discard">破棄</string>
+    <string name="vcs_discard_title">変更を破棄しますか？</string>
+    <string name="vcs_discard_body">%1$sへの編集は破棄されます。この操作は元に戻せません。</string>
+    <string name="vcs_mark_resolved">解決済みにする</string>
+    <string name="vcs_abort_merge">マージを中止</string>
+    <string name="vcs_merge_in_progress">マージ中</string>
+    <string name="vcs_rebase_in_progress">リベース中</string>
+    <string name="vcs_cherry_pick_in_progress">チェリーピック中</string>
+    <string name="vcs_revert_in_progress">リバート中</string>
+    <string name="vcs_bisect_in_progress">bisect実行中</string>
+
+    <!-- File status labels -->
+    <string name="vcs_status_added">追加</string>
+    <string name="vcs_status_modified">変更</string>
+    <string name="vcs_status_deleted">削除</string>
+    <string name="vcs_status_renamed">名前変更</string>
+    <string name="vcs_status_copied">コピー</string>
+    <string name="vcs_status_untracked">新規</string>
+    <string name="vcs_status_conflicted">コンフリクト</string>
+
+    <!-- Commit -->
+    <string name="vcs_commit_hint">コミットメッセージ</string>
+    <string name="vcs_commit">コミット</string>
+    <string name="vcs_commit_and_push">コミットしてプッシュ</string>
+    <string name="vcs_amend">直前のコミットを修正</string>
+    <string name="vcs_nothing_staged">コミットするには、ファイルをステージしてください。</string>
+    <string name="vcs_identity_missing">コミットする前に、名前とメールアドレスを設定してください。</string>
+    <string name="vcs_set_identity">ID情報を設定</string>
+    <string name="vcs_name">名前</string>
+    <string name="vcs_email">メールアドレス</string>
+    <string name="vcs_save">保存</string>
+
+    <!-- Branches screen -->
+    <string name="vcs_branches">ブランチ</string>
+    <string name="vcs_branches_search">ブランチを検索</string>
+    <string name="vcs_branches_local">ローカル</string>
+    <string name="vcs_branches_remote">リモート</string>
+    <string name="vcs_branches_none">一致するブランチはありません。</string>
+    <string name="vcs_new_branch">新しいブランチ</string>
+    <string name="vcs_new_branch_hint">ブランチ名</string>
+    <string name="vcs_new_branch_from">%1$sから作成</string>
+    <string name="vcs_create">作成</string>
+    <string name="vcs_current_branch">現在</string>
+    <string name="vcs_merge_into">%1$sにマージ</string>
+    <string name="vcs_delete">削除</string>
+    <string name="vcs_delete_branch_title">%1$sを削除しますか？</string>
+    <string name="vcs_delete_branch_body">ブランチはローカルから削除されます。このブランチにしかないコミットは失われる可能性があります。</string>
+    <string name="vcs_force_delete">強制的に削除</string>
+
+    <!-- History screen -->
+    <string name="vcs_history_empty">コミットはまだありません。</string>
+    <string name="vcs_load_more">さらに読み込む</string>
+    <string name="vcs_commit_files">%1$d件のファイルを変更</string>
+    <string name="vcs_insertions">+%1$d</string>
+    <string name="vcs_deletions">-%1$d</string>
+    <string name="vcs_merge_commit">マージ</string>
+
+    <!-- Diff -->
+    <string name="vcs_diff">差分</string>
+    <string name="vcs_diff_empty">テキストの差分はありません。</string>
+    <string name="vcs_diff_binary">バイナリファイルです。表示できるテキストの差分はありません。</string>
+
+    <!-- Stash -->
+    <string name="vcs_stashes">スタッシュ</string>
+    <string name="vcs_stash_changes">変更をスタッシュ</string>
+    <string name="vcs_stash_hint">説明（任意）</string>
+    <string name="vcs_stash_untracked">未追跡のファイルを含める</string>
+    <string name="vcs_stash_apply">適用</string>
+    <string name="vcs_stash_drop">削除</string>
+    <string name="vcs_stash_empty">スタッシュはありません。</string>
+
+    <!-- Ignore -->
+    <string name="vcs_add_ignores">デフォルトの.gitignoreエントリを追加</string>
+
+    <!-- Accounts -->
+    <string name="vcs_accounts">アカウント</string>
+    <string name="vcs_sign_in_github">GitHubでサインイン</string>
+    <string name="vcs_add_account">別のアカウントを追加</string>
+    <string name="vcs_sign_in_intro">サインインすると、プライベートリポジトリのクローン、パスワードなしでのHTTPS経由のプッシュ、プルリクエストの作成ができます。</string>
+    <string name="vcs_sign_out">サインアウト</string>
+    <string name="vcs_active_account">Git操作に使用中</string>
+    <string name="vcs_use_account">このアカウントを使用</string>
+    <string name="vcs_device_code_title">GitHubでこのコードを入力</string>
+    <string name="vcs_device_code_body">%1$sを開いてコードを入力してください。承認するとすぐにこの画面が更新されます。</string>
+    <string name="vcs_signing_in">承認を待っています…</string>
+    <string name="vcs_sign_in_token">アクセストークンを使用</string>
+    <string name="vcs_token_hint">個人用アクセストークン</string>
+    <string name="vcs_token_help">GitHubのSettings、Developer settings、Personal access tokensで、「repo」スコープを持つトークンを作成してください。</string>
+    <string name="vcs_sign_in">サインイン</string>
+    <string name="vcs_other_servers">その他のGitサーバー</string>
+    <string name="vcs_other_servers_body">セルフホストのGitLabやGiteaなど、アカウントでのサインインがないサーバー用にユーザー名とパスワードを保存します。</string>
+    <string name="vcs_host">ホスト</string>
+    <string name="vcs_host_hint">git.example.com</string>
+    <string name="vcs_username">ユーザー名</string>
+    <string name="vcs_password">パスワードまたはトークン</string>
+    <string name="vcs_saved_hosts">保存済みのサーバー</string>
+    <string name="vcs_remove">削除</string>
+
+    <!-- Clone -->
+    <string name="vcs_clone_title">リポジトリをクローン</string>
+    <string name="vcs_clone_url">リポジトリのURL</string>
+    <string name="vcs_clone_folder">フォルダー名</string>
+    <string name="vcs_clone_action">クローン</string>
+    <string name="vcs_clone_yours">あなたのリポジトリ</string>
+    <string name="vcs_clone_search">リポジトリを検索</string>
+    <string name="vcs_clone_sign_in">サインインすると、自分のリポジトリを閲覧したり、プライベートリポジトリをクローンしたりできます。これはプロジェクトストアのサインインとは別です。</string>
+    <string name="vcs_clone_auth_title">このリポジトリにはサインインが必要です</string>
+    <string name="vcs_clone_auth_signed_out">プライベートリポジトリは、ここで追加したGitHubアカウントでクローンされます。プロジェクトストアにサインインしても、CodeAssistがリポジトリにアクセスできるようにはなりません。</string>
+    <string name="vcs_clone_auth_signed_in">サインイン中のアカウントでは開けませんでした。そのアカウントがこのリポジトリを参照できるか確認するか、別のアカウントを追加してください。</string>
+    <string name="vcs_clone_none">リポジトリが見つかりません。</string>
+    <string name="vcs_clone_unrecognized_title">認識できないプロジェクト</string>
+    <string name="vcs_clone_unrecognized_body">%1$sはクローンされてプロジェクトに追加されましたが、どのビルドシステムでも認識されませんでした。ファイルの閲覧と編集はできますが、ビルドと実行には先にモジュールの設定が必要です。</string>
+    <string name="vcs_clone_unrecognized_open">編集用に開く</string>
+    <string name="vcs_private">プライベート</string>
+    <string name="vcs_fork">フォーク</string>
+
+    <!-- GitHub screen -->
+    <string name="vcs_github">GitHub</string>
+    <string name="vcs_publish_title">GitHubに公開</string>
+    <string name="vcs_publish_body">このプロジェクト用のリポジトリを作成し、現在のブランチをそこにプッシュします。</string>
+    <string name="vcs_publish_name">リポジトリ名</string>
+    <string name="vcs_publish_description">説明（任意）</string>
+    <string name="vcs_publish_private">プライベートリポジトリ</string>
+    <string name="vcs_publish">公開</string>
+    <string name="vcs_publish_needs_commit">公開する前にコミットしてください。</string>
+    <string name="vcs_pull_requests">プルリクエスト</string>
+    <string name="vcs_pull_requests_empty">オープンなプルリクエストはありません。</string>
+    <string name="vcs_new_pull_request">新しいプルリクエスト</string>
+    <string name="vcs_pr_title">タイトル</string>
+    <string name="vcs_pr_body">説明</string>
+    <string name="vcs_pr_base">マージ先</string>
+    <string name="vcs_pr_create">プルリクエストを作成</string>
+    <string name="vcs_pr_from">%1$sから</string>
+    <string name="vcs_draft">下書き</string>
+
+    <!-- Remotes -->
+    <string name="vcs_remotes">リモート</string>
+    <string name="vcs_add_remote">リモートを追加</string>
+    <string name="vcs_remote_name">リモート名</string>
+    <string name="vcs_remote_url">リモートのURL</string>
+    <string name="vcs_no_remote">このプロジェクトにはまだリモートがありません。</string>
+
+    <!-- Plain-language hints and menu wording. Git's own vocabulary is the main thing newcomers trip on, so
+         each group of files says what it is and every occasional action is a worded menu row. -->
+    <string name="vcs_hint_conflicts">両方で変更されたファイルです。各ファイルを修正してから、解決済みにしてください。</string>
+    <string name="vcs_hint_staged">コミットの準備ができています。これらのファイルは次のコミットに含まれます。</string>
+    <string name="vcs_hint_changes">編集済みですが、まだ含まれていません。ファイルをステージすると次のコミットに追加されます。</string>
+    <string name="vcs_hint_commit">コミットは、ステージしたファイルのスナップショットをこのデバイス上にのみ保存します。</string>
+    <string name="vcs_hint_push">プッシュすると、コミットがリモートに送信され、他の人も見られるようになります。</string>
+
+    <string name="vcs_menu_more">その他の操作</string>
+    <string name="vcs_menu_repository">リポジトリ</string>
+    <string name="vcs_menu_file">このファイル</string>
+    <string name="vcs_menu_view_changes">変更を表示</string>
+    <string name="vcs_menu_file_history">ファイルの履歴</string>
+    <string name="vcs_menu_sync">同期</string>
+    <string name="vcs_tooltip_refresh">ファイルの状態を読み込み直す</string>
+    <string name="vcs_tooltip_history">過去のコミットを閲覧</string>
+    <string name="vcs_tooltip_fetch">ファイルを変更せずに、リモートに新しいコミットがあるか確認</string>
+    <string name="vcs_tooltip_pull">リモートのコミットを自分のブランチに取り込む</string>
+    <string name="vcs_tooltip_push">自分のコミットをリモートに送信</string>
+    <string name="vcs_tooltip_github">GitHubアカウント、公開、プルリクエスト</string>
+    <string name="vcs_tooltip_stage">このファイルを次のコミットに追加</string>
+    <string name="vcs_tooltip_unstage">このファイルを次のコミットから外す</string>
+    <string name="vcs_tooltip_stage_all">変更されたすべてのファイルを次のコミットに追加</string>
+    <string name="vcs_tooltip_unstage_all">すべてのファイルを次のコミットから外す</string>
+    <string name="vcs_tooltip_discard">このファイルへの編集を破棄</string>
+    <string name="vcs_tooltip_resolved">このファイルを現在の内容で確定</string>
+    <string name="vcs_tooltip_branch">%1$s。タップしてブランチを切り替えるか作成します。</string>
+    <string name="vcs_push_after_commit">コミット後にプッシュ</string>
+    <string name="vcs_no_remote_short">リモート未設定</string>
+    <string name="vcs_set_up_remote">GitHubに接続</string>
+    <string name="vcs_sign_out_of">%1$sからサインアウト</string>
+    <string name="vcs_checkout_branch">このブランチに切り替え</string>
+    <string name="vcs_delete_branch">ブランチを削除</string>
+    <string name="vcs_merge_into_current">現在のブランチにマージ</string>
+    <string name="vcs_abort_rebase">リベースを中止</string>
+    <string name="vcs_stash_drop_title">このスタッシュを削除しますか？</string>
+    <string name="vcs_stash_drop_body">「%1$s」に保存された変更は削除されます。この操作は元に戻せません。</string>
+    <string name="vcs_signed_in_as">%1$sとしてサインイン中</string>
+    <string name="vcs_manage_accounts">管理</string>
+    <string name="vcs_sign_in_expired">GitHubは%1$sの保存済みサインインを受け付けなくなりました。リポジトリとプルリクエストを表示するには、もう一度サインインしてください。</string>
+    <string name="vcs_sign_in_again">もう一度サインイン</string>
+    <string name="vcs_age_now">今</string>
+    <string name="vcs_age_minutes">%1$s分</string>
+    <string name="vcs_age_hours">%1$s時間</string>
+    <string name="vcs_age_days">%1$s日</string>
+    <string name="vcs_tab_conflict">マージのコンフリクト</string>
+    <string name="vcs_tab_untracked">バージョン管理外</string>
+    <string name="vcs_tab_changed">HEADから変更あり</string>
+    <!-- Engine and backend messages (dev.ide.vcs.VcsMessage). Keep in step with that enum. -->
+    <string name="vcs_msg_with_reason">%1$s：%2$s</string>
+    <string name="vcs_msg_something_went_wrong">問題が発生しました（%1$s）</string>
+    <string name="vcs_msg_some_files">一部のファイル</string>
+    <string name="vcs_msg_and_more">%1$sほか%2$s件</string>
+    <string name="vcs_msg_the_server">サーバー</string>
+    <string name="vcs_msg_auth_failed">%1$s：認証に失敗しました。サインインするか、保存済みの認証情報を確認してください。</string>
+    <string name="vcs_msg_net_unreachable">%1$sにアクセスできませんでした。インターネット接続を確認してから、もう一度お試しください。</string>
+    <string name="vcs_msg_net_timeout">%1$sから時間内に応答がありませんでした。もう一度お試しください。</string>
+    <string name="vcs_msg_net_connect">%1$sに接続できませんでした。インターネット接続を確認してから、もう一度お試しください。</string>
+    <string name="vcs_msg_net_tls">%1$sとの安全な接続を確立できませんでした。</string>
+    <string name="vcs_msg_net_offline">このデバイスはオフラインのようです。Wi-Fiまたはモバイルデータに接続してから、もう一度お試しください。</string>
+    <string name="vcs_msg_net_host_blocked">%1$sが見つかりませんでしたが、他のサイトにはアクセスできます。アドレスが正しい場合、このデバイスまたはネットワーク上の何かがブロックしています：プライベートDNSを「自動」または「オフ」に設定し、VPN、ファイアウォール、広告ブロックアプリを一時停止してから、もう一度お試しください。</string>
+    <string name="vcs_msg_not_a_repository">%1$sはGitリポジトリではありません</string>
+    <string name="vcs_msg_open_failed">%1$sのGitリポジトリを開けませんでした</string>
+    <string name="vcs_msg_init_failed">%1$sにGitリポジトリを作成できませんでした</string>
+    <string name="vcs_msg_folder_not_empty">%1$sはすでに存在し、空ではありません</string>
+    <string name="vcs_msg_clone_failed">%1$sをクローンできませんでした</string>
+    <string name="vcs_msg_status_failed">リポジトリの状態を読み取れませんでした</string>
+    <string name="vcs_msg_list_branches_failed">ブランチを一覧表示できませんでした</string>
+    <string name="vcs_msg_list_remotes_failed">リモートを一覧表示できませんでした</string>
+    <string name="vcs_msg_history_failed">コミット履歴を読み取れませんでした</string>
+    <string name="vcs_msg_unknown_revision">不明なリビジョン%1$s</string>
+    <string name="vcs_msg_read_commit_failed">コミット%1$sを読み取れませんでした</string>
+    <string name="vcs_msg_unknown_commit">不明なコミット%1$s</string>
+    <string name="vcs_msg_diff_failed">%1$sの差分を取得できませんでした</string>
+    <string name="vcs_msg_show_failed">%2$s時点の%1$sを読み取れませんでした</string>
+    <string name="vcs_msg_blame_failed">%1$sを誰が変更したか特定できませんでした</string>
+    <string name="vcs_msg_list_stashes_failed">スタッシュを一覧表示できませんでした</string>
+    <string name="vcs_msg_stage_failed">選択したファイルをステージできませんでした</string>
+    <string name="vcs_msg_unstage_failed">選択したファイルのステージを解除できませんでした</string>
+    <string name="vcs_msg_discard_failed">選択した変更を破棄できませんでした</string>
+    <string name="vcs_msg_discard_conflicted">%1$sにはマージのコンフリクトがあります。解決するか、マージを中止してすべて元に戻してください。</string>
+    <string name="vcs_msg_resolve_failed">コンフリクトを解決済みにできませんでした</string>
+    <string name="vcs_msg_commit_message_required">コミットメッセージを入力してください</string>
+    <string name="vcs_msg_identity_required">コミットに記録する名前とメールアドレスを設定してください</string>
+    <string name="vcs_msg_commit_failed">コミットを作成できませんでした</string>
+    <string name="vcs_msg_create_branch_failed">ブランチ%1$sを作成できませんでした</string>
+    <string name="vcs_msg_checkout_failed">%1$sに切り替えられませんでした</string>
+    <string name="vcs_msg_unknown_branch_or_revision">不明なブランチまたはリビジョン%1$s</string>
+    <string name="vcs_msg_delete_branch_failed">ブランチ%1$sを削除できませんでした</string>
+    <string name="vcs_msg_delete_current_branch">%1$sは現在のブランチです。先に別のブランチに切り替えてください。</string>
+    <string name="vcs_msg_rename_branch_failed">%1$sの名前を%2$sに変更できませんでした</string>
+    <string name="vcs_msg_merge_failed">%1$sをマージできませんでした</string>
+    <string name="vcs_msg_unknown_branch">不明なブランチ%1$s</string>
+    <string name="vcs_msg_abort_failed">中止できませんでした</string>
+    <string name="vcs_msg_add_remote_failed">リモート%1$sを追加できませんでした</string>
+    <string name="vcs_msg_remove_remote_failed">リモート%1$sを削除できませんでした</string>
+    <string name="vcs_msg_stash_failed">変更をスタッシュできませんでした</string>
+    <string name="vcs_msg_stash_apply_failed">スタッシュを適用できませんでした</string>
+    <string name="vcs_msg_stash_drop_failed">スタッシュを削除できませんでした</string>
+    <string name="vcs_msg_fetch_failed">%1$sからフェッチできませんでした</string>
+    <string name="vcs_msg_pull_failed">%1$sからプルできませんでした</string>
+    <string name="vcs_msg_push_failed">%1$sにプッシュできませんでした</string>
+    <string name="vcs_msg_push_detached">HEADがデタッチされているため、プッシュするブランチがありません。先にブランチに切り替えてください。</string>
+    <string name="vcs_msg_push_unborn">%1$sにはまだコミットがありません。プッシュする前にコミットしてください。</string>
+    <string name="vcs_msg_identity_save_failed">コミット用のID情報を保存できませんでした</string>
+    <string name="vcs_msg_ignore_failed">.gitignoreを更新できませんでした</string>
+    <string name="vcs_msg_branch_name_required">ブランチ名を入力してください</string>
+    <string name="vcs_msg_branch_name_invalid">「%1$s」は有効なブランチ名ではありません</string>
+    <string name="vcs_msg_merge_conflicts">マージの結果、%1$s件のファイルでコンフリクトが発生しました。解決してからコミットしてください。</string>
+    <string name="vcs_msg_already_up_to_date">すでに最新の状態です</string>
+    <string name="vcs_msg_fast_forwarded">ファストフォワードしました</string>
+    <string name="vcs_msg_merged">マージしました</string>
+    <string name="vcs_msg_merge_incomplete">マージが完了しませんでした（%1$s）</string>
+    <string name="vcs_msg_rebased">リモートにリベースしました</string>
+    <string name="vcs_msg_rebase_stopped">コミットの再適用中にプルが停止しました。コンフリクトを解決するか、中止してプルを元に戻してください。</string>
+    <string name="vcs_msg_pull_incomplete">プルが完了しませんでした（%1$s）</string>
+    <string name="vcs_msg_blocked_by_local_edits">%1$sにはこの操作で上書きされる未コミットの変更があります。先にコミットまたはスタッシュしてから、もう一度お試しください。</string>
+    <string name="vcs_msg_push_behind">リモートの%1$sには、まだ取得していないコミットがあります。先にプルしてから、もう一度プッシュしてください。</string>
+    <string name="vcs_msg_push_no_delete">リモートでは%1$sの削除が許可されていません。</string>
+    <string name="vcs_msg_gh_no_device_code">GitHubからデバイスコードが返されませんでした</string>
+    <string name="vcs_msg_sign_in_code_expired">サインインコードの有効期限が切れました。最初からやり直してください。</string>
+    <string name="vcs_msg_sign_in_denied">GitHubでサインインがキャンセルされました。</string>
+    <string name="vcs_msg_gh_unexpected">GitHubから予期しない応答が返されました。</string>
+    <string name="vcs_msg_gh_unexpected_user">サインイン中のユーザーについて、GitHubから予期しない応答が返されました</string>
+    <string name="vcs_msg_gh_token_rejected">GitHubはこのトークンを受け付けませんでした</string>
+    <string name="vcs_msg_gh_unreachable">GitHubにアクセスできませんでした</string>
+    <string name="vcs_msg_gh_credentials_rejected">GitHubが認証情報を拒否しました (HTTP %1$s)</string>
+    <string name="vcs_msg_gh_http_error">GitHubがHTTP %1$sを返しました</string>
+    <string name="vcs_msg_gh_unreadable">GitHubから読み取れない応答が返されました</string>
+    <string name="vcs_msg_repo_name_required">リポジトリ名を入力してください</string>
+    <string name="vcs_msg_repo_created">リポジトリを作成しました</string>
+    <string name="vcs_msg_committed">%1$sをコミットしました</string>
+    <string name="vcs_msg_gitignore_updated">.gitignoreを更新しました</string>
+    <string name="vcs_msg_branch_created">%1$sを作成しました</string>
+    <string name="vcs_msg_switched">%1$sに切り替えました</string>
+    <string name="vcs_msg_branch_deleted">%1$sを削除しました</string>
+    <string name="vcs_msg_branch_renamed">%1$sに名前を変更しました</string>
+    <string name="vcs_msg_aborted">中止しました。ブランチは元の状態に戻りました。</string>
+    <string name="vcs_msg_stashed">変更をスタッシュしました</string>
+    <string name="vcs_msg_nothing_to_stash">スタッシュするものはありませんでした</string>
+    <string name="vcs_msg_stash_applied">スタッシュを適用しました</string>
+    <string name="vcs_msg_stash_dropped">スタッシュを削除しました</string>
+    <string name="vcs_msg_remote_added">リモート%1$sを追加しました</string>
+    <string name="vcs_msg_remote_removed">リモート%1$sを削除しました</string>
+    <string name="vcs_msg_fetched">リモートと同期済みです</string>
+    <string name="vcs_msg_pulled">プルしました</string>
+    <string name="vcs_msg_pull_not_completed">プルが完了しませんでした</string>
+    <string name="vcs_msg_pushed">プッシュしました</string>
+    <string name="vcs_msg_push_rejected">リモートがプッシュを拒否しました</string>
+    <string name="vcs_msg_identity_saved">ID情報を保存しました</string>
+    <string name="vcs_msg_token_required">個人用アクセストークンを貼り付けてください</string>
+    <string name="vcs_msg_signed_in">%1$sとしてサインインしました</string>
+    <string name="vcs_msg_signed_out">サインアウトしました</string>
+    <string name="vcs_msg_host_credentials_required">ホストとユーザー名を入力してください</string>
+    <string name="vcs_msg_host_credentials_saved">%1$sの認証情報を保存しました</string>
+    <string name="vcs_msg_host_credentials_removed">%1$sの認証情報を削除しました</string>
+    <string name="vcs_msg_clone_folder_required">クローン先のフォルダー名を入力してください</string>
+    <string name="vcs_msg_cloned">%1$sにクローンしました</string>
+    <string name="vcs_msg_publish_needs_commit">公開する前に最初のコミットを作成してください</string>
+    <string name="vcs_msg_publish_detached">HEADがデタッチされています。公開する前にブランチに切り替えてください。</string>
+    <string name="vcs_msg_publish_remote_exists">このプロジェクトには%1$sという名前のリモートがすでにあります</string>
+    <string name="vcs_msg_published">%1$sに公開しました</string>
+    <string name="vcs_msg_no_github_remote">このプロジェクトにはGitHubのリモートがありません</string>
+    <string name="vcs_msg_pr_title_required">プルリクエストのタイトルを入力してください</string>
+    <string name="vcs_msg_pr_detached">HEADがデタッチされているため、提案するブランチがありません</string>
+    <string name="vcs_msg_pr_same_branch">%1$s以外のベースブランチを選択してください</string>
+    <string name="vcs_msg_pr_opened">プルリクエスト#%1$sを作成しました</string>
+    <string name="vcs_msg_not_under_vcs">このプロジェクトはバージョン管理されていません</string>
+    <string name="vcs_msg_no_project">先にプロジェクトを開いてください</string>
+    <string name="vcs_msg_no_engine">このビルドではバージョン管理を利用できません</string>
+    <string name="vcs_msg_sign_in_first">先にGitHubにサインインしてください</string>
+    <string name="vcs_msg_no_remote">このプロジェクトにはまだリモートがありません。公開するか、GitHubでリモートを追加してください。</string>
+    <string name="vcs_msg_activity_fetching">フェッチ中</string>
+    <string name="vcs_msg_activity_pulling">プル中</string>
+    <string name="vcs_msg_activity_pushing">プッシュ中</string>
+    <string name="vcs_msg_activity_cloning">クローン中</string>
+    <string name="vcs_msg_activity_publishing">公開中</string>
+</resources>

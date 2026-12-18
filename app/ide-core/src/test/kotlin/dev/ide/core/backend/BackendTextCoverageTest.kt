@@ -28,7 +28,7 @@ class BackendTextCoverageTest {
     private fun table(language: String): Path =
         Paths.get("../ide-ui-resources/src/commonMain/composeResources/files/i18n/backend-$language.json")
 
-    private val languages = listOf("ar", "es", "id", "pt", "ru", "zh")
+    private val languages = listOf("ar", "es", "id", "ja", "pt", "ru", "zh")
 
     @Test
     fun everyTableCoversEveryBackendString() {
