@@ -92,6 +92,8 @@ object GradleProjectExport {
         val files: Map<String, String>,
         val notes: List<String>,
         val binaries: Map<String, ByteArray> = emptyMap(),
+        /** Project files left out of the archive: native libraries an older NDK plugin built into `src/`. */
+        val excluded: Set<String> = emptySet(),
     )
 
     /** A finished export: the archive that was written and what could not be carried into it. */
@@ -111,8 +113,10 @@ object GradleProjectExport {
         val libraries = (workspace.libraries + project.libraries).associateBy { it.name }
         val notes = ArrayList<String>()
         val modules = readModules(root, project, settingsProps(projectDir), notes)
+        // Before rendering: its note belongs in the notes document the render writes.
+        val stale = staleNativeOutputs(root, modules, notes)
         val files = renderFiles(root, project, modules, libraries, notes)
-        return root to Rendered(files, notes.distinct(), wrapperBinaries())
+        return root to Rendered(files, notes.distinct(), wrapperBinaries(), stale)
     }
 
     /**
@@ -129,7 +133,7 @@ object GradleProjectExport {
                 val rel = root.relativize(file).toString().replace(File.separatorChar, '/')
                 // A generated script wins over a same-named file already in the tree, so the export is
                 // never two build files deep.
-                if (rel in rendered.files || rel in rendered.binaries) continue
+                if (rel in rendered.files || rel in rendered.binaries || rel in rendered.excluded) continue
                 zip.putNextEntry(ZipEntry("$prefix/$rel"))
                 Files.copy(file, zip)
                 zip.closeEntry()
@@ -172,6 +176,14 @@ object GradleProjectExport {
         val compose: Boolean,
         val parcelize: Boolean,
         val serialization: Boolean,
+        /** The module's C and C++ build, from the NDK plugin's `[ndk]` table; null when it has none. */
+        val native: NativeBuild?,
+        /**
+         * A module that is only C or C++ (a console program or a library with no Java or Kotlin, on a JVM module
+         * type). Gradle's Android plugin is what drives CMake, so such a module is exported as a CMake project
+         * and left out of the Gradle build, where it would be an empty library.
+         */
+        val cmakeOnly: Boolean,
     ) {
         val isRoot: Boolean get() = path == ":"
         val buildFile: String get() = if (isRoot) "build.gradle.kts" else "$relDir/build.gradle.kts"
@@ -218,6 +230,8 @@ object GradleProjectExport {
             notes += "Module '${data.name}' declares Compose libraries, so the export applies the Compose " +
                 "compiler plugin. CodeAssist turns it on from the classpath instead of a build flag."
         }
+        val native = data.facets.firstOrNull { it.tomlTable == NDK_TABLE }?.let { nativeBuild(it.values, dir) }
+        val cmakeOnly = native != null && android == null && !hasJvmSources(data, dir, native)
         Exported(
             data = data,
             dir = dir,
@@ -226,11 +240,13 @@ object GradleProjectExport {
             android = android,
             kotlin = kotlin,
             mainClass = settings.getProperty("module.mainClass.${data.id}")?.trim()?.takeIf { it.isNotEmpty() }
-                ?: if (android == null) detectMainClass(data, dir, notes) else null,
+                ?: if (android == null && !cmakeOnly) detectMainClass(data, dir, notes) else null,
             compose = compose,
             parcelize = kotlin && (features?.parcelize == true || declared.any { it.startsWith("org.jetbrains.kotlin:kotlin-parcelize") }),
             serialization = kotlin &&
                 (features?.serialization == true || declared.any { it.startsWith("org.jetbrains.kotlinx:kotlinx-serialization") }),
+            native = native,
+            cmakeOnly = cmakeOnly,
         )
     }
 
@@ -325,6 +341,9 @@ object GradleProjectExport {
         notes: MutableList<String>,
     ): Map<String, String> {
         val files = LinkedHashMap<String, String>()
+        val all = modules
+        @Suppress("NAME_SHADOWING")
+        val modules = all.filterNot { it.cmakeOnly }
         val rootModule = modules.firstOrNull { it.isRoot }
         val android = modules.any { it.android != null }
 
@@ -335,6 +354,7 @@ object GradleProjectExport {
             files[module.buildFile] = moduleScript(module, modules, libraries, notes, group, foldedIntoRoot = false)
         }
         for (module in modules) files += extraModuleFiles(module)
+        for (module in all) files += nativeFiles(module, notes)
         files["gradle.properties"] = gradleProperties(modules, android)
         files["gradle/wrapper/gradle-wrapper.properties"] = wrapperProperties()
         for (script in listOf("gradlew", "gradlew.bat")) wrapperResource(script)?.let { files[script] = it.decodeToString() }
@@ -347,7 +367,7 @@ object GradleProjectExport {
         }
         files[".gitignore"] = gitIgnore()
         // Written last: it reports on everything the passes above collected.
-        files[NOTES_FILE] = notesDocument(project, modules, notes)
+        files[NOTES_FILE] = notesDocument(project, all, notes)
         return files
     }
 
@@ -649,7 +669,9 @@ object GradleProjectExport {
                 }
                 placeholders(facet.manifestPlaceholders)
                 buildConfigFields(facet.buildConfigFields)
+                module.native?.let { nativeDefaultConfig(this, it) }
             }
+            module.native?.let { nativeBuildBlock(this, module, facet, it, notes) }
             buildTypesBlock(this, module, facet, notes)
             flavorsBlock(this, facet)
             line()
@@ -841,6 +863,8 @@ object GradleProjectExport {
             val byRole = LinkedHashMap<ContentRole, MutableList<String>>()
             for (contentRoot in sourceSet.contentRoots) {
                 val dir = contentRoot.dirRelPath.trim('/')
+                // C and C++ roots are CMake's, not a Java source directory.
+                if (module.native?.sourceDirs?.contains(dir) == true) continue
                 for (role in contentRoot.roles) {
                     if (role !in SRC_DIR_CONTAINERS) continue
                     if (dir in defaultDirs(sourceSet.name, role)) continue
@@ -997,6 +1021,258 @@ object GradleProjectExport {
     }
 
     // ---------------------------------------------------------------------------------------------
+    // C and C++ (the NDK plugin's `[ndk]` table)
+    // ---------------------------------------------------------------------------------------------
+
+    /** The `module.toml` table the NDK plugin keeps a module's native build in. */
+    private const val NDK_TABLE = "ndk"
+
+    /** The CMake version the scripts ask for: the one the Android SDK Manager installs by default. */
+    const val CMAKE_VERSION: String = "3.22.1"
+
+    /** What the NDK plugin compiles, by extension. */
+    private val NATIVE_SOURCE_EXTENSIONS = listOf("c", "cc", "cpp", "cxx", "c++")
+
+    /** The ABIs an Android build can target; anything else in the table is left out. */
+    private val ANDROID_ABIS = listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+
+    private const val GLUE_DIR = "\${ANDROID_NDK}/sources/android/native_app_glue"
+
+    /**
+     * A module's native build as the NDK plugin declares it. Read from the raw table so the export works
+     * without the plugin loaded, with the same defaults as its `NdkFacet` (codeassist-ndk-plugin), which
+     * is the source of truth for what each field means.
+     */
+    private class NativeBuild(
+        val sourceDirs: List<String>,
+        val libraryName: String,
+        val abis: List<String>,
+        val minSdk: Int,
+        val cppStandard: String,
+        val cStandard: String,
+        val stl: String,
+        val optimization: String,
+        val compilerFlags: List<String>,
+        val linkLibraries: List<String>,
+        val nativeActivity: Boolean,
+        /** The CMake script, relative to the module directory. */
+        val cmakeFile: String,
+        /** True when the project already has that script; it is then used as it is, never rewritten. */
+        val ownScript: Boolean,
+        /** True when the sources declare a `main`: built as a program rather than a shared library. */
+        val executable: Boolean,
+    )
+
+    private fun nativeBuild(values: Map<String, Any?>, moduleDir: Path): NativeBuild {
+        fun string(key: String, default: String) = (values[key] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: default
+        fun strings(key: String, default: List<String>): List<String> =
+            (values[key] as? List<*>)?.mapNotNull { (it as? String)?.trim()?.takeIf(String::isNotEmpty) } ?: default
+        val sourceDirs = strings("sourceDirs", listOf("src/main/cpp")).map { it.trim('/') }.ifEmpty { listOf("src/main/cpp") }
+        // One source directory holds its own script, as Android Studio lays a Native C++ module out; several
+        // share one at the module root.
+        val candidates = listOfNotNull(sourceDirs.singleOrNull()?.let { "$it/CMakeLists.txt" }, "CMakeLists.txt")
+        val existing = candidates.firstOrNull { Files.isRegularFile(moduleDir.resolve(it)) }
+        val sources = nativeSources(moduleDir, sourceDirs)
+        return NativeBuild(
+            sourceDirs = sourceDirs,
+            libraryName = string("libraryName", "native-lib"),
+            abis = strings("abis", listOf("arm64-v8a")).filter { it in ANDROID_ABIS }.distinct().ifEmpty { listOf("arm64-v8a") },
+            minSdk = when (val v = values["minSdk"]) {
+                is Number -> v.toInt()
+                is String -> v.trim().toIntOrNull() ?: 26
+                else -> 26
+            },
+            cppStandard = string("cppStandard", "c++17"),
+            cStandard = string("cStandard", "c17"),
+            stl = string("stl", "c++_static"),
+            optimization = string("optimization", "-O2"),
+            compilerFlags = strings("compilerFlags", emptyList()),
+            linkLibraries = strings("linkLibraries", listOf("log")),
+            nativeActivity = when (val v = values["nativeActivity"]) {
+                is Boolean -> v
+                is String -> v.trim().lowercase() == "true"
+                else -> false
+            },
+            cmakeFile = existing ?: candidates.first(),
+            ownScript = existing != null,
+            executable = sources.any { file ->
+                runCatching { NATIVE_MAIN.containsMatchIn(file.readText()) }.getOrDefault(false)
+            },
+        )
+    }
+
+    /** A C or C++ `main` at the start of a line, which is the shape of a program's entry point. */
+    private val NATIVE_MAIN = Regex("""(?m)^\s*(int|void)\s+main\s*\(""")
+
+    private fun nativeSources(moduleDir: Path, sourceDirs: List<String>): List<Path> =
+        sourceDirs.map { moduleDir.resolve(it) }.filter { Files.isDirectory(it) }.flatMap { dir ->
+            Files.walk(dir).use { walk ->
+                walk.filter { Files.isRegularFile(it) && it.fileName.toString().substringAfterLast('.', "").lowercase() in NATIVE_SOURCE_EXTENSIONS }
+                    .collect(Collectors.toList())
+            }
+        }
+
+    /** Whether any source root other than the native ones holds Java or Kotlin. */
+    private fun hasJvmSources(data: ModuleData, dir: Path, native: NativeBuild): Boolean =
+        sourceRootsOf(data, dir).filter { dir.relativize(it).toString().replace(File.separatorChar, '/') !in native.sourceDirs }
+            .any { rootDir ->
+                Files.walk(rootDir).use { stream ->
+                    stream.anyMatch { f -> Files.isRegularFile(f) && f.fileName.toString().let { it.endsWith(".kt") || it.endsWith(".java") } }
+                }
+            }
+
+    /** The ABIs and the C++ runtime, inside `defaultConfig`. */
+    private fun nativeDefaultConfig(k: Kts, native: NativeBuild) {
+        k.line()
+        // Exactly the ABIs CodeAssist builds; without the filter Gradle would build all four.
+        k.block("ndk") { line("abiFilters += listOf(${native.abis.joinToString(", ") { "\"$it\"" }})") }
+        // c++_static is AGP's default as well as the plugin's, so only another runtime needs saying.
+        if (native.stl != "c++_static") {
+            k.block("externalNativeBuild") {
+                block("cmake") { line("arguments += listOf(\"-DANDROID_STL=${escape(native.stl)}\")") }
+            }
+        }
+    }
+
+    /** `externalNativeBuild { cmake { … } }`: where the CMake script is, and which CMake runs it. */
+    private fun nativeBuildBlock(k: Kts, module: Exported, facet: AndroidFacet, native: NativeBuild, notes: MutableList<String>) {
+        k.line()
+        k.block("externalNativeBuild") {
+            block("cmake") {
+                line("path = file(\"${escape(native.cmakeFile)}\")")
+                line("version = \"$CMAKE_VERSION\"")
+            }
+        }
+        if (native.minSdk != facet.minSdk) {
+            notes += "Module '${module.data.name}' compiled its C/C++ against API ${native.minSdk} but declares " +
+                "minSdk ${facet.minSdk}. Gradle compiles native code against minSdk, so the export uses ${facet.minSdk}."
+        }
+        if ("x86_64" !in native.abis) {
+            notes += "Module '${module.data.name}' builds its native code for ${native.abis.joinToString(", ")} only, " +
+                "as it did in CodeAssist. Add \"x86_64\" to `abiFilters` to run it on an x86_64 emulator."
+        }
+    }
+
+    /** The CMake script a native module needs, unless the project already has its own. */
+    private fun nativeFiles(module: Exported, notes: MutableList<String>): Map<String, String> {
+        val native = module.native ?: return emptyMap()
+        if (native.ownScript) {
+            notes += "Module '${module.data.name}' already had ${native.cmakeFile}, so the export builds with " +
+                "it as it is rather than generating one from the [ndk] settings."
+            return emptyMap()
+        }
+        return mapOf(prefixed(module.relDir, native.cmakeFile) to cmakeScript(native))
+    }
+
+    /**
+     * A CMake script that builds what the NDK plugin builds: every C and C++ file under the source
+     * directories, with the same language standards, flags and libraries. The optimization level is left to
+     * CMake in Debug builds, so the result can be stepped through in a debugger.
+     */
+    private fun cmakeScript(native: NativeBuild): String = buildString {
+        val target = native.libraryName
+        val scriptDir = native.cmakeFile.substringBeforeLast('/', "")
+        fun relative(dir: String): String {
+            if (scriptDir.isEmpty()) return dir
+            if (dir == scriptDir) return ""
+            if (dir.startsWith("$scriptDir/")) return dir.removePrefix("$scriptDir/")
+            return "../".repeat(scriptDir.count { it == '/' } + 1) + dir
+        }
+        appendLine("# Generated by CodeAssist from the module's C/C++ settings (the [ndk] table of module.toml).")
+        appendLine("# It compiles every C and C++ file under ${native.sourceDirs.joinToString(", ")}, as CodeAssist does.")
+        appendLine("cmake_minimum_required(VERSION $CMAKE_VERSION)")
+        appendLine("project(\"${cmakeEscape(target)}\" LANGUAGES C CXX)")
+        appendLine()
+        appendLine("file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS")
+        for (dir in native.sourceDirs) {
+            val base = relative(dir).let { if (it.isEmpty()) "\${CMAKE_CURRENT_SOURCE_DIR}" else "\${CMAKE_CURRENT_SOURCE_DIR}/$it" }
+            for (ext in NATIVE_SOURCE_EXTENSIONS) appendLine("    \"$base/*.$ext\"")
+        }
+        appendLine(")")
+        appendLine()
+        if (native.executable) appendLine("add_executable($target \${SOURCES})")
+        else appendLine("add_library($target SHARED \${SOURCES})")
+        appendLine()
+        appendLine("target_compile_options($target PRIVATE")
+        appendLine("    \$<\$<COMPILE_LANGUAGE:CXX>:-std=${native.cppStandard}>")
+        appendLine("    \$<\$<COMPILE_LANGUAGE:C>:-std=${native.cStandard}>")
+        appendLine("    \$<\$<NOT:\$<CONFIG:Debug>>:${native.optimization}>")
+        for (flag in native.compilerFlags) appendLine("    \"${cmakeEscape(flag)}\"")
+        appendLine(")")
+        val libraries = ArrayList<String>()
+        if (native.nativeActivity) {
+            appendLine()
+            appendLine("# A NativeActivity: the NDK ships its glue as source, to be compiled into the app.")
+            appendLine("add_library(native_app_glue STATIC $GLUE_DIR/android_native_app_glue.c)")
+            appendLine("target_include_directories($target PRIVATE $GLUE_DIR)")
+            appendLine("# The platform calls ANativeActivity_onCreate by name and nothing in the library references it,")
+            appendLine("# so without this the linker drops it and the app closes as it starts.")
+            appendLine("set(CMAKE_SHARED_LINKER_FLAGS \"\${CMAKE_SHARED_LINKER_FLAGS} -u ANativeActivity_onCreate\")")
+            libraries += listOf("native_app_glue", "android")
+        }
+        libraries += native.linkLibraries.filter { it !in libraries }
+        if (libraries.isNotEmpty()) {
+            appendLine()
+            appendLine("target_link_libraries($target ${libraries.joinToString(" ")})")
+        }
+    }
+
+    private fun cmakeEscape(text: String): String = text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\$", "\\\$")
+
+    /**
+     * Libraries an older NDK plugin built into `src/main/jniLibs/<abi>/`. The CMake build produces the same
+     * file, and Gradle refuses an APK with two of them ("2 files found with path lib/…"). The C++ runtime is
+     * left alone unless the module links it shared, since otherwise it may be one the user put there.
+     */
+    private fun staleNativeOutputs(root: Path, modules: List<Exported>, notes: MutableList<String>): Set<String> {
+        val stale = LinkedHashSet<String>()
+        for (module in modules) {
+            val native = module.native ?: continue
+            if (module.android == null) continue
+            val names = listOfNotNull("lib${native.libraryName}.so", "libc++_shared.so".takeIf { native.stl == "c++_shared" })
+            for (abi in ANDROID_ABIS) for (name in names) {
+                val rel = prefixed(module.relDir, "src/main/jniLibs/$abi/$name")
+                if (Files.isRegularFile(root.resolve(rel))) stale += rel
+            }
+        }
+        if (stale.isNotEmpty()) {
+            notes += "Left out ${stale.joinToString(", ")}: an older CodeAssist build wrote these into the sources, " +
+                "and CMake now builds them."
+        }
+        return stale
+    }
+
+    /** How to build the native code, for the notes document. */
+    private fun nativeSection(out: StringBuilder, natives: List<Exported>) {
+        if (natives.isEmpty()) return
+        out.appendLine("## C and C++")
+        out.appendLine()
+        out.appendLine("Native code builds with CMake $CMAKE_VERSION and the NDK. Android Studio offers to install both on")
+        out.appendLine("the first sync (or install them from Settings > Android SDK > SDK Tools).")
+        out.appendLine()
+        for (module in natives) {
+            val native = module.native!!
+            val script = prefixed(module.relDir, native.cmakeFile)
+            if (!module.cmakeOnly) {
+                out.appendLine("- `${module.path}` builds `lib${native.libraryName}.so` from `$script`.")
+                continue
+            }
+            val abi = native.abis.first()
+            val stl = if (native.stl != "c++_static") " -DANDROID_STL=${native.stl}" else ""
+            out.appendLine("- `${module.relDir.ifEmpty { "." }}` is plain C/C++, so Gradle does not build it. Build it")
+            out.appendLine("  with CMake and the NDK's toolchain file:")
+            out.appendLine()
+            out.appendLine("  ```")
+            out.appendLine("  cmake -S ${script.substringBeforeLast('/', ".")} -B build/$abi \\")
+            out.appendLine("    -DCMAKE_TOOLCHAIN_FILE=\$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake \\")
+            out.appendLine("    -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-${native.minSdk}$stl")
+            out.appendLine("  cmake --build build/$abi")
+            out.appendLine("  ```")
+        }
+        out.appendLine()
+    }
+
+    // ---------------------------------------------------------------------------------------------
     // The supporting files
     // ---------------------------------------------------------------------------------------------
 
@@ -1087,14 +1363,19 @@ object GradleProjectExport {
             appendLine()
             for (module in modules) {
                 val kind = when {
+                    module.cmakeOnly -> "C/C++ ${if (module.native!!.executable) "program" else "library"}, " +
+                        "a CMake project outside the Gradle build"
                     module.android?.isApplication == true -> "Android app"
                     module.android != null -> "Android library"
                     module.mainClass != null -> "JVM application"
                     else -> "JVM library"
                 }
-                appendLine("- `${module.path}` (${module.data.name}): $kind")
+                val withNative = if (module.native != null && !module.cmakeOnly) ", with C/C++ built by CMake" else ""
+                val name = if (module.cmakeOnly) "`${module.relDir.ifEmpty { "." }}`" else "`${module.path}`"
+                appendLine("- $name (${module.data.name}): $kind$withNative")
             }
             appendLine()
+            nativeSection(this, modules.filter { it.native != null })
             val published = modules.filter { it.publishes }
             if (published.isNotEmpty()) {
                 appendLine("## Publishing")
