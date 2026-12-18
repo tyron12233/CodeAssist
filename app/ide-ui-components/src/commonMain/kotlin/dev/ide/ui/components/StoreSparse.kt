@@ -1,5 +1,6 @@
 package dev.ide.ui.components
 
+import dev.ide.ui.theme.tracking
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -145,7 +146,7 @@ fun PublishPitchBand(
                     pitchHeadline(projectCount),
                     style = MaterialTheme.typography.headlineSmall.copy(
                         fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp,
-                        letterSpacing = (-0.5).sp,
+                        letterSpacing = tracking((-0.5).sp),
                     ),
                     color = c.onPrimaryContainer,
                     modifier = Modifier.padding(top = 8.dp),

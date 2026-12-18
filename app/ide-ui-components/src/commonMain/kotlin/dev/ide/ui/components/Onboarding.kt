@@ -1,5 +1,6 @@
 package dev.ide.ui.components
 
+import dev.ide.ui.theme.tracking
 import dev.ide.ui.theme.Ide
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.animateColorAsState
@@ -352,7 +353,7 @@ private fun StepCopy(kicker: String, icon: ImageVector, title: String, body: Str
             fontSize = 29.sp,
             lineHeight = 31.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.5).sp,
+            letterSpacing = tracking((-0.5).sp),
             style = MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Heading),
         )
         Spacer(Modifier.height(12.dp))

@@ -110,7 +110,7 @@
     <string name="vcs_stash_empty">لا شيء محفوظ مؤقتًا.</string>
 
     <!-- Ignore -->
-    <string name="vcs_add_ignores">إضافة مدخلات ‎.gitignore الافتراضية</string>
+    <string name="vcs_add_ignores">إضافة مدخلات ‎⁦.gitignore⁩ الافتراضية</string>
 
     <!-- Accounts -->
     <string name="vcs_accounts">الحسابات</string>
@@ -219,9 +219,9 @@
     <string name="vcs_sign_in_expired">لم يعد GitHub يقبل تسجيل الدخول المحفوظ لـ %1$s. سجِّل الدخول مجددًا لعرض مستودعاتك وطلبات السحب.</string>
     <string name="vcs_sign_in_again">سجِّل الدخول مجددًا</string>
     <string name="vcs_age_now">الآن</string>
-    <string name="vcs_age_minutes">%1$s د</string>
-    <string name="vcs_age_hours">%1$s س</string>
-    <string name="vcs_age_days">%1$s ي</string>
+    <string name="vcs_age_minutes">‏%1$s د</string>
+    <string name="vcs_age_hours">‏%1$s س</string>
+    <string name="vcs_age_days">‏%1$s ي</string>
     <string name="vcs_tab_conflict">تعارض دمج</string>
     <string name="vcs_tab_untracked">ليس تحت التحكم في الإصدارات</string>
     <string name="vcs_tab_changed">تغيّر منذ HEAD</string>
@@ -229,19 +229,19 @@
     <string name="vcs_msg_with_reason">%1$s: %2$s</string>
     <string name="vcs_msg_something_went_wrong">حدث خطأ ما (%1$s)</string>
     <string name="vcs_msg_some_files">بعض الملفات</string>
-    <string name="vcs_msg_and_more">%1$s و%2$s غيرها</string>
+    <string name="vcs_msg_and_more">‏%1$s و%2$s غيرها</string>
     <string name="vcs_msg_the_server">الخادم</string>
-    <string name="vcs_msg_auth_failed">%1$s: فشلت المصادقة. سجِّل الدخول أو تحقق من بيانات الاعتماد المحفوظة.</string>
+    <string name="vcs_msg_auth_failed">‏%1$s: فشلت المصادقة. سجِّل الدخول أو تحقق من بيانات الاعتماد المحفوظة.</string>
     <string name="vcs_msg_net_unreachable">تعذّر الوصول إلى %1$s. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.</string>
     <string name="vcs_msg_net_timeout">لم يصل رد من %1$s في الوقت المحدد. أعد المحاولة.</string>
     <string name="vcs_msg_net_connect">تعذّر الاتصال بـ %1$s. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.</string>
     <string name="vcs_msg_net_tls">تعذّر إنشاء اتصال آمن بـ %1$s.</string>
     <string name="vcs_msg_net_offline">يبدو أن هذا الجهاز غير متصل بالإنترنت. اتصل بشبكة Wi-Fi أو بيانات الجوال، ثم أعد المحاولة.</string>
     <string name="vcs_msg_net_host_blocked">تعذّر العثور على %1$s، مع أن مواقع أخرى يمكن الوصول إليها. إذا كان العنوان صحيحًا، فهناك ما يحظره على هذا الجهاز أو الشبكة: اضبط نظام أسماء النطاقات الخاص (Private DNS) على تلقائي أو إيقاف، وأوقف مؤقتًا أي VPN أو جدار حماية أو تطبيق لحظر الإعلانات، ثم أعد المحاولة.</string>
-    <string name="vcs_msg_not_a_repository">%1$s ليس مستودع Git</string>
+    <string name="vcs_msg_not_a_repository">‏%1$s ليس مستودع Git</string>
     <string name="vcs_msg_open_failed">تعذّر فتح مستودع Git في %1$s</string>
     <string name="vcs_msg_init_failed">تعذّر إنشاء مستودع Git في %1$s</string>
-    <string name="vcs_msg_folder_not_empty">%1$s موجود بالفعل وليس فارغًا</string>
+    <string name="vcs_msg_folder_not_empty">‏%1$s موجود بالفعل وليس فارغًا</string>
     <string name="vcs_msg_clone_failed">تعذّر استنساخ %1$s</string>
     <string name="vcs_msg_status_failed">تعذّرت قراءة حالة المستودع</string>
     <string name="vcs_msg_list_branches_failed">تعذّر سرد الفروع</string>
@@ -266,7 +266,7 @@
     <string name="vcs_msg_checkout_failed">تعذّر التبديل إلى %1$s</string>
     <string name="vcs_msg_unknown_branch_or_revision">فرع أو مراجعة غير معروفة %1$s</string>
     <string name="vcs_msg_delete_branch_failed">تعذّر حذف الفرع %1$s</string>
-    <string name="vcs_msg_delete_current_branch">%1$s هو الفرع الحالي. بدّل إلى فرع آخر أولًا.</string>
+    <string name="vcs_msg_delete_current_branch">‏%1$s هو الفرع الحالي. بدّل إلى فرع آخر أولًا.</string>
     <string name="vcs_msg_rename_branch_failed">تعذّرت إعادة تسمية %1$s إلى %2$s</string>
     <string name="vcs_msg_merge_failed">تعذّر دمج %1$s</string>
     <string name="vcs_msg_unknown_branch">فرع غير معروف %1$s</string>
@@ -279,12 +279,12 @@
     <string name="vcs_msg_fetch_failed">تعذّر الجلب من %1$s</string>
     <string name="vcs_msg_pull_failed">تعذّر السحب من %1$s</string>
     <string name="vcs_msg_push_failed">تعذّر الدفع إلى %1$s</string>
-    <string name="vcs_msg_push_detached">HEAD منفصل، لذا لا يوجد فرع للدفع. بدّل إلى فرع أولًا.</string>
+    <string name="vcs_msg_push_detached">‏HEAD منفصل، لذا لا يوجد فرع للدفع. بدّل إلى فرع أولًا.</string>
     <string name="vcs_msg_push_unborn">لا توجد إيداعات في %1$s بعد. أودِع شيئًا قبل الدفع.</string>
     <string name="vcs_msg_identity_save_failed">تعذّر حفظ هوية الإيداع</string>
-    <string name="vcs_msg_ignore_failed">تعذّر تحديث .gitignore</string>
+    <string name="vcs_msg_ignore_failed">تعذّر تحديث ⁦.gitignore⁩</string>
     <string name="vcs_msg_branch_name_required">أدخل اسم الفرع</string>
-    <string name="vcs_msg_branch_name_invalid">«%1$s» ليس اسم فرع صالحًا</string>
+    <string name="vcs_msg_branch_name_invalid">‏«%1$s» ليس اسم فرع صالحًا</string>
     <string name="vcs_msg_merge_conflicts">ترك الدمج تعارضات في %1$s ملف. احلّها ثم أودِع.</string>
     <string name="vcs_msg_already_up_to_date">محدَّث بالفعل</string>
     <string name="vcs_msg_fast_forwarded">تم التقديم السريع</string>
@@ -309,7 +309,7 @@
     <string name="vcs_msg_repo_name_required">أدخل اسم المستودع</string>
     <string name="vcs_msg_repo_created">تم إنشاء المستودع</string>
     <string name="vcs_msg_committed">تم الإيداع %1$s</string>
-    <string name="vcs_msg_gitignore_updated">تم تحديث .gitignore</string>
+    <string name="vcs_msg_gitignore_updated">تم تحديث ⁦.gitignore⁩</string>
     <string name="vcs_msg_branch_created">تم إنشاء %1$s</string>
     <string name="vcs_msg_switched">تم التبديل إلى %1$s</string>
     <string name="vcs_msg_branch_deleted">تم حذف %1$s</string>
@@ -336,12 +336,12 @@
     <string name="vcs_msg_clone_folder_required">أدخل اسم مجلد للاستنساخ</string>
     <string name="vcs_msg_cloned">تم الاستنساخ إلى %1$s</string>
     <string name="vcs_msg_publish_needs_commit">أنشئ إيداعًا أول قبل النشر</string>
-    <string name="vcs_msg_publish_detached">HEAD منفصل. بدّل إلى فرع قبل النشر.</string>
+    <string name="vcs_msg_publish_detached">‏HEAD منفصل. بدّل إلى فرع قبل النشر.</string>
     <string name="vcs_msg_publish_remote_exists">لهذا المشروع مستودع بعيد باسم %1$s بالفعل</string>
     <string name="vcs_msg_published">تم النشر إلى %1$s</string>
     <string name="vcs_msg_no_github_remote">لا يوجد لهذا المشروع مستودع بعيد على GitHub</string>
     <string name="vcs_msg_pr_title_required">أدخل عنوانًا لطلب السحب</string>
-    <string name="vcs_msg_pr_detached">HEAD منفصل، لذا لا يوجد فرع لاقتراحه</string>
+    <string name="vcs_msg_pr_detached">‏HEAD منفصل، لذا لا يوجد فرع لاقتراحه</string>
     <string name="vcs_msg_pr_same_branch">اختر فرعًا أساسيًا غير %1$s</string>
     <string name="vcs_msg_pr_opened">تم فتح طلب السحب #%1$s</string>
     <string name="vcs_msg_not_under_vcs">هذا المشروع ليس تحت التحكم في الإصدارات</string>

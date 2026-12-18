@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
  * container's height, so a 2.0 scale wraps rather than clips.
  */
 fun expressiveTypography(ui: FontFamily): Typography = Typography(
+    // Each style's direction comes from its text (see [UiTextDirection]); added in [withUiTextDirection].
     displayLarge = TextStyle(fontFamily = ui, fontWeight = FontWeight.Light, fontSize = 57.sp, lineHeight = 64.sp, letterSpacing = (-1.5).sp),
     displayMedium = TextStyle(fontFamily = ui, fontWeight = FontWeight.Light, fontSize = 45.sp, lineHeight = 52.sp, letterSpacing = (-1.2).sp),
     displaySmall = TextStyle(fontFamily = ui, fontWeight = FontWeight.Light, fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-1).sp),
@@ -42,7 +43,45 @@ fun expressiveTypography(ui: FontFamily): Typography = Typography(
     labelLarge = TextStyle(fontFamily = ui, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
     labelMedium = TextStyle(fontFamily = ui, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp),
     labelSmall = TextStyle(fontFamily = ui, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.1.sp),
-)
+).withUiTextDirection()
+
+/**
+ * [spacing] as letter spacing for a style built in place, or none under a right-to-left layout, where it would
+ * shorten a line's measured width below what Arabic needs (see [forRtl]).
+ */
+@androidx.compose.runtime.Composable
+@androidx.compose.runtime.ReadOnlyComposable
+fun tracking(spacing: androidx.compose.ui.unit.TextUnit): androidx.compose.ui.unit.TextUnit =
+    if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) 0.sp else spacing
+
+/**
+ * Every style of this set for a right-to-left UI: aligned right ([RtlUiTextAlign]), and with no letter spacing.
+ * Arabic is drawn without tracking (its letters join) but a line is still measured with it, and with the
+ * negative tracking of the larger styles the measured width comes out short: a title then wraps its last letter
+ * onto a line of its own (`الإعدادات` as `الإعدادا` / `ت`).
+ */
+fun Typography.forRtl(): Typography {
+    fun TextStyle.n() = copy(letterSpacing = 0.sp, textAlign = RtlUiTextAlign)
+    return Typography(
+        displayLarge = displayLarge.n(), displayMedium = displayMedium.n(), displaySmall = displaySmall.n(),
+        headlineLarge = headlineLarge.n(), headlineMedium = headlineMedium.n(), headlineSmall = headlineSmall.n(),
+        titleLarge = titleLarge.n(), titleMedium = titleMedium.n(), titleSmall = titleSmall.n(),
+        bodyLarge = bodyLarge.n(), bodyMedium = bodyMedium.n(), bodySmall = bodySmall.n(),
+        labelLarge = labelLarge.n(), labelMedium = labelMedium.n(), labelSmall = labelSmall.n(),
+    )
+}
+
+/** Every style of this set with [UiTextDirection]. */
+private fun Typography.withUiTextDirection(): Typography {
+    fun TextStyle.d() = copy(textDirection = UiTextDirection)
+    return Typography(
+        displayLarge = displayLarge.d(), displayMedium = displayMedium.d(), displaySmall = displaySmall.d(),
+        headlineLarge = headlineLarge.d(), headlineMedium = headlineMedium.d(), headlineSmall = headlineSmall.d(),
+        titleLarge = titleLarge.d(), titleMedium = titleMedium.d(), titleSmall = titleSmall.d(),
+        bodyLarge = bodyLarge.d(), bodyMedium = bodyMedium.d(), bodySmall = bodySmall.d(),
+        labelLarge = labelLarge.d(), labelMedium = labelMedium.d(), labelSmall = labelSmall.d(),
+    )
+}
 
 /** The all-caps eyebrow label. Bold with wide tracking, because caps at 12 sp need the separation. */
 val Typography.eyebrow: TextStyle

@@ -89,6 +89,18 @@ class MarkdownParseTest {
         assertEquals(setOf("x"), runsWith("call `x` now") { it.background == Color.Red })
     }
 
+    /**
+     * In a right-to-left sentence a code span is a left-to-right isolate, or the bidi algorithm moves its dots and
+     * brackets (`x.toInt()` drawn as `()x.toInt`). In any other sentence it gets no marks, which would otherwise
+     * ride along when the code is copied.
+     */
+    @Test
+    fun aCodeSpanIsIsolatedOnlyInsideRightToLeftText() {
+        assertEquals("استدعِ \u2066x.toInt()\u2069 هنا", buildInline("استدعِ `x.toInt()` هنا", styles).text)
+        assertEquals(setOf("\u2066x.toInt()\u2069"), runsWith("استدعِ `x.toInt()` هنا") { it.background == Color.Red })
+        assertEquals("call x.toInt() here", buildInline("call `x.toInt()` here", styles).text)
+    }
+
     @Test
     fun boldAndItalicAndStrikethrough() {
         assertEquals("bold", buildInline("**bold**", styles).text)

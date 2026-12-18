@@ -990,9 +990,11 @@ private fun LogTab(log: List<BuildLogLine>, running: Boolean) {
             if (v == null) {
                 // The first pass over the log is still running.
             } else if (!v.anyShown) {
+                // A sentence in the UI's language, not log output: UI type, and its own reading side.
                 Text(
                     if (log.isEmpty()) stringResource(Res.string.buildc_empty_log) else stringResource(Res.string.buildc_no_log_match),
-                    color = MaterialTheme.colorScheme.outline, style = Ide.type.codeSmall,
+                    color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             } else if (v.grouped) {
                 LogList(v.items, running) { task -> collapsed[task] = !(collapsed[task] ?: false) }
@@ -1363,7 +1365,8 @@ private fun LogcatBody(
                 Text(
                     if (appLog.lines.isEmpty()) stringResource(Res.string.buildc_logcat_empty)
                     else stringResource(Res.string.buildc_no_log_match),
-                    color = MaterialTheme.colorScheme.outline, style = Ide.type.codeSmall,
+                    color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             } else {
                 LogcatList(filtered, appLog.connected)

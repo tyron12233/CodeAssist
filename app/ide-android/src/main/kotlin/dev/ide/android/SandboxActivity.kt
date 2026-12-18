@@ -1,5 +1,16 @@
 package dev.ide.android
 
+import dev.ide.ui.generated.resources.Res
+import org.jetbrains.compose.resources.stringResource
+import dev.ide.ui.generated.resources.band_plugin_sandbox
+import dev.ide.ui.generated.resources.band_plugin_sandbox_named
+import dev.ide.ui.generated.resources.band_ai_working
+import dev.ide.ui.generated.resources.band_ai_link_on
+import dev.ide.ui.generated.resources.band_ai_link_sign_in
+import dev.ide.ui.generated.resources.band_ai_link_stopped
+import dev.ide.ui.generated.resources.band_ai_link_unavailable
+import dev.ide.ui.generated.resources.band_ai_link_connecting
+import dev.ide.ui.generated.resources.band_mcp_server_on
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -61,7 +72,9 @@ internal fun StatusBand(inSandbox: Boolean, agent: dev.ide.ui.backend.AgentServi
         }
     }
     val band: Pair<String, Color>? =
-        if (inSandbox) (sandboxName?.let { "Plugin sandbox · $it" } ?: "Plugin sandbox") to SANDBOX_BAND
+        if (inSandbox) {
+            (sandboxName?.let { stringResource(Res.string.band_plugin_sandbox_named, it) } ?: stringResource(Res.string.band_plugin_sandbox)) to SANDBOX_BAND
+        }
         else mcpBandContent(relay, host.running)
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
         if (band != null) {
@@ -88,16 +101,19 @@ internal fun StatusBand(inSandbox: Boolean, agent: dev.ide.ui.backend.AgentServi
 }
 
 /** What the band says and its colour, or null when nothing outside is connected. The relay outranks the local server. */
+@Composable
 internal fun mcpBandContent(relay: dev.ide.ui.backend.UiMcpRelay, localRunning: Boolean): Pair<String, Color>? = when {
     relay.enabled -> when (relay.status) {
         dev.ide.ui.backend.UiMcpRelayStatus.CONNECTED ->
-            if (relay.inFlight > 0) "AI app is working" to MCP_BAND_ACTIVE else "AI link on" to MCP_BAND_ON
-        dev.ide.ui.backend.UiMcpRelayStatus.SIGNED_OUT -> "AI link · sign in" to MCP_BAND_WAITING
-        dev.ide.ui.backend.UiMcpRelayStatus.IN_USE, dev.ide.ui.backend.UiMcpRelayStatus.REPLACED -> "AI link · stopped" to MCP_BAND_WAITING
-        dev.ide.ui.backend.UiMcpRelayStatus.UNAVAILABLE -> "AI link · relay unavailable" to MCP_BAND_WAITING
-        else -> "AI link · connecting" to MCP_BAND_WAITING
+            if (relay.inFlight > 0) stringResource(Res.string.band_ai_working) to MCP_BAND_ACTIVE
+            else stringResource(Res.string.band_ai_link_on) to MCP_BAND_ON
+        dev.ide.ui.backend.UiMcpRelayStatus.SIGNED_OUT -> stringResource(Res.string.band_ai_link_sign_in) to MCP_BAND_WAITING
+        dev.ide.ui.backend.UiMcpRelayStatus.IN_USE, dev.ide.ui.backend.UiMcpRelayStatus.REPLACED ->
+            stringResource(Res.string.band_ai_link_stopped) to MCP_BAND_WAITING
+        dev.ide.ui.backend.UiMcpRelayStatus.UNAVAILABLE -> stringResource(Res.string.band_ai_link_unavailable) to MCP_BAND_WAITING
+        else -> stringResource(Res.string.band_ai_link_connecting) to MCP_BAND_WAITING
     }
-    localRunning -> "MCP server on" to MCP_BAND_ON
+    localRunning -> stringResource(Res.string.band_mcp_server_on) to MCP_BAND_ON
     else -> null
 }
 

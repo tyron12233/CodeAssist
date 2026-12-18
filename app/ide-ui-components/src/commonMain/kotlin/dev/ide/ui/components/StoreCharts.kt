@@ -1,5 +1,6 @@
 package dev.ide.ui.components
 
+import dev.ide.ui.theme.tracking
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
@@ -173,7 +174,7 @@ fun ChartRow(
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Light,
                     fontSize = 22.sp,
-                    letterSpacing = (-1).sp,
+                    letterSpacing = tracking((-1).sp),
                 ),
                 color = if (entry.rank == 1) c.primary else c.onSurfaceVariant,
             )

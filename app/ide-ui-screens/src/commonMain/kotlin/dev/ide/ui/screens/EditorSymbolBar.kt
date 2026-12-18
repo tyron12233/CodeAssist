@@ -1,5 +1,6 @@
 package dev.ide.ui.screens
 
+import dev.ide.ui.LtrContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -142,7 +143,10 @@ internal fun EditorSymbolBar(
         },
     )
 
-    Box(modifier.fillMaxWidth()) {
+    // Left to right under an RTL locale too, like the code it types into: mirrored, the bar would reverse
+    // its key order and draw each bracket the other way round (`(` shown as `)`), so a cap would show the
+    // opposite of what it types.
+    LtrContent { Box(modifier.fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -225,7 +229,7 @@ internal fun EditorSymbolBar(
                 },
             )
         }
-    }
+    } }
 }
 
 /** The actions behind ⋯, as a row of labelled keys floating just above the bar's right end. */

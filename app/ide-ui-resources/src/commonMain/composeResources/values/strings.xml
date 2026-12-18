@@ -3480,4 +3480,14 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="onb_mock_files_title">Your project files</string>
     <string name="onb_mock_files_desc">Open in any file manager — add icons, layouts, assets.</string>
     <string name="onb_mock_files_open">Open in file manager</string>
+    <!-- The band under the status bar while another app can reach the open project, or the plugin sandbox runs. -->
+    <string name="band_plugin_sandbox">Plugin sandbox</string>
+    <string name="band_plugin_sandbox_named">Plugin sandbox · %1$s</string>
+    <string name="band_ai_working">AI app is working</string>
+    <string name="band_ai_link_on">AI link on</string>
+    <string name="band_ai_link_sign_in">AI link · sign in</string>
+    <string name="band_ai_link_stopped">AI link · stopped</string>
+    <string name="band_ai_link_unavailable">AI link · relay unavailable</string>
+    <string name="band_ai_link_connecting">AI link · connecting</string>
+    <string name="band_mcp_server_on">MCP server on</string>
 </resources>

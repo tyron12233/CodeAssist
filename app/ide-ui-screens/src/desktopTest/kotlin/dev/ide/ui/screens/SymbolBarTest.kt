@@ -1,5 +1,8 @@
 package dev.ide.ui.screens
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,7 +57,7 @@ class SymbolBarTest {
 
     // ---- gestures through real pointer events ----
 
-    private class Rig(keys: List<UiSymbolKey>) {
+    private class Rig(keys: List<UiSymbolKey>, direction: LayoutDirection = LayoutDirection.Ltr) {
         val typed = ArrayList<String>()
         val actions = ArrayList<String>()
         val moves = ArrayList<Pair<Float, Float>>()
@@ -62,7 +65,7 @@ class SymbolBarTest {
         var ended = 0
         var t = 0L
         val scene = ImageComposeScene(width = 822, height = 300, density = Density(2f)) {
-            CodeAssistTheme(dark = true) {
+            CodeAssistTheme(dark = true) { CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 Box(Modifier.fillMaxSize().background(Ide.colors.editorBg), contentAlignment = Alignment.BottomCenter) {
                     EditorSymbolBar(
                         onSymbol = { typed += it }, onAction = { actions += it }, symbols = keys,
@@ -74,7 +77,7 @@ class SymbolBarTest {
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-            }
+            } }
         }
 
         // Real time passes too: the key's hold timeout is a coroutine timeout, not a frame count.
@@ -124,6 +127,24 @@ class SymbolBarTest {
             assertEquals(1 to 1, rig.began to rig.ended, "one floating cursor, let go on release")
             val columns = rig.moves.sumOf { it.first.toDouble() }
             assertTrue(columns in 4.0..5.0, "80px at 18px a column moves it continuously by ~4.4; got $columns")
+        } finally {
+            rig.scene.close()
+        }
+    }
+
+    /**
+     * Under an RTL locale the bar stays left to right, like the code it types into: Tab on the left, then the keys in
+     * their order. Mirrored, the first key would sit at the far right and each bracket would be drawn the other way
+     * round, so a cap would show the opposite of what it types.
+     */
+    @Test
+    fun theBarStaysLeftToRightUnderAnRtlLocale() {
+        val rig = Rig(languageSymbolKeys("Main.kt"), LayoutDirection.Rtl)
+        try {
+            rig.frames(100)
+            rig.shot("symbolbar-rtl.png")
+            rig.press(firstSymbol); rig.release(firstSymbol)
+            assertEquals(listOf("{"), rig.typed, "the first key is still the one after Tab, on the left")
         } finally {
             rig.scene.close()
         }

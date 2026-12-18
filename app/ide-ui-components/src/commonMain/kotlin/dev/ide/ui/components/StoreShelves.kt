@@ -1,5 +1,6 @@
 package dev.ide.ui.components
 
+import dev.ide.ui.theme.tracking
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -106,7 +107,7 @@ fun CollectionCard(
                 Text(
                     collection.title,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 19.sp, lineHeight = 24.sp, letterSpacing = (-0.4).sp,
+                        fontSize = 19.sp, lineHeight = 24.sp, letterSpacing = tracking((-0.4).sp),
                     ),
                     color = pair.onContainer,
                     maxLines = 2,

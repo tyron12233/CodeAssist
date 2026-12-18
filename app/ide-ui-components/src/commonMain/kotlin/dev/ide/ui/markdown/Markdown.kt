@@ -355,6 +355,7 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendInline(
             pushStyle(base); append(plain.toString()); pop(); plain.clear()
         }
     }
+    val rtlText = s.any { it in '\u0590'..'\u08FF' || it in '\uFB1D'..'\uFDFF' || it in '\uFE70'..'\uFEFC' }
     var i = 0
     while (i < s.length) {
         val c = s[i]
@@ -370,7 +371,14 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendInline(
             c == '`' -> {
                 val end = s.indexOf('`', i + 1)
                 if (end < 0) { plain.append(c); i++ } else {
-                    flush(); pushStyle(st.code); append(s.substring(i + 1, end)); pop(); i = end + 1
+                    // In a right-to-left sentence the span is a left-to-right isolate, or its dots and brackets move
+                    // (`x.toInt()` drawn as `()x.toInt`). Only there: the marks would ride along in copied code.
+                    val isolate = rtlText
+                    flush(); pushStyle(st.code)
+                    if (isolate) append('\u2066')
+                    append(s.substring(i + 1, end))
+                    if (isolate) append('\u2069')
+                    pop(); i = end + 1
                 }
             }
 

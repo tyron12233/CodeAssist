@@ -1525,14 +1525,14 @@ private fun PackageSegmentsLabel(
         },
     ) {
         segments.forEachIndexed { i, seg ->
-            if (i > 0) Text(".", color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodyMedium)
+            if (i > 0) Text(".", color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Left)
             // packageName carries the cumulative level (`com.example`); show just this leaf.
             val leaf = seg.packageName.substringAfterLast('.')
             if (i == lastIndex) {
                 Text(
                     leaf,
                     color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Left,
                     maxLines = 1,
                     overflow = TextOverflow.MiddleEllipsis,
                 )
@@ -1542,7 +1542,7 @@ private fun PackageSegmentsLabel(
                     Text(
                         leaf,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Left,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -1595,13 +1595,15 @@ private fun treeIndentStep(): Dp = if (touchInput) 12.dp else 16.dp
 /**
  * One faint vertical line per ancestor level, under that ancestor's caret, as in VS Code and IntelliJ. They span
  * the row's full height so they join up across rows, which is what makes "inside this folder" versus "a sibling
- * of it" readable at a glance.
+ * of it" readable at a glance. Measured from the row's start edge, which is its right edge under RTL.
  */
 private fun DrawScope.drawIndentGuides(depth: Int, step: Dp, color: Color) {
     if (depth <= 0) return
     val stroke = 1.dp.toPx()
+    val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
     for (level in 0 until depth) {
-        val x = (TREE_PILL_INSET + TREE_ROW_INSET + step * level + CARET_CENTER).toPx()
+        val fromStart = (TREE_PILL_INSET + TREE_ROW_INSET + step * level + CARET_CENTER).toPx()
+        val x = if (rtl) size.width - fromStart else fromStart
         drawLine(color, Offset(x, 0f), Offset(x, size.height), strokeWidth = stroke)
     }
 }

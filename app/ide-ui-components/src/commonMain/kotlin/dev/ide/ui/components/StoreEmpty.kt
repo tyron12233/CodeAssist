@@ -1,5 +1,6 @@
 package dev.ide.ui.components
 
+import dev.ide.ui.theme.tracking
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -130,7 +131,7 @@ fun EmptyStoreHero(
                     stringResource(Res.string.store_empty_hero_title),
                     style = MaterialTheme.typography.headlineMedium.copy(
                         fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 32.sp,
-                        letterSpacing = (-0.7).sp,
+                        letterSpacing = tracking((-0.7).sp),
                     ),
                     color = c.onPrimaryContainer,
                     modifier = Modifier.padding(top = 8.dp),

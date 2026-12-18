@@ -1,5 +1,7 @@
 package dev.ide.ui.theme
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -316,20 +318,39 @@ object Radius {
 }
 
 // ---- Typography ----
+/**
+ * How UI text picks its direction: from its own first strong character, as Android's views do. Compose's
+ * default follows the layout instead, so under an RTL locale an all-Latin path or name became a right-to-left
+ * paragraph and its edge punctuation moved (`/storage/emulated` drawn as `storage/emulated/`). An Arabic
+ * translation that starts with a Latin word (`Kotlin · تجريبي`) begins with U+200F so it stays right to left.
+ */
+val UiTextDirection = TextDirection.Content
+
+/** Code is left to right whatever the locale or its first character (a comment in Arabic, say). */
+val CodeTextDirection = TextDirection.Ltr
+
+/**
+ * Under a right-to-left layout a line of UI text sits on the right whichever way it runs: an all-Latin label
+ * (`AI`, a project name) is a left-to-right paragraph under [UiTextDirection], and its start would otherwise be the
+ * left edge. As Android's own views do. A call site's own alignment (centred, say) still wins.
+ */
+val RtlUiTextAlign = TextAlign.Right
+
 @Immutable
-class CaTypography(ui: FontFamily, code: FontFamily) {
-    val caption2 = TextStyle(fontFamily = ui, fontSize = 11.sp, fontWeight = FontWeight.Normal)
-    val caption = TextStyle(fontFamily = ui, fontSize = 12.sp, fontWeight = FontWeight.Normal)
-    val footnote = TextStyle(fontFamily = ui, fontSize = 13.sp, fontWeight = FontWeight.Normal)
-    val subhead = TextStyle(fontFamily = ui, fontSize = 15.sp, fontWeight = FontWeight.Normal)
-    val body = TextStyle(fontFamily = ui, fontSize = 16.sp, fontWeight = FontWeight.Normal)
-    val headline = TextStyle(fontFamily = ui, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-    val title3 = TextStyle(fontFamily = ui, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-    val title2 = TextStyle(fontFamily = ui, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
-    val title1 = TextStyle(fontFamily = ui, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-    val large = TextStyle(fontFamily = ui, fontSize = 34.sp, fontWeight = FontWeight.Bold, lineHeight = 40.sp)
-    val code = TextStyle(fontFamily = code, fontSize = 13.5f.sp, lineHeight = 22.sp)
-    val codeSmall = TextStyle(fontFamily = code, fontSize = 12.5f.sp, lineHeight = 20.sp)
+class CaTypography(ui: FontFamily, code: FontFamily, rtl: Boolean = false) {
+    private val align = if (rtl) RtlUiTextAlign else TextAlign.Unspecified
+    val caption2 = TextStyle(fontFamily = ui, textDirection = UiTextDirection, textAlign = align, fontSize = 11.sp, fontWeight = FontWeight.Normal)
+    val caption = TextStyle(fontFamily = ui, textDirection = UiTextDirection, textAlign = align, fontSize = 12.sp, fontWeight = FontWeight.Normal)
+    val footnote = TextStyle(fontFamily = ui, textDirection = UiTextDirection, textAlign = align, fontSize = 13.sp, fontWeight = FontWeight.Normal)
+    val subhead = TextStyle(fontFamily = ui, textDirection = UiTextDirection, textAlign = align, fontSize = 15.sp, fontWeight = FontWeight.Normal)
+    val body = TextStyle(fontFamily = ui, textDirection = UiTextDirection, textAlign = align, fontSize = 16.sp, fontWeight = FontWeight.Normal)
+    val headline = TextStyle(fontFamily = ui, textDirection = UiTextDirection, textAlign = align, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    val title3 = TextStyle(fontFamily = ui, textDirection = UiTextDirection, textAlign = align, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+    val title2 = TextStyle(fontFamily = ui, textDirection = UiTextDirection, textAlign = align, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+    val title1 = TextStyle(fontFamily = ui, textDirection = UiTextDirection, textAlign = align, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+    val large = TextStyle(fontFamily = ui, textDirection = UiTextDirection, textAlign = align, fontSize = 34.sp, fontWeight = FontWeight.Bold, lineHeight = 40.sp)
+    val code = TextStyle(fontFamily = code, textDirection = CodeTextDirection, fontSize = 13.5f.sp, lineHeight = 22.sp)
+    val codeSmall = TextStyle(fontFamily = code, textDirection = CodeTextDirection, fontSize = 12.5f.sp, lineHeight = 20.sp)
     val uiFamily = ui
     val codeFamily = code
 }
@@ -484,8 +505,10 @@ fun CodeAssistTheme(
         )
     }
     val ide = remember(bridged, editorColors) { bridged.toIdeColors(editorColors) }
-    val caType = remember(uiFont, codeFont) { CaTypography(uiFont, codeFont) }
-    val typography = remember(uiFont) { expressiveTypography(uiFont) }
+    // A right-to-left UI gets its text set right aligned and untracked (see [forRtl] and [CaTypography]).
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val caType = remember(uiFont, codeFont, rtl) { CaTypography(uiFont, codeFont, rtl) }
+    val typography = remember(uiFont, rtl) { expressiveTypography(uiFont).let { if (rtl) it.forRtl() else it } }
 
     MaterialTheme(colorScheme = scheme, typography = typography, shapes = ExpressiveShapes) {
         CompositionLocalProvider(
