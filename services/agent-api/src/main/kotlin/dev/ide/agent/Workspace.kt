@@ -148,6 +148,16 @@ interface AgentWorkspace {
      */
     suspend fun renderPreview(path: String, preview: String?): RenderedPreview? = null
 
+    // Images.
+
+    /**
+     * [bytes], an image of [mediaType], made ready to send to a model: scaled so its long edge is no more than
+     * providers read (they downscale anything larger, so the extra pixels only add upload and request size) and
+     * re-encoded when that makes it smaller, keeping transparency. Null when this host has no image codec or cannot
+     * decode [bytes]; the caller then sends the file as it is.
+     */
+    suspend fun prepareImage(bytes: ByteArray, mediaType: String): ModelImage? = null
+
     // Memory.
 
     /** The agent's project memory: the project's instruction files plus the persisted agent notes. */
@@ -190,6 +200,22 @@ data class RunResult(
 
 /** A rendered preview: [png] bytes of [width]x[height], of [label] (the `@Preview` or layout) in [path]. */
 class PreviewImage(val path: String, val label: String, val png: ByteArray, val width: Int, val height: Int)
+
+/**
+ * An image made ready for a model by [AgentWorkspace.prepareImage]: [data] of [mediaType], [width]x[height] pixels,
+ * from a [sourceWidth]x[sourceHeight] original.
+ */
+class ModelImage(
+    val mediaType: String,
+    val data: ByteArray,
+    val width: Int,
+    val height: Int,
+    val sourceWidth: Int,
+    val sourceHeight: Int,
+) {
+    /** Whether it was scaled down from the original. */
+    val scaled: Boolean get() = width != sourceWidth || height != sourceHeight
+}
 
 /** An off-screen preview render: the [image], plus [problems] that qualify it (a partial render, a blocked call). */
 class RenderedPreview(val image: PreviewImage, val problems: List<String>)

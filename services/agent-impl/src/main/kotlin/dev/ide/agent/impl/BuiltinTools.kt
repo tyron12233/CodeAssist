@@ -7,6 +7,7 @@ import dev.ide.agent.ContentPart
 import dev.ide.agent.FileChange
 import dev.ide.agent.TodoItem
 import dev.ide.agent.Location
+import dev.ide.agent.ModelImage
 import dev.ide.agent.PreviewImage
 import dev.ide.agent.RunResult
 import dev.ide.agent.TaskRunResult
@@ -497,7 +498,7 @@ fun builtinTools(ws: AgentWorkspace): List<AgentTool> = listOf(
         // The pane on screen answers first: it is cheap and it is what the user sees. Not when a particular
         // preview is asked for, since the pane may be showing another of the file's previews.
         val onScreen = if (preview == null) ws.previewScreenshot(path) else null
-        if (onScreen != null) return@tool previewResult(onScreen, emptyList())
+        if (onScreen != null) return@tool previewResult(ws, onScreen, emptyList())
         if (path == null) {
             return@tool ToolExecutionResult.error(
                 "No preview is showing. Pass `path` (a Kotlin file with a @Preview, or a layout XML) to render one.",
@@ -508,7 +509,7 @@ fun builtinTools(ws: AgentWorkspace): List<AgentTool> = listOf(
                 "No preview is showing for $path, and this IDE cannot render previews off screen. Ask the user to " +
                     "open the preview pane for the file, then try again.",
             )
-        previewResult(rendered.image, rendered.problems)
+        previewResult(ws, rendered.image, rendered.problems)
     },
 
     tool(
@@ -549,6 +550,15 @@ private suspend fun viewImage(ws: AgentWorkspace, path: String): ToolExecutionRe
     val type = imageMediaType(path)
         ?: return ToolExecutionResult.error("$path is not a PNG, JPEG, WebP or GIF image.")
     val bytes = ws.readBytes(path)
+    val prepared = prepareForModel(ws, bytes, type)
+    if (prepared != null) {
+        val size = if (prepared.scaled) {
+            "${prepared.sourceWidth}x${prepared.sourceHeight}, shown at ${prepared.width}x${prepared.height}"
+        } else {
+            "${prepared.width}x${prepared.height}"
+        }
+        return ToolExecutionResult("Image $path ($size, ${bytes.size / 1024} KB).", images = listOf(prepared.toPart()))
+    }
     if (bytes.size > MAX_IMAGE_BYTES) {
         return ToolExecutionResult.error("$path is ${bytes.size / 1024} KB, over the ${MAX_IMAGE_BYTES / 1024} KB an image may be.")
     }
@@ -733,12 +743,26 @@ private fun buildReplaceEdits(text: String, old: String, new: String, all: Boole
 }
 
 /** A preview frame for the model, with whatever went wrong in rendering it listed under the caption. */
-private fun previewResult(shot: PreviewImage, problems: List<String>): ToolExecutionResult {
-    val data = java.util.Base64.getEncoder().encodeToString(shot.png)
-    val caption = "Preview of ${shot.label} in ${shot.path} (${shot.width}x${shot.height})." +
+private suspend fun previewResult(ws: AgentWorkspace, shot: PreviewImage, problems: List<String>): ToolExecutionResult {
+    val prepared = prepareForModel(ws, shot.png, "image/png")
+    val shown = prepared?.takeIf { it.scaled }?.let { ", shown at ${it.width}x${it.height}" }.orEmpty()
+    val caption = "Preview of ${shot.label} in ${shot.path} (${shot.width}x${shot.height}$shown)." +
         problems.joinToString("") { "\n- $it" }
-    return ToolExecutionResult(caption, images = listOf(ContentPart.Image("image/png", data)))
+    val image = prepared?.toPart() ?: ContentPart.Image("image/png", java.util.Base64.getEncoder().encodeToString(shot.png))
+    return ToolExecutionResult(caption, images = listOf(image))
 }
+
+/** [bytes] scaled for the model by the host, or null when the host cannot (the bytes are then sent as they are). */
+private suspend fun prepareForModel(ws: AgentWorkspace, bytes: ByteArray, mediaType: String): ModelImage? = try {
+    ws.prepareImage(bytes, mediaType)
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+} catch (e: Exception) {
+    null
+}
+
+private fun ModelImage.toPart(): ContentPart.Image =
+    ContentPart.Image(mediaType, java.util.Base64.getEncoder().encodeToString(data))
 
 private fun tool(
     name: String,

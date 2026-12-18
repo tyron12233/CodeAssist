@@ -32,17 +32,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.ide.ui.backend.UiAgentAttachment
 import dev.ide.ui.backend.UiAgentAttachmentKind
@@ -51,7 +46,6 @@ import dev.ide.ui.backend.UiAgentTodo
 import dev.ide.ui.backend.UiAgentTodoStatus
 import dev.ide.ui.components.IconButtonCa
 import dev.ide.ui.editor.preview.decodeImageBytes
-import dev.ide.ui.editor.preview.encodeImageJpeg
 import dev.ide.ui.icons.CaIcons
 import dev.ide.ui.theme.Ca
 import dev.ide.ui.theme.Ide
@@ -65,8 +59,6 @@ import dev.ide.agent.ui.generated.resources.chat_remove
 import org.jetbrains.compose.resources.stringResource
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
-import kotlin.math.max
-import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------------------------------------
 // Diffs
@@ -231,51 +223,20 @@ private fun AttachmentChip(attachment: UiAgentAttachment, onRemove: (() -> Unit)
 internal fun decodeBase64Image(data: String): ImageBitmap? =
     runCatching { decodeImageBytes(Base64.Default.decode(data)) }.getOrNull()
 
-/** The long edge an attached image is scaled down to: what the providers resize to anyway, so more is waste. */
-private const val MAX_IMAGE_EDGE = 1568
-
-/** Under this, an image already small enough is sent as picked rather than re-encoded. */
-private const val MAX_PASSTHROUGH_BYTES = 1_000_000
-
 /**
  * Turns picked image bytes into an attachment the model can read, or null when they are not a decodable image.
- * A large image is scaled so its long edge is [MAX_IMAGE_EDGE] and re-encoded as JPEG: a phone photo straight
- * from the camera is several megabytes and costs the same tokens as the scaled copy once the provider resizes
- * it, so sending it whole only spends upload time and quota.
+ * A large image is scaled down and re-encoded ([prepareModelImage]): a phone photo straight from the camera is
+ * several megabytes and costs the same tokens as the scaled copy once the provider resizes it, so sending it whole
+ * only spends upload time and quota.
  */
 @OptIn(ExperimentalEncodingApi::class)
 internal fun prepareImageAttachment(name: String, bytes: ByteArray): UiAgentAttachment? {
-    val image = decodeImageBytes(bytes) ?: return null
-    val edge = max(image.width, image.height)
-    val type = when (name.substringAfterLast('.', "").lowercase()) {
-        "png" -> "image/png"
-        "jpg", "jpeg" -> "image/jpeg"
-        "webp" -> "image/webp"
-        "gif" -> "image/gif"
-        else -> null
-    }
-    val (data, mediaType) = if (edge <= MAX_IMAGE_EDGE && bytes.size <= MAX_PASSTHROUGH_BYTES && type != null) {
-        bytes to type
-    } else {
-        val scale = minOf(1f, MAX_IMAGE_EDGE.toFloat() / edge)
-        val w = (image.width * scale).roundToInt().coerceAtLeast(1)
-        val h = (image.height * scale).roundToInt().coerceAtLeast(1)
-        val scaled = ImageBitmap(w, h)
-        Canvas(scaled).drawImageRect(
-            image,
-            srcOffset = IntOffset.Zero,
-            srcSize = IntSize(image.width, image.height),
-            dstOffset = IntOffset.Zero,
-            dstSize = IntSize(w, h),
-            paint = Paint().apply { filterQuality = FilterQuality.High },
-        )
-        (encodeImageJpeg(scaled, 85) ?: return null) to "image/jpeg"
-    }
+    val image = prepareModelImage(bytes, modelImageMediaType(name)) ?: return null
     return UiAgentAttachment(
         UiAgentAttachmentKind.IMAGE,
         name = name,
-        mediaType = mediaType,
-        base64 = Base64.Default.encode(data),
+        mediaType = image.mediaType,
+        base64 = Base64.Default.encode(image.data),
     )
 }
 

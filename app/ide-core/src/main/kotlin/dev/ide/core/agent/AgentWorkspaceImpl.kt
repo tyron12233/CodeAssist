@@ -85,6 +85,13 @@ internal class IdeAgentWorkspace(private val ctx: BackendContext) : AgentWorkspa
      * ([dev.ide.ui.ext.PreviewSnapshots.headless]), from the file's current text (the open tab's buffer if it has
      * one). A render that produced no frame throws its reasons, which the tool reports to the model.
      */
+    /** Scaled and re-encoded with the platform's image codec, as chat attachments are. */
+    override suspend fun prepareImage(bytes: ByteArray, mediaType: String): dev.ide.agent.ModelImage? = ctx.background {
+        dev.ide.agent.ui.prepareModelImage(bytes, mediaType)?.let {
+            dev.ide.agent.ModelImage(it.mediaType, it.data, it.width, it.height, it.sourceWidth, it.sourceHeight)
+        }
+    }
+
     override suspend fun renderPreview(path: String, preview: String?): dev.ide.agent.RenderedPreview? {
         val renderer = dev.ide.ui.ext.PreviewSnapshots.headless ?: return null
         val file = path(path)
