@@ -39,8 +39,11 @@ fun rememberPreviewCapture(path: String, label: String): Modifier {
     DisposableEffect(path, layer) {
         val registration = PreviewSnapshots.register { wanted ->
             if (wanted != null && !samePath(wanted, path)) return@register null
-            // The layer belongs to the composition; read it on the composition's own dispatcher.
-            val image = scope.async { layer.toImageBitmap() }.await()
+            // The layer belongs to the composition; read it on the composition's own dispatcher. A layer that is
+            // released or not yet drawn throws: no screenshot then, rather than an exception that would take the
+            // composition's scope, and the app, down with it.
+            val image = scope.async { runCatching { layer.toImageBitmap() }.getOrNull() }.await()
+                ?: return@register null
             if (image.width <= 1 || image.height <= 1) return@register null
             val scaled = image.scaledToFit(MAX_EDGE)
             val png = encodeImagePng(scaled) ?: return@register null

@@ -50,6 +50,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -115,7 +116,11 @@ fun BuildDock(
         // Clamp to at least the bar height: a degenerate measure pass (split-screen, a transient zero/short
         // maxHeight) can hand us a maxHeight below the bar, and `Animatable.updateBounds(barPx, fullPx)` below
         // then throws (lowerBound > upperBound). Reported as a top crash in the 3.8.x line.
-        val fullPx = maxOf(barPx, constraints.maxHeight.toFloat())
+        // An unbounded height (a scrolling parent, a transient measure pass) would otherwise make the open dock
+        // Int.MAX_VALUE pixels tall, which no Constraints can hold: the window's height stands in for it.
+        val availablePx = if (constraints.hasBoundedHeight) constraints.maxHeight.toFloat()
+        else LocalWindowInfo.current.containerSize.height.toFloat()
+        val fullPx = maxOf(barPx, availablePx)
         val halfPx = fullPx * HalfDetentFraction
         val flingPx = with(density) { DockFlingCommit.toPx() }
         val scope = rememberCoroutineScope()
@@ -227,7 +232,8 @@ fun BuildDock(
             Modifier
                 .fillMaxWidth()
                 .layout { measurable, constraints ->
-                    val h = height.value.roundToInt().coerceIn(constraints.minHeight, constraints.maxHeight)
+                    val maxH = if (constraints.hasBoundedHeight) constraints.maxHeight else fullPx.roundToInt()
+                    val h = height.value.roundToInt().coerceIn(constraints.minHeight, maxOf(constraints.minHeight, maxH))
                     val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
                     layout(placeable.width, h) { placeable.place(0, 0) }
                 }
