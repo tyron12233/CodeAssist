@@ -683,6 +683,7 @@ class AndroidBuildSystem(
                 idsFile = layout.resIds,
                 // R8 shrinks this variant's resources by the R fields its code reads, so none may be inlined.
                 nonFinalIds = shrinkResources,
+                sourceManifests = overlayManifests + listOf(mainManifest), // listOf(): a Path is an Iterable of its name elements
                 // Shared by every project when the host has a shared cache; else kept with this module's build.
                 frameworkTable = { jar ->
                     dev.ide.android.support.tools.FrameworkTable.forLinking(

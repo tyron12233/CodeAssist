@@ -1314,7 +1314,10 @@ class IdeUiState(
      * The disk read is the ANR risk (a tap on a tree row must never block the UI thread on device), so it runs
      * on [ioDispatcher]; the resulting Compose-state mutations resume on the launching (main) dispatcher.
      */
-    suspend fun openSuspend(path: String, name: String) {
+    suspend fun openSuspend(requested: String, name: String) {
+        // A path from a tool (a build error, a stack trace) may name an open file in another spelling; opened as
+        // it came, it became a second tab whose saves went nowhere the project knew.
+        val path = inProjectSpelling(requested)
         if (focusOpenTab(path)) {
             // Re-opening is the user saying "show me this file", so give them what is on disk now: a write from
             // outside the IDE (a file manager copying over it) raises no event, and the tab would keep the old
@@ -1333,9 +1336,20 @@ class IdeUiState(
 
     /** Focus the already-open tab for [path] if there is one; returns true when it existed. */
     private fun focusOpenTab(path: String): Boolean {
-        val existing = openFiles.firstOrNull { it.path == path } ?: return false
+        val key = filePathKey(path)
+        val existing = openFiles.firstOrNull { it.path == path || filePathKey(it.path) == key } ?: return false
         panes.reveal(existing)
         return true
+    }
+
+    /** [path] in the spelling the project uses for it when it lies inside the project, else as it came. */
+    private fun inProjectSpelling(path: String): String {
+        if (path.startsWith(LIBRARY_SCHEME)) return path
+        val root = runCatching { backend.project.rootPath }.getOrNull()?.trimEnd('/')?.takeIf { it.isNotEmpty() } ?: return path
+        if (path.startsWith("$root/")) return path
+        val key = filePathKey(path)
+        val rootKey = filePathKey(root)
+        return if (key.startsWith("$rootKey/")) root + key.removePrefix(rootKey) else path
     }
 
     /** Open [path] and move the caret to [offset] (go-to-symbol). A `library://…` path routes through

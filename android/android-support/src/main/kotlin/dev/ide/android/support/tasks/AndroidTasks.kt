@@ -475,7 +475,9 @@ internal class GenerateLibraryRTask(
             rTxt = rTxt,
             includes = listOfNotNull(table()),
         )
-        ctx.reportTool("aapt2", r, DiagnosticKind.RESOURCE)
+        // [m] is a copy of the library's manifest with its package added: an error in it names the library's own.
+        val located = if (Files.isRegularFile(manifest)) ManifestSourceMap.remapped(r, m, listOf(manifest)) else r
+        ctx.reportTool("aapt2", located, DiagnosticKind.RESOURCE)
         return if (r.success) TaskResult.Success else TaskResult.Failed("aapt2 link (library R) failed")
     }
 
@@ -659,6 +661,11 @@ internal class Aapt2LinkTask(
      * Kotlin compile reads these sources, so a final id would be inlined there whatever R.jar holds (#1819).
      */
     private val nonFinalIds: Boolean = false,
+    /**
+     * The manifests merged into [manifest], highest priority first and the module's main one last, so an error
+     * aapt2 finds in the manifest names the user's file (see [ManifestSourceMap]).
+     */
+    private val sourceManifests: List<Path> = emptyList(),
 ) : Task {
     private fun archivesIn(dir: Path): List<Path> =
         if (Files.isDirectory(dir)) Files.list(dir).use { s ->
@@ -737,7 +744,8 @@ internal class Aapt2LinkTask(
             runCatching { Files.move(newIds, idsFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
         }
         val tIds = System.nanoTime()
-        ctx.reportTool("aapt2", ResourceMergeMap.remapped(r, listOfNotNull(mergedRes) + lowerMergedRes), DiagnosticKind.RESOURCE)
+        val located = ResourceMergeMap.remapped(r, listOfNotNull(mergedRes) + lowerMergedRes)
+        ctx.reportTool("aapt2", ManifestSourceMap.remapped(located, manifest, sourceManifests), DiagnosticKind.RESOURCE)
         val tReported = System.nanoTime()
         linkPerf.info(
             "aapt2Link: aapt2=${(tLinked - t0) / 1_000_000}ms ids=${(tIds - tLinked) / 1_000_000}ms " +

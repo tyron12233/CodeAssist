@@ -92,6 +92,47 @@ class ResourceErrorLocationTest {
         }
     }
 
+    /**
+     * The link reads the build's merged manifest, so an error in the manifest named that copy under `build/`: a
+     * tap on it opened a second, generated AndroidManifest.xml whose edits the next build overwrote. It names the
+     * module's own manifest, at the line the broken reference is on.
+     */
+    @Test
+    fun aManifestLinkErrorNamesTheUsersManifest() {
+        val sdk = assumeAndroidSdk()
+
+        testEnv("manifest-error-location") { env ->
+            val dir = env.dir
+            val store = ProjectModel.open(dir, env.platform, FacetCodecRegistry().register(AndroidFacetCodec))
+            val types = ModuleTypeRegistry(env.platform.extensions)
+            AndroidSupport.register(types, FacetCodecRegistry())
+            store.workspace.beginModification().apply { addProject("demo", BuildSystemId.NATIVE, store.vfs.root()); commit() }
+            store.workspace.projects.single().beginModification().apply {
+                addModule("app", types.resolve("android-app")).apply {
+                    languageLevel = LanguageLevel.JAVA_17
+                    putFacet(AndroidFacet(namespace = "com.example.app", compileSdk = 34, minSdk = 24, targetSdk = 34))
+                }
+                commit()
+            }
+            val manifest = dir.writeSource("app/src/main/AndroidManifest.xml", BROKEN_MANIFEST)
+            dir.writeSource("app/src/main/res/values/strings.xml", OK_STRINGS)
+
+            val signing = DebugKeystore.getOrCreate(dir.resolve(".keystore/debug.ks"), sdk.keytool)
+            val graph = AndroidBuildSystem.inProcess(sdk, signing).createBuildGraph(
+                store.workspace.projects.single(),
+                BuildRequest(listOf(dev.ide.model.ModuleId("app")), VariantSelector("debug"), BuildGoal.COMPILE_ONLY),
+            )
+            val log = StringBuilder()
+            val outcome = runBlocking {
+                TaskExecutorImpl(BuildCache(dir.resolve(".caches/build"))).execute(graph, SimpleTaskContext(log = { log.appendLine(it) }), 2)
+            }
+
+            assertFalse(outcome.succeeded, "the broken reference should fail the link:\n$log")
+            assertTrue("${manifest.toAbsolutePath().normalize()}:5: error" in log, "the error should name the user's manifest at the reference:\n$log")
+            assertFalse(log.lines().any { "error:" in it && "AndroidManifest.xml" in it && "/src/main/" !in it }, "no error should name a generated manifest:\n$log")
+        }
+    }
+
     private companion object {
         val LIB_VALUES = """
             <?xml version="1.0" encoding="utf-8"?>
@@ -105,6 +146,21 @@ class ResourceErrorLocationTest {
             <resources>
                 <string name="app_name">App</string>
                 <string name="broken">@string/missing</string>
+            </resources>
+        """
+        // The broken label is on line 5.
+        val BROKEN_MANIFEST = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">
+                <application
+                    android:icon="@android:drawable/sym_def_app_icon"
+                    android:label="@string/nope"/>
+            </manifest>
+        """
+        val OK_STRINGS = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <resources>
+                <string name="app_name">App</string>
             </resources>
         """
         val APP_MANIFEST = """
