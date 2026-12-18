@@ -1119,7 +1119,11 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
             // The free tier's proxy sees the whole request before Anthropic trims anything, so the conversation is
             // trimmed here too, and summarized once trimming is not enough.
             compactor = when {
-                cfg.selectedId == FREE_AI -> HistoryCompactor(triggerChars = FREE_AI_TRIM_CHARS, targetChars = FREE_AI_TRIM_CHARS / 2)
+                cfg.selectedId == FREE_AI -> HistoryCompactor(
+                    triggerChars = FREE_AI_TRIM_CHARS,
+                    targetChars = FREE_AI_TRIM_CHARS / 2,
+                    maxImageBytes = FREE_AI_IMAGE_BYTES,
+                )
                 provider.managesContext -> HistoryCompactor.serverManaged()
                 else -> HistoryCompactor()
             },
@@ -1772,6 +1776,12 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         private const val FREE_AI_SESSION_KEY = "codeassist-session"
         /** Free tier: old tool results are trimmed once the conversation passes this many characters (~50K tokens). */
         private const val FREE_AI_TRIM_CHARS = 200_000
+        /**
+         * Free tier: the base64 the conversation's images may take before the oldest are dropped. The proxy takes
+         * 12 MB a request, and a picture the agent views can be up to about 5 MB of base64, so a few large
+         * drawables would otherwise have every request refused, a /compact included.
+         */
+        private const val FREE_AI_IMAGE_BYTES = 6_000_000
         /**
          * Free tier: the next prompt is expected past this many tokens, it is summarized and carries on. Well under the
          * proxy's own clearing (90K), which re-writes the cache on every step once it starts, and under the 100K line

@@ -36,6 +36,13 @@ class HistoryCompactor(
     private val triggerChars: Int = 120_000,
     /** A triggered pass elides stale results until the transcript is back under this. */
     private val targetChars: Int = 60_000,
+    /**
+     * Base64 the images in the transcript may take before the oldest tool results that carry one are elided. An
+     * image is priced by the model at about the same however large its file is, so [size] counts it flat, but the
+     * request still has to carry every byte, and a proxy caps how many it takes. The newest tool result keeps its
+     * images whatever their size.
+     */
+    private val maxImageBytes: Int = Int.MAX_VALUE,
 ) {
     /** Tool calls whose result has been elided. The decision is permanent, so the prefix never drifts back. */
     private val elidedCallIds = HashSet<String>()
@@ -59,6 +66,7 @@ class HistoryCompactor(
 
     fun compact(history: List<LlmMessage>): List<LlmMessage> {
         if (size(history) > triggerChars) elideUntilUnderTarget(history)
+        if (imageBytes(history) > maxImageBytes) elideImagesUntilUnderBudget(history)
         if (elidedCallIds.isEmpty()) return history.toList()
         return history.map { m -> if (m.role == LlmRole.TOOL) elide(m) else m }
     }
@@ -80,6 +88,37 @@ class HistoryCompactor(
                 if (part.content.length <= maxToolResultChars && part.images.isEmpty()) continue
                 elidedCallIds += part.toolCallId
                 projected -= (part.content.length - maxToolResultChars).coerceAtLeast(0) + part.images.size * IMAGE_CHARS
+            }
+        }
+    }
+
+    /**
+     * Marks the oldest tool results that carry images as elided until the images left fit in half of
+     * [maxImageBytes], or only the newest tool result's are left. Half, for the same reason text trims to
+     * [targetChars]: the next few pictures then fit without rewriting the cached prefix again.
+     */
+    private fun elideImagesUntilUnderBudget(history: List<LlmMessage>) {
+        val toolIndices = history.indices.filter { history[it].role == LlmRole.TOOL }
+        var bytes = imageBytes(history)
+        for (index in toolIndices.dropLast(1)) {
+            if (bytes <= maxImageBytes / 2) return
+            for (part in history[index].content) {
+                if (part !is ContentPart.ToolResultPart || part.images.isEmpty()) continue
+                if (part.toolCallId in elidedCallIds) continue
+                elidedCallIds += part.toolCallId
+                bytes -= part.images.sumOf { it.data.length }
+            }
+        }
+    }
+
+    /** The base64 of every image the transcript would send, leaving out those in elided tool results. */
+    private fun imageBytes(history: List<LlmMessage>): Long = history.sumOf { m ->
+        m.content.sumOf { part ->
+            when (part) {
+                is ContentPart.Image -> part.data.length.toLong()
+                is ContentPart.ToolResultPart ->
+                    if (part.toolCallId in elidedCallIds) 0L else part.images.sumOf { it.data.length.toLong() }
+                else -> 0L
             }
         }
     }

@@ -377,7 +377,9 @@ class AgentLoop(
         val request = LlmRequest(
             model = model,
             system = systemPrompt(),
-            messages = compactor.compact(history) + LlmMessage.user(COMPACT),
+            // A summary needs no pictures, and they can be most of the request's bytes. This request shares no cached
+            // prefix with the steps (no tools, no thinking), so dropping them costs nothing.
+            messages = withoutImages(compactor.compact(history)) + LlmMessage.user(COMPACT),
             tools = emptyList(),
             maxTokens = requestMaxTokens,
             thinking = false,
@@ -750,3 +752,22 @@ internal fun pairToolResults(messages: List<LlmMessage>): List<LlmMessage> {
     }
     return if (changed) out else messages
 }
+
+/** [messages] with every image replaced by a short note, for a request that needs only the words. */
+internal fun withoutImages(messages: List<LlmMessage>): List<LlmMessage> = messages.map { m ->
+    if (m.content.none { it is ContentPart.Image || (it is ContentPart.ToolResultPart && it.images.isNotEmpty()) }) {
+        return@map m
+    }
+    m.copy(
+        content = m.content.map { part ->
+            when {
+                part is ContentPart.Image -> ContentPart.Text(IMAGE_LEFT_OUT)
+                part is ContentPart.ToolResultPart && part.images.isNotEmpty() ->
+                    part.copy(content = part.content + "\n" + IMAGE_LEFT_OUT, images = emptyList())
+                else -> part
+            }
+        },
+    )
+}
+
+private const val IMAGE_LEFT_OUT = "[An image was here.]"
