@@ -11,6 +11,7 @@ import java.io.File
 import java.net.ServerSocket
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.Paths
 import java.security.MessageDigest
 import kotlin.io.path.extension
 import kotlin.io.path.isDirectory
@@ -20,9 +21,11 @@ import kotlin.io.path.isRegularFile
  * Debugs a console program on ART: dexes its classpath and starts it in a forked `dalvikvm` with ART's JVMTI
  * plugin and libjdwp as its agent, listening on a loopback port and suspended until the debugger attaches.
  *
- * The program's own class folders are dexed on every launch; each library jar once, cached under [cacheDir] by
- * its content. The original folders and jars follow the dex files on the classpath, because ART's class loader
- * reads resources from plain folders and archives: a program's resources resolve as they would on a JVM.
+ * The program's own class folders are dexed on every launch, and the folders follow the dex on the classpath for
+ * their resources (ART's class loader reads resources from a folder). Each library jar is turned once into a
+ * read-only jar of its dex and its resources, cached under [cacheDir] by its content: the original jar can't go
+ * on the classpath, because ART opens every archive there as a dex container and Android 14 and later refuse a
+ * writable one.
  */
 class ArtDebugLauncher(
     private val vm: String,
@@ -35,7 +38,7 @@ class ArtDebugLauncher(
     override fun launch(request: InterpretRunRequest): DebugLaunch {
         if (request.instanceMain) throw IllegalStateException("Debugging a main() that is not static is not supported yet.")
         val dex = dexClasspath(request.classpath)
-        val resources = request.classpath.filter { Files.exists(it) }.map { it.toString() }
+        val resources = request.classpath.filter { it.isDirectory() }.map { it.toString() }
         val port = ServerSocket(0).use { it.localPort }
         val command = listOf(
             vm,
@@ -71,18 +74,44 @@ class ArtDebugLauncher(
             out += dexFiles(programDex)
         }
         for (jar in classpath.filter { it.isRegularFile() && it.extension in setOf("jar", "zip") }) {
-            val cached = cacheDir.resolve(keyOf(jar))
-            if (!Files.isDirectory(cached) || dexFiles(cached).isEmpty()) {
+            val cached = cacheDir.resolve(keyOf(jar) + ".jar")
+            if (!Files.isRegularFile(cached)) {
                 val staging = cacheDir.resolve(keyOf(jar) + ".tmp")
                 staging.toFile().deleteRecursively()
                 Files.createDirectories(staging)
                 dex(listOf(jar), staging, jar.fileName.toString())
-                cached.toFile().deleteRecursively()
-                Files.move(staging, cached)
+                val packed = cacheDir.resolve(keyOf(jar) + ".jar.tmp")
+                pack(jar, dexFiles(staging).map { Paths.get(it) }, packed)
+                staging.toFile().deleteRecursively()
+                packed.toFile().setWritable(false, false)
+                Files.move(packed, cached, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
             }
-            out += dexFiles(cached)
+            out += cached.toString()
         }
         return out
+    }
+
+    /** A jar of [dexFiles] and [original]'s resources (everything but its `.class` files and signatures). */
+    private fun pack(original: Path, dexFiles: List<Path>, to: Path) {
+        Files.deleteIfExists(to)
+        java.util.zip.ZipOutputStream(Files.newOutputStream(to)).use { zip ->
+            for (dex in dexFiles) {
+                zip.putNextEntry(java.util.zip.ZipEntry(dex.fileName.toString()))
+                Files.copy(dex, zip)
+                zip.closeEntry()
+            }
+            java.util.zip.ZipFile(original.toFile()).use { src ->
+                for (entry in src.entries()) {
+                    val name = entry.name
+                    if (entry.isDirectory || name.endsWith(".class") || name.matches(Regex("classes\\d*\\.dex")) ||
+                        (name.startsWith("META-INF/") && (name.endsWith(".SF") || name.endsWith(".RSA") || name.endsWith(".DSA")))
+                    ) continue
+                    zip.putNextEntry(java.util.zip.ZipEntry(name))
+                    src.getInputStream(entry).use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+        }
     }
 
     private fun dex(inputs: List<Path>, outDir: Path, what: String) {
