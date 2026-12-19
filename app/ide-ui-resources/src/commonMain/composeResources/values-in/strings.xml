@@ -389,6 +389,8 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="edchrome_nothing_to_run">Tidak ada yang dijalankan</string>
     <string name="run_choose_task">Pilih yang akan dijalankan</string>
     <string name="run_current_file">File saat ini</string>
+    <string name="run_clean_project">Bersihkan proyek</string>
+    <string name="run_clean_project_hint">Hapus hasil build; build berikutnya dimulai dari awal</string>
     <string name="edchrome_no_matching_tasks">Tidak ada tugas yang cocok</string>
     <string name="edchrome_build_variant">Varian build</string>
     <string name="edchrome_no_variants">Tidak ada varian</string>

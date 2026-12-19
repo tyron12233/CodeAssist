@@ -149,6 +149,8 @@ import dev.ide.ui.generated.resources.redo
 import dev.ide.ui.generated.resources.retry
 import dev.ide.ui.generated.resources.run
 import dev.ide.ui.generated.resources.run_choose_task
+import dev.ide.ui.generated.resources.run_clean_project
+import dev.ide.ui.generated.resources.run_clean_project_hint
 import dev.ide.ui.generated.resources.run_current_file
 import dev.ide.ui.generated.resources.save
 import dev.ide.ui.generated.resources.tab_close_all
@@ -962,6 +964,8 @@ private fun RunControl(
         }
         val runLabel = stringResource(Res.string.run)
         val chooseLabel = stringResource(Res.string.run_choose_task)
+        val cleanLabel = stringResource(Res.string.run_clean_project)
+        val cleanHint = stringResource(Res.string.run_clean_project_hint)
         if (compact) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButtonCa(
@@ -1060,23 +1064,27 @@ private fun RunControl(
                 Column(Modifier.verticalScroll(listScroll)) {
                     filtered.forEach { task ->
                         val isCurrentFile = RunGutter.isCurrentFile(task)
+                        val isClean = task.id == RunGutter.CLEAN_PROJECT
                         CaMenuItem(
-                            label = task.label,
+                            label = if (isClean) cleanLabel else task.label,
                             onClick = { open = false; onPickTask(task) },
                             // The group is a lowercase task category ("run", "build"). Under "Run app" it only
                             // repeats the label's first word, so it shows when it says something the label does not.
                             // "Current File" says what it would run now.
-                            supporting = if (isCurrentFile) currentFile?.takeUnless(RunGutter::isUnnamed)?.label
-                            else task.group.takeUnless { task.label.startsWith(it, ignoreCase = true) },
+                            supporting = when {
+                                isCurrentFile -> currentFile?.takeUnless(RunGutter::isUnnamed)?.label
+                                isClean -> cleanHint
+                                else -> task.group.takeUnless { task.label.startsWith(it, ignoreCase = true) }
+                            },
                             enabled = !isCurrentFile || currentFile != null,
                             selected = task.id == selected?.id,
                             // Accented rather than the usual row tint: the glyph is what says "this runs".
                             leading = {
                                 Icon(
-                                    CaIcons.play,
+                                    if (isClean) CaIcons.trash else CaIcons.play,
                                     null,
                                     Modifier.size(CaMenuDefaults.IconSize),
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = if (isClean) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                                 )
                             },
                         )

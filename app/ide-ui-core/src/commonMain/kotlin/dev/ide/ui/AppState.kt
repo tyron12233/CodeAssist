@@ -940,9 +940,11 @@ class IdeUiState(
      * Start [task], picked from Run or tapped in the gutter: it becomes [selectedRunTask], and the console opens.
      * "Current File" is selected as itself and starts the focused file's run, or nothing when that file has none.
      * [fromGutter], a run mark's tap, leaves a selected "Current File" in place: the mark is in the current file.
+     * "Clean project" is a one-off and never becomes the Run button's task.
      */
     fun startRun(task: RunTaskOption, fromGutter: Boolean = false) {
-        if (!(fromGutter && RunGutter.isCurrentFile(selectedRunTask))) selectRunTask(task)
+        val oneOff = task.id == RunGutter.CLEAN_PROJECT
+        if (!oneOff && !(fromGutter && RunGutter.isCurrentFile(selectedRunTask))) selectRunTask(task)
         val run = if (RunGutter.isCurrentFile(task)) currentFileRunTask() ?: return else task
         consoleOpen = true
         requestRun { backend.build.runTask(run.id) }

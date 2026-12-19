@@ -21,6 +21,10 @@ object RunGutter {
      */
     const val CURRENT_FILE = "currentFile"
 
+    /** The Run picker's "Clean project" task: deletes the build output of every module so the next build
+     *  starts from nothing. Namespaced so a build system's or plugin's own `clean` task keeps its id. */
+    const val CLEAN_PROJECT = "ide.cleanProject"
+
     /** Whether [option] is the "Current File" row ([CURRENT_FILE]) rather than a task. */
     fun isCurrentFile(option: RunTaskOption?): Boolean = option?.id == CURRENT_FILE
 

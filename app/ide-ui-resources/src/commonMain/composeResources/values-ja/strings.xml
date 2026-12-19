@@ -550,6 +550,8 @@
     <string name="edchrome_nothing_to_run">実行するものがありません</string>
     <string name="run_choose_task">実行する対象を選択</string>
     <string name="run_current_file">現在のファイル</string>
+    <string name="run_clean_project">プロジェクトをクリーン</string>
+    <string name="run_clean_project_hint">ビルド出力を削除し、次回は最初からビルドします</string>
     <string name="edchrome_no_matching_tasks">一致するタスクはありません</string>
     <string name="edchrome_build_variant">ビルドバリアント</string>
     <string name="edchrome_no_variants">バリアントなし</string>

@@ -35,6 +35,7 @@ import dev.ide.build.SourceGenerator
 import dev.ide.build.TaskGraph
 import dev.ide.build.VariantSelector
 import dev.ide.build.engine.BuildCache
+import dev.ide.build.engine.buildDir
 import dev.ide.build.engine.DefaultBuildEnv
 import dev.ide.build.engine.GuardCategory
 import dev.ide.build.engine.Guards
@@ -882,6 +883,8 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
                 )
             )
         }
+        // Last, so it never becomes what Run does by default.
+        if (ctx.modules().isNotEmpty()) add(RunTaskOption(RunGutter.CLEAN_PROJECT, "Clean project", "build"))
     }
 
     /** A module a tool keeps under a hidden directory of the project (`.dart_tool/...`), not one the user made. */
@@ -966,6 +969,8 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
         // a duplicate task) must surface as a Failed build in the console, never crash the IDE.
         try {
             when {
+                id == RunGutter.CLEAN_PROJECT -> cleanProject()
+
                 id.startsWith("run:") -> {
                     // run:<module> launches the module's configured or first-found main; run:<module>:<class>
                     // (an editor gutter mark) launches that class's.
@@ -1381,8 +1386,82 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
     /** Run the default task (first of [runTasks]) — the plain Run button + existing callers. */
     override fun runBuild() {
         val first =
-            runTasks().firstOrNull() ?: return fail("Nothing to run or assemble in this project.")
+            runTasks().firstOrNull { it.id != RunGutter.CLEAN_PROJECT } ?: return fail("Nothing to run or assemble in this project.")
         runTask(first.id)
+    }
+
+    /**
+     * The Clean project task: deletes every module's build directory and the task fingerprints, so the next
+     * build runs every step again. Library downloads, the shared library dex cache and the indexes stay.
+     *
+     * A build directory is deleted only when it lies inside the project and holds none of the module's own
+     * folders: a module whose output was pointed at its own directory keeps its sources.
+     */
+    private fun cleanProject() {
+        if (!claimPrepared()) return
+        val started = System.currentTimeMillis()
+        val root = ctx.store.rootPath.toAbsolutePath().normalize()
+        val lines = mutableListOf(logLine("> Clean project"))
+        val targets = LinkedHashSet<Path>()
+        for (module in ctx.modules()) {
+            val dir = runCatching { buildDir(module).toAbsolutePath().normalize() }.getOrNull() ?: continue
+            val owned = buildList {
+                add(Paths.get(module.dir.path))
+                // A generated or excluded root is the build's own output, so it may sit in the build directory.
+                module.sourceSets.forEach { set ->
+                    set.contentRoots
+                        .filter { r -> ContentRole.GENERATED !in r.roles && ContentRole.EXCLUDED !in r.roles }
+                        .forEach { add(Paths.get(it.dir.path)) }
+                }
+            }.map { it.toAbsolutePath().normalize() }
+            if (!dir.startsWith(root) || dir == root || owned.any { it.startsWith(dir) }) {
+                lines += logLine("Skipped ${root.relativize(dir)}: it holds the module's own files.", UiLogLevel.Warn)
+                continue
+            }
+            targets.add(dir)
+        }
+        targets.add(root.resolve(".platform/caches/build"))
+        var deleted = 0
+        var bytes = 0L
+        var failures = 0
+        for (dir in targets) {
+            if (!Files.isDirectory(dir)) continue
+            val size = runCatching { treeSize(dir) }.getOrDefault(0L)
+            val ok = runCatching { dir.toFile().deleteRecursively() }.getOrDefault(false)
+            if (ok) {
+                deleted++
+                bytes += size
+                lines += logLine("Deleted ${root.relativize(dir)}")
+            } else {
+                failures++
+                lines += logLine("Couldn't delete all of ${root.relativize(dir)}", UiLogLevel.Error)
+            }
+        }
+        lines += logLine(
+            if (deleted == 0 && failures == 0) "Nothing to clean."
+            else "Cleaned $deleted folder(s), ${formatBytes(bytes)} freed. The next build starts from scratch.",
+        )
+        // Appended to the Running state's log rather than replacing it: the `:build` daemon streams the log to
+        // the IDE by count from the moment it sees Running, so a replaced, shorter log would lose its first lines.
+        // No BuildEvent either: nothing was built, and plugins hear of builds, not of a clean.
+        _buildState.update {
+            it.copy(
+                status = if (failures == 0) RunStatus.Succeeded else RunStatus.Failed,
+                log = (if (it.status == RunStatus.Running) it.log else emptyList()) + lines,
+                elapsedMs = System.currentTimeMillis() - started,
+            )
+        }
+    }
+
+    private fun treeSize(dir: Path): Long = Files.walk(dir).use { paths ->
+        paths.filter { Files.isRegularFile(it) }.mapToLong { runCatching { Files.size(it) }.getOrDefault(0L) }.sum()
+    }
+
+    private fun formatBytes(bytes: Long): String = when {
+        bytes >= 1L shl 30 -> "%.1f GB".format(bytes / (1L shl 30).toDouble())
+        bytes >= 1L shl 20 -> "%.1f MB".format(bytes / (1L shl 20).toDouble())
+        bytes >= 1L shl 10 -> "%.0f KB".format(bytes / (1L shl 10).toDouble())
+        else -> "$bytes B"
     }
 
     /**

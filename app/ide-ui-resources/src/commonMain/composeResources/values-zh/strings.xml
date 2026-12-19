@@ -566,6 +566,8 @@
     <string name="edchrome_nothing_to_run">没有可运行的内容</string>
     <string name="run_choose_task">选择要运行的内容</string>
     <string name="run_current_file">当前文件</string>
+    <string name="run_clean_project">清理项目</string>
+    <string name="run_clean_project_hint">删除构建输出，下次构建将从头开始</string>
     <string name="edchrome_no_matching_tasks">没有匹配的任务</string>
     <string name="edchrome_build_variant">构建变体</string>
     <string name="edchrome_no_variants">没有构建变体</string>
