@@ -81,6 +81,10 @@ internal interface EngineContext {
      *  device). Never null — a host that registers no port gets a default in-process interpreter. */
     val programInterpreter: ProgramInterpreter
 
+    /** A console run under the debugger (see [dev.ide.core.debug.DebugProgramInterpreter]), or null where no
+     *  program can be launched under a debug agent. */
+    val debugInterpreter: ProgramInterpreter? get() = null
+
     /** On-device APK install+launch port (the Android Run), or null on the desktop. */
     val apkInstaller: ApkInstaller?
 

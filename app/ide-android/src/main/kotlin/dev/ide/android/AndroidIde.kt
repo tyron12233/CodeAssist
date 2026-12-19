@@ -649,6 +649,13 @@ object AndroidIde {
         ).also {
             managerRef.set(it)
             it.applyMemoryMode()
+            // Debug runs: the program dexed and run in a forked dalvikvm under ART's JDWP agent (Android 10 and
+            // later, where ART ships one). Absent, the Run picker offers no Debug rows.
+            dev.ide.android.debug.ArtDebugLauncher.forDevice(
+                androidJar.toPath(),
+                cacheDir = File(context.cacheDir, "debug-dex").toPath(),
+                workDir = File(context.cacheDir, "debug-run").toPath(),
+            )?.let { launcher -> it.applicationContainer.registerServiceIfAbsent(dev.ide.core.DEBUG_LAUNCHER) { launcher } }
         }
     }
 

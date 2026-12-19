@@ -414,6 +414,15 @@ class IdeServices private constructor(
     // absent that (desktop / tests), fall back to the default in-process bytecode interpreter.
     private val programInterpreter: ProgramInterpreter =
         env.container.getServiceOrNull(PROGRAM_INTERPRETER) ?: VmProgramInterpreter()
+
+    /** This project's debug sessions, and the console run that starts one (null where nothing can be debugged). */
+    val debugSessions = dev.ide.core.debug.DebugSessions()
+    private val debugInterpreter: ProgramInterpreter? =
+        (env.container.getServiceOrNull(DEBUG_LAUNCHER) ?: dev.ide.core.debug.JvmDebugLauncher.forThisJvm())
+            ?.let { dev.ide.core.debug.DebugProgramInterpreter(it, debugSessions) }
+
+    /** Whether a console program can be started under the debugger here. */
+    val canDebug: Boolean get() = debugInterpreter != null
     private val apkInstaller: ApkInstaller? = env.container.getServiceOrNull(APK_INSTALLER)
     private val appLogChannel: AppLogChannel? = env.container.getServiceOrNull(APP_LOG_CHANNEL)
 
@@ -650,6 +659,7 @@ class IdeServices private constructor(
         override fun bootClasspathFor(module: Module) = this@IdeServices.bootClasspathFor(module)
         override val androidTools get() = this@IdeServices.androidTools
         override val programInterpreter get() = this@IdeServices.programInterpreter
+        override val debugInterpreter get() = this@IdeServices.debugInterpreter
         override val apkInstaller get() = this@IdeServices.apkInstaller
         override val appLogChannel get() = this@IdeServices.appLogChannel
         override fun modules() = this@IdeServices.modules()

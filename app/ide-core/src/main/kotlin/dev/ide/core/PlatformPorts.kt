@@ -26,6 +26,10 @@ import dev.ide.preview.impl.RealViewRuntime
  * analytics / build-runner / notifications ports are a separate concern and are not modelled here.)
  */
 internal val PROGRAM_INTERPRETER = ServiceKey<ProgramInterpreter>("platform.programInterpreter")
+
+/** Starts a console program under a JDWP agent for the debugger. A device host registers one that forks
+ *  `dalvikvm`; absent that, a desktop debugs on its own JVM (see [dev.ide.core.debug.JvmDebugLauncher]). */
+val DEBUG_LAUNCHER = ServiceKey<dev.ide.build.DebugLauncher>("platform.debugLauncher")
 internal val APK_INSTALLER = ServiceKey<ApkInstaller>("platform.apkInstaller")
 internal val APP_LOG_CHANNEL = ServiceKey<AppLogChannel>("platform.appLogChannel")
 internal val KOTLIN_PLUGIN_LOADER = ServiceKey<KotlinPluginLoader>("platform.kotlinPluginLoader")

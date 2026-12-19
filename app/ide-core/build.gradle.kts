@@ -41,6 +41,7 @@ dependencies {
     implementation(project(":plugin-api")) // UI action SPI (IdeAction/ActionGroup + places)
     implementation(project(":plugin-impl")) // ActionManager: resolves the action EPs for the UI surfaces
     implementation(project(":build-api"))
+    implementation(project(":jdwp-client")) // the debugger's side of a debug run (see core/debug)
     implementation(project(":build-engine"))
     implementation(project(":jvm-build")) // JavaBuildSystem: composes lang-jdt/lang-kotlin compile tasks over build-engine
     implementation(project(":android-support")) // android-app/-lib module types + AndroidFacet codec

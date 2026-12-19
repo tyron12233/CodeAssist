@@ -971,14 +971,19 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
             when {
                 id == RunGutter.CLEAN_PROJECT -> cleanProject()
 
-                id.startsWith("run:") -> {
+                id.startsWith("run:") || RunGutter.isDebug(id) -> {
                     // run:<module> launches the module's configured or first-found main; run:<module>:<class>
-                    // (an editor gutter mark) launches that class's.
-                    val moduleName = id.removePrefix("run:").substringBefore(':')
+                    // (an editor gutter mark) launches that class's. debug:<...> is the same run under the debugger.
+                    val debug = RunGutter.isDebug(id)
+                    val runId = if (debug) RunGutter.runOf(id) else id
+                    val interpreter = if (debug) {
+                        ctx.debugInterpreter ?: return fail("Debugging is not available here.")
+                    } else ctx.programInterpreter
+                    val moduleName = runId.removePrefix("run:").substringBefore(':')
                     val module = ctx.modules().firstOrNull { it.name == moduleName } ?: return fail(
                         "No module '$moduleName'."
                     )
-                    val target = RunGutter.mainClassOf(id)?.let { cls ->
+                    val target = RunGutter.mainClassOf(runId)?.let { cls ->
                         // The flag from detection when it knows the class; a static launch otherwise (the index
                         // can trail an edit, and the VM falls back to an instance main itself).
                         MainClassDetection.detect(ctx, module).firstOrNull { it.mainClass == cls } ?: RunTarget(cls, instance = false)
@@ -994,17 +999,18 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
                     val io = RunProgramIo(sessionId, module.name, mainClass)
                     currentRunIo = io
                     _runConsole.value = RunConsoleUi(sessionId, module.name, mainClass)
-                    // The console program runs on the bytecode VM (both desktop and device): its compiled
-                    // classpath is interpreted directly, so there is no dexing and no dynamic class loading.
+                    // A Run interprets the program on the bytecode VM (both desktop and device): its compiled
+                    // classpath is interpreted directly, so there is no dexing and no dynamic class loading. A
+                    // Debug run starts it in a VM of its own under a JDWP agent instead (see DebugProgramInterpreter).
                     launch(
                         module.name, buildSystem.createInterpretRunGraph(
                             project,
                             module,
                             mainClass,
-                            ctx.programInterpreter,
+                            interpreter,
                             programIo = io,
                             instanceMain = target.instance
-                        ), "> Run $mainClass", onComplete = ::finalizeRunConsole
+                        ), if (debug) "> Debug $mainClass" else "> Run $mainClass", onComplete = ::finalizeRunConsole
                     )
                 }
 

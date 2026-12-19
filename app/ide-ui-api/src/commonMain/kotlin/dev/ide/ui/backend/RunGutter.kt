@@ -25,6 +25,17 @@ object RunGutter {
      *  starts from nothing. Namespaced so a build system's or plugin's own `clean` task keeps its id. */
     const val CLEAN_PROJECT = "ide.cleanProject"
 
+    /** A Run task under the debugger: `debug:` in front of the Run task's own id without its `run:`. */
+    private const val DEBUG_PREFIX = "debug:"
+
+    /** The Debug task for the Run task [runId] (`run:app` gives `debug:app`). */
+    fun debugOf(runId: String): String = DEBUG_PREFIX + runId.removePrefix("run:")
+
+    fun isDebug(taskId: String): Boolean = taskId.startsWith(DEBUG_PREFIX)
+
+    /** The Run task a Debug task debugs (`debug:app:Main` gives `run:app:Main`). */
+    fun runOf(debugId: String): String = "run:" + debugId.removePrefix(DEBUG_PREFIX)
+
     /** Whether [option] is the "Current File" row ([CURRENT_FILE]) rather than a task. */
     fun isCurrentFile(option: RunTaskOption?): Boolean = option?.id == CURRENT_FILE
 

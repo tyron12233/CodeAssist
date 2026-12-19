@@ -1,5 +1,11 @@
 package dev.ide.core.backend
 
+import dev.ide.ui.backend.RunGutter
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import dev.ide.core.BackendContext
 import dev.ide.core.build.BuildRunner
 import dev.ide.core.IdeServices
@@ -22,16 +28,33 @@ import kotlinx.coroutines.launch
 internal class BuildBackend(private val ctx: BackendContext) : BuildService {
     /** The single point where the build/run engine is chosen — in-process or the `:build` daemon, decided by
      *  whether the host injected a remote-runner factory. See docs/build-process-isolation.md. */
-    private fun runner(s: IdeServices): BuildRunner = ctx.buildRunnerFor(s)
+    private fun runner(s: IdeServices): BuildRunner = if (debugging.value) s.buildRunner else ctx.buildRunnerFor(s)
 
-    override val buildState: StateFlow<BuildState> = ctx.engineFlow(BuildState()) { runner(it).buildState }
+    /**
+     * True while the run last started is a Debug run. A Debug run always runs in this process, where the
+     * debugger and its UI are, even where builds otherwise go to the `:build` daemon, so the console follows
+     * whichever runner the last run went to.
+     */
+    private val debugging = MutableStateFlow(false)
+    private val followScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** [pick]'s flow from the runner the last run went to: the in-process one during a Debug run. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> follow(s: IdeServices, pick: (BuildRunner) -> StateFlow<T>): StateFlow<T> {
+        val chosen = ctx.buildRunnerFor(s)
+        if (chosen === s.buildRunner) return pick(chosen)
+        return debugging.flatMapLatest { if (it) pick(s.buildRunner) else pick(chosen) }
+            .stateIn(followScope, SharingStarted.Eagerly, pick(chosen).value)
+    }
+
+    override val buildState: StateFlow<BuildState> = ctx.engineFlow(BuildState()) { follow(it) { r -> r.buildState } }
     /**
      * The Run picker's tasks. Detection parses the module's sources, so a failure there (a 3.51.2 Run tap died in
      * the Kotlin main scan) is logged at ERROR, which analytics counts as `error_logged`, and gives an empty list
      * instead of reaching the UI.
      */
     override fun runTasks(): List<RunTaskOption> = try {
-        runner(ctx.services).runTasks()
+        withDebugRows(ctx.buildRunnerFor(ctx.services).runTasks())
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -39,8 +62,26 @@ internal class BuildBackend(private val ctx: BackendContext) : BuildService {
         emptyList()
     }
     // The UI's entry: start, never block the main thread while the run is prepared (see BuildService.startTask).
-    override fun runTask(id: String) = beforeBuild { it.startTask(id) }
-    override fun runBuild() = beforeBuild { it.startBuild() }
+    override fun runTask(id: String) {
+        debugging.value = RunGutter.isDebug(id) && ctx.services.canDebug
+        beforeBuild { it.startTask(id) }
+    }
+
+    override fun runBuild() {
+        debugging.value = false
+        beforeBuild { it.startBuild() }
+    }
+
+    /** Each module's Run row followed by its Debug row, where a program can be debugged here. */
+    private fun withDebugRows(tasks: List<RunTaskOption>): List<RunTaskOption> {
+        if (!ctx.services.canDebug) return tasks
+        return tasks.flatMap { task ->
+            val module = task.id.removePrefix("run:")
+            if (task.id.startsWith("run:") && ':' !in module) {
+                listOf(task, RunTaskOption(RunGutter.debugOf(task.id), "Debug $module", "debug"))
+            } else listOf(task)
+        }
+    }
 
     /** Where a build waits for its project to sync first; see [beforeBuild]. */
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -71,7 +112,7 @@ internal class BuildBackend(private val ctx: BackendContext) : BuildService {
     }
     override fun stopBuild() = runner(ctx.services).stopBuild()
 
-    override val runConsole: StateFlow<RunConsoleUi?> = ctx.engineFlow<RunConsoleUi?>(null) { runner(it).runConsole }
+    override val runConsole: StateFlow<RunConsoleUi?> = ctx.engineFlow<RunConsoleUi?>(null) { follow(it) { r -> r.runConsole } }
     override fun sendRunInput(text: String) = runner(ctx.services).sendRunInput(text)
     override fun closeRunInput() = runner(ctx.services).closeRunInput()
     override fun sendRunPointer(action: Int, x: Float, y: Float) = runner(ctx.services).sendRunPointer(action, x, y)
@@ -80,7 +121,7 @@ internal class BuildBackend(private val ctx: BackendContext) : BuildService {
     override fun setRunSurfaceSize(widthPx: Int, heightPx: Int) = runner(ctx.services).setRunSurfaceSize(widthPx, heightPx)
 
     override val permissionRequest: StateFlow<UiPermissionRequest?> =
-        ctx.engineFlow<UiPermissionRequest?>(null) { runner(it).permissionRequest }
+        ctx.engineFlow<UiPermissionRequest?>(null) { follow(it) { r -> r.permissionRequest } }
     override fun answerPermission(id: Int, decision: UiPermissionDecision) = runner(ctx.services).answerPermission(id, decision)
 
     override val appLog: StateFlow<AppLogUi> = ctx.engineFlow(AppLogUi()) { runner(it).appLog }

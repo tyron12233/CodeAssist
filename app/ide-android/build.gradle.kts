@@ -1360,6 +1360,8 @@ dependencies {
     // On-device throughput benchmark for the :jvm-interp bytecode interpreter. Not in the app dex, so it is
     // included in the test APK; its asm dependency resolves against the app's dexed copy at runtime.
     androidTestImplementation(project(":jvm-interp"))
+    // ArtDebugLauncherTest drives the forked VM with the debugger's JDWP client.
+    androidTestImplementation(project(":jdwp-client"))
     // McpServerArtSpike starts the in-app MCP server the way the agent backend does. Already in the app through
     // :ide-core; named here only so the test compiles against it.
     androidTestImplementation(project(":agent-mcp"))

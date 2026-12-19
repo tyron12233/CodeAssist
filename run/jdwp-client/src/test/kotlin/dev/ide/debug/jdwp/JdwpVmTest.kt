@@ -100,7 +100,9 @@ class JdwpVmTest {
                         }
                         else -> {}
                     }
-                    if (set.suspendPolicy != Jdwp.SUSPEND_NONE) vm.resumeAll()
+                    // VmStart reports the start-up suspension the explicit resume above already released; resuming
+                    // for it again would release the next event's suspension too.
+                    if (set.suspendPolicy != Jdwp.SUSPEND_NONE && set.events.none { it is JdwpEvent.VmStart }) vm.resumeAll()
                 }
                 assertEquals(1, squareHits, "the breakpoint was cleared after its first hit")
                 assertTrue(stepped)
