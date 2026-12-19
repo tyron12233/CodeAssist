@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.widthIn
 import dev.ide.ui.generated.resources.run
 import dev.ide.ui.generated.resources.buildc_tab_debug
-import dev.ide.ui.components.CenteredDialog
 import dev.ide.ui.backend.RunTaskOption
 import dev.ide.ui.backend.UiActionItem
 import dev.ide.ui.LocalBackendText
@@ -969,7 +968,9 @@ private fun EditorDaemonEffect(
 /** Run or Debug for a `main`'s run mark: two rows in a small centered card. */
 @Composable
 private fun RunOrDebugDialog(option: RunTaskOption?, onRun: () -> Unit, onDebug: () -> Unit, onDismiss: () -> Unit) {
-    CenteredDialog(visible = option != null, onDismiss = onDismiss) {
+    if (option == null) return
+    // A window of its own, like the editor's other dialogs: drawn in the layout, the editor panes painted over it.
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         androidx.compose.material3.Surface(
             shape = androidx.compose.foundation.shape.RoundedCornerShape(dev.ide.ui.theme.Ca.radius.lg),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
