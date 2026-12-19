@@ -416,7 +416,7 @@ class IdeServices private constructor(
         env.container.getServiceOrNull(PROGRAM_INTERPRETER) ?: VmProgramInterpreter()
 
     /** This project's debug sessions, and the console run that starts one (null where nothing can be debugged). */
-    val debugSessions = dev.ide.core.debug.DebugSessions()
+    val debugSessions = dev.ide.core.debug.DebugSessions { modules().flatMap { sourceRoots(it) } }
     private val debugInterpreter: ProgramInterpreter? =
         (env.container.getServiceOrNull(DEBUG_LAUNCHER) ?: dev.ide.core.debug.JvmDebugLauncher.forThisJvm())
             ?.let { dev.ide.core.debug.DebugProgramInterpreter(it, debugSessions) }
