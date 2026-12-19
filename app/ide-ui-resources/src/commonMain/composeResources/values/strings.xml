@@ -441,6 +441,7 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="symbolbar_move_line_up">Move line up</string>
     <string name="symbolbar_move_line_down">Move line down</string>
     <string name="symbolbar_duplicate_line">Duplicate line</string>
+    <string name="symbolbar_delete_line">Delete line</string>
     <string name="symbolbar_next_problem">Next problem</string>
     <string name="symbolbar_customize">Customize symbols</string>
     <string name="symbolbar_hide_keyboard">Hide keyboard</string>

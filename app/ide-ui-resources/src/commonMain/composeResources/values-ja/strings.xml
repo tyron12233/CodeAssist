@@ -414,6 +414,7 @@
     <string name="symbolbar_move_line_up">行を上へ移動</string>
     <string name="symbolbar_move_line_down">行を下へ移動</string>
     <string name="symbolbar_duplicate_line">行を複製</string>
+    <string name="symbolbar_delete_line">行を削除</string>
     <string name="symbolbar_next_problem">次の問題</string>
     <string name="symbolbar_customize">記号をカスタマイズ</string>
     <string name="symbolbar_hide_keyboard">キーボードを隠す</string>

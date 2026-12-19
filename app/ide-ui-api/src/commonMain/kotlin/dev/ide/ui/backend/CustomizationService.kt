@@ -36,12 +36,14 @@ object CustomizationActions {
     const val MOVE_LINE_UP = "moveLineUp"
     const val MOVE_LINE_DOWN = "moveLineDown"
     const val DUPLICATE_LINE = "duplicateLine"
+    /** Deletes the caret's line, or every line the selection touches. */
+    const val DELETE_LINE = "deleteLine"
     const val NEXT_PROBLEM = "nextProblem"
     /** Opens Paste from History. */
     const val PASTE_HISTORY = "pasteHistory"
     /** Bookmarks the caret's line, or removes its bookmark. */
     const val TOGGLE_BOOKMARK = "toggleBookmark"
-    val ALL: List<String> = listOf(TAB, COMMENT, MOVE_LINE_UP, MOVE_LINE_DOWN, DUPLICATE_LINE, NEXT_PROBLEM, PASTE_HISTORY, TOGGLE_BOOKMARK)
+    val ALL: List<String> = listOf(TAB, COMMENT, MOVE_LINE_UP, MOVE_LINE_DOWN, DUPLICATE_LINE, DELETE_LINE, NEXT_PROBLEM, PASTE_HISTORY, TOGGLE_BOOKMARK)
 }
 
 /**

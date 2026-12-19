@@ -31,6 +31,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,6 +77,7 @@ import dev.ide.ui.generated.resources.symbolbar_bookmark
 import dev.ide.ui.generated.resources.symbolbar_clipboard
 import dev.ide.ui.generated.resources.symbolbar_comment
 import dev.ide.ui.generated.resources.symbolbar_customize
+import dev.ide.ui.generated.resources.symbolbar_delete_line
 import dev.ide.ui.generated.resources.symbolbar_duplicate_line
 import dev.ide.ui.generated.resources.symbolbar_hide_keyboard
 import dev.ide.ui.generated.resources.symbolbar_more
@@ -258,12 +260,14 @@ private fun MoreKeysRow(
                 slideInVertically(tween(MoreMillis, easing = FastOutSlowInEasing)) { it / 3 },
             exit = fadeOut(tween(MoreMillis * 2 / 3)) + scaleOut(tween(MoreMillis * 2 / 3), targetScale = 0.85f, transformOrigin = origin),
         ) {
-            Row(
+            // Wraps onto a second line on a phone: one line of every action is wider than its screen.
+            FlowRow(
                 Modifier
                     .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 for (key in folded) {
                     val action = key.action ?: continue
@@ -305,6 +309,7 @@ private fun foldedLabel(action: String, fallback: String): String = when (action
     CustomizationActions.MOVE_LINE_UP -> stringResource(Res.string.symbolbar_move_line_up)
     CustomizationActions.MOVE_LINE_DOWN -> stringResource(Res.string.symbolbar_move_line_down)
     CustomizationActions.DUPLICATE_LINE -> stringResource(Res.string.symbolbar_duplicate_line)
+    CustomizationActions.DELETE_LINE -> stringResource(Res.string.symbolbar_delete_line)
     CustomizationActions.NEXT_PROBLEM -> stringResource(Res.string.symbolbar_next_problem)
     CustomizationActions.PASTE_HISTORY -> stringResource(Res.string.symbolbar_clipboard)
     CustomizationActions.TOGGLE_BOOKMARK -> stringResource(Res.string.symbolbar_bookmark)
@@ -315,6 +320,7 @@ private fun foldedIcon(action: String): ImageVector? = when (action) {
     CustomizationActions.MOVE_LINE_UP -> CaIcons.chevronUp
     CustomizationActions.MOVE_LINE_DOWN -> CaIcons.chevronDown
     CustomizationActions.DUPLICATE_LINE -> CaIcons.copy
+    CustomizationActions.DELETE_LINE -> CaIcons.trash
     CustomizationActions.NEXT_PROBLEM -> CaIcons.warning
     CustomizationActions.PASTE_HISTORY -> CaIcons.clock
     CustomizationActions.TOGGLE_BOOKMARK -> CaIcons.pin

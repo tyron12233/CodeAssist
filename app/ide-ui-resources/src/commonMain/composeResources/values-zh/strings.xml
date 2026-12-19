@@ -429,6 +429,7 @@
     <string name="symbolbar_move_line_up">上移行</string>
     <string name="symbolbar_move_line_down">下移行</string>
     <string name="symbolbar_duplicate_line">复制行</string>
+    <string name="symbolbar_delete_line">删除行</string>
     <string name="symbolbar_next_problem">下一个问题</string>
     <string name="symbolbar_customize">自定义符号</string>
     <string name="symbolbar_comment">行注释</string>

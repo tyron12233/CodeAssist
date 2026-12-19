@@ -309,6 +309,7 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="symbolbar_move_line_up">Pindahkan baris ke atas</string>
     <string name="symbolbar_move_line_down">Pindahkan baris ke bawah</string>
     <string name="symbolbar_duplicate_line">Duplikat baris</string>
+    <string name="symbolbar_delete_line">Hapus baris</string>
     <string name="symbolbar_next_problem">Masalah berikutnya</string>
     <string name="edbottomnav_source">Sumber</string>
     <string name="breadcrumb_code">Kode</string>

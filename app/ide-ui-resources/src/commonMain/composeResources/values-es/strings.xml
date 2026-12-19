@@ -340,6 +340,7 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="symbolbar_move_line_up">Subir línea</string>
     <string name="symbolbar_move_line_down">Bajar línea</string>
     <string name="symbolbar_duplicate_line">Duplicar línea</string>
+    <string name="symbolbar_delete_line">Eliminar línea</string>
     <string name="symbolbar_next_problem">Siguiente problema</string>
 
     <!-- Editor bottom nav / breadcrumb -->

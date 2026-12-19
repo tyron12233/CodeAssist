@@ -303,6 +303,7 @@
     <string name="symbolbar_move_line_up">Переместить строку вверх</string>
     <string name="symbolbar_move_line_down">Переместить строку вниз</string>
     <string name="symbolbar_duplicate_line">Дублировать строку</string>
+    <string name="symbolbar_delete_line">Удалить строку</string>
     <string name="symbolbar_next_problem">Следующая проблема</string>
     <string name="edbottomnav_source">Исходный код</string>
     <string name="breadcrumb_code">Код</string>

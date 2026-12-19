@@ -21,6 +21,7 @@ private val ACTION_KEYS = listOf(
     UiSymbolKey("Move line up", "", action = CustomizationActions.MOVE_LINE_UP),
     UiSymbolKey("Move line down", "", action = CustomizationActions.MOVE_LINE_DOWN),
     UiSymbolKey("Duplicate line", "", action = CustomizationActions.DUPLICATE_LINE),
+    UiSymbolKey("Delete line", "", action = CustomizationActions.DELETE_LINE),
     UiSymbolKey("Clipboard", "", action = CustomizationActions.PASTE_HISTORY),
     UiSymbolKey("Bookmark", "", action = CustomizationActions.TOGGLE_BOOKMARK),
 )
