@@ -36,6 +36,7 @@ import dev.ide.ui.screens.doImportGradle
 import dev.ide.ui.theme.CaAccent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -523,6 +524,13 @@ class CodeAssistAppState(
         scope.launch {
             snapshotFlow { runConsoleId to epoch }.distinctUntilChanged().collect { (id, _) ->
                 if (id != null && screen == Screen.Editor && !runDocked) screen = Screen.Run
+            }
+        }
+        // A debugger pause (a breakpoint, a finished step) belongs in the editor: the paused line and the Debug tab
+        // are there, so a phone on the full-screen Run terminal goes back to it.
+        scope.launch {
+            backend.debug.state.map { it.status }.distinctUntilChanged().collect { status ->
+                if (status == dev.ide.ui.backend.UiDebugStatus.Paused && screen == Screen.Run) screen = Screen.Editor
             }
         }
         // Resume the last project on a cold launch: reopen whatever project was on screen when the app was last
