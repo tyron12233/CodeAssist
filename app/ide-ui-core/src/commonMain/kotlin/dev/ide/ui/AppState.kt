@@ -525,23 +525,34 @@ class IdeUiState(
     private suspend fun followDebugger() {
         if (!runCatching { backend.debug.supported() }.getOrDefault(false)) return
         var shown: Pair<String, Int>? = null
+        var marked: EditorSession? = null
+        var consoleShownThisSession = false
         backend.debug.state.collect { st ->
             val frame = if (st.status == UiDebugStatus.Paused) st.frames.getOrNull(st.selectedFrame) else null
             val target = frame?.path?.let { path -> frame.line?.let { path to it } }
-            openFiles.forEach { if (it.session.executionLine != null && it.path != target?.first) it.session.executionLine = null }
             if (target == null) {
                 shown = null
-                openFiles.forEach { it.session.executionLine = null }
+                marked?.executionLine = null
+                marked = null
             } else if (target != shown) {
                 shown = target
                 val (path, line) = target
+                // The tab is the one this open lands on, whatever spelling of the path it was opened under.
                 openSuspend(path, path.substringAfterLast('/').substringAfterLast('\\'))
-                openFiles.firstOrNull { it.path == path }?.session?.let { session ->
-                    session.executionLine = line - 1
-                    session.setCaret(session.doc.lineStart((line - 1).coerceIn(0, session.doc.lineCount - 1)))
+                val session = active?.session
+                if (marked !== session) marked?.executionLine = null
+                marked = session
+                session?.let {
+                    it.executionLine = line - 1
+                    it.setCaret(it.doc.lineStart((line - 1).coerceIn(0, it.doc.lineCount - 1)))
                 }
             }
-            if (st.status == UiDebugStatus.Paused) consoleOpen = true
+            // The console opens once a session, at its first pause: after that it stays as the user leaves it.
+            when (st.status) {
+                UiDebugStatus.Paused -> if (!consoleShownThisSession) { consoleShownThisSession = true; consoleOpen = true }
+                UiDebugStatus.Ended, UiDebugStatus.Idle -> consoleShownThisSession = false
+                UiDebugStatus.Running -> {}
+            }
         }
     }
 
@@ -1038,7 +1049,8 @@ class IdeUiState(
      * "Clean project" is a one-off and never becomes the Run button's task.
      */
     fun startRun(task: RunTaskOption, fromGutter: Boolean = false) {
-        val oneOff = task.id == RunGutter.CLEAN_PROJECT
+        // A Debug from a run mark is one-off too: kept, the Run button would read the class's name and debug.
+        val oneOff = task.id == RunGutter.CLEAN_PROJECT || (fromGutter && RunGutter.isDebug(task.id))
         if (!oneOff && !(fromGutter && RunGutter.isCurrentFile(selectedRunTask))) selectRunTask(task)
         val run = if (RunGutter.isCurrentFile(task)) currentFileRunTask() ?: return else task
         consoleOpen = true

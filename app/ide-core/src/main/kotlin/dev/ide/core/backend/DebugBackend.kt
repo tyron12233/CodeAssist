@@ -33,10 +33,13 @@ internal class DebugBackend(private val ctx: BackendContext) : DebugService {
         s.debugSessions.state.map { it.toUi() }.stateIn(scope, SharingStarted.Eagerly, s.debugSessions.state.value.toUi())
     }
 
-    override fun setBreakpoints(breakpoints: Set<UiBreakpoint>) =
-        sessions().setBreakpoints(breakpoints.mapTo(HashSet()) { Breakpoint(it.path, it.line) })
+    override fun setBreakpoints(breakpoints: Set<UiBreakpoint>) {
+        val set = breakpoints.mapTo(HashSet()) { Breakpoint(it.path, it.line) }
+        off { sessions().setBreakpoints(set) }
+    }
 
-    // Off the caller's thread: each is a round trip to the debugged VM.
+    // Off the caller's thread, which is the UI's: each can be several round trips to the debugged VM, and waits
+    // while a pause is being described. One at a time and in order, so two quick taps don't swap.
     override fun resume() = off { sessions().resume() }
     override fun stepOver() = off { sessions().step(Jdwp.STEP_OVER) }
     override fun stepInto() = off { sessions().step(Jdwp.STEP_INTO) }
@@ -48,8 +51,11 @@ internal class DebugBackend(private val ctx: BackendContext) : DebugService {
     override suspend fun children(ref: Long): List<UiDebugVariable> =
         withContext(Dispatchers.IO) { sessions().children(ref).map { it.toUi() } }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val lane = Dispatchers.IO.limitedParallelism(1)
+
     private fun off(block: () -> Unit) {
-        scope.launch(Dispatchers.IO) { runCatching { block() } }
+        scope.launch(lane) { runCatching { block() } }
     }
 
     private fun DebugState.toUi() = UiDebugState(
