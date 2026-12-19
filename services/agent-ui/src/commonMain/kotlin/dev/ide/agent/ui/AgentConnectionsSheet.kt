@@ -1,5 +1,7 @@
 package dev.ide.agent.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.background
@@ -286,7 +288,7 @@ private fun ServerCard(backend: IdeBackend, server: UiMcpServer, onEdit: () -> U
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(9.dp).clip(CircleShape).background(statusColor(server.status)))
             TitleAndScope(name, server.scope, Modifier.weight(1f))
-            if (!server.shadowed) CaSwitch(server.enabled) { backend.agent.setMcpServerEnabled(name, server.scope, it) }
+            if (!server.shadowed) CaSwitch(server.enabled, { backend.agent.setMcpServerEnabled(name, server.scope, it) }, label = name)
         }
         Text(
             target(server.config), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
@@ -372,7 +374,7 @@ private fun SkillRow(backend: IdeBackend, skill: UiAgentSkill, onOpenFile: ((Str
                 Modifier.weight(1f)
                     .then(if (onOpenFile != null) Modifier.clip(RoundedCornerShape(Ca.radius.sm)).clickable { onOpenFile(skill.path) } else Modifier),
             )
-            CaSwitch(skill.enabled) { backend.agent.setSkillEnabled(skill.name, it) }
+            CaSwitch(skill.enabled, { backend.agent.setSkillEnabled(skill.name, it) }, label = skill.name)
         }
         Text(skill.description, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
@@ -430,7 +432,7 @@ internal fun ServerEditor(backend: IdeBackend, state: UiAgentConnections, server
                 IconButtonCa(CaIcons.close, stringResource(Res.string.chat_close), onDone, iconSize = 16, boxSize = 30)
             }
             Label(stringResource(Res.string.conn_field_name))
-            Field(name, "") { name = it }
+            Field(name, "", label = stringResource(Res.string.conn_field_name)) { name = it }
 
             Label(stringResource(Res.string.conn_field_where))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -517,7 +519,7 @@ private fun Label(text: String) {
 }
 
 @Composable
-private fun Field(value: String, placeholder: String, singleLine: Boolean = true, onValueChange: (String) -> Unit) {
+private fun Field(value: String, placeholder: String, singleLine: Boolean = true, label: String = placeholder, onValueChange: (String) -> Unit) {
     val shape = RoundedCornerShape(Ca.radius.control)
     Box(
         Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)
@@ -532,7 +534,7 @@ private fun Field(value: String, placeholder: String, singleLine: Boolean = true
             singleLine = singleLine,
             textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface, fontFamily = FontFamily.Monospace),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(if (label.isBlank()) Modifier else Modifier.semantics { contentDescription = label }),
         )
     }
 }

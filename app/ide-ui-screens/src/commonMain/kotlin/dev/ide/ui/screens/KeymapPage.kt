@@ -1,5 +1,6 @@
 package dev.ide.ui.screens
 
+import dev.ide.ui.generated.resources.clear
 import dev.ide.ui.distinctKeys
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -132,7 +133,7 @@ internal fun KeymapPageContent(
                         placeholder = { Text(stringResource(Res.string.keymap_search)) },
                         leadingIcon = { Icon(CaIcons.search, null, Modifier.size(18.dp)) },
                         trailingIcon = if (query.isEmpty()) null else ({
-                            IconButton(onClick = { query = "" }) { Icon(CaIcons.close, null, Modifier.size(16.dp)) }
+                            IconButton(onClick = { query = "" }) { Icon(CaIcons.close, stringResource(Res.string.clear), Modifier.size(16.dp)) }
                         }),
                         shape = RoundedCornerShape(28.dp),
                         modifier = Modifier.fillMaxWidth(),

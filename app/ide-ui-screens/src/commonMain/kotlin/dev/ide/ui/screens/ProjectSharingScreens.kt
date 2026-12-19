@@ -1,5 +1,7 @@
 package dev.ide.ui.screens
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
@@ -604,7 +606,11 @@ private fun ExportConfigure(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(checked = state.bundleDeps, onCheckedChange = state::updateBundleDeps)
+                val bundleLabel = stringResource(Res.string.export_bundle_deps)
+                Switch(
+                    checked = state.bundleDeps, onCheckedChange = state::updateBundleDeps,
+                    modifier = Modifier.semantics { contentDescription = bundleLabel },
+                )
             }
             Text(
                 stringResource(Res.string.export_excluded_note),

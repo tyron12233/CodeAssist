@@ -2194,6 +2194,7 @@
     <string name="clear">清除</string>
     <string name="back">返回</string>
     <string name="expand">展开</string>
+    <string name="collapse">收起</string>
     <string name="run">运行</string>
     <string name="stop">停止</string>
     <string name="search">搜索</string>

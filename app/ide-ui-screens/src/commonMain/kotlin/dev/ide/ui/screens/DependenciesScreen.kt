@@ -1,5 +1,7 @@
 package dev.ide.ui.screens
 
+import dev.ide.ui.generated.resources.expand
+import dev.ide.ui.generated.resources.collapse
 import dev.ide.ui.distinctKeys
 import dev.ide.ui.itemsIndexedKeyed
 import dev.ide.ui.itemsKeyed
@@ -751,7 +753,11 @@ private fun DependencyRow(
             Modifier.size(ROW_LEAD_TARGET).clip(CircleShape).clickable(enabled = expandable, onClick = onToggle),
             contentAlignment = Alignment.Center,
         ) {
-            if (expandable) Icon(if (expanded) CaIcons.caretDown else CaIcons.caretRight, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.outline)
+            if (expandable) Icon(
+                if (expanded) CaIcons.caretDown else CaIcons.caretRight,
+                stringResource(if (expanded) Res.string.collapse else Res.string.expand),
+                Modifier.size(14.dp), tint = MaterialTheme.colorScheme.outline,
+            )
         }
         DepBadge(node)
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {

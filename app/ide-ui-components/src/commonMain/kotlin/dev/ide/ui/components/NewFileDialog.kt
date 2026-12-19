@@ -2,6 +2,8 @@
 
 package dev.ide.ui.components
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import dev.ide.ui.ext.NewFileTemplateRequest
 import dev.ide.ui.theme.Ide
 import androidx.compose.material3.MaterialTheme
@@ -872,7 +874,7 @@ internal fun DialogField(
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.dialogFieldKeys(focusRequester, onSubmit, onCancel),
+            modifier = Modifier.dialogFieldKeys(focusRequester, onSubmit, onCancel).semantics { contentDescription = placeholder },
         )
     }
 }
@@ -894,7 +896,7 @@ internal fun DialogField(
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.dialogFieldKeys(focusRequester, onSubmit, onCancel),
+            modifier = Modifier.dialogFieldKeys(focusRequester, onSubmit, onCancel).semantics { contentDescription = placeholder },
         )
     }
 }

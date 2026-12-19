@@ -2346,6 +2346,7 @@
     <string name="clear">مسح</string>
     <string name="back">رجوع</string>
     <string name="expand">توسيع</string>
+    <string name="collapse">طي</string>
     <string name="run">تشغيل</string>
     <string name="stop">إيقاف</string>
     <string name="search">بحث</string>

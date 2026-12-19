@@ -102,6 +102,7 @@ import dev.ide.ui.generated.resources.Res
 import dev.ide.ui.generated.resources.rename_failed
 import dev.ide.ui.generated.resources.edoverlay_rename_invalid
 import dev.ide.ui.platform.isMobilePlatform
+import dev.ide.ui.platform.rememberScreenReaderOn
 import dev.ide.ui.theme.Ca
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.material3.MaterialTheme
@@ -2194,6 +2195,7 @@ private fun EditorCanvasLayer(
     onLinkClick: (Int) -> Unit,
 ) {
     var pointerOverGutter by remember { mutableStateOf(false) }
+    val screenReader = rememberScreenReaderOn() || LocalDescribeEditor.current
     Box(
         Modifier
             .editorInput(
@@ -2227,6 +2229,11 @@ private fun EditorCanvasLayer(
                 onContextMenu = onContextMenu,
                 onLinkClick = onLinkClick,
             )
+            // On the same node as the focus target, so a screen reader finds one edit box holding the code.
+            .editorSemantics(editorSession, enabled = screenReader) {
+                runCatching { focus.requestFocus() }
+                editorSession.ime.show()
+            }
             // A text (I-beam) cursor over the code, and the normal arrow over the gutter, as in IntelliJ. Reads
             // the hover position on the Initial pass without consuming it, so the editor's input is untouched.
             .pointerInput(gutterWidthPx) {
@@ -2620,6 +2627,7 @@ private fun BoxScope.CompletionPopupLayer(
                         onAccept(item) // accept the tapped row, not the (stale) currently-selected index
                     },
                     onHover = { completion.selected = it },
+                    onClose = if (isMobilePlatform) ({ completion.dismiss() }) else null,
                 )
             }
         }
@@ -2627,7 +2635,6 @@ private fun BoxScope.CompletionPopupLayer(
 }
 
 /** Signature-help (parameter-info) panel, floated ABOVE the caret line, independent of the completion popup. */
-                    onClose = if (isMobilePlatform) ({ completion.dismiss() }) else null,
 @Composable
 private fun SignatureHelpLayer(
     sig: SignatureHelpController,

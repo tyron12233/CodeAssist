@@ -1314,6 +1314,7 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="clear">Bersihkan</string>
     <string name="back">Kembali</string>
     <string name="expand">Perluas</string>
+    <string name="collapse">Ciutkan</string>
     <string name="run">Jalankan</string>
     <string name="stop">Hentikan</string>
     <string name="search">Cari</string>

@@ -165,7 +165,7 @@ private fun ServerRow(s: UiLanguageServer, onEdit: () -> Unit, onToggle: (Boolea
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        CaSwitch(s.enabled, onToggle)
+        CaSwitch(s.enabled, onToggle, label = s.name)
     }
 }
 

@@ -1,6 +1,8 @@
 package dev.ide.agent.ui
 
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import dev.ide.ui.distinctKeys
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
@@ -1625,11 +1627,9 @@ private fun Composer(
                 .border(borderWidth, borderColor, fieldShape)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
+            val promptLabel = stringResource(if (configured) Res.string.chat_placeholder else Res.string.chat_need_key)
             if (value.text.isEmpty()) {
-                Text(
-                    stringResource(if (configured) Res.string.chat_placeholder else Res.string.chat_need_key),
-                    color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-                )
+                Text(promptLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
             BasicTextField(
                 value = value,
@@ -1639,7 +1639,7 @@ private fun Composer(
                 cursorBrush = SolidColor(scheme.primary),
                 maxLines = 5,
                 interactionSource = fieldInteraction,
-                modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { event ->
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = promptLabel }.onPreviewKeyEvent { event ->
                     when {
                         event.type != KeyEventType.KeyDown -> false
                         event.key == Key.Enter && !event.isShiftPressed && enterSends -> { onSend(); true }

@@ -2,6 +2,8 @@
 
 package dev.ide.ui.screens
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import dev.ide.ui.LocalBackendText
 import dev.ide.ui.distinctKeys
 import dev.ide.ui.itemsKeyed
@@ -440,7 +442,7 @@ private fun ParamControl(param: UiTemplateParam, value: String, onChange: (Strin
         ) {
             Text(param.label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
             val on = value.toBooleanStrictOrNull() ?: false
-            Switch(checked = on, onCheckedChange = { onChange(it.toString()) })
+            Switch(checked = on, onCheckedChange = { onChange(it.toString()) }, modifier = Modifier.semantics { contentDescription = param.label })
         }
     }
 }

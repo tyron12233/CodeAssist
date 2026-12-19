@@ -482,7 +482,7 @@ private fun InspectionRow(
                 Text(insp.displayName, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(insp.tier, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelSmall)
             }
-            CaSwitch(insp.enabled) { onChange(it, insp.severity) }
+            CaSwitch(insp.enabled, { onChange(it, insp.severity) }, label = insp.displayName)
         }
         if (autoOff != null && insp.enabled) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

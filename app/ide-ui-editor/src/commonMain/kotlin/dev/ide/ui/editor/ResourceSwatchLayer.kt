@@ -1,5 +1,10 @@
 package dev.ide.ui.editor
 
+import org.jetbrains.compose.resources.stringResource
+import dev.ide.ui.generated.resources.literal_tweak_pick_color
+import dev.ide.ui.generated.resources.Res
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -78,8 +83,12 @@ internal fun ResourceSwatchGutterLayer(
 @Composable
 private fun ResourceSwatch(swatch: UiResourceSwatch, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(3.dp)
+    val pickLabel = stringResource(Res.string.literal_tweak_pick_color)
     Box(
-        modifier.size(20.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        modifier.size(20.dp).then(
+            if (onClick != null) Modifier.clickable(onClickLabel = pickLabel, onClick = onClick).semantics { contentDescription = pickLabel }
+            else Modifier,
+        ),
         contentAlignment = Alignment.Center,
     ) {
         val chip = Modifier.size(13.dp).clip(shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)

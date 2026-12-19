@@ -681,7 +681,7 @@ private fun PluginCard(
                 p.needsConsent -> FilledTonalButton(onReview, contentPadding = PaddingValues(horizontal = 14.dp)) {
                     Text(stringResource(Res.string.plugins_review))
                 }
-                p.togglable -> CaSwitch(p.enabled, onToggle)
+                p.togglable -> CaSwitch(p.enabled, onToggle, label = LocalBackendText.current.tr(p.name))
                 else -> Symbol(CaSymbols.chevronRight, contentDescription = label, size = 22.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -780,7 +780,7 @@ private fun PluginDetail(
                             Text(stringResource(Res.string.plugins_detail_enabled_hint), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                         }
                     }
-                    CaSwitch(p.enabled, onToggle)
+                    CaSwitch(p.enabled, onToggle, label = stringResource(Res.string.plugins_detail_enabled))
                 }
             }
         }

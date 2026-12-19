@@ -2,6 +2,12 @@
 
 package dev.ide.ui.screens
 
+import dev.ide.ui.generated.resources.share
+import dev.ide.ui.generated.resources.home_seg_saved
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import dev.ide.ui.distinctKeys
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -595,12 +601,14 @@ internal fun DetailTopBar(
             modifier = Modifier.weight(1f),
         )
         if (onToggleSaved != null) {
+            val savedLabel = stringResource(Res.string.home_seg_saved)
             // The bookmark fills AND gains a container when saved: the fill alone is too small a change
             // at 22 dp to read as a state at a glance.
             Box(
                 Modifier.size(44.dp).clip(CircleShape)
                     .background(if (isSaved) c.primaryContainer else Color.Transparent)
-                    .clickable(onClick = onToggleSaved),
+                    .toggleable(isSaved, role = Role.Switch) { onToggleSaved() }
+                    .semantics { contentDescription = savedLabel },
                 contentAlignment = Alignment.Center,
             ) {
                 Symbol(
@@ -617,7 +625,7 @@ internal fun DetailTopBar(
                 Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onShare),
                 contentAlignment = Alignment.Center,
             ) {
-                Symbol(CaSymbols.share, contentDescription = null, size = 21.dp, tint = c.onSurface)
+                Symbol(CaSymbols.share, contentDescription = stringResource(Res.string.share), size = 21.dp, tint = c.onSurface)
             }
         }
         if (onMore != null) {
@@ -1044,7 +1052,7 @@ private fun InstallRow(
                 modifier = Modifier.size(56.dp).pressScale(rateInteraction, pressed = 0.96f),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Symbol(CaSymbols.rateReview, contentDescription = null, size = 22.dp)
+                    Symbol(CaSymbols.rateReview, contentDescription = stringResource(Res.string.reviews_write), size = 22.dp)
                 }
             }
         }

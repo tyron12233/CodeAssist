@@ -1371,6 +1371,7 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="clear">Limpar</string>
     <string name="back">Voltar</string>
     <string name="expand">Expandir</string>
+    <string name="collapse">Recolher</string>
     <string name="run">Executar</string>
     <string name="stop">Parar</string>
     <string name="search">Pesquisar</string>

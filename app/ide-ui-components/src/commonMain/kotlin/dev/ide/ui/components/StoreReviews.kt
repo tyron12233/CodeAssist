@@ -1,5 +1,6 @@
 package dev.ide.ui.components
 
+import dev.ide.ui.generated.resources.reviews_stars_label
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -81,7 +82,8 @@ fun StarRow(
             val filled = i < stars
             Symbol(
                 CaSymbols.star,
-                contentDescription = null,
+                // A tappable star says what it gives; a read-only row is summed up by its caller's text.
+                contentDescription = if (onSelect != null) stringResource(Res.string.reviews_stars_label, i + 1) else null,
                 size = size,
                 filled = filled,
                 tint = if (filled) tint else MaterialTheme.colorScheme.outlineVariant,

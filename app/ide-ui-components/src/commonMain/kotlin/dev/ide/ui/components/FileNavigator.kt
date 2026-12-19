@@ -1,5 +1,7 @@
 package dev.ide.ui.components
 
+import dev.ide.ui.generated.resources.expand
+import dev.ide.ui.generated.resources.collapse
 import dev.ide.ui.ext.NewFileTemplateRegistry
 import dev.ide.ui.ext.NewFileTemplateRequest
 import dev.ide.ui.expandedCaretTurn
@@ -991,7 +993,8 @@ private fun TreeRowContent(
                 ) {
                     Icon(
                         CaIcons.caretRight,
-                        null,
+                        // Named only where it is a control of its own (selection mode); elsewhere the row is.
+                        if (inSelectionMode) stringResource(if (isOpen) Res.string.collapse else Res.string.expand) else null,
                         Modifier.size(14.dp).rotate(caretAngle),
                         tint = MaterialTheme.colorScheme.outline,
                     )

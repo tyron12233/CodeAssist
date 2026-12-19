@@ -1,5 +1,7 @@
 package dev.ide.ui.screens
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -127,7 +129,11 @@ internal fun AppRenameDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Switch(checked = changeId, onCheckedChange = { changeId = it }, enabled = !busy)
+                            val changeIdLabel = stringResource(Res.string.modcfg_rename_app_change_id)
+                            Switch(
+                                checked = changeId, onCheckedChange = { changeId = it }, enabled = !busy,
+                                modifier = Modifier.semantics { contentDescription = changeIdLabel },
+                            )
                         }
                     }
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

@@ -1,5 +1,9 @@
 package dev.ide.ui.screens
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import dev.ide.ui.distinctKeys
 import dev.ide.ui.itemsKeyed
 import dev.ide.ui.backend.localized
@@ -598,10 +602,11 @@ fun LearnSolutionsScreen(
                                 Text(stringResource(Res.string.learn_share_solutions), style = MaterialTheme.typography.titleSmall)
                                 Text(stringResource(Res.string.learn_share_solutions_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                            val shareLabel = stringResource(Res.string.learn_share_solutions)
                             Switch(checked = share, onCheckedChange = { next ->
                                 share = next
                                 scope.launch { backend.learn.setShareSolutions(next)?.let { share = !next; message = it } }
-                            })
+                            }, modifier = Modifier.semantics { contentDescription = shareLabel })
                         }
                     }
                 }
@@ -724,9 +729,13 @@ private fun ItemMenu(onReport: (() -> Unit)?, onDelete: (() -> Unit)?) {
 
 @Composable
 private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    // One control to a screen reader: the row toggles, and the switch inside only draws the state.
+    Row(
+        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

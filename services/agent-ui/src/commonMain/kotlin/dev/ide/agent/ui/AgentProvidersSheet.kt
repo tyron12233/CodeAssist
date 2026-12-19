@@ -1,5 +1,7 @@
 package dev.ide.agent.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import dev.ide.ui.components.*
 
 import androidx.compose.foundation.background
@@ -519,7 +521,8 @@ private fun SecretField(value: String, label: String, hint: String = "", onValue
                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
+                // The placeholder beside the field is separate text: without this TalkBack heard an empty edit box.
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
             )
         }
         Text(
@@ -547,7 +550,7 @@ private fun PlainField(value: String, placeholder: String, onValueChange: (Strin
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = placeholder },
         )
     }
 }

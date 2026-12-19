@@ -2223,6 +2223,7 @@
     <string name="clear">クリア</string>
     <string name="back">戻る</string>
     <string name="expand">展開</string>
+    <string name="collapse">折りたたむ</string>
     <string name="run">実行</string>
     <string name="stop">停止</string>
     <string name="search">検索</string>

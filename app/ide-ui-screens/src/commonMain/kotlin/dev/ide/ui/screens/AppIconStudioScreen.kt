@@ -929,7 +929,7 @@ private fun ToggleItem(label: String, on: Boolean, onToggle: () -> Unit) {
     ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         headlineContent = { Text(label, style = MaterialTheme.typography.bodyLarge) },
-        trailingContent = { CaSwitch(on) { onToggle() } },
+        trailingContent = { CaSwitch(on, { onToggle() }, label = label) },
     )
 }
 

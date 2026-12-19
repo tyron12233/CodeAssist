@@ -2294,6 +2294,7 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="clear">Clear</string>
     <string name="back">Back</string>
     <string name="expand">Expand</string>
+    <string name="collapse">Collapse</string>
     <string name="run">Run</string>
     <string name="stop">Stop</string>
     <string name="search">Search</string>

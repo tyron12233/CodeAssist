@@ -1,5 +1,6 @@
 package dev.ide.ui.components
 
+import dev.ide.ui.generated.resources.clear
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import dev.ide.ui.itemsKeyed
@@ -335,7 +336,7 @@ fun CommandPalette(
             }
             if (query.isNotEmpty()) {
                 Icon(
-                    CaIcons.close, null,
+                    CaIcons.close, stringResource(Res.string.clear),
                     Modifier.size(28.dp).clip(RoundedCornerShape(Ca.radius.pill)).clickable { query = "" }.padding(6.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

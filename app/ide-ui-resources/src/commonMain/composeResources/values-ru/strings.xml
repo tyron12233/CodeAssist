@@ -1323,6 +1323,7 @@
     <string name="clear">Очистить</string>
     <string name="back">Назад</string>
     <string name="expand">Развернуть</string>
+    <string name="collapse">Свернуть</string>
     <string name="run">Запустить</string>
     <string name="stop">Остановить</string>
     <string name="search">Поиск</string>

@@ -1,5 +1,6 @@
 package dev.ide.ui.components
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -55,6 +56,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -120,14 +123,21 @@ private fun RowScopeLabel(title: String, description: String?, modifier: Modifie
 fun SettingsToggleRow(title: String, description: String?, value: Boolean, onToggle: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         RowScopeLabel(title, description, Modifier.weight(1f))
-        CaSwitch(value, onToggle)
+        CaSwitch(value, onToggle, label = title)
     }
 }
 
-/** The switch every settings row and form uses. */
+/**
+ * The switch every settings row and form uses. [label] is what a screen reader calls it: the row's title sits
+ * beside it as separate text, so without it TalkBack announced only "switch, on".
+ */
 @Composable
-fun CaSwitch(on: Boolean, onToggle: (Boolean) -> Unit) {
-    Switch(checked = on, onCheckedChange = onToggle)
+fun CaSwitch(on: Boolean, onToggle: (Boolean) -> Unit, label: String? = null) {
+    Switch(
+        checked = on,
+        onCheckedChange = onToggle,
+        modifier = if (label == null) Modifier else Modifier.semantics { contentDescription = label },
+    )
 }
 
 /** A one-of-N choice rendered as a horizontally-scrolling row of accent chips. */
@@ -187,6 +197,7 @@ fun SettingsSliderRow(
             valueRange = min.toFloat()..max.toFloat(),
             steps = steps,
             onValueChangeFinished = onChangeFinished,
+            modifier = Modifier.semantics { contentDescription = title },
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.primary,
                 activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -218,7 +229,8 @@ fun SettingsTextRow(
             BasicTextField(
                 value, onChange, singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface, fontFamily = codeFont),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), modifier = Modifier.fillMaxWidth(),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = title },
             )
         }
     }
@@ -396,7 +408,8 @@ fun SettingsColorRow(title: String, description: String?, value: Long, onChange:
             Modifier.size(36.dp)
                 .background(Color(value), RoundedCornerShape(Ca.radius.control))
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Ca.radius.control))
-                .clickable(remember { MutableInteractionSource() }, null) { open = true },
+                .clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { open = true }
+                .semantics { contentDescription = title },
         )
     }
     ColorPickerDialog(open, value, onDismiss = { open = false }) { onChange(it); open = false }

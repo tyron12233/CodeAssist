@@ -1416,6 +1416,7 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="clear">Borrar</string>
     <string name="back">Atrás</string>
     <string name="expand">Expandir</string>
+    <string name="collapse">Contraer</string>
     <string name="run">Ejecutar</string>
     <string name="stop">Detener</string>
     <string name="search">Buscar</string>
