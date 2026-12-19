@@ -2627,6 +2627,7 @@ private fun BoxScope.CompletionPopupLayer(
 }
 
 /** Signature-help (parameter-info) panel, floated ABOVE the caret line, independent of the completion popup. */
+                    onClose = if (isMobilePlatform) ({ completion.dismiss() }) else null,
 @Composable
 private fun SignatureHelpLayer(
     sig: SignatureHelpController,
@@ -2640,15 +2641,17 @@ private fun SignatureHelpLayer(
     if (sigHelp != null && !sig.dismissed && engaged && sigHelp.signatures.isNotEmpty()) {
         val gapPx = with(LocalDensity.current) { 6.dp.roundToPx() }
         // In the pane, not a `Popup` (see [aboveLineInPane]): it stays up for as long as the caret is in a call.
-        SignatureHelpPopup(
-            sigHelp,
+        WithPopupClose(
+            onClose = if (isMobilePlatform) ({ sig.dismiss() }) else null,
             modifier = Modifier.aboveLineInPane(
                 anchor = { caretGeometry(caretOffset).let { (_, x, top) -> x to top } },
                 lineHeightPx = lineHeightPx,
                 gapPx = gapPx,
                 minX = gutterWidthPx.roundToInt(),
             ),
-        )
+        ) {
+            SignatureHelpPopup(sigHelp, modifier = Modifier.weight(1f, fill = false))
+        }
     }
 }
 

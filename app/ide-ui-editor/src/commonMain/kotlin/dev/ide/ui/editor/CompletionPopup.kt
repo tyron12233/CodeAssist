@@ -75,6 +75,8 @@ fun CompletionList(
     // Wide screens put the doc panel beside the list; narrow screens (no room) flip the popup to docs on demand.
     docsBeside: Boolean = true,
     listState: LazyListState = rememberLazyListState(),
+    /** Touch screens: a close button right of the list (before any docs beside it, which can run off the pane). */
+    onClose: (() -> Unit)? = null,
 ) {
     LaunchedEffect(selectedIndex) {
         if (selectedIndex in items.indices) listState.animateScrollToItem(selectedIndex)
@@ -98,6 +100,7 @@ fun CompletionList(
         // Wide: the list with a doc panel to its right (IntelliJ-style).
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
             CompletionListPanel(items, selectedIndex, prefix, width, maxListHeight, listState, onPick, onHover, infoFor = null)
+            if (onClose != null) PopupCloseButton(onClose)
             if (doc != null) DocPanel(selected, doc, maxListHeight, Modifier.width(320.dp))
         }
     } else {
@@ -108,15 +111,17 @@ fun CompletionList(
         LaunchedEffect(items) { docsFor = null }
         val shown = docsFor
         val shownDoc = shown?.documentation?.takeIf { it.isNotBlank() }
-        if (shown != null && shownDoc != null) {
-            DocPanel(shown, shownDoc, maxListHeight, Modifier.width(width), onBack = { docsFor = null })
-        } else {
-            CompletionListPanel(
-                items, selectedIndex, prefix, width, maxListHeight, listState, onPick, onHover,
-                infoFor = { index, item ->
-                    if (item.documentation.isNullOrBlank()) null else ({ onHover(index); docsFor = item })
-                },
-            )
+        WithPopupClose(onClose) {
+            if (shown != null && shownDoc != null) {
+                DocPanel(shown, shownDoc, maxListHeight, Modifier.width(width), onBack = { docsFor = null })
+            } else {
+                CompletionListPanel(
+                    items, selectedIndex, prefix, width, maxListHeight, listState, onPick, onHover,
+                    infoFor = { index, item ->
+                        if (item.documentation.isNullOrBlank()) null else ({ onHover(index); docsFor = item })
+                    },
+                )
+            }
         }
     }
 }
