@@ -516,6 +516,7 @@ class IdeServicesBackend(
     override val preview: PreviewService = PreviewBackend(this)
     override val search: SearchService = SearchBackend(this)
     override val build: BuildService = BuildBackend(this)
+    override val debug: dev.ide.ui.backend.DebugService = dev.ide.core.backend.DebugBackend(this)
     override val deps: DependencyService = DependencyBackend(this)
     override val modules: ModuleService = ModuleBackend(this)
     override val signing: SigningService = SigningBackend(this)

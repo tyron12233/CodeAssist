@@ -1,5 +1,9 @@
 package dev.ide.ui.components
 
+import androidx.compose.runtime.collectAsState
+import dev.ide.ui.generated.resources.buildc_tab_debug
+import dev.ide.ui.backend.UiDebugStatus
+import dev.ide.ui.backend.UiDebugState
 import dev.ide.ui.LocalBackendText
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.key
@@ -205,6 +209,16 @@ fun BuildConsole(
 
     var tab by remember { mutableStateOf(BuildTab.Log) }
     var activePluginTab by remember { mutableStateOf<String?>(null) }
+    // The debugger's tab, once a Debug run has started; it comes forward whenever the program pauses.
+    val debug = backend?.debug
+    val debugState by (debug?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(UiDebugState()) }).collectAsState()
+    val showDebug = debug != null && debugState.status != UiDebugStatus.Idle
+    LaunchedEffect(debugState.status, debugState.frames) {
+        if (debugState.status == UiDebugStatus.Paused) {
+            tab = BuildTab.Debug
+            activePluginTab = null
+        }
+    }
     // Pull the errors front-and-center the moment a build fails (but never override the user otherwise).
     LaunchedEffect(buildState.status) {
         if (buildState.status == RunStatus.Failed && (errors > 0 || warnings > 0)) {
@@ -221,6 +235,7 @@ fun BuildConsole(
     val tabs: @Composable () -> Unit = {
         ConsoleTabs(
             tab, errors, warnings, done, buildState.steps.size, appLog, pluginTabs, activePluginTab,
+            debugTab = if (showDebug) debugState.status else null,
             onSelect = { tab = it; activePluginTab = null },
             onSelectPlugin = { activePluginTab = it },
             inline = wide,
@@ -271,6 +286,7 @@ fun BuildConsole(
                 BuildTab.Log -> LtrContent { LogTab(buildState.log, running) }
                 BuildTab.Steps -> Box(Modifier.chromePadding()) { StepsTab(buildState.steps) }
                 BuildTab.Logcat -> LtrContent { LogcatTab(appLog) { backend?.build?.clearAppLog() } }
+                BuildTab.Debug -> if (debug != null) LtrContent { Box(Modifier.chromePadding()) { DebugPanel(debug, debugState) } }
             }
         }
         // The console footer's ad: a compact native card while nothing is building (a natural pause), and a
@@ -304,7 +320,7 @@ private fun Modifier.consoleListSurface(): Modifier =
 /** The filter field's width in a wide toolbar, where filling the row would leave a search box ~1,700px long. */
 private val WideSearchWidth = 260.dp
 
-private enum class BuildTab { Problems, Log, Steps, Logcat }
+private enum class BuildTab { Problems, Log, Steps, Logcat, Debug }
 
 /** The tab's display name, shared by its tab chip and its copy button's label/tooltip. */
 private val BuildTab.label: StringResource
@@ -313,6 +329,7 @@ private val BuildTab.label: StringResource
         BuildTab.Log -> Res.string.buildc_tab_log
         BuildTab.Steps -> Res.string.buildc_tab_steps
         BuildTab.Logcat -> Res.string.buildc_tab_logcat
+        BuildTab.Debug -> Res.string.buildc_tab_debug
     }
 
 /** True for a step that has settled (won't change again this build) — for the running-progress fraction. */
@@ -465,7 +482,7 @@ private fun copyForTab(
             else fun(): String = renderStepsForCopy(state.steps))
         // The Logcat tab's buffer isn't in BuildState, and its copy-all button lives in its own toolbar (so
         // it's reachable full-screen too), so nothing to copy from the header — no provider hides it.
-        BuildTab.Logcat -> tab to null
+        BuildTab.Logcat, BuildTab.Debug -> tab to null
     }
 }
 
@@ -617,6 +634,8 @@ private fun ConsoleTabs(
     appLog: AppLogUi,
     pluginTabs: List<ToolWindowContribution>,
     activePluginTab: String?,
+    /** The debug session's status while there is one to show; null hides the Debug tab. */
+    debugTab: UiDebugStatus?,
     onSelect: (BuildTab) -> Unit,
     onSelectPlugin: (String) -> Unit,
     /** In the wide header: no full-width rule under the tabs (the header draws one across the pane). */
@@ -650,6 +669,14 @@ private fun ConsoleTabs(
                 badge = if (appLog.connected) "●" else appLog.lines.size.takeIf { it > 0 }?.toString(),
                 badgeColor = if (appLog.connected) Ide.colors.success else MaterialTheme.colorScheme.outline,
             ) { onSelect(BuildTab.Logcat) }
+            if (debugTab != null) {
+                TabItem(
+                    stringResource(Res.string.buildc_tab_debug),
+                    builtInActive && tab == BuildTab.Debug,
+                    badge = if (debugTab == UiDebugStatus.Paused) "●" else null,
+                    badgeColor = Ide.colors.warning,
+                ) { onSelect(BuildTab.Debug) }
+            }
             // Plugin-contributed BOTTOM tool windows.
             pluginTabs.forEach { tw ->
                 TabItem(LocalBackendText.current.tr(tw.title), activePluginTab == tw.id) { onSelectPlugin(tw.id) }

@@ -95,6 +95,8 @@ val EDITOR_KEY_DEFAULTS: List<EditorKeyDefault> = listOf(
     EditorKeyDefault("editor.sortLines", "L", alt = true, shift = true),
     // IntelliJ's Toggle Bookmark.
     EditorKeyDefault("editor.toggleBookmark", "F11"),
+    // IntelliJ's Toggle Line Breakpoint.
+    EditorKeyDefault("editor.toggleBreakpoint", "F8", primary = true),
     EditorKeyDefault("editor.moveLineUp", "Up", alt = true, shift = true),
     EditorKeyDefault("editor.moveLineDown", "Down", alt = true, shift = true),
     EditorKeyDefault("editor.codeActions", "Enter", alt = true),

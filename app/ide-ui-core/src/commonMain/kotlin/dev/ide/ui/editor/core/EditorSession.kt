@@ -451,6 +451,16 @@ class EditorSession(
                 }
             }
         }
+        if (breakpoints.isNotEmpty() && inserted != removed) {
+            val delta = inserted - removed
+            breakpoints = breakpoints.mapTo(HashSet()) { l ->
+                when {
+                    l <= firstLine -> l
+                    l <= lastLine -> firstLine
+                    else -> l + delta
+                }
+            }
+        }
         if (!applyingUndo) recordEdit(s, removedText, text, selBefore)
         // Host hook for save-state only (mark dirty); no String is built. Fires per edit, including in a batch.
         onTextEdit?.invoke(edit)
@@ -1181,6 +1191,22 @@ class EditorSession(
     /** Bookmark [line], or remove its bookmark. */
     fun toggleBookmark(line: Int = doc.lineForOffset(selection.start.coerceIn(0, doc.length))) {
         bookmarks = if (line in bookmarks) bookmarks - line else bookmarks + line
+    }
+
+    /** Lines (0-based) with a breakpoint. The host keeps them per project; here they move with edits as bookmarks do. */
+    var breakpoints by mutableStateOf<Set<Int>>(emptySet())
+
+    /** Whether breakpoints can be set in this file (a debuggable language, in a host with a debugger): a tap in
+     *  the gutter then toggles one. */
+    var breakpointsEnabled by mutableStateOf(false)
+
+    /** The line (0-based) the debugged program is paused on in this file, or null. */
+    var executionLine by mutableStateOf<Int?>(null)
+
+    /** Set a breakpoint on [line], or remove the one there. */
+    fun toggleBreakpoint(line: Int = doc.lineForOffset(selection.start.coerceIn(0, doc.length))) {
+        if (!breakpointsEnabled) return
+        breakpoints = if (line in breakpoints) breakpoints - line else breakpoints + line
     }
 
     /** Bumped to open Paste from History from outside the editor (the symbol bar's Clipboard key). */

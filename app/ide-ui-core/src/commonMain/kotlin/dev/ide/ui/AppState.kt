@@ -1,5 +1,7 @@
 package dev.ide.ui
 
+import dev.ide.ui.backend.UiDebugStatus
+import dev.ide.ui.backend.UiBreakpoint
 import dev.ide.ui.backend.UiFeatures
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -395,6 +397,8 @@ class IdeUiState(
         launch { reanalyzeWhenInspectionsReturn() }
         launch { reanalyzeOnRequest() }
         launch { syncBookmarks() }
+        launch { syncBreakpoints() }
+        launch { followDebugger() }
     }
 
     // ---- bookmarks ----
@@ -447,6 +451,97 @@ class IdeUiState(
             }
             attached.retainAll(tabs.mapTo(HashSet()) { it.second })
             if (changed) persistBookmarks(key)
+        }
+    }
+
+    // ---- breakpoints and the debugger ----
+
+    /** Breakpoint lines (0-based) per file path, closed files included; kept like [bookmarks], per project. */
+    val breakpoints: SnapshotStateMap<String, Set<Int>> = mutableStateMapOf()
+
+    private fun breakpointsKey(): String? =
+        runCatching { backend.project.rootPath }.getOrNull()?.takeIf { it.isNotEmpty() }
+            ?.let { "breakpoints." + it.hashCode().toUInt().toString(16) }
+
+    /** Breakpoints go in Java and Kotlin files, the languages a Debug run runs. */
+    private fun debuggable(path: String) = path.endsWith(".java") || path.endsWith(".kt")
+
+    /** Hand the debugger every breakpoint, as 1-based lines. */
+    private fun pushBreakpoints() {
+        runCatching {
+            backend.debug.setBreakpoints(
+                breakpoints.flatMapTo(HashSet()) { (path, lines) -> lines.map { UiBreakpoint(path, it + 1) } },
+            )
+        }
+    }
+
+    /**
+     * Keep breakpoints, the open tabs and the debugger in step, as [syncBookmarks] does for bookmarks: a tab that
+     * opens gets its file's breakpoints, a change in a tab (a gutter tap, or an edit that moved one) is stored,
+     * persisted and handed to the debugger, which installs it in a running program too.
+     */
+    private suspend fun syncBreakpoints() {
+        if (!runCatching { backend.debug.supported() }.getOrDefault(false)) return
+        val attached = HashSet<EditorSession>()
+        var loadedKey: String? = null
+        snapshotFlow { openFiles.map { Triple(it.path, it.session, it.session.breakpoints) } }.collect { tabs ->
+            val key = breakpointsKey() ?: return@collect
+            if (key != loadedKey) {
+                loadedKey = key
+                breakpoints.clear()
+                attached.clear()
+                runCatching { backend.settings.preference(key) }.getOrNull()?.lineSequence()?.forEach { row ->
+                    val path = row.substringBefore('\t')
+                    val lines = row.substringAfter('\t', "").split(',').mapNotNull { it.trim().toIntOrNull() }.toSet()
+                    if (path.isNotEmpty() && lines.isNotEmpty()) breakpoints[path] = lines
+                }
+                pushBreakpoints()
+            }
+            var changed = false
+            for ((path, session, lines) in tabs) {
+                if (attached.add(session)) {
+                    session.breakpointsEnabled = debuggable(path)
+                    session.breakpoints = breakpoints[path].orEmpty()
+                } else if (lines != breakpoints[path].orEmpty()) {
+                    if (lines.isEmpty()) breakpoints.remove(path) else breakpoints[path] = lines
+                    changed = true
+                }
+            }
+            attached.retainAll(tabs.mapTo(HashSet()) { it.second })
+            if (changed) {
+                runCatching {
+                    backend.settings.setPreference(key, breakpoints.entries.joinToString("\n") { (p, l) -> p + "\t" + l.sorted().joinToString(",") })
+                }
+                pushBreakpoints()
+            }
+        }
+    }
+
+    /**
+     * Follow the debugger: when the program pauses, open the file of the selected frame at its line, mark that line
+     * in its tab, and open the console, whose Debug tab shows the frames and variables. The mark goes when the
+     * program runs on.
+     */
+    private suspend fun followDebugger() {
+        if (!runCatching { backend.debug.supported() }.getOrDefault(false)) return
+        var shown: Pair<String, Int>? = null
+        backend.debug.state.collect { st ->
+            val frame = if (st.status == UiDebugStatus.Paused) st.frames.getOrNull(st.selectedFrame) else null
+            val target = frame?.path?.let { path -> frame.line?.let { path to it } }
+            openFiles.forEach { if (it.session.executionLine != null && it.path != target?.first) it.session.executionLine = null }
+            if (target == null) {
+                shown = null
+                openFiles.forEach { it.session.executionLine = null }
+            } else if (target != shown) {
+                shown = target
+                val (path, line) = target
+                openSuspend(path, path.substringAfterLast('/').substringAfterLast('\\'))
+                openFiles.firstOrNull { it.path == path }?.session?.let { session ->
+                    session.executionLine = line - 1
+                    session.setCaret(session.doc.lineStart((line - 1).coerceIn(0, session.doc.lineCount - 1)))
+                }
+            }
+            if (st.status == UiDebugStatus.Paused) consoleOpen = true
         }
     }
 

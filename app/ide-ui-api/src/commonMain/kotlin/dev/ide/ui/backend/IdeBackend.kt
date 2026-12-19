@@ -39,6 +39,9 @@ interface IdeBackend {
     /** Build & run: console state, run tasks, interactive I/O, and the run sandbox prompts. */
     val build: BuildService
 
+    /** The debugger: breakpoints and the session of a Debug run. */
+    val debug: DebugService get() = DebugService.Unsupported
+
     /** Dependency management (Maven, local libraries, repositories). */
     val deps: DependencyService
 

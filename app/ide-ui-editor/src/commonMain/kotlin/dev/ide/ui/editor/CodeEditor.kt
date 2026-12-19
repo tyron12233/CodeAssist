@@ -1345,6 +1345,7 @@ private fun CodeEditorContent(
             EditorCommands.TOGGLE_CASE -> editorSession.toggleCase()
             EditorCommands.SORT_LINES -> editorSession.sortLines()
             EditorCommands.TOGGLE_BOOKMARK -> editorSession.toggleBookmark()
+            EditorCommands.TOGGLE_BREAKPOINT -> editorSession.toggleBreakpoint()
 
             EditorCommands.MOVE_LINE_UP -> editorSession.moveLines(-1)
             EditorCommands.MOVE_LINE_DOWN -> editorSession.moveLines(1)
@@ -2023,6 +2024,17 @@ private fun BoxScope.EditorOverlayLayers(
         vOffset = geometry.vOffset,
         gutterWidthPx = gutterWidthPx,
         color = colors.accent,
+        gutterShift = geometry::gutterShift,
+    )
+
+    DebugGutterLayer(
+        session = editorSession,
+        metrics = metrics,
+        vlayout = geometry.vlayout,
+        vOffset = geometry.vOffset,
+        gutterWidthPx = gutterWidthPx,
+        breakpointColor = colors.error,
+        executionColor = colors.accent,
         gutterShift = geometry::gutterShift,
     )
 

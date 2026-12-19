@@ -297,6 +297,9 @@ internal fun Modifier.editorInput(
                         }
 
                         gutterDiag != null -> acts.openSheet(gutterDiag)
+                        // The rest of the gutter sets or clears a breakpoint, as in IntelliJ.
+                        pos.x < geometry.gutterEdge() && session.breakpointsEnabled ->
+                            session.toggleBreakpoint(geometry.lineAtY(pos.y))
                         else -> {
                             val newCaret = geometry.offsetAt(pos)
                             val prev = session.selection
@@ -400,6 +403,8 @@ internal fun Modifier.editorInput(
                 when {
                     interaction.mouseClicks == 1 && geometry.foldActionAt(down.position) -> {} // fold chevron / placeholder
                     gutterDiag != null && interaction.mouseClicks == 1 -> acts.openSheet(gutterDiag)
+                    interaction.mouseClicks == 1 && down.position.x < geometry.gutterEdge() && session.breakpointsEnabled ->
+                        session.toggleBreakpoint(geometry.lineAtY(down.position.y))
                     interaction.mouseClicks == 1 -> session.setCaret(anchor)
                     // A double-click that began on a selection expands it (walk up the PSI/DOM tree) from the
                     // remembered span; otherwise it's the normal word select.

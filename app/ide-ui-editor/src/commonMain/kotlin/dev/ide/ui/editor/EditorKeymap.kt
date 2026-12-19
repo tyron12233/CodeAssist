@@ -67,6 +67,7 @@ object EditorCommands {
     const val TOGGLE_CASE = "editor.toggleCase"
     const val SORT_LINES = "editor.sortLines"
     const val TOGGLE_BOOKMARK = "editor.toggleBookmark"
+    const val TOGGLE_BREAKPOINT = "editor.toggleBreakpoint"
     const val MOVE_LINE_UP = "editor.moveLineUp"
     const val MOVE_LINE_DOWN = "editor.moveLineDown"
     const val CODE_ACTIONS = "editor.codeActions"

@@ -1,5 +1,14 @@
 package dev.ide.ui.screens
 
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
+import dev.ide.ui.generated.resources.run
+import dev.ide.ui.generated.resources.buildc_tab_debug
+import dev.ide.ui.components.CenteredDialog
+import dev.ide.ui.backend.RunTaskOption
 import dev.ide.ui.backend.UiActionItem
 import dev.ide.ui.LocalBackendText
 import dev.ide.ui.platform.excludeSystemGestures
@@ -152,6 +161,17 @@ internal fun EditorCenter(
             onDismiss = { falseErrorReport = null },
         )
     }
+    // A `main`'s run mark, while debugging is possible, asks Run or Debug (IntelliJ's gutter menu).
+    var runOrDebug by remember { mutableStateOf<RunTaskOption?>(null) }
+    RunOrDebugDialog(
+        option = runOrDebug,
+        onRun = { runOrDebug?.let { state.startRun(it, fromGutter = true) }; runOrDebug = null },
+        onDebug = {
+            runOrDebug?.let { o -> state.startRun(RunTaskOption(RunGutter.debugOf(o.id), o.label, "debug"), fromGutter = true) }
+            runOrDebug = null
+        },
+        onDismiss = { runOrDebug = null },
+    )
     val pluginNavigator = LocalPluginNavigator.current
     val pluginFileOpener = LocalPluginFileOpener.current
     // Compatibility mode: non-null only for a project whose model a foreign build system's files own (Gradle,
@@ -601,7 +621,9 @@ internal fun EditorCenter(
                                         val listed = if (!RunGutter.isUnnamed(option)) null else withContext(Dispatchers.Default) {
                                             runCatching { state.backend.build.runTasks().firstOrNull { it.id == runTask } }.getOrNull()
                                         }
-                                        state.startRun(listed ?: option, fromGutter = true)
+                                        val picked = listed ?: option
+                                        if (actionId.startsWith(RunGutter.ACTION_PREFIX) && state.backend.debug.supported()) runOrDebug = picked
+                                        else state.startRun(picked, fromGutter = true)
                                     }
                                     else state.dispatchAction(
                                         actionId,
@@ -943,3 +965,33 @@ private fun EditorDaemonEffect(
         }
     }
 }
+
+/** Run or Debug for a `main`'s run mark: two rows in a small centered card. */
+@Composable
+private fun RunOrDebugDialog(option: RunTaskOption?, onRun: () -> Unit, onDebug: () -> Unit, onDismiss: () -> Unit) {
+    CenteredDialog(visible = option != null, onDismiss = onDismiss) {
+        androidx.compose.material3.Surface(
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(dev.ide.ui.theme.Ca.radius.lg),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.widthIn(min = 220.dp, max = 320.dp),
+        ) {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                RunOrDebugRow(CaIcons.play, stringResource(Res.string.run), onRun)
+                RunOrDebugRow(CaIcons.hammer, stringResource(Res.string.buildc_tab_debug), onDebug)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RunOrDebugRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
