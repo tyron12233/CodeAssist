@@ -15,9 +15,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The in-process D8/R8 (8.13.19) crashes rewriting Kotlin metadata newer than its bundled
- * `kotlin-metadata-jvm` understands ("Should never be called"), and that crash drops the dex output for the
- * whole invocation — the on-device Compose failure where `MainActivity` (Kotlin 2.4) was absent from the APK.
+ * Older in-process D8/R8 versions crashed when rewriting Kotlin metadata newer than their bundled
+ * `kotlin-metadata-jvm` understood ("Should never be called"). The crash dropped the dex output for the
+ * whole invocation, leaving `MainActivity` (Kotlin 2.4) out of the on-device Compose APK.
  * The fix strips `@kotlin.Metadata` from program classes before dexing so D8 never enters its metadata path.
  * These tests pin both halves: the strip removes the annotation (class otherwise intact + still dexable), and
  * dexing the stripped class no longer makes D8 touch Kotlin metadata at all.

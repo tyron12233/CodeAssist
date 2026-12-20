@@ -2364,7 +2364,7 @@ internal class DexMergeTask(
  * (aapt2's manifest-derived rules + the build type's proguardFiles + AAR consumer rules) and [inlineRules]
  * (the build type's raw `proguardRules`) decide what survives; [fullMode] selects R8 full vs ProGuard-compat
  * mode; [mappingOutput] receives `mapping.txt`; [resources] (when set) shrinks resources in the same run;
- * [desugaredLibrary] (when set) applies core-library desugaring and emits the L8 keep rules. Class directories
+ * [desugaredLibrary] (when set) applies core-library desugaring. Class directories
  * are jarred into [stagingDir] first (R8 reads jars/class files, not raw dirs). [Shrinker] is the injected R8 port.
  *
  * R8 reads the whole program at once, so its heap need grows with the dependency set and no setting lowers it;
@@ -2595,17 +2595,15 @@ internal class ConvertResourcesTask(
 
 /**
  * `l8DexDesugarLib<Variant>`: compile the core-library desugaring runtime (`desugar_jdk_libs`) to dex via
- * L8, using the keep rules R8/D8 emitted for it. The resulting dex is packaged alongside the app dex so the
+ * L8 in full. The resulting dex is packaged alongside the app dex so the
  * backported `java.*` APIs are present at runtime below the native API level.
  */
 internal class L8DexTask(
     override val name: TaskName,
     private val desugarJdkLibs: Path,
     private val configJson: Path,
-    private val keepRules: Path,
     private val androidJar: Path,
     private val minApi: Int,
-    private val release: Boolean,
     private val outDexDir: Path,
     private val shrinker: Shrinker,
     /** The configuration jar: its conversion classes are program input too (see [L8Request.extraProgramFiles]). */
@@ -2615,17 +2613,15 @@ internal class L8DexTask(
         get() = TaskInputsImpl().apply {
             filePaths("lib", listOfNotNull(desugarJdkLibs, desugarConfigJar).filter { Files.exists(it) })
             filePaths("config", listOf(configJson).filter { Files.exists(it) })
-            filePaths("keep", listOf(keepRules).filter { Files.exists(it) })
             property("dexFormat", DEX_CACHE_FORMAT)
             property("minApi", minApi)
-            property("release", release)
         }
     override val outputs: TaskOutputs get() = TaskOutputsImpl().apply { dirPath("dex", outDexDir) }
 
     override suspend fun execute(ctx: TaskContext): TaskResult {
         ctx.checkCanceled()
         Files.createDirectories(outDexDir)
-        val r = shrinker.l8(L8Request(desugarJdkLibs, configJson, keepRules, androidJar, minApi, release, outDexDir, listOfNotNull(desugarConfigJar)))
+        val r = shrinker.l8(L8Request(desugarJdkLibs, configJson, androidJar, minApi, outDexDir, listOfNotNull(desugarConfigJar)))
         ctx.reportTool("l8", r, DiagnosticKind.DEX)
         return if (r.success) TaskResult.Success else TaskResult.Failed(DexDiagnostics.firstError(r.log) ?: "L8 desugared-library dexing failed")
     }

@@ -850,9 +850,8 @@ class AndroidBuildSystem(
         val packagingDeps = listOf(mergeNativeLibs, mergeJavaRes)
 
         // Core-library desugaring: the runtime the app declares in `coreLibraryDesugaring` (AGP's configuration),
-        // its config extracted. The R8 (minify) path emits L8 keep rules; the D8 (debug) path keeps the whole
-        // runtime. Switched on with nothing to desugar against is an error, not a quiet no-op: the APK would build
-        // and then crash on any device below the APIs' level with a NoClassDefFoundError.
+        // its config extracted. Both R8 and D8 use the full runtime compiled by L8. Without that runtime the
+        // APK would crash on devices below the APIs' level with a NoClassDefFoundError.
         val desugaring = if (!facet.coreLibraryDesugaringEnabled) null else {
             val declared = AndroidLibraries.desugarJars(app, variant.configurations)
             dev.ide.android.support.tools.DesugarLib.fromJars(declared)
@@ -950,7 +949,7 @@ class AndroidBuildSystem(
                     layout.dexArchives.resolve("r8-staging"), layout.dex, shrinker,
                     mappingOutput = layout.mappingTxt,
                     resources = resourceShrink,
-                    desugaredLibrary = desugarJson?.let { DesugaredLibrary(it, layout.desugarKeepRules) },
+                    desugaredLibrary = desugarJson?.let(::DesugaredLibrary),
                     libraryFallback = libraryFallback,
                 )
             }
@@ -1061,16 +1060,14 @@ class AndroidBuildSystem(
         if (goal == BuildGoal.DEX) return
 
         // Core-library desugaring runtime (L8): dex `desugar_jdk_libs` into its own layer, packaged alongside
-        // the app dex. We keep the WHOLE runtime (L8 keep-all) rather than shrinking it to the app's used APIs:
-        // L8 release-shrinking against R8's emitted keep rules drops internal `j$.util.*Conversions` helpers
-        // that surviving classes still reference ("Missing class"). Keeping all is correct and only slightly
-        // larger. It needs only the (config-time) desugar config + runtime jar, so it has no task dependency.
+        // the app dex. Keeping the full runtime preserves the internal `j$.util.*Conversions` helpers.
+        // The runtime and configuration are available at configuration time, so L8 has no task dependency.
         if (desugarJson != null && desugaring != null) {
             val l8 = step("l8DexDesugarLib")
             tasks.task(l8) {
                 L8DexTask(
-                    l8, desugaring.runtimeJar, desugarJson, layout.desugarKeepRules, sdk.androidJar,
-                    facet.minSdk, release = false, layout.desugarLibDex, shrinker, desugaring.configJar,
+                    l8, desugaring.runtimeJar, desugarJson, sdk.androidJar,
+                    facet.minSdk, layout.desugarLibDex, shrinker, desugaring.configJar,
                 )
             }
             dexDirs = dexDirs + listOf(layout.desugarLibDex)
@@ -1901,7 +1898,6 @@ class AndroidBuildSystem(
         val dex: Path = inter.resolve("dex$dexFlavor")                    // mergeDex / R8 output (mono-/legacy-multidex)
         val desugarLibDex: Path = inter.resolve("desugar-lib-dex") // L8 output: the core-library desugaring runtime
         val desugarConfigJson: Path = inter.resolve("desugar.json")  // extracted from the desugar config jar
-        val desugarKeepRules: Path = inter.resolve("l8-keep.pro")    // keep rules R8 emits for the L8 runtime shrink
         val protoAp: Path = inter.resolve("resources-proto.ap_")  // aapt2 proto link (resource-shrinking input)
         val shrunkProtoAp: Path = inter.resolve("resources-proto-shrunk.ap_") // R8-shrunk proto resources
         // mergeNativeLibs output (`<abi>/*.so`, packaged under lib/); mergeJavaResource output (root-level entries).

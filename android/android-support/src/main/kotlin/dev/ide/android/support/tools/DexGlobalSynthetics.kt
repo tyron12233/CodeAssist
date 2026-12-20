@@ -63,7 +63,7 @@ internal object DexGlobalSynthetics {
     private const val VERSION_ENTRY = "r8-version.properties"
     private const val VERSION_KEY = "version.version"
 
-    /** The R8 major version [jar] declares (`version.version=8.13.19` yields 8), or null when it declares none
+    /** The R8 major version [jar] declares (`version.version=9.5.29` yields 9), or null when it declares none
      *  or cannot be read as an archive. */
     private fun majorVersionOf(jar: Path): Int? = runCatching {
         if (!Files.isRegularFile(jar)) return@runCatching null
