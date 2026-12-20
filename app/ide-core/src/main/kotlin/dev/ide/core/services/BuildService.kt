@@ -1337,11 +1337,8 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
                         if (participant != null && participantIo != null && launched) {
                             participant.first.afterLaunch(module, variant, participantIo, log)
                         }
-                        if (isPlugin) {
-                            log("")
-                            log("Installed as a plugin. Plugins load at startup, so this build is not live")
-                            log("yet: Settings > Plugins lists it as waiting, with a Restart button that")
-                            log("applies it, and the reason on its row if it could not be loaded.")
+                        if (isPlugin && launched) {
+                            log("After installation, open Settings > Plugins to check the plugin status.")
                         }
                     }
                 }
