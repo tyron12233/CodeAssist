@@ -1136,6 +1136,7 @@ internal class DexArchiveBuilderTask(
             filePaths("sub", subProjectJars)
             filePaths("ext", externalJars)
             filePaths("r", rJars)
+            property("dexFormat", DEX_CACHE_FORMAT)
             property("minApi", minApi)
             property("release", release)
             property("androidJar", androidJar.toString())
@@ -1280,7 +1281,7 @@ internal class DexArchiveBuilderTask(
         val cfg = desugarConfigKey()
         val rules = if (universe.desugaringNeeded) ":r${SharedLibraryDexer.DESUGAR_CLASSPATH_RULES}" else ""
         val current =
-            byRel.mapValues { (_, f) -> DexArchives.fileHash(f) + (if (cfg.isEmpty()) "" else ":$cfg") + rules }
+            byRel.mapValues { (_, f) -> DexArchives.fileHash(f) + (if (cfg.isEmpty()) "" else ":$cfg") + rules + ":$DEX_CACHE_FORMAT" }
         val previous = DexArchives.readClassManifest(projectDexRoot)
         val modified = current.keys.filter { previous[it] != current[it] }     // new or modified
         // A changed class is re-dexed together with every class of its own source-level nest (the outer class
@@ -1371,7 +1372,7 @@ internal class DexArchiveBuilderTask(
  */
 // v2: library programs are dexed with @kotlin.Metadata stripped (DexArchives.strippedJar) — bump so caches
 // from the pre-strip format are re-dexed once into the new namespace rather than reused with stale metadata.
-internal const val DEX_CACHE_FORMAT = "v2-r8-8.13.19"
+internal const val DEX_CACHE_FORMAT = "v2-r8-9.5.29"
 
 /** Content-addressing + bucket bookkeeping for [DexArchiveBuilderTask]'s per-scope dex archives. */
 internal object DexArchives {
@@ -1933,6 +1934,7 @@ internal class DexExternalLibsTask(
     override val inputs: TaskInputs
         get() = TaskInputsImpl().apply {
             filePaths("libs", libJars)
+            property("dexFormat", DEX_CACHE_FORMAT)
             property("minApi", minApi)
             property("release", release)
             property("androidJar", androidJar.toString())
@@ -2072,6 +2074,7 @@ internal class DexMergeTask(
     override val inputs: TaskInputs
         get() = TaskInputsImpl().apply {
             dirPaths("archives", dexArchives)
+            property("dexFormat", DEX_CACHE_FORMAT)
             property("minApi", minApi)
             property("release", release)
             property("perBucket", groupPerBucket)
@@ -2394,6 +2397,7 @@ internal class R8MinifyTask(
             filePaths("keep", keepRuleFiles.filter { Files.exists(it) })
             property("inlineRules", inlineRules.joinToString("\n"))
             property("fullMode", fullMode)
+            property("dexFormat", DEX_CACHE_FORMAT)
             property("minApi", minApi)
             property("androidJar", androidJar.toString())
             resources?.let { filePaths("resIn", listOf(it.inputAp).filter { p -> Files.exists(p) }) }
@@ -2428,7 +2432,7 @@ internal class R8MinifyTask(
         val inputMb = inputs.sumOf { runCatching { Files.size(it) }.getOrDefault(0L) } / (1024L * 1024L)
         val fallback = libraryFallback?.takeIf { staged.any { (_, library) -> !library } }
         val marker = stagingDir.resolve(OOM_MARKER)
-        val heapProfile = shrinker.heapProfile
+        val heapProfile = "$DEX_CACHE_FORMAT:${shrinker.heapProfile}"
         if (fallback != null && ranOutBefore(marker, inputMb, heapProfile)) {
             ctx.warn(
                 "${name.value}: $FALLBACK_REMEMBERED, so only the " +
@@ -2612,6 +2616,7 @@ internal class L8DexTask(
             filePaths("lib", listOfNotNull(desugarJdkLibs, desugarConfigJar).filter { Files.exists(it) })
             filePaths("config", listOf(configJson).filter { Files.exists(it) })
             filePaths("keep", listOf(keepRules).filter { Files.exists(it) })
+            property("dexFormat", DEX_CACHE_FORMAT)
             property("minApi", minApi)
             property("release", release)
         }

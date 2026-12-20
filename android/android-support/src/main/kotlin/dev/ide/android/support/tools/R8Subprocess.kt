@@ -7,10 +7,7 @@ import java.nio.file.Path
 /**
  * Shrinks + dexes by shelling out to R8 (`<launcher> [vmArgs] -cp <tool cp> com.android.tools.r8.R8 ...`),
  * and dexes the core-library desugaring runtime via L8 (same classpath) - the out-of-process counterpart to
- * [R8InProcessShrinker]. Keep-rule files map to `--pg-conf`, inline rules to a temp `--pg-conf`, the mapping
- * to `--pg-map-output`, compat mode to `--pg-compat`, resource shrinking to `--android-resources <in> <out>`,
- * and core-library desugaring to `--desugared-lib`/`--desugared-lib-pg-conf-output`. With no rules it falls
- * back to a pass-through config so the dex stays correct.
+ * [R8InProcessShrinker].
  *
  * Two wirings share this:
  *  - **Desktop**: `launcher=java`, `toolClasspath=[d8.jar]`, no [vmArgs].
@@ -56,8 +53,6 @@ class R8Subprocess(
                 request.mappingOutput?.let { it.parent?.let(Files::createDirectories); add("--pg-map-output"); add(it.toString()) }
                 request.desugaredLibrary?.let {
                     add("--desugared-lib"); add(it.configJson.toString())
-                    it.keepRulesOutput.parent?.let(Files::createDirectories)
-                    add("--desugared-lib-pg-conf-output"); add(it.keepRulesOutput.toString())
                 }
                 request.resources?.let {
                     add("--android-resources"); add(it.inputAp.toString()); add(it.outputAp.toString())

@@ -618,7 +618,7 @@
         },
         {
           "kind": "library",
-          "coordinate": "com.android.tools:r8:8.13.19",
+          "coordinate": "com.android.tools:r8:9.5.29",
           "scope": "COMPILE_ONLY"
         },
         {
@@ -663,7 +663,7 @@
         },
         {
           "kind": "library",
-          "coordinate": "com.android.tools:r8:8.13.19",
+          "coordinate": "com.android.tools:r8:9.5.29",
           "scope": "TEST_IMPLEMENTATION"
         },
         {
@@ -1494,7 +1494,7 @@
         },
         {
           "kind": "library",
-          "coordinate": "com.android.tools:r8:8.13.19",
+          "coordinate": "com.android.tools:r8:9.5.29",
           "scope": "IMPLEMENTATION"
         },
         {

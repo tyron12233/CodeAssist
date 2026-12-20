@@ -98,7 +98,7 @@ class SharedLibraryDexer(
         // MISSES to dex. A bucket carrying a completeness sentinel is accepted without opening its jar at all
         // ([DexArchives.bucketVerified]) — so a warm scope no longer reads every library's zip directory and stats
         // one file per class, and no class-name set is retained for a library it isn't going to dex.
-        retireOlderDesugaring(root, u)
+        retireOlderArchives(root, u)
         val keep = HashSet<String>()
         val todo = ArrayList<Miss>()
         for (jar in jars) {
@@ -224,15 +224,9 @@ class SharedLibraryDexer(
         pack.fetch(wanted, tagDir, log)
     }
 
-    /**
-     * A module's buckets are named by library content alone, so nothing else tells a bucket desugared under an
-     * older [DESUGAR_CLASSPATH_RULES] from a current one. Clear the root once when its stamp is older; the
-     * shared cache is keyed on the rules already and refills it. Builds that don't desugar are left alone.
-     */
-    private fun retireOlderDesugaring(root: Path, u: Universe) {
-        if (!u.desugaringNeeded) return
-        val stamp = root.resolve(".desugar-rules")
-        val current = DESUGAR_CLASSPATH_RULES.toString()
+    private fun retireOlderArchives(root: Path, u: Universe) {
+        val stamp = root.resolve(".dex-format")
+        val current = if (u.desugaringNeeded) "$DEX_CACHE_FORMAT:$DESUGAR_CLASSPATH_RULES" else DEX_CACHE_FORMAT
         if (runCatching { String(Files.readAllBytes(stamp)).trim() }.getOrNull() == current) return
         DexArchives.clearDir(root); Files.createDirectories(root)
         runCatching { Files.write(stamp, current.toByteArray()) }

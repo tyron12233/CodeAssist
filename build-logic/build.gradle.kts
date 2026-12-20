@@ -30,7 +30,7 @@ dependencies {
     // aligned with `jgit` in gradle/libs.versions.toml.
     testImplementation("org.eclipse.jgit:org.eclipse.jgit:6.10.1.202505221210-r")
     // R8, checked the same way. Keep the version aligned with `r8` in gradle/libs.versions.toml.
-    testImplementation("com.android.tools:r8:8.13.19")
+    testImplementation("com.android.tools:r8:9.5.29")
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testImplementation(kotlin("test"))
