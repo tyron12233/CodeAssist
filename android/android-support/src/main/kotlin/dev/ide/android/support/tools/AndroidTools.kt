@@ -440,11 +440,10 @@ data class ResourceShrink(val inputAp: Path, val outputAp: Path)
 
 /**
  * Core-library desugaring inputs (AGP's `coreLibraryDesugaringEnabled`). [configJson] is the desugared
- * library configuration (`desugar.json`); R8 rewrites `java.*` backport call sites per it and writes the
- * keep rules the runtime library needs to [keepRulesOutput], which the separate L8 step ([Shrinker.l8])
- * consumes to dex the runtime into the APK.
+ * library configuration (`desugar.json`) R8 uses to rewrite `java.*` backport call sites. [Shrinker.l8]
+ * dexes the full runtime separately for packaging.
  */
-data class DesugaredLibrary(val configJson: Path, val keepRulesOutput: Path)
+data class DesugaredLibrary(val configJson: Path)
 
 /**
  * A whole-program R8 run: shrink + optimize + obfuscate and dex [programs] in one pass (the release path,
@@ -469,7 +468,7 @@ data class ShrinkRequest(
     val mappingOutput: Path? = null,
     /** When set, R8 shrinks resources too (Phase: resource shrinking). */
     val resources: ResourceShrink? = null,
-    /** When set, R8 applies core-library desugaring and emits the runtime keep rules for L8. */
+    /** When set, R8 applies core-library desugaring. */
     val desugaredLibrary: DesugaredLibrary? = null,
     /** [threads] caps R8's worker pool (0 = all cores). R8 is the heaviest step, so fewer threads trades
      *  wall-time for a smaller peak working set: the in-process OOM lever on a phone. */
@@ -481,11 +480,8 @@ data class L8Request(
     /** The desugar runtime jar (`desugar_jdk_libs.jar`). */
     val desugarJdkLibs: Path,
     val configJson: Path,
-    /** The keep rules R8 emitted for the runtime ([DesugaredLibrary.keepRulesOutput]). */
-    val keepRules: Path,
     val library: Path,            // android.jar
     val minApi: Int,
-    val release: Boolean,
     val outDir: Path,
     /**
      * More program input beside [desugarJdkLibs]: the configuration jar, whose conversion classes

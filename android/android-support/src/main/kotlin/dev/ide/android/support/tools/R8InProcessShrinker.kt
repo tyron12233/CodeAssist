@@ -8,7 +8,6 @@ import com.android.tools.r8.L8Command
 import com.android.tools.r8.OutputMode
 import com.android.tools.r8.R8
 import com.android.tools.r8.R8Command
-import com.android.tools.r8.StringConsumer
 import com.android.tools.r8.origin.Origin
 import java.nio.file.Files
 import java.util.concurrent.Executors
@@ -68,8 +67,6 @@ class R8InProcessShrinker : Shrinker {
             }
             request.desugaredLibrary?.let { dl ->
                 builder.addDesugaredLibraryConfiguration(Files.readAllBytes(dl.configJson).decodeToString())
-                dl.keepRulesOutput.parent?.let(Files::createDirectories)
-                builder.setDesugaredLibraryKeepRuleConsumer(StringConsumer.FileConsumer(dl.keepRulesOutput))
             }
             request.resources?.let { rs ->
                 builder.setAndroidResourceProvider(ZipResourceProvider(rs.inputAp))
@@ -111,21 +108,15 @@ class R8InProcessShrinker : Shrinker {
         Files.createDirectories(request.outDir)
         val collected = DexDiagnosticsCollector()
         val handler: DiagnosticsHandler = collected
-        // Release mode shrinks the runtime to what the app uses, but only with R8's emitted keep rules; without
-        // them (or in a debug build) keep the whole runtime, which is correct and only larger.
-        val shrink = request.release && Files.exists(request.keepRules)
         return try {
             val builder = L8Command.builder(handler)
                 .addProgramFiles(listOf(request.desugarJdkLibs) + request.extraProgramFiles.filter { Files.exists(it) })
                 .setMinApiLevel(request.minApi)
-                .setMode(if (shrink) CompilationMode.RELEASE else CompilationMode.DEBUG)
+                .setMode(CompilationMode.DEBUG)
                 .setOutput(request.outDir, OutputMode.DexIndexed)
                 .addDesugaredLibraryConfiguration(Files.readAllBytes(request.configJson).decodeToString())
             if (Files.exists(request.library)) {
                 builder.addLibraryFiles(request.library)
-            }
-            if (shrink) {
-                builder.addProguardConfigurationFiles(listOf(request.keepRules))
             }
             L8.run(builder.build())
             ToolResult.ok(listOf("L8 (in-process) dexed the core-library desugaring runtime -> ${request.outDir.fileName}"))

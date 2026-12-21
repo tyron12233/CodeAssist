@@ -9,8 +9,7 @@ import java.nio.file.Path
  * and dexes the core-library desugaring runtime via L8 (same classpath) - the out-of-process counterpart to
  * [R8InProcessShrinker]. Keep-rule files map to `--pg-conf`, inline rules to a temp `--pg-conf`, the mapping
  * to `--pg-map-output`, compat mode to `--pg-compat`, resource shrinking to `--android-resources <in> <out>`,
- * and core-library desugaring to `--desugared-lib`/`--desugared-lib-pg-conf-output`. With no rules it falls
- * back to a pass-through config so the dex stays correct.
+ * and core-library desugaring to `--desugared-lib`. With no rules it falls back to [R8_PASS_THROUGH].
  *
  * Two wirings share this:
  *  - **Desktop**: `launcher=java`, `toolClasspath=[d8.jar]`, no [vmArgs].
@@ -56,8 +55,6 @@ class R8Subprocess(
                 request.mappingOutput?.let { it.parent?.let(Files::createDirectories); add("--pg-map-output"); add(it.toString()) }
                 request.desugaredLibrary?.let {
                     add("--desugared-lib"); add(it.configJson.toString())
-                    it.keepRulesOutput.parent?.let(Files::createDirectories)
-                    add("--desugared-lib-pg-conf-output"); add(it.keepRulesOutput.toString())
                 }
                 request.resources?.let {
                     add("--android-resources"); add(it.inputAp.toString()); add(it.outputAp.toString())
@@ -80,15 +77,11 @@ class R8Subprocess(
     override fun l8(request: L8Request): ToolResult {
         if (!Files.exists(request.desugarJdkLibs)) return ToolResult.fail("desugar runtime jar missing")
         Files.createDirectories(request.outDir)
-        // Shrink the runtime only with keep rules in a release build; otherwise keep all of it (see the
-        // in-process L8 for why release-shrinking against R8's keep rules is avoided).
-        val shrink = request.release && Files.exists(request.keepRules)
         val l8Args = buildList {
-            if (shrink) add("--release") else add("--debug")
+            add("--debug")
             add("--min-api"); add(request.minApi.toString())
             if (Files.exists(request.library)) { add("--lib"); add(request.library.toString()) }
             add("--desugared-lib"); add(request.configJson.toString())
-            if (shrink) { add("--pg-conf"); add(request.keepRules.toString()) }
             add("--output"); add(request.outDir.toString())
             add(request.desugarJdkLibs.toString())
             request.extraProgramFiles.filter { Files.exists(it) }.forEach { add(it.toString()) }

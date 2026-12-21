@@ -26,7 +26,7 @@ uiautomator = "2.3.0"             # androidx.test.uiautomator: black-box UI driv
 # Pure-Java Android build tools, invoked IN-PROCESS (no `java -jar`) so they run on ART when statically
 # linked into the app. :ide-android bundles them (see android-support), and so does :ide-desktop, which runs
 # them in-process when the machine has no Android SDK.
-r8 = "8.13.19"        # com.android.tools.r8.D8 — the dexer
+r8 = "9.5.29"         # com.android.tools.r8.D8 — the dexer
 apksig = "8.7.3"      # com.android.apksig.ApkSigner — APK v1/v2/v3 signing
 dex2jar = "2.4.39"    # de.femtopedia.dex2jar — dex to class files, so :ide-desktop can load a plugin shipped as an APK
 aapt2 = "9.2.1-15009934" # com.android.tools.build:aapt2 — the host aapt2 binary (classifier osx/linux/windows) :ide-desktop ships
