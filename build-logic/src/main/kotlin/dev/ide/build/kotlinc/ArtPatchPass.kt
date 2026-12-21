@@ -89,6 +89,9 @@ object ArtPatchPasses {
         // Reaches the R8 jar dexed into the forked-VM asset (ArtPatchJarTask), which has no desugaring at all.
         R8CollectionArtPass(),    // Collection.toArray(IntFunction) + ByteArrayOutputStream.toString(Charset)
                                   // (API 33): every forked minify build failed below Android 13
+        // Reaches Compose foundation too: not an ART gap but a library bug, fixed upstream in 1.12.
+        ComposeSelectionCrossedPass(), // "unexpectedly miss-crossed selection" precondition while dragging a
+                                  // selection in bidi text → the 1.12 behaviour (no check, same return)
     )
 
     /** True if any registered pass rewrites [classFqn]. */

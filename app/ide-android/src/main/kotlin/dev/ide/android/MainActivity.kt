@@ -130,7 +130,13 @@ open class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         MainThreadInterruptGuard.install()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setOnExitAnimationListener(::handOverSplash)
+        // Not on Android 13: asking for the splash view makes the platform transfer its surface to the app, and on
+        // 13 that transfer can hide a starting-window leash that is already gone, a NullPointerException inside
+        // ActivityThread on the first draw (every report of it is SDK 33). There the system removes its splash on
+        // our first frame instead, as it does below 12, and [LaunchSplash] starts from its own centred logo.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Build.VERSION.SDK_INT != Build.VERSION_CODES.TIRAMISU) {
+            splashScreen.setOnExitAnimationListener(::handOverSplash)
+        }
         // Compose resources find their Context through a ContentProvider, and providers only start in the app's
         // main process. The plugin sandbox runs this activity in its own process, where every stringResource()
         // threw "Android context is not initialized" on the first frame; hand the context over directly.
