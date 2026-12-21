@@ -813,6 +813,8 @@ internal class FileBackend(private val ctx: BackendContext) : FileService {
     // The editable-file resolver (source OR res/ OR manifest), not the source-only [moduleForFile]: an open
     // XML resource under `res/` (e.g. a layout the preview's "prepare libraries" action must build for) has no
     // source root, so the narrow lookup returned null and the caller silently no-op'd.
+    // Null with no project open: the editor's breadcrumb bar asks from a coroutine that can resume after the
+    // project has closed, and the throwing `services` accessor crashed the app there.
     override fun moduleNameForFile(path: String): String? =
-        ctx.services.moduleForEditableFile(Paths.get(path))?.name
+        ctx.servicesOrNull?.moduleForEditableFile(Paths.get(path))?.name
 }

@@ -66,6 +66,7 @@
 # `internal` package is already R8 output (obfuscated by Google) and R8 adapts
 # its one META-INF/services entry when renaming, so only the API keeps names.
 -keep class !com.android.tools.r8.internal.**,com.android.tools.r8.** { public protected *; <init>(...); volatile <fields>; }
+-keep,allowshrinking,allowobfuscation abstract enum com.android.tools.r8.internal.** implements java.util.function.Function
 -keep class com.android.tools.build.** { public protected *; <init>(...); volatile <fields>; }
 -keep class com.android.apksig.** { public protected *; <init>(...); volatile <fields>; }
 -keep class org.objectweb.asm.** { public protected *; <init>(...); volatile <fields>; }

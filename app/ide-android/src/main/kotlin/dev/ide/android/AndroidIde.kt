@@ -483,9 +483,8 @@ object AndroidIde {
         val kotlinPluginLoader = ArtKotlinPluginLoader(
             androidJar.toPath(),
             File(context.cacheDir, "kotlinc-plugins").toPath(),
-            // D8 (r8 8.13.19) supports min-api up to 36; a newer device (SDK_INT 37+) would trip a
-            // "not supported by this compiler" warning, so cap it. The dexed plugin/processor code still runs
-            // on the device — min-api only bounds desugaring, and 36 is a safe floor for anything >= 36.
+            // Cap min-api at 36 to avoid warnings on newer devices with D8 versions that only support
+            // API levels through 36. The dexed plugin and processor code still runs on newer devices.
             minOf(Build.VERSION.SDK_INT, 36),
         )
         // Runs the release/minify R8 pass in a forked dalvikvm with a heap above the app cap (the bundled

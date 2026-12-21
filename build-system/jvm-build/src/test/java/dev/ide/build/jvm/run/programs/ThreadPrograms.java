@@ -39,6 +39,30 @@ public final class ThreadPrograms {
         }
     }
 
+    /** The system property under which the test hands [HostPoolThrows] an executor it created itself. */
+    public static final String HOST_POOL = "codeassist.test.hostPool";
+
+    /** A lambda that fails on a HOST pool's thread, one the run did not create and whose group is not the
+     *  run's: the pool the test put in [HOST_POOL] before the run started. */
+    public static final class HostPoolThrows {
+        public static void main(String[] args) throws Exception {
+            java.util.concurrent.Executor pool = (java.util.concurrent.Executor) System.getProperties().get(HOST_POOL);
+            pool.execute(() -> { throw new IllegalStateException("boom on a host pool"); });
+            Thread.sleep(1_000);
+            System.out.println("main finished");
+        }
+    }
+
+    /** `System.exit` from a lambda on the host pool in [HOST_POOL]: it ends the program there too, and `main`
+     *  blocks long past the run so the exit has to be what ends it. */
+    public static final class HostPoolExits {
+        public static void main(String[] args) throws Exception {
+            java.util.concurrent.Executor pool = (java.util.concurrent.Executor) System.getProperties().get(HOST_POOL);
+            pool.execute(() -> System.exit(5));
+            Thread.sleep(60_000);
+        }
+    }
+
     /** `Thread.sleep` with its InterruptedException UNDECLARED, which is what Kotlin's `thread { sleep(...) }`
      *  compiles to, and what Java cannot express in a `Runnable` without the cast below. */
     static void sleepUndeclared(long ms) {

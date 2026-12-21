@@ -52,7 +52,65 @@ class ProgramThreadFailureTest {
         assertEquals(7, code)
     }
 
+    @Test fun anExceptionFromTheProgramOnAHostPoolThreadIsReportedToTheConsole() {
+        // Play's top 3.58.1 crash: a program lambda failed on a ThreadPoolExecutor worker that was not in the
+        // run's thread group, so nothing of the run's caught it and the process handler killed the IDE.
+        val (code, out) = withHostPool { run("HostPoolThrows") }
+
+        assertEquals(0, code)
+        assertTrue("main finished" in out, "the program must keep running after the host thread died: $out")
+        assertTrue("""Exception in thread "host-pool"""" in out, "the failure belongs in the run console: $out")
+        assertTrue("boom on a host pool" in out, "with the exception the program actually threw: $out")
+    }
+
+    @Test fun systemExitOnAHostPoolThreadEndsTheRunWithThatCode() {
+        // A host thread follows the program threads' rules: exit(5) there ends the program, it is not a crash.
+        val (code, out) = withHostPool { run("HostPoolExits") }
+
+        assertEquals(5, code)
+        assertTrue("Exception in thread" !in out, "an exit is not a failure to report: $out")
+    }
+
+    @Test fun theIdesOwnFailureOnAHostThreadStillReachesTheProcessHandler() {
+        // The handler a run puts in front of the process's must only take what the program threw, and it stays
+        // installed after the run: anything else is the IDE's own bug and still reaches the handler behind it.
+        val escaped = CopyOnWriteArrayList<Throwable>()
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, t -> escaped += t }
+        try {
+            runBlocking {
+                VmProgramInterpreter().run(
+                    InterpretRunRequest(listOf(programClasses()), "${ThreadPrograms::class.java.name}\$WorkerThrows"),
+                    Recorder(),
+                )
+            }
+            val ide = Thread({ throw IllegalStateException("the IDE's own") }, "ide-worker")
+            ide.start(); ide.join()
+            assertEquals(listOf("the IDE's own"), escaped.map { it.message })
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(previous)
+        }
+    }
+
     // ---- harness -----------------------------------------------------------------------------------
+
+    /** Run [body] with a pool in [ThreadPrograms.HOST_POOL] whose one thread the test (not the run) started, so
+     *  it is outside the run's thread group, as a pool the IDE or a bridged library owns would be. */
+    private fun <T> withHostPool(body: () -> T): T {
+        val pool = java.util.concurrent.ThreadPoolExecutor(
+            1, 1, 0, TimeUnit.MILLISECONDS, java.util.concurrent.LinkedBlockingQueue(),
+        ) { r -> Thread(r, "host-pool").apply { isDaemon = true } }
+        pool.prestartAllCoreThreads()
+        System.getProperties()[ThreadPrograms.HOST_POOL] = pool
+        return try {
+            body()
+        } finally {
+            System.getProperties().remove(ThreadPrograms.HOST_POOL)
+            pool.shutdownNow()
+        }
+    }
+
+    // ---- program runs -----------------------------------------------------------------------------------
 
     /** Interpret [program] (a nested class of [ThreadPrograms]) to completion, returning its exit code and
      *  everything it wrote to the console. Fails if any throwable reached the process-wide handler. */

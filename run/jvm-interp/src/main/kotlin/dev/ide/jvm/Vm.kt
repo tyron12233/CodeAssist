@@ -268,7 +268,12 @@ class Vm(
                 superOrZero(peer, name, descriptor, args)
             }
         } else if (sink == null) {
-            runInterpretedOverride(obj, name, descriptor, args)
+            try {
+                runInterpretedOverride(obj, name, descriptor, args)
+            } catch (t: Throwable) {
+                InterpretedEscapes.record(t)
+                throw t
+            }
         } else {
             // A concrete-class peer is a GENERATED subclass whose overridden methods dispatch here with no
             // bytecode-level guard (only the proxy path self-guards in AsmPeerFactory). When platform code

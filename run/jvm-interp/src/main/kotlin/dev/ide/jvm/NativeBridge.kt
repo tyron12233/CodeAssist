@@ -213,7 +213,7 @@ class ReflectiveBridge(
             ?: return backported(descriptor) {
                 (HostBackports.static(owner, name, descriptor) ?: throw VmUnsupportedException("no static $owner.$name$descriptor"))(marshalArgs(descriptor, args))
             }
-        return marshalOut(invoked { m.invoke(null, *marshalArgs(descriptor, args)) }, Descriptors.returnType(descriptor))
+        return marshalOut(invoked { reflect(m, null, marshalArgs(descriptor, args)) }, Descriptors.returnType(descriptor))
     }
 
     override fun invokeVirtual(receiver: Any, name: String, descriptor: String, args: List<Any?>): Any? {
@@ -228,7 +228,7 @@ class ReflectiveBridge(
                 (HostBackports.virtual(target, name, descriptor)
                     ?: throw VmUnsupportedException("no method $name$descriptor on ${target.javaClass.name}"))(target, marshalArgs(descriptor, args))
             }
-        return marshalOut(invoked { m.invoke(target, *marshalArgs(descriptor, args)) }, Descriptors.returnType(descriptor))
+        return marshalOut(invoked { reflect(m, target, marshalArgs(descriptor, args)) }, Descriptors.returnType(descriptor))
     }
 
     override fun construct(owner: String, descriptor: String, args: List<Any?>): Any {
@@ -252,6 +252,24 @@ class ReflectiveBridge(
             throw VmException(e)
         } catch (e: java.io.IOException) {
             throw VmException(e)
+        }
+
+    /**
+     * [Method.invoke], naming the call when the platform refuses it. What the method itself throws arrives as an
+     * [InvocationTargetException]; an [IllegalArgumentException] from `invoke` itself means the receiver or an
+     * argument does not have the type the method takes, a marshalling mismatch of this bridge's, and the
+     * platform's message alone (often empty on ART) does not say which call or which values.
+     */
+    private fun reflect(m: Method, target: Any?, real: Array<Any?>): Any? =
+        try {
+            m.invoke(target, *real)
+        } catch (e: IllegalArgumentException) {
+            val types = real.joinToString { it?.javaClass?.name ?: "null" }
+            val on = target?.javaClass?.name ?: "static"
+            throw IllegalArgumentException(
+                "${m.declaringClass.name}.${m.name} on $on refused ($types): ${e.message ?: "argument type mismatch"}",
+                e,
+            )
         }
 
     /** Run a reflective invocation, converting the exception a real method threw into a [VmException] so an
@@ -523,6 +541,8 @@ class ReflectiveBridge(
  * here, with the cause's own text, is the same wrapper (so [ReflectiveBridge]'s unwrap still recovers the
  * cause for an interpreted caller), just readable.
  */
-internal fun crossingProxy(method: Method, t: Throwable): Throwable =
-    if (t is RuntimeException || t is Error || method.exceptionTypes.any { it.isInstance(t) }) t
+internal fun crossingProxy(method: Method, t: Throwable): Throwable {
+    InterpretedEscapes.record(t)
+    return if (t is RuntimeException || t is Error || method.exceptionTypes.any { it.isInstance(t) }) t
     else UndeclaredThrowableException(t, t.toString())
+}

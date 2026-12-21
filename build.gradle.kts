@@ -1,4 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 // AGP 9.2.1's bundled R8 (9.2.14) crashes with an NPE when shrinking the app (`minifyMinifiedWithR8`: "Cannot
@@ -139,10 +141,10 @@ subprojects {
                     if (name == "regressionTest") includeTags("regression") else excludeTags("regression")
                 }
             }
-            tasks.register<Test>("regressionTest") {
+            fun registerRegressionTest(testTaskName: String) = tasks.register<Test>("regressionTest") {
                 group = "verification"
                 description = "Runs the opt-in @Tag(\"regression\") completion benchmark/quality/memory suites."
-                val testTask = tasks.named<Test>(if (pluginId.endsWith("multiplatform")) "jvmTest" else "test")
+                val testTask = tasks.named<Test>(testTaskName)
                 testClassesDirs = testTask.get().testClassesDirs
                 classpath = testTask.get().classpath
                 // Baselines are committed under <module>/baselines and compared on every run; point the suites
@@ -166,6 +168,13 @@ subprojects {
                 testLogging {
                     showStandardStreams = true
                     events("passed", "failed", "skipped")
+                }
+            }
+            if (pluginId == "org.jetbrains.kotlin.jvm") {
+                registerRegressionTest("test")
+            } else {
+                extensions.getByType<KotlinMultiplatformExtension>().targets.all {
+                    if (platformType == KotlinPlatformType.jvm) registerRegressionTest("${name}Test")
                 }
             }
         }
