@@ -100,7 +100,7 @@ class VmProgramInterpreter(
         }, "program-main", STACK_BYTES).apply { isDaemon = true }
 
         io.started()
-        HostThreadFailures.attach(io)
+        HostThreadFailures.attach(group)
         // Redirect the process-global console streams to the run for the duration; both interpreted `System.out`
         // and bridged standard-library I/O then reach the run console. Runs are sequential, so this is safe.
         val programOut = PrintStream(ProgramOut(io::stdout), true, "UTF-8")
@@ -150,7 +150,7 @@ class VmProgramInterpreter(
             // or a console that has already been detached.
             windows.disposeAll()
             resources?.close()
-            HostThreadFailures.detach(io)
+            HostThreadFailures.detach(group)
             System.setOut(savedOut); System.setErr(savedErr); System.setIn(savedIn)
             jars.forEach { runCatching { it.close() } }
         }
@@ -390,29 +390,31 @@ class VmProgramInterpreter(
  * handler, which on Android kills the process: the user's bug took the IDE down with it.
  *
  * The run puts a handler in front of whatever the process had. A throwable that left the program's interpreted
- * code on the dying thread ([InterpretedEscapes]) is printed to the run console, as a real JVM prints an uncaught
- * exception and carries on; one that arrives after the run ended goes to the IDE's own error stream. Anything
- * else is the IDE's own failure and goes to the previous handler unchanged, and so does any failure on the main
- * thread, which an app cannot outlive.
+ * code on the dying thread ([InterpretedEscapes]) is handled exactly as the program's own threads' are, by the
+ * run's [ProgramThreadGroup]: printed to the run console as a real JVM prints an uncaught exception, a
+ * `System.exit` ending the run with its code, the run's own Stop left quiet. One that arrives after the run ended
+ * goes to the IDE's own error stream. Anything else is the IDE's own failure and goes to the previous handler
+ * unchanged, and so does any failure on the main thread, which an app cannot outlive.
  */
 private object HostThreadFailures {
-    @Volatile private var console: ProgramIo? = null
+    @Volatile private var run: Thread.UncaughtExceptionHandler? = null
 
-    fun attach(io: ProgramIo) {
-        console = io
+    /** Route the program's failures on host threads to [runHandler] (the run's thread group) until [detach]. */
+    fun attach(runHandler: Thread.UncaughtExceptionHandler) {
+        run = runHandler
         val current = Thread.getDefaultUncaughtExceptionHandler()
         if (current !is Handler) Thread.setDefaultUncaughtExceptionHandler(Handler(current))
     }
 
-    fun detach(io: ProgramIo) {
-        if (console === io) console = null
+    fun detach(runHandler: Thread.UncaughtExceptionHandler) {
+        if (run === runHandler) run = null
     }
 
     private class Handler(private val next: Thread.UncaughtExceptionHandler?) : Thread.UncaughtExceptionHandler {
         override fun uncaughtException(t: Thread, e: Throwable) {
             if (t.name != MAIN_THREAD && InterpretedEscapes.crossedOut(e)) {
-                val io = console
-                if (io != null) report(t.name, surfaced(e), io)
+                val runHandler = run
+                if (runHandler != null) runHandler.uncaughtException(t, e)
                 else System.err.print("Exception in thread \"${t.name}\" ").also { surfaced(e).printStackTrace() }
                 return
             }

@@ -53,6 +53,16 @@ public final class ThreadPrograms {
         }
     }
 
+    /** `System.exit` from a lambda on the host pool in [HOST_POOL]: it ends the program there too, and `main`
+     *  blocks long past the run so the exit has to be what ends it. */
+    public static final class HostPoolExits {
+        public static void main(String[] args) throws Exception {
+            java.util.concurrent.Executor pool = (java.util.concurrent.Executor) System.getProperties().get(HOST_POOL);
+            pool.execute(() -> System.exit(5));
+            Thread.sleep(60_000);
+        }
+    }
+
     /** `Thread.sleep` with its InterruptedException UNDECLARED, which is what Kotlin's `thread { sleep(...) }`
      *  compiles to, and what Java cannot express in a `Runnable` without the cast below. */
     static void sleepUndeclared(long ms) {
