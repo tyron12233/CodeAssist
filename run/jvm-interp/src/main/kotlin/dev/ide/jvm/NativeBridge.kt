@@ -523,6 +523,8 @@ class ReflectiveBridge(
  * here, with the cause's own text, is the same wrapper (so [ReflectiveBridge]'s unwrap still recovers the
  * cause for an interpreted caller), just readable.
  */
-internal fun crossingProxy(method: Method, t: Throwable): Throwable =
-    if (t is RuntimeException || t is Error || method.exceptionTypes.any { it.isInstance(t) }) t
+internal fun crossingProxy(method: Method, t: Throwable): Throwable {
+    InterpretedEscapes.record(t)
+    return if (t is RuntimeException || t is Error || method.exceptionTypes.any { it.isInstance(t) }) t
     else UndeclaredThrowableException(t, t.toString())
+}

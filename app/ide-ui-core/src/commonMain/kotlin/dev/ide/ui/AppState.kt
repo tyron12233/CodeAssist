@@ -325,9 +325,15 @@ class IdeUiState(
     // every refresh on device (FUSE storage) → ANR.
     var tree: TreeNode by mutableStateOf(EMPTY_TREE)
         private set
-    // Monotonic token so a superseded tree build (a newer refresh/mode-flip started) can't clobber the latest;
-    // and whether the real tree has been built at least once (gates the one-time initial load + default seed).
-    private var treeToken = 0
+    // Tree builds run one at a time, and every request made while one runs is covered by a single follow-up
+    // build ([loadTree]). Each file event used to start a full build of its own, so a burst of them (an agent
+    // edit, a checkout, a template scaffold) held several whole trees at once on the IO pool, which ran phones
+    // with a small heap out of memory. Generations count requests; [treeBuilt] is the newest one published.
+    private val treeBuildLock = kotlinx.coroutines.sync.Mutex()
+    private var treeRequested = 0L
+    private var treeBuilt = 0L
+    private var treeBuiltMode: TreeViewMode? = null
+    // Whether the real tree has been built at least once (gates the one-time initial load + default seed).
     private var treeEverLoaded = false
 
     /**
@@ -1723,18 +1729,28 @@ class IdeUiState(
     fun refreshTree() { scope.launch { loadTree() } }
 
     /**
-     * Build the current-mode tree **off the main thread** and publish it on the UI thread. A build that a newer
-     * refresh/mode-flip superseded is dropped ([treeToken]). When [seedExpansionIfDefault] and this mode has no
+     * Build the current-mode tree **off the main thread** and publish it on the UI thread. One build runs at a
+     * time ([treeBuildLock]); a request that waited behind a build which started after it returns without
+     * building again, since that build already saw everything the request was about. A build overtaken by a
+     * mode flip is dropped; the flip requested its own. When [seedExpansionIfDefault] and this mode has no
      * persisted expansion, expands the modules/roots once the tree is in place.
      */
     private suspend fun loadTree(seedExpansionIfDefault: Boolean = false) {
-        val mode = treeMode
-        val token = ++treeToken
-        val built = withContext(ioDispatcher) { backend.files.fileTree(mode) }
-        if (token != treeToken || mode != treeMode) return // superseded by a later build
-        tree = built
-        treeEverLoaded = true
-        if (seedExpansionIfDefault && backend.files.expandedTreeState(mode) == null) seedDefaultExpansion()
+        val wanted = ++treeRequested
+        treeBuildLock.withLock {
+            if (treeBuilt >= wanted && treeBuiltMode == treeMode) return@withLock
+            val mode = treeMode
+            val covers = treeRequested
+            val built = withContext(ioDispatcher) { backend.files.fileTree(mode) }
+            if (mode != treeMode) return@withLock
+            tree = built
+            treeBuilt = covers
+            treeBuiltMode = mode
+            treeEverLoaded = true
+        }
+        if (seedExpansionIfDefault && treeBuiltMode == treeMode && backend.files.expandedTreeState(treeMode) == null) {
+            seedDefaultExpansion()
+        }
     }
 
     /** Build the real tree the first time it's needed (project open). No-op once loaded — refreshes go via [refreshTree]. */
