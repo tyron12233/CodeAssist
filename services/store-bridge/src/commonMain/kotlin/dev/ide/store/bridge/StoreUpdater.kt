@@ -60,7 +60,8 @@ class StoreUpdater(
             return@withNewVersion StoreResult.Failed("The new version adds $clash, which you already have a file of your own at")
         }
         val writes = incoming.keys.associateWith { rel -> { StoreFs.readBytes(joinPath(unpacked, rel)) } }
-        val deletes = previous.keys - incoming.keys
+        // The stdlib was in packages made before the store left it out. The project still compiles against it.
+        val deletes = (previous.keys - incoming.keys).filterNotTo(LinkedHashSet(), ProjectBaseline::isBundledStdlib)
         when (val r = writeSafely(root, writes, deletes)) {
             null -> StoreResult.Ok(incoming)
             else -> StoreResult.Failed(r)
@@ -98,6 +99,7 @@ class StoreUpdater(
             val conflicts = ArrayList<String>()
             for (rel in (baseFiles.keys + incoming.keys).sorted()) {
                 if (baseFiles[rel] == incoming[rel]) continue // the publisher did not touch it: keep the user's
+                if (rel !in incoming && ProjectBaseline.isBundledStdlib(rel)) continue // as in [applyInPlace]
                 val theirs = if (rel in incoming) StoreFs.readBytes(joinPath(unpacked, rel)) else null
                 val baseBytes = if (rel in baseFiles) StoreFs.readBytes(joinPath(base, rel)) else null
                 val ours = StoreFs.readBytes(joinPath(root, rel))

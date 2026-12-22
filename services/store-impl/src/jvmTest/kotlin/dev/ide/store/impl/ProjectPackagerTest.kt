@@ -124,6 +124,19 @@ class ProjectPackagerTest {
         assertTrue("app/src/main/kotlin/agent/Agent.kt" in packed.zipEntries, "a source package named `agent` must travel")
     }
 
+    /** Every Kotlin project carried its own copy of a jar the app ships, against a 10 MB budget. */
+    @Test
+    fun doesNotPackageTheAppsKotlinStdlib() {
+        val root = project()
+        fun write(path: String) = File(root, path).apply { parentFile.mkdirs(); writeText("JAR") }
+        write(".platform/kotlin-stdlib-2.4.0.jar")
+        write("app/libs/kotlin-stdlib-1.9.0.jar")
+        val packed = pack(root)
+        assertFalse(".platform/kotlin-stdlib-2.4.0.jar" in packed.zipEntries, "the app's stdlib was packaged: ${packed.zipEntries}")
+        assertContains(packed.excluded, ".platform/kotlin-stdlib-2.4.0.jar")
+        assertContains(packed.zipEntries, "app/libs/kotlin-stdlib-1.9.0.jar", "a jar the user added is the project's own")
+    }
+
     /** The bundled debug keystore uses `.ks`, which sat outside the `.jks`/`.keystore` suffix list. */
     @Test
     fun doesNotPackageADebugKeystore() {

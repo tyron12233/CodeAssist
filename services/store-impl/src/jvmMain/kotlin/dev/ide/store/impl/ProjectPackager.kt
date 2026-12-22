@@ -27,6 +27,8 @@ import java.util.zip.ZipOutputStream
  *  - **Resolved-dependency state.** `.platform/libraries.json`, `sdks.json` and the `.deps-*` markers say
  *    what the submitter's device resolved and where it put it. The recipient must resolve for themselves;
  *    shipping the answer without the cache it points at is worse than shipping nothing.
+ *  - **The app's own Kotlin standard library** ([ProjectBaseline.isBundledStdlib]): nearly 2 MB in every Kotlin
+ *    project, already on every device that can open one.
  *
  * The excluded paths are *reported*, not silently skipped ([PackagedProject.excluded]), so the submit
  * screen can show that a keystore was found and left out rather than merely promising it would be.
@@ -112,7 +114,7 @@ class ProjectPackager(
 
     private fun isExcluded(f: File, rel: String): Boolean {
         val name = f.name
-        if (rel in EXCLUDED_PATHS) return true
+        if (rel in EXCLUDED_PATHS || ProjectBaseline.isBundledStdlib(rel)) return true
         if (ProjectFiles.isToolState(rel)) return true
         if (f.isDirectory) {
             if (ProjectFiles.isBuildOutput(rel, isDirectory = true)) return true

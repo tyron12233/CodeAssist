@@ -109,8 +109,8 @@ class StoreUpdatesTest {
     )
 
     /** Install v1 the way the app does, and record its baseline. Returns the project folder. */
-    private fun installV1(): File {
-        val row = publish("1.0.0", 1, v1)
+    private fun installV1(files: Map<String, String> = v1): File {
+        val row = publish("1.0.0", 1, files)
         val workspace = tempDir("workspace")
         val result = StoreInstaller(store).install(
             StoreInstaller.Payload.of(row)!!, workspace.absolutePath, adopt = { null }, onProgress = {},
@@ -200,6 +200,29 @@ class StoreUpdatesTest {
         assertFalse(updates.applyInPlace("notes", root.absolutePath) {}.success)
         assertEquals("fun main() = println(\"v1\")", File(root, "app/src/main/kotlin/Main.kt").readText())
         assertTrue(File(root, "app/src/main/kotlin/Old.kt").exists())
+    }
+
+    /**
+     * Packages made before the store left the app's Kotlin stdlib out carry it. The version that no longer does
+     * must not take it from a project that compiles against it, which may be open.
+     */
+    @Test
+    fun anUpdateWithoutTheKotlinStdlibLeavesTheInstalledOne() {
+        val stdlib = ".platform/kotlin-stdlib-2.4.0.jar"
+        val untouched = installV1(v1 + (stdlib to "JAR"))
+        publish("1.1.0", 2, v2)
+        val updated = updates.applyInPlace("notes", untouched.absolutePath) {}
+        assertTrue(updated.success, updated.message)
+        assertTrue(File(untouched, stdlib).isFile, "the update removed the stdlib")
+        assertFalse(File(untouched, "app/src/main/kotlin/Old.kt").exists(), "other dropped files still go")
+
+        val edited = installV1(v1 + (stdlib to "JAR"))
+        File(edited, "README.md").writeText("mine")
+        publish("1.1.0", 2, v2 + ("README.md" to "Notes v1"))
+        val merged = updates.merge("notes", edited.absolutePath) {}
+        assertTrue(merged.success, merged.message)
+        assertTrue(File(edited, stdlib).isFile, "the merge removed the stdlib")
+        assertEquals(emptyList(), merged.conflicts)
     }
 
     @Test

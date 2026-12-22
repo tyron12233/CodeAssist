@@ -1,6 +1,7 @@
 package dev.ide.core.project
 
 import dev.ide.platform.ProjectFiles
+import dev.ide.store.impl.ProjectBaseline
 import dev.ide.model.impl.format.Json
 import dev.ide.platform.writeFileAtomically
 import dev.ide.platform.log.Log
@@ -269,7 +270,7 @@ object ProjectPackaging {
         if (fileName == "android.jar" || fileName == "debug.keystore") return true
         if (rel == LIBRARIES_REL || rel == ".platform/sdks.json") return true
         if (rel == ".platform/.deps-reconciled" || rel == ".platform/.deps-unresolved") return true
-        if (rel.startsWith(".platform/kotlin-stdlib-") && rel.endsWith(".jar")) return true
+        if (ProjectBaseline.isBundledStdlib(rel)) return true
         if (rel.contains(".platform/caches/")) return true
         // Every saved version of every file, deleted secrets included: never in a package, which may go public.
         if (rel.contains(".platform/local-history/")) return true

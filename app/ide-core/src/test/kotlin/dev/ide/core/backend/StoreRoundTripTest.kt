@@ -122,6 +122,52 @@ class StoreRoundTripTest {
         )
     }
 
+    /** The app's own Kotlin stdlib stays out of the upload, and opening the installed copy puts it back. */
+    @Test
+    fun aKotlinProjectTravelsWithoutTheStdlibAndGetsItBackOnOpen() {
+        val source = kotlin.io.path.createTempDirectory("ca-rt-kotlin-").toFile().also { temps += it }
+        val projectDir = File(source, "kotlin-sample")
+        IdeServices.bootstrapJavaDemo(projectDir.toPath()).close()
+        File(projectDir, "core/src/main/java/com/example/core/Greeting.kt")
+            .writeText("package com.example.core\nclass Greeting { val words = listOf(\"hello\") }\n")
+        IdeServices.open(projectDir.toPath()).close()
+        fun stdlibIn(root: File) = File(root, ".platform").listFiles().orEmpty()
+            .filter { it.name.startsWith("kotlin-stdlib-") && it.name.endsWith(".jar") }
+        assertEquals(1, stdlibIn(projectDir).size, "opening a Kotlin project puts the stdlib in it")
+
+        val packed = ProjectPackager().pack(projectDir.absolutePath) as StoreResult.Ok
+        val archive = File(packed.value.archivePath).also { temps += it }
+        assertTrue(packed.value.files.none { "kotlin-stdlib" in it.path }, "uploaded: ${packed.value.files.map { it.path }}")
+        assertTrue(packed.value.totalBytes < 200_000, "a few source files packed to ${packed.value.totalBytes} bytes")
+
+        val manager = ProjectManager.desktop(homeEnv.dir.resolve("projects"))
+        val projectsRoot = homeEnv.dir.resolve("projects").toFile().apply { mkdirs() }
+        val result = StoreInstaller(ArchiveSource(archive)).install(
+            payload = StoreInstaller.Payload(
+                itemId = "kotlin-sample",
+                storagePath = "kotlin-sample/1.0.0.zip",
+                sha256 = packed.value.sha256,
+                sizeBytes = packed.value.totalBytes,
+                title = "Kotlin Sample",
+            ),
+            projectsRoot = projectsRoot.absolutePath,
+            adopt = { dir -> if (manager.adoptProjectInPlace(java.nio.file.Path.of(dir))) null else "not a project" },
+        ) {}
+        assertTrue(result.success, "install failed: ${result.message}")
+        val installed = File(result.rootPath!!)
+        assertEquals(emptyList(), stdlibIn(installed))
+
+        val services = IdeServices.open(installed.toPath())
+        try {
+            val stdlib = stdlibIn(installed).single()
+            val core = services.modules().single { it.name == "core" }
+            val classpath = core.classpath(dev.ide.model.DependencyScope.IMPLEMENTATION).entries.map { it.root.path }
+            assertTrue(classpath.any { File(it).canonicalFile == stdlib.canonicalFile }, "not on the classpath: $classpath")
+        } finally {
+            services.close()
+        }
+    }
+
     /** A tampered archive must never reach the workspace, even one that is otherwise a valid project. */
     @Test
     fun aTamperedArchiveOfARealProjectIsStillRefused() {

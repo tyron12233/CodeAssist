@@ -56,6 +56,15 @@ object ProjectBaseline {
     /** IDE state inside the project, which the IDE rewrites on its own. */
     fun isIdeState(rel: String): Boolean = rel == ".platform" || rel.startsWith(".platform/")
 
+    /**
+     * The Kotlin standard library the IDE copies out of the app into a project, `.platform/kotlin-stdlib-<v>.jar`.
+     *
+     * Every install of the app carries it and puts it back when a project opens or builds, so a copy of a project
+     * travels without it. A stdlib jar the user keeps elsewhere, in `libs/` say, is their own and is not matched.
+     */
+    fun isBundledStdlib(rel: String): Boolean =
+        rel.startsWith(".platform/kotlin-stdlib-") && rel.endsWith(".jar") && rel.count { it == '/' } == 1
+
     /** Files a device writes for itself and never ships (an SDK path, signing settings). Not user edits. */
     private fun isLocalOnly(rel: String): Boolean = rel.substringAfterLast('/') in LOCAL_ONLY
 
