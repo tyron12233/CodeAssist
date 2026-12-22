@@ -36,57 +36,79 @@ class ImeValueCostTest {
         return EditorSession(text, CodeLanguage.Kotlin, TextRange(text.length / 2))
     }
 
-    private fun measure(label: String, lines: Int, block: (EditorSession) -> Unit): Double {
-        val session = sessionOf(lines)
-        val caret = session.selection.min
-        repeat(20) { block(session) } // warm up the lazy paths and the allocator
-        // The fastest of several trials: a shared CI host can stall any single run, and a stall only ever
-        // adds time, so the minimum is the closest reading of the cost itself. A real change in the cost's
-        // shape moves every trial, so this does not mask the regression the ratio below guards.
-        val perKeystrokeMs = (1..TRIALS).minOf {
+    /** One read path at one document size, timed a short burst at a time. */
+    private inner class Probe(val label: String, val lines: Int, val read: (EditorSession) -> Unit) {
+        private val session = sessionOf(lines)
+        val samples = mutableListOf<Double>()
+
+        init {
+            repeat(20) { read(session) } // warm up the lazy paths and the allocator
+        }
+
+        fun sample() {
             val mark = TimeSource.Monotonic.markNow()
             repeat(KEYSTROKES) {
                 // One keystroke: an edit (which replaces the document) followed by the reads UIKit makes.
                 session.imeCommitText("x", 1)
-                repeat(READS_PER_KEYSTROKE) { block(session) }
+                repeat(READS_PER_KEYSTROKE) { read(session) }
             }
-            mark.elapsedNow().inWholeMicroseconds / 1000.0 / KEYSTROKES
+            samples += mark.elapsedNow().inWholeNanoseconds / 1_000_000.0 / KEYSTROKES
         }
-        println("  $label, $lines lines (${session.doc.length} chars): ${perKeystrokeMs} ms per keystroke")
-        session.imeSetSelection(caret, caret)
-        return perKeystrokeMs
+
+        fun report() = println(
+            "  $label, $lines lines (${session.doc.length} chars): ${samples.min()} ms per keystroke at best, " +
+                "${samples.median()} ms typically",
+        )
     }
+
+    private fun List<Double>.median(): Double = sorted()[size / 2]
+
+    /**
+     * How much more a keystroke costs in [large] than in [small]: the middle of the per-round ratios. The two
+     * samples of a round run back to back, so a busy host slows both and the ratio holds, where the best time
+     * of each size could come from a quiet moment for one and a busy one for the other.
+     */
+    private fun growth(small: Probe, large: Probe): Double =
+        small.samples.zip(large.samples) { s, l -> l / s }.median()
 
     @Test
     fun materializingTheDocumentPerKeystrokeIsMeasured() {
         println("iOS IME per-keystroke cost, $READS_PER_KEYSTROKE reads per keystroke:")
-        val full = mutableListOf<Double>()
-        val windowed = mutableListOf<Double>()
-        for (lines in intArrayOf(200, 1_000, 5_000)) {
-            full += measure("value() materializes", lines) { s ->
-                TextFieldValue(s.doc.text, s.selection, s.composing)
-            }
-            windowed += measure("windowed rope read  ", lines) { s ->
+        val sizes = listOf(200, 1_000, 5_000)
+        val full = sizes.map { lines ->
+            Probe("value() materializes", lines) { s -> TextFieldValue(s.doc.text, s.selection, s.composing) }
+        }
+        val windowed = sizes.map { lines ->
+            Probe("windowed rope read  ", lines) { s ->
                 val end = s.selection.min
                 s.doc.substring((end - WINDOW).coerceAtLeast(0), end)
             }
         }
+        repeat(ROUNDS) {
+            full.forEach { it.sample() }
+            windowed.forEach { it.sample() }
+        }
+        (full + windowed).forEach { it.report() }
+
         // Materializing necessarily scales with the document, so the guard is the SHAPE of that growth: 5000
         // lines is 5.2x the text of 1000, so linear is ~5x and quadratic would be ~27x. Anything past the
         // budget below means a per-keystroke cost that no longer merely tracks file size.
-        val growth = full.last() / full[1]
-        assertTrue(growth < LINEAR_GROWTH_BUDGET, "value() grew ${growth}x for 5.2x the text: $full")
+        val fullGrowth = growth(full[1], full[2])
+        println("  value() grew ${fullGrowth}x for 5.2x the text")
+        assertTrue(fullGrowth < LINEAR_GROWTH_BUDGET, "value() grew ${fullGrowth}x for 5.2x the text")
 
         // A fixed window out of the rope must not scale with the document at all.
+        val windowedGrowth = growth(windowed[0], windowed[2])
+        println("  windowed read grew ${windowedGrowth}x for 25x the text")
         assertTrue(
-            windowed.last() <= windowed.first() * SLACK,
-            "a windowed read should not scale with document size: $windowed",
+            windowedGrowth <= SLACK,
+            "a windowed read should not scale with document size: it grew ${windowedGrowth}x for 25x the text",
         )
     }
 
     private companion object {
-        const val KEYSTROKES = 200
-        const val TRIALS = 3
+        const val KEYSTROKES = 50
+        const val ROUNDS = 15
         /** UIKit asks for text around the caret several times per edit (autocorrect, the loupe, range maths). */
         const val READS_PER_KEYSTROKE = 4
         const val WINDOW = 256

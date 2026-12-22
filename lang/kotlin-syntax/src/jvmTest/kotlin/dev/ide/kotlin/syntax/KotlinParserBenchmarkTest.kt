@@ -19,8 +19,8 @@ import org.jetbrains.kotlin.idea.KotlinLanguage
  * below is a catastrophe bound rather than the frame budget. See the comment at the end of that test.
  *
  * **What is asserted, and what is only printed.** Absolute milliseconds are a property of the machine, so the
- * assertions are ratios and orders of magnitude: that the vendored parser is not slower than PSI, and that a
- * full parse of the largest real file in this repository is nowhere near a frame budget. The numbers
+ * assertions are ratios and orders of magnitude: that the vendored parser is not slower than PSI, over the
+ * whole corpus and on the slowest file in it by a wide margin. The numbers
  * themselves are printed for a human to read, because that is what a measurement is for.
  *
  * The corpus is the biggest Kotlin files in this repository rather than synthetic input: 2,000 to 4,800 lines
@@ -54,6 +54,20 @@ class KotlinParserBenchmarkTest {
         return best
     }
 
+    /**
+     * The fastest of [repeats] runs of each block, taken in turns. A busy machine then slows both alike, where
+     * timing one after the other would let a burst of load land on only one of them.
+     */
+    private fun fastestNanosInTurns(repeats: Int, first: () -> Unit, second: () -> Unit): Pair<Long, Long> {
+        var bestFirst = Long.MAX_VALUE
+        var bestSecond = Long.MAX_VALUE
+        repeat(repeats) {
+            bestFirst = minOf(bestFirst, fastestNanos(1, first))
+            bestSecond = minOf(bestSecond, fastestNanos(1, second))
+        }
+        return bestFirst to bestSecond
+    }
+
     private fun parsePsi(name: String, text: String) {
         val file = IntellijPsiHost.parse(name, KotlinLanguage.INSTANCE, text)
         // PSI parses blocks lazily, so timing it without this would be timing a promise rather than a parse.
@@ -70,8 +84,11 @@ class KotlinParserBenchmarkTest {
         // Warm up both: HotSpot needs it, and the PSI environment stands itself up on first use.
         repeat(3) { samples.forEach { KotlinSyntax.parse(it.text); parsePsi(it.name, it.text) } }
 
-        val oursNanos = fastestNanos(5) { samples.forEach { KotlinSyntax.parse(it.text) } }
-        val psiNanos = fastestNanos(5) { samples.forEach { parsePsi(it.name, it.text) } }
+        val (oursNanos, psiNanos) = fastestNanosInTurns(
+            5,
+            { samples.forEach { KotlinSyntax.parse(it.text) } },
+            { samples.forEach { parsePsi(it.name, it.text) } },
+        )
 
         val ratio = psiNanos.toDouble() / oursNanos
         println(
@@ -212,10 +229,14 @@ class KotlinParserBenchmarkTest {
 
         println("full-parse latency by file size (the question incremental reparse exists to answer):")
         var worstMicros = 0L
+        var worstSample = samples.first()
         for (sample in samples.sortedBy { it.lines }) {
             val nanos = fastestNanos(20) { KotlinSyntax.parse(sample.text) }
             val micros = nanos / 1_000
-            worstMicros = maxOf(worstMicros, micros)
+            if (micros > worstMicros) {
+                worstMicros = micros
+                worstSample = sample
+            }
             println("  %,6d lines  %,7d us  %s".format(sample.lines, micros, sample.name))
         }
 
@@ -226,17 +247,24 @@ class KotlinParserBenchmarkTest {
         // JIT, and on ART it will be several times slower again. So incremental reparse is not made
         // redundant by raw speed, and the module should not pretend otherwise.
         //
-        // The assertion is therefore a catastrophe bound, not the frame. Asserting the frame would be
-        // asserting this machine: it passes here at ~80% and would flake on CI hardware, which is how a
-        // benchmark turns into a test everybody reruns until it goes green.
+        // The assertion is therefore a catastrophe bound, not the frame, and it is measured against PSI on the
+        // same file. A fixed number of milliseconds fails whenever the machine is busy or the file has grown.
         val frameMicros = 8_300
         println("  worst: %,d us against an %,d us 120Hz frame (%.0f%% of it)".format(
             worstMicros, frameMicros, worstMicros * 100.0 / frameMicros))
         println("  NOTE: fastest-of-20 on a warm JIT, so a floor; ART will be materially slower.")
+
+        repeat(3) { parsePsi(worstSample.name, worstSample.text) }
+        val (oursNanos, psiNanos) = fastestNanosInTurns(
+            20,
+            { KotlinSyntax.parse(worstSample.text) },
+            { parsePsi(worstSample.name, worstSample.text) },
+        )
+        println("  %s: vendored %,d us, PSI %,d us".format(worstSample.name, oursNanos / 1_000, psiNanos / 1_000))
         assertTrue(
-            worstMicros < 50_000,
-            "the largest real file takes ${worstMicros}us to parse. That is far beyond anything an editor " +
-                "can do per keystroke, so something has regressed badly rather than merely got slower.",
+            oursNanos < psiNanos * 2,
+            "${worstSample.name} takes ${oursNanos / 1_000}us to parse where PSI takes ${psiNanos / 1_000}us. " +
+                "The vendored parser is normally the faster of the two, so something has regressed badly.",
         )
     }
 }
