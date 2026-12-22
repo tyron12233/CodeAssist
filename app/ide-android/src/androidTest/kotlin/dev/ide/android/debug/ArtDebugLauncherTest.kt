@@ -98,7 +98,7 @@ class ArtDebugLauncherTest {
             override val stdin = ByteArrayInputStream("phone\n".toByteArray())
             override fun exited(code: Int) { exit = code }
         }
-        val sessions = DebugSessions()
+        val sessions = DebugSessions { emptyList() }
         val code = DebugProgramInterpreter(launcher, sessions).run(InterpretRunRequest(listOf(classes), "dbg.DebugHello"), io)
         assertEquals(output.toString(), 0, code)
         assertEquals(0, exit)
