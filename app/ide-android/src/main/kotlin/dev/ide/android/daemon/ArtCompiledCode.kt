@@ -1,11 +1,10 @@
 package dev.ide.android.daemon
 
 import android.content.Context
-import android.os.Build
-import java.io.File
+import dev.ide.platform.log.Log
 
 /**
- * Whether ART has compiled output (`oat/<isa>/base.odex` or `.vdex`) for this app's APK.
+ * Whether ART has compiled output for this app's APK that it accepts.
  *
  * Without it, every process start opens the APK's dex straight from the zip and verifies all of it on the main
  * thread before any of our code runs. The APK carries close to 200 MB of dex, so on a slow phone that takes
@@ -13,10 +12,13 @@ import java.io.File
  * thread in `DexFileVerifier` under `ApplicationLoaders.getClassLoader`). It happens right after an update,
  * before background dexopt has run, or when the phone was too short of storage to compile.
  *
- * Only answers "the files are there", not "ART will accept them". A false answer costs a warm first build, not
- * correctness, so anything unexpected counts as not compiled.
+ * The files under `oat/<isa>` being there is not enough. dex2oat creates `base.odex` when it starts, minutes
+ * before it is done on a slow phone, and one that ran out of storage can leave a partial file. ART rejects both and
+ * goes to the zip. So this asks ART.
  */
 object ArtCompiledCode {
+
+    private val log = Log.logger("ide.daemon")
 
     /** The last answer from disk, null before the first. Compiled code never goes away while this process runs. */
     @Volatile private var known: Boolean? = null
@@ -36,27 +38,17 @@ object ArtCompiledCode {
 
     /** Reads the answer from disk so later [compiled] calls on the main thread have it. Call off the main thread. */
     fun warm(context: Context) {
-        known = present(context)
+        known = present(context).also { log.info("app compiled by ART: $it") }
     }
 
-    fun present(context: Context): Boolean = runCatching {
-        val apk = File(context.applicationInfo.sourceDir)
-        val isa = instructionSet() ?: return false
-        val dir = File(apk.parentFile, "oat/$isa")
-        val base = apk.name.substringBeforeLast('.')
-        File(dir, "$base.odex").exists() || File(dir, "$base.vdex").exists()
+    /**
+     * `isDexOptNeeded` runs the validity check ART makes when a process starts: false only when the compiled
+     * output is complete and matches both the APK and the system's boot image. It reads file headers, a few
+     * milliseconds at most. A wrong "not compiled" costs a warm first build, not correctness, so anything
+     * unexpected counts as that.
+     */
+    @Suppress("DEPRECATION")
+    private fun present(context: Context): Boolean = runCatching {
+        !dalvik.system.DexFile.isDexOptNeeded(context.applicationInfo.sourceDir)
     }.getOrDefault(false)
-
-    /** ART's name for this process's instruction set: the oat subdirectory it writes. */
-    private fun instructionSet(): String? {
-        val abis = if (android.os.Process.is64Bit()) Build.SUPPORTED_64_BIT_ABIS else Build.SUPPORTED_32_BIT_ABIS
-        return when (abis.firstOrNull()) {
-            "arm64-v8a" -> "arm64"
-            "armeabi-v7a", "armeabi" -> "arm"
-            "x86_64" -> "x86_64"
-            "x86" -> "x86"
-            "riscv64" -> "riscv64"
-            else -> null
-        }
-    }
 }
