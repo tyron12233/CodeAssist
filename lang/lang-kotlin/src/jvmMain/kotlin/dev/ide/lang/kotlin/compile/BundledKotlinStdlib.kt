@@ -19,8 +19,12 @@ import java.nio.file.Paths
  * service when no such dependency is declared (e.g. an editor-only project, or a unit test).
  */
 object BundledKotlinStdlib {
-    /** The bundled stdlib version. Kept in lockstep with `libs.versions.toml` `kotlin`. */
-    const val VERSION: String = "2.4.0"
+    /**
+     * The bundled stdlib version: `kotlin` in `libs.versions.toml`, which `BundledJarTest` holds it to. It names
+     * the extracted file, and a file already there under that name is reused. Left behind when Kotlin moves, it
+     * keeps every existing project on the old stdlib.
+     */
+    const val VERSION: String = "2.4.20"
 
     private const val RESOURCE = "/kotlin-stdlib.jar"
     private const val FILE_NAME = "kotlin-stdlib-$VERSION.jar"
@@ -46,6 +50,15 @@ object BundledKotlinStdlib {
             .getOrElse { Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING) }
         target
     }.getOrNull()
+
+    /** Remove the copies of the stdlib that earlier app versions extracted into [dir], keeping [current]. */
+    fun deleteOutdated(dir: Path, current: Path) {
+        runCatching {
+            Files.newDirectoryStream(dir, "kotlin-stdlib-*.jar").use { copies ->
+                copies.filter { it.fileName != current.fileName }.forEach { runCatching { Files.deleteIfExists(it) } }
+            }
+        }
+    }
 
     /**
      * The bundled jar extracted to a process-wide temp cache: the fallback artifact for in-process consumers

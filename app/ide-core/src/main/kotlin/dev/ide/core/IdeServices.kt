@@ -1378,7 +1378,8 @@ class IdeServices private constructor(
         // (the runtime `NoClassDefFoundError: kotlin/collections/CollectionsKt`); previously the library was
         // created ONLY when absent and never re-verified, so a since-deleted jar was never re-extracted.
         val existing = store.workspace.libraryTable.byName(libName)
-        val jar = BundledKotlinStdlib.extractTo(store.rootPath.resolve(".platform")) ?: BundledKotlinStdlib.hostJar()
+        val platformDir = store.rootPath.resolve(".platform")
+        val jar = BundledKotlinStdlib.extractTo(platformDir) ?: BundledKotlinStdlib.hostJar()
         if (jar != null) {
             val want = store.vfs.fileFor(jar)
             val healthy = existing != null && existing.classesRoots.map { it.path } == listOf(want.path) &&
@@ -1389,6 +1390,8 @@ class IdeServices private constructor(
                     addClassesRoot(want)
                     commit()
                 }
+                // After an update that ships a newer Kotlin, the copy the library pointed at until now.
+                if (jar.parent == platformDir) BundledKotlinStdlib.deleteOutdated(platformDir, jar)
             }
         } else if (existing == null) {
             return // no bundled resource, no host jar, and nothing declared yet → can't provision

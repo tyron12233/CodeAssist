@@ -4,8 +4,6 @@ import dev.ide.build.KotlinCompilerPlugin
 import dev.ide.model.Module
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.Paths
-import java.nio.file.StandardCopyOption
 import java.util.zip.ZipFile
 
 /**
@@ -44,33 +42,13 @@ object SerializationCompilerPlugin : KotlinCompilerPlugin {
      *  `kotlinx-serialization-core`, pulled in transitively by every serialization-format runtime (json, cbor…). */
     private const val SERIALIZABLE_CLASS_ENTRY = "kotlinx/serialization/Serializable.class"
 
-    private const val RESOURCE = "/kotlin-serialization-compiler-plugin.jar"
-    private const val FILE_NAME = "kotlin-serialization-compiler-plugin.jar"
-
-    @Volatile private var cachedPath: Path? = null
+    private val bundled = BundledJar("/kotlin-serialization-compiler-plugin.jar", "kotlin-serialization-compiler-plugin.jar", "serialization-plugin")
 
     /** True when the plugin jar is bundled on the classpath (false only in a stripped-down test classpath). */
-    fun isBundled(): Boolean = SerializationCompilerPlugin::class.java.getResource(RESOURCE) != null
+    fun isBundled(): Boolean = bundled.isBundled()
 
-    /** Extract the bundled jar into [dir], reusing an already-extracted copy. Null when the resource is absent. */
-    fun extractTo(dir: Path): Path? = runCatching {
-        val target = dir.resolve(FILE_NAME)
-        if (Files.isRegularFile(target) && Files.size(target) > 0L) return target
-        val stream = SerializationCompilerPlugin::class.java.getResourceAsStream(RESOURCE) ?: return null
-        Files.createDirectories(dir)
-        val tmp = Files.createTempFile(dir, "serialization-plugin", ".tmp")
-        stream.use { Files.copy(it, tmp, StandardCopyOption.REPLACE_EXISTING) }
-        runCatching { Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE) }
-            .getOrElse { Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING) }
-        target
-    }.getOrNull()
-
-    /** The bundled jar extracted to a process-wide temp cache (the in-process consumer's fallback). */
-    fun jar(): Path? {
-        cachedPath?.let { if (Files.isRegularFile(it)) return it }
-        val dir = Paths.get(System.getProperty("java.io.tmpdir"), "codeassist", "serialization-plugin")
-        return extractTo(dir)?.also { cachedPath = it }
-    }
+    /** The bundled jar as a file in the process-wide temp cache. Null when the resource is absent. */
+    fun jar(): Path? = bundled.cached()
 
     /**
      * True when [classpath] carries the serialization runtime (i.e. `kotlinx.serialization.Serializable`), so
