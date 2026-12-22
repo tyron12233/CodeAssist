@@ -25,7 +25,7 @@ import android.os.SystemClock
  * breakpoint on the main thread is a stall by design.
  */
 internal class MainThreadWatchdog(
-    application: Application,
+    private val application: Application,
     private val report: (frames: List<StackTraceElement>, durationMs: Long, uptimeMs: Long, foreground: Boolean) -> Unit,
     /**
      * When set, a stall still going after this long calls [onStop] with a fresh sample instead of being waited
@@ -40,11 +40,26 @@ internal class MainThreadWatchdog(
     private val lock = Object()
 
     @Volatile private var started = 0
+    @Volatile private var stopped = false
+    @Volatile private var thread: Thread? = null
     @Volatile private var acked = true
     @Volatile private var ackedAt = 0L
     private val ack = Runnable {
         ackedAt = SystemClock.uptimeMillis()
         acked = true
+    }
+
+    private val lifecycle = object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityStarted(activity: Activity) {
+            started++
+            synchronized(lock) { lock.notifyAll() }
+        }
+        override fun onActivityStopped(activity: Activity) { started = (started - 1).coerceAtLeast(0) }
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+        override fun onActivityResumed(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+        override fun onActivityDestroyed(activity: Activity) = Unit
     }
 
     init {
@@ -55,26 +70,24 @@ internal class MainThreadWatchdog(
             android.app.ActivityManager.getMyMemoryState(info)
             if (info.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) 1 else 0
         }.getOrDefault(1)
-        application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
-            override fun onActivityStarted(activity: Activity) {
-                started++
-                synchronized(lock) { lock.notifyAll() }
-            }
-            override fun onActivityStopped(activity: Activity) { started = (started - 1).coerceAtLeast(0) }
-            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
-            override fun onActivityResumed(activity: Activity) = Unit
-            override fun onActivityPaused(activity: Activity) = Unit
-            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-            override fun onActivityDestroyed(activity: Activity) = Unit
-        })
+        application.registerActivityLifecycleCallbacks(lifecycle)
     }
 
     fun start() {
         android.util.Log.i(TAG, "watching the main thread (activities started: $started)")
-        Thread(::loop, "main-watchdog").apply {
+        thread = Thread(::loop, "main-watchdog").apply {
             isDaemon = true
             priority = Thread.MIN_PRIORITY + 1
-        }.start()
+            start()
+        }
+    }
+
+    /** Stop watching, for good. Its thread and its lifecycle callbacks both keep [report]'s engine reachable. */
+    fun stop() {
+        stopped = true
+        application.unregisterActivityLifecycleCallbacks(lifecycle)
+        thread?.interrupt()
+        thread = null
     }
 
     private fun loop() {
@@ -83,7 +96,7 @@ internal class MainThreadWatchdog(
         // be from before the app went to the background, and timing from there turned the first slow frame after
         // coming back into a "stall" as long as the whole time away (77 s, and a sandbox stopped for it).
         var watchingSince = SystemClock.uptimeMillis()
-        while (reports < MAX_REPORTS_PER_PROCESS) {
+        while (!stopped && reports < MAX_REPORTS_PER_PROCESS) {
             try {
                 if (started == 0) {
                     // Parked until an activity starts: no ticks for an app in the background.

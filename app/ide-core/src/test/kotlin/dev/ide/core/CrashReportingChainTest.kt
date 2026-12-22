@@ -45,4 +45,33 @@ class CrashReportingChainTest {
             Thread.setDefaultUncaughtExceptionHandler(original)
         }
     }
+
+    @Test
+    fun aClosedHandlerKeepsTheRulesButLetsGoOfItsBackend() {
+        val original = Thread.getDefaultUncaughtExceptionHandler()
+        val chained = CopyOnWriteArrayList<String>()
+        val system = Thread.UncaughtExceptionHandler { thread, _ -> chained += thread.name }
+        Thread.setDefaultUncaughtExceptionHandler(system)
+        try {
+            withTempDir("ide-crash-close") { dir ->
+                IdeServices.bootstrapDemo(dir).use { ide ->
+                    val first = IdeServicesBackend(ide)
+                    val firstHandler = first.installCrashReporting(isFatal = { it.name == "fatal-probe" })
+                    firstHandler.close()
+
+                    crashOn("worker-probe")
+                    assertEquals(emptyList(), chained, "a closed engine's late worker crash still must not end the process")
+                    assertNull(first.errorEvents.value, "a closed handler no longer reports to its backend")
+
+                    // The next activity's backend takes the closed handler's place instead of chaining behind it.
+                    val second = IdeServicesBackend(ide)
+                    second.installCrashReporting(isFatal = { it.name == "fatal-probe" })
+                    crashOn("fatal-probe")
+                    assertEquals(listOf("fatal-probe"), chained, "one crash reaches the system handler once")
+                }
+            }
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(original)
+        }
+    }
 }

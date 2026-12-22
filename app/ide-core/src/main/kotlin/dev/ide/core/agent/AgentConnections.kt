@@ -155,6 +155,9 @@ internal class AgentConnections(
         scope.launch { reload(force = true) }
     }
 
+    /** Disconnect every server. The scope this was given is the owner's to cancel. */
+    fun close() = manager.close()
+
     // --- what the agent gets ---
 
     /** The connected servers' tools, plus the `skill` tool when any skill is enabled. */

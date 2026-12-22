@@ -333,6 +333,9 @@ class ComposePreviewRemoteClient(context: Context) {
         /** Closed in the background: it is a call into `:preview` and a delete of the session's frame files, and
          *  sessions are closed from the main thread (a preview leaving the screen, a parked one expiring). */
         fun close() {
+            // `:preview` may hold on to the callback long after: it must not lead to the screen that showed this.
+            route.accepting = false
+            route.sink = NoSink
             closer.execute {
                 runCatching { daemon.close(id) }
                 runCatching { frameDir.deleteRecursively() }
@@ -342,6 +345,11 @@ class ComposePreviewRemoteClient(context: Context) {
         /** How long `:preview`'s main thread has been on its current task (ms), -1 when this session is gone there,
          *  or null when `:preview` didn't answer (died). A blocking Binder call: never from the main thread. */
         fun busyForMs(): Long? = runCatching { daemon.busyFor(id) }.getOrNull()
+    }
+
+    private object NoSink : FrameSink {
+        override fun onFrame(bitmap: Bitmap, seq: Long) {}
+        override fun onError(message: String) {}
     }
 
     companion object {

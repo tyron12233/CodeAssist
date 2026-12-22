@@ -1082,8 +1082,10 @@ class IdeServices private constructor(
         // carries its own in-process fallback), else the app-scoped in-process K2 compiler with the host's
         // plugin loader — on device the injected D8/dex one (so a runtime Kotlin compiler plugin loads on
         // ART), else the desktop URLClassLoader default.
+        // The factories registered on the APP container outlive this engine: they capture values, never `this`.
+        val compilerBackend = kotlinCompilerBackend
         store.appContainer.registerServiceIfAbsent(KOTLIN_JVM_COMPILER) {
-            kotlinCompilerBackend ?: KotlinJvmCompiler()
+            compilerBackend ?: KotlinJvmCompiler()
         }
         // Publish this engine's [EngineContext] on its OWN workspace container, so the app-global service
         // factories (registered once on the app registry) resolve the per-project engine through the scope
@@ -1272,12 +1274,9 @@ class IdeServices private constructor(
      *  This engine subscribes [sdkChangeSubscription] so a finished install re-attaches the new sources here. */
     val sdkManager: SdkManagerService
         get() = store.appContainer.let { c ->
-            c.registerServiceIfAbsent(APP_SDK_MANAGER) {
-                SdkManagerService(
-                    store.rootPath,
-                    sharedRoot = sharedCachesRoot
-                )
-            }
+            val root = store.rootPath
+            val shared = sharedCachesRoot
+            c.registerServiceIfAbsent(APP_SDK_MANAGER) { SdkManagerService(root, sharedRoot = shared) }
             c.getService(APP_SDK_MANAGER)
         }
 
@@ -1449,11 +1448,8 @@ class IdeServices private constructor(
      */
     val keystoreRegistry: KeystoreRegistry
         get() = store.appContainer.let { c ->
-            c.registerServiceIfAbsent(APP_KEYSTORE_REGISTRY) {
-                KeystoreRegistry(
-                    (sharedCachesRoot ?: store.rootPath.resolve(".platform")).resolve("keystores")
-                )
-            }
+            val keystores = (sharedCachesRoot ?: store.rootPath.resolve(".platform")).resolve("keystores")
+            c.registerServiceIfAbsent(APP_KEYSTORE_REGISTRY) { KeystoreRegistry(keystores) }
             c.getService(APP_KEYSTORE_REGISTRY)
         }
 

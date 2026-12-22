@@ -33,11 +33,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -386,6 +388,46 @@ class RemoteBuildRunner(context: Context, private val services: IdeServices) : B
         }
     }
 
+    /**
+     * Drop the binding to `:build`. The system holds a bound connection for as long as the process lives, and this
+     * one leads to [services], so a closed project's whole engine stayed in memory behind it.
+     *
+     * A build still running (the app swiped away during one) is let finish first: the binding is all that keeps
+     * `:build` alive. It is dropped as soon as another runner is connected and holds the process up in its place,
+     * which also takes over the callback this one would have learned the end from. Either can come first: a new
+     * activity's runner may connect before the old activity is destroyed.
+     */
+    override fun close() {
+        val state = _buildState.value
+        if (state.status != RunStatus.Running || state.stopped) return release()
+        lingering.getAndSet(this)?.release()
+        if (connectedRunner.get() !== this) return releaseLingering()
+        scope.launch {
+            _buildState.first { it.status != RunStatus.Running }
+            lingering.compareAndSet(this@RemoteBuildRunner, null)
+            release()
+        }
+    }
+
+    /** Set by [release]; a connection arriving after it is not taken up. */
+    @Volatile private var released = false
+
+    /** Unbind, on the send thread: after a Stop already queued there. */
+    private fun release() {
+        synchronized(pendingLock) {
+            pending = null
+            stoppedThrough = Int.MAX_VALUE
+        }
+        scope.cancel()
+        released = true
+        connectedRunner.compareAndSet(this, null)
+        send { client.close() }
+    }
+
+    private fun releaseLingering() {
+        lingering.getAndSet(null)?.release()
+    }
+
     override fun sendRunInput(text: String) = send { client.sendRunInput(text) }
     override fun closeRunInput() = send { client.closeRunInput() }
 
@@ -416,6 +458,10 @@ class RemoteBuildRunner(context: Context, private val services: IdeServices) : B
      *  reference [client] — which isn't yet assigned inside its own initializer.) */
     private fun onDaemonConnected() {
         connected = true
+        if (released) return
+        connectedRunner.set(this)
+        if (released) connectedRunner.compareAndSet(this, null)
+        if (lingering.get() !== this) releaseLingering()
         sendWarm()
         pending?.let { p -> runCatching { client.open(workspaceRoot, services.modelGeneration, p.id) } }
     }
@@ -545,6 +591,12 @@ class RemoteBuildRunner(context: Context, private val services: IdeServices) : B
         /** Set by the UI process: turns off an installed plugin the build process died in. */
         @Volatile
         var pluginCrashHandler: ((dev.ide.core.plugins.PluginCrashGuard.Blamed) -> Unit)? = null
+
+        /** The runner the daemon last connected to, which is the one its callbacks reach. */
+        private val connectedRunner = java.util.concurrent.atomic.AtomicReference<RemoteBuildRunner?>()
+
+        /** A closed runner whose build is still going (see [close]). */
+        private val lingering = java.util.concurrent.atomic.AtomicReference<RemoteBuildRunner?>()
 
         /** Prepares Run taps (saving buffers, binding the daemon) one at a time, in tap order. */
         private val startThread = dev.ide.core.BackgroundThreads.prompt("build-start")

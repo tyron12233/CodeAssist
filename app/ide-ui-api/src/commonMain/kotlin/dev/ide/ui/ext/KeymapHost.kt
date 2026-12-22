@@ -58,20 +58,23 @@ object KeymapHost {
     private val labelerState = mutableStateOf<Labeler?>(null)
     private val specState = mutableStateOf<SpecLookup?>(null)
 
-    /** Install the keymap. Called once by the host at startup; replacing it is how a test drives one. */
+    /**
+     * Install the keymap. Called by each engine as it starts, and disposed as it closes. A new activity's engine can
+     * start before the last one has closed, so disposing removes only what is still this caller's own.
+     */
     fun install(resolver: Resolver, labeler: Labeler): Registration {
         resolverState.value = resolver
         labelerState.value = labeler
         return Registration {
-            resolverState.value = null
-            labelerState.value = null
+            if (resolverState.value === resolver) resolverState.value = null
+            if (labelerState.value === labeler) labelerState.value = null
         }
     }
 
     /** Install the spec lookup that goes with the installed keymap, so [shortcutSpec] follows rebindings. */
     fun installSpecs(lookup: SpecLookup): Registration {
         specState.value = lookup
-        return Registration { specState.value = null }
+        return Registration { if (specState.value === lookup) specState.value = null }
     }
 
     /**

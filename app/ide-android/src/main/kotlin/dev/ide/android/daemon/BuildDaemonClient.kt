@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
 import android.os.Process
+import dev.ide.android.CallbackRelay
 import dev.ide.platform.log.Log
 
 /**
@@ -98,6 +99,9 @@ class BuildDaemonClient(
             onAppLogState.invoke(connected, packageName ?: "", reset)
     }
 
+    /** What `:build` is given instead of [callback] itself. See [CallbackRelay]. */
+    private val relay = CallbackRelay(callback)
+
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             val d = IBuildDaemon.Stub.asInterface(service)
@@ -106,8 +110,9 @@ class BuildDaemonClient(
             // and pid wait for the daemon, which may still be starting or deep in a garbage collection, and
             // onConnected sends the open of a queued build.
             connectThread.execute {
+                if (closed) return@execute
                 runCatching { service?.linkToDeath(deathRecipient, 0) }
-                runCatching { d.registerCallback(callback) }
+                runCatching { d.registerCallback(IBuildCallback.Stub.asInterface(relay)) }
                 daemonPid = runCatching { d.pid() }.getOrDefault(-1)
                 log.info(
                     "ui(pid=${Process.myPid()}): connected to daemon(pid=$daemonPid) — " +
@@ -168,6 +173,17 @@ class BuildDaemonClient(
     fun answerPermission(id: Int, decision: Int) = runCatching { daemon?.answerPermission(id, decision) }
     fun clearAppLog() = runCatching { daemon?.clearAppLog() }
     fun unbind() = runCatching { isBound = false; appContext.unbindService(connection) }
+
+    @Volatile private var closed = false
+
+    /** [unbind] for good. */
+    fun close() {
+        closed = true
+        relay.close()
+        runCatching { daemon?.asBinder()?.unlinkToDeath(deathRecipient, 0) }
+        if (isBound) unbind()
+        daemon = null
+    }
 
     /** Kill the build process. For one that went silent: a hung process keeps serving the same dead service, so
      *  unbinding or rebinding only reconnects to it. Its death reaches [onDeath], and the system restarts the

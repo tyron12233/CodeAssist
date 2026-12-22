@@ -44,7 +44,7 @@ class PluginPackageWatcher(
         }
     }
 
-    /** Start watching. The receiver lives as long as the process; there is no earlier point to stop at. */
+    /** Start watching, until [unregister]. */
     fun register() {
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -56,6 +56,12 @@ class PluginPackageWatcher(
         runCatching {
             ContextCompat.registerReceiver(appContext, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         }.onFailure { log.warn("cannot watch for plugin app changes", it) }
+    }
+
+    /** Stop watching. The system holds the receiver, and with it [manager], for as long as it is registered. */
+    fun unregister() {
+        runCatching { appContext.unregisterReceiver(receiver) }
+        worker.shutdown()
     }
 
     private fun handle(intent: Intent) {

@@ -61,9 +61,12 @@ object AndroidMemory {
      *    only, since on a roomy one it would just make the return to the editor re-resolve for nothing;
      *  - entering the background list ([ComponentCallbacks2.TRIM_MEMORY_BACKGROUND] and above), or critical
      *    pressure while visible, releases everywhere. Lesser pressure while visible never does.
+     *
+     * Close the result when [backend] closes: the application holds the handler, and so the backend, until then.
      */
-    fun registerTrimHandler(context: Context, backend: IdeServicesBackend) {
-        context.applicationContext.registerComponentCallbacks(object : ComponentCallbacks2 {
+    fun registerTrimHandler(context: Context, backend: IdeServicesBackend): AutoCloseable {
+        val app = context.applicationContext
+        val callbacks = object : ComponentCallbacks2 {
             override fun onTrimMemory(level: Int) {
                 // Leaving the screen: the last point the process is sure to be alive, so pending telemetry goes now.
                 if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) backend.flushTelemetry()
@@ -76,7 +79,9 @@ object AndroidMemory {
 
             @Deprecated("Deprecated in Java")
             override fun onLowMemory() = backend.releaseMemory(collect = true)
-        })
+        }
+        app.registerComponentCallbacks(callbacks)
+        return AutoCloseable { app.unregisterComponentCallbacks(callbacks) }
     }
 
     @Suppress("DEPRECATION") // RUNNING_* levels are only delivered before API 34; harmless after.

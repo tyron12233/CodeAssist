@@ -19,9 +19,11 @@ import dev.ide.ui.backend.UiMcpRelay
 import dev.ide.ui.backend.UiMcpRelayStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /**
  * Keeps the AI agent alive, and visible, while it works without the app on screen.
@@ -128,15 +130,25 @@ object AgentForeground {
 
     private var running = false
 
-    fun attach(context: Context, agent: AgentService, scope: CoroutineScope) {
+    /** Close the result once [agent] is closed: it stops watching, and takes the notification down. */
+    fun attach(context: Context, agent: AgentService, scope: CoroutineScope): AutoCloseable {
         this.agent = agent
         val app = context.applicationContext
         // Off main: the chat state changes with every streamed token, and each new step rebuilds and posts the
         // notification, a handful of calls into the system.
-        scope.launch(Dispatchers.Default) {
+        val watching = scope.launch(Dispatchers.Default) {
             combine(agent.chatState, agent.mcpRelay) { chat, relay -> contentFor(chat, relay) }
                 .distinctUntilChanged()
                 .collect { next -> apply(app, next) }
+        }
+        return AutoCloseable {
+            // Waited for, so a notification it was posting cannot land after the one taken down here.
+            runBlocking { watching.cancelAndJoin() }
+            // A newer engine's agent may have taken over already; the notification is then its own.
+            if (this.agent === agent) {
+                this.agent = null
+                apply(app, null)
+            }
         }
     }
 

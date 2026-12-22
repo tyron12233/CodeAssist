@@ -129,7 +129,7 @@ class SwingRunRemoteClient(context: Context) {
         val id = runCatching {
             remote.open(
                 classpath.toTypedArray(), mainClass, args.toTypedArray(),
-                widthPx, heightPx, frameDir.path, session.callback,
+                widthPx, heightPx, frameDir.path, ISwingRunCallback.Stub.asInterface(session.relay),
             )
         }.getOrElse {
             log.warn("failed to start $mainClass in :preview", it)
@@ -192,9 +192,13 @@ class SwingRunRemoteClient(context: Context) {
             if (finished.getAndSet(true)) return
             synchronized(lock) { sessions.remove(this) }
             runCatching { host.onExited(code, error) }
+            relay.close()
         }
 
-        internal val callback = object : ISwingRunCallback.Stub() {
+        /** What `:preview` is given: [callback] until the program has ended. */
+        internal val relay by lazy { dev.ide.android.CallbackRelay(callback) }
+
+        private val callback = object : ISwingRunCallback.Stub() {
 
             override fun onFrame(frameFile: String?, widthPx: Int, heightPx: Int, seq: Long) {
                 val path = frameFile ?: return

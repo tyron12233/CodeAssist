@@ -1422,6 +1422,8 @@ class ProjectManager private constructor(
      *  project is closed. */
     fun dispose() {
         runCatching { flushPreferences() }
+        // Watches from the first project open until now: its thread and the host's hold on the log sink go here.
+        runCatching { appLogChannel?.stop() }
         scratchEngines.values.forEach { runCatching { it.close() } }
         scratchEngines.clear()
         runCatching { env.close() }

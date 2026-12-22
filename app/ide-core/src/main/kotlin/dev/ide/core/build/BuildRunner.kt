@@ -54,6 +54,10 @@ interface BuildRunner {
      * never call it on the main thread.
      */
     fun buildFacts(): Map<String, String> = emptyMap()
+
+    /** Let go of what this runner holds outside the project's engine (a binding to another process). Called once
+     *  the project is closed or replaced; nothing else is called on the runner after it. */
+    fun close() {}
 }
 
 /**

@@ -32,7 +32,7 @@ class RemoteRealViewRuntime(
     cacheDir: File,
     deviceApiLevel: Int,
     private val separateProcessEnabled: () -> Boolean,
-) : RealViewRuntime {
+) : RealViewRuntime, dev.ide.platform.Disposable {
 
     private val client = PreviewRenderClient(context)
 
@@ -69,6 +69,9 @@ class RemoteRealViewRuntime(
         // most sessions never open a layout preview. The first render binds (see PreviewRenderClient.render),
         // paying the fork once, when a preview actually needs the process.
     }
+
+    /** With the application container, which owns this runtime. */
+    override fun dispose() = client.close()
 
     override fun render(request: RealViewRequest): RealViewResult = synchronized(renderLock) { renderRemote(request) }
 

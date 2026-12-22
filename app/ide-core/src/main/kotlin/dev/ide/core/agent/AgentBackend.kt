@@ -70,6 +70,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -336,15 +337,22 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
 
     init {
         live += WeakReference(this)
-        if (prefBool("mcpServer", default = false)) {
-            mcpServer = startMcpServer()
-        }
-        publishMcpHost(wanted = prefBool("mcpServer", default = false))
+        startMcpServerIfWanted()
         if (prefBool(RELAY_PREF, default = false)) startRelay()
         publishRelay()
-        if (prefBool(FTP_PREF, default = false)) {
-            ftpServer = startFtpServer()
-        }
+        startFtpServerIfWanted()
+    }
+
+    @Synchronized
+    private fun startMcpServerIfWanted() {
+        val wanted = prefBool("mcpServer", default = false)
+        if (wanted && !closed && mcpServer == null) mcpServer = startMcpServer()
+        publishMcpHost(wanted)
+    }
+
+    @Synchronized
+    private fun startFtpServerIfWanted() {
+        if (!closed && ftpServer == null && prefBool(FTP_PREF, default = false)) ftpServer = startFtpServer()
     }
 
     private val _chatState = MutableStateFlow(UiAgentChatState())
@@ -421,6 +429,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
 
     override val mcpHost: StateFlow<dev.ide.ui.backend.UiMcpHost> get() = _mcpHost.asStateFlow()
 
+    @Synchronized
     override fun setMcpHostEnabled(enabled: Boolean) {
         ctx.manager?.setPreference("settings.$AI_PAGE.mcpServer", enabled.toString())
         if (enabled) {
@@ -530,7 +539,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
      */
     @Synchronized
     private fun startRelay() {
-        if (relayClient != null) return
+        if (closed || relayClient != null) return
         val base = relayBaseUrl() ?: return
         val server = try {
             CodeAssistMcpServer.startHttpServer(
@@ -559,6 +568,36 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
                 log.info("Claude relay: the other relay would not take the link, staying on $previous")
             },
         ).start()
+    }
+
+    @Volatile private var closed = false
+
+    /**
+     * End with the backend. A turn, a connected server and the relay all work on its open project and would keep
+     * it in memory; the relay would also go on answering for a closed project, and compete for the same link with
+     * the agent of the next backend.
+     *
+     * The next backend's agent may be up already, and have found the servers' ports taken by this one: it gets them
+     * now.
+     */
+    fun close() {
+        closed = true
+        live.removeAll { it.get() == null || it.get() === this }
+        runCatching { stop() }
+        runCatching { stopRelay() }
+        runCatching { publishRelay() }
+        synchronized(this) {
+            runCatching { mcpServer?.close() }
+            mcpServer = null
+            runCatching { ftpServer?.close() }
+            ftpServer = null
+        }
+        runCatching { agentConnections.close() }
+        scope.cancel()
+        live.mapNotNull { it.get() }.forEach { next ->
+            runCatching { next.startMcpServerIfWanted() }
+            runCatching { next.startFtpServerIfWanted() }
+        }
     }
 
     @Synchronized
@@ -596,6 +635,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
 
     override fun ftpServerEnabled(): Boolean = ftpServer != null
 
+    @Synchronized
     override fun setFtpServerEnabled(enabled: Boolean) {
         ctx.manager?.setPreference("settings.$AI_PAGE.$FTP_PREF", enabled.toString())
         if (enabled) {

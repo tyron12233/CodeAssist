@@ -130,11 +130,11 @@ internal object UserPresence {
  */
 class AndroidAdHost(
     /** Reads the host's observable UMP privacy-options requirement (see [AdConsentManager]); false by default. */
-    private val privacyOptionsRequiredProvider: () -> Boolean = { false },
+    private var privacyOptionsRequiredProvider: () -> Boolean = { false },
     /** Opens the UMP privacy-options form (needs the foreground Activity — supplied by the caller). */
-    private val onShowPrivacyOptions: () -> Unit = {},
+    private var onShowPrivacyOptions: () -> Unit = {},
     /** Supplies the current foreground Activity — required to SHOW the full-screen build interstitial. */
-    private val activityProvider: () -> Activity? = { null },
+    private var activityProvider: () -> Activity? = { null },
     /** Identity of the installed build (the package's `lastUpdateTime`) — see [AdHost.installStamp]. */
     override val installStamp: String? = null,
 ) : AdHost {
@@ -418,11 +418,22 @@ class AndroidAdHost(
         }
     }
 
-    /** Destroys the pooled native ads. Called when the hosting Activity goes away. */
+    /**
+     * Destroys the pooled native ads and lets go of the Activity. Called when the hosting Activity goes away.
+     *
+     * The SDK keeps the callback of an ad it loaded, and through it this host, long after that: nothing here may
+     * still lead to the Activity, or every one that loaded an ad stays in memory.
+     */
     fun close() {
         held.clear()
+        rewardedWaiters.clear()
+        interstitial = null
+        rewarded = null
         nativeAds.close()
         banners.close()
+        activityProvider = { null }
+        privacyOptionsRequiredProvider = { false }
+        onShowPrivacyOptions = {}
     }
 
     /**

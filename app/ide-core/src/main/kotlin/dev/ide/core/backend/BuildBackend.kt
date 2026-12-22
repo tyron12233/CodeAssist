@@ -20,6 +20,7 @@ import dev.ide.platform.log.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -36,7 +37,12 @@ internal class BuildBackend(private val ctx: BackendContext) : BuildService {
      * whichever runner the last run went to.
      */
     private val debugging = MutableStateFlow(false)
-    private val followScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val followScopes = java.util.concurrent.ConcurrentHashMap<IdeServices, CoroutineScope>()
+
+    /** [services] is closing: end what [follow] started for it, which would keep it in memory otherwise. */
+    fun engineClosed(services: IdeServices) {
+        followScopes.remove(services)?.cancel()
+    }
 
     /** [pick]'s flow from the runner the last run went to: the in-process one during a Debug run. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -44,7 +50,7 @@ internal class BuildBackend(private val ctx: BackendContext) : BuildService {
         val chosen = ctx.buildRunnerFor(s)
         if (chosen === s.buildRunner) return pick(chosen)
         return debugging.flatMapLatest { if (it) pick(s.buildRunner) else pick(chosen) }
-            .stateIn(followScope, SharingStarted.Eagerly, pick(chosen).value)
+            .stateIn(followScopes.computeIfAbsent(s) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }, SharingStarted.Eagerly, pick(chosen).value)
     }
 
     override val buildState: StateFlow<BuildState> = ctx.engineFlow(BuildState()) { follow(it) { r -> r.buildState } }

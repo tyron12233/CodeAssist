@@ -93,15 +93,50 @@ object AndroidIde {
      */
     fun closeInBackground(session: Session) {
         closing = try {
-            closer.submit { runCatching { session.backend.close() } }
+            closer.submit { session.close() }
         } catch (e: java.util.concurrent.RejectedExecutionException) {
-            runCatching { session.backend.close() }
+            session.close()
             null
         }
     }
 
-    /** Heavy (file copy + project gen + JDT init) — call off the main thread. */
-    fun bootstrap(context: Context): Session {
+    /**
+     * Heavy (file copy + project gen + JDT init): call off the main thread. One at a time.
+     *
+     * [adopt] takes the finished session and says whether anyone still wants it. The activity can be destroyed
+     * while this runs; its session is then closed here, and the next bootstrap waits for that like for any other.
+     */
+    fun bootstrap(context: Context, adopt: (Session) -> Boolean): Session = synchronized(bootstrapLock) {
+        val undo = SessionUndo()
+        val session = try {
+            bootstrap(context, undo)
+        } catch (t: Throwable) {
+            undo.run()
+            throw t
+        }
+        if (!adopt(session)) closeInBackground(session)
+        session
+    }
+
+    private val bootstrapLock = Any()
+
+    /**
+     * Whatever a [bootstrap] registers outside its own engine: with the system, or in a static. Each of those keeps
+     * the whole engine reachable for the life of the process, and an activity can be created many times in one
+     * process, so every one of them needs its undo added here. The next engine may have started by the time an undo
+     * runs: undo only what is still this one's.
+     */
+    private class SessionUndo {
+        private val steps = ArrayDeque<() -> Unit>()
+        fun add(step: () -> Unit) { steps.addLast(step) }
+
+        /** Newest first. */
+        fun run() {
+            while (true) runCatching(steps.removeLastOrNull() ?: return)
+        }
+    }
+
+    private fun bootstrap(context: Context, undo: SessionUndo): Session {
         val startNs = System.nanoTime()
         // A previous activity's engine may still be closing (see closeInBackground).
         closing?.let { runCatching { it.get(CLOSE_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS) } }
@@ -139,7 +174,9 @@ object AndroidIde {
                 .start()
         }
 
-        val analytics = buildAnalytics(context, manager, home)
+        // First to register, so the last to go: what the engine holds is let go of once nothing else uses it.
+        undo.add { manager.dispose() }
+        val analytics = buildAnalytics(context, manager, home, undo)
 
         // Crash breadcrumb: the 32-bit-ART SIGSEGV is a native fault, uncatchable in-process — so read what the
         // engine was doing if the PREVIOUS process died natively (via the OS exit reason), THEN arm the file for
@@ -273,7 +310,9 @@ object AndroidIde {
             // BuildDaemonService"). Build in-process until then; the next project open re-decides.
             separateProcessAffordable = { dev.ide.android.daemon.ArtCompiledCode.compiled(appContext) },
         )
-        trailSource = backend::crashTrail
+        val crashTrail = backend::crashTrail
+        trailSource = crashTrail
+        undo.add { if (trailSource === crashTrail) trailSource = null }
         if (!sandbox) backend.onTrailChanged = trailFile::update
         // The owned layout renderer draws through Compose; the layout services hand its output to plugins as pixels.
         val layoutFonts = androidx.compose.ui.text.font.createFontFamilyResolver(appContext)
@@ -283,12 +322,13 @@ object AndroidIde {
         // Process-wide uncaught-exception handler: report app_crash, keep the app alive behind the non-fatal
         // dialog for a worker-thread crash, and let the system kill the process for a main-thread one (its looper
         // is gone; swallowing it left a frozen process that Play counted as an ANR). See IdeServicesBackend.
-        backend.installCrashReporting(
+        val crashReporting = backend.installCrashReporting(
             isFatal = { it === android.os.Looper.getMainLooper().thread },
             processUptimeMs = { android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis() },
             // The sandbox exists to run a plugin that may crash: turning it off for that would defeat it.
             guardAgainstPluginCrashes = !sandbox,
         )
+        undo.add(crashReporting::close)
         if (sandbox) {
             // A crash in the sandbox goes back to the real IDE, where its developer is looking.
             val plugin = manager.env.installedPlugins.firstOrNull()?.manifest
@@ -304,8 +344,15 @@ object AndroidIde {
             // PluginCrashGuard.
             backend.startPluginCrashSafety()
             // A plugin that crashes the `:build` process is turned off the same way.
-            dev.ide.android.daemon.RemoteBuildRunner.pluginCrashHandler = { blamed ->
+            val onBuildCrash = { blamed: dev.ide.core.plugins.PluginCrashGuard.Blamed ->
                 backend.suspendPluginAfterProcessCrash(blamed, "the build process")
+                Unit
+            }
+            dev.ide.android.daemon.RemoteBuildRunner.pluginCrashHandler = onBuildCrash
+            undo.add {
+                if (dev.ide.android.daemon.RemoteBuildRunner.pluginCrashHandler === onBuildCrash) {
+                    dev.ide.android.daemon.RemoteBuildRunner.pluginCrashHandler = null
+                }
             }
             // "Run plugin in sandbox": a second copy of the IDE for a plugin build, whose crashes land here.
             manager.applicationContainer.registerServiceIfAbsent(dev.ide.core.PLUGIN_SANDBOX) {
@@ -324,7 +371,7 @@ object AndroidIde {
         (appContext.applicationContext as? android.app.Application)?.let { app ->
             val pluginName = manager.env.installedPlugins.firstOrNull()?.manifest?.name
             val pluginId = manager.env.installedPlugins.firstOrNull()?.manifest?.id
-            MainThreadWatchdog(
+            val watchdog = MainThreadWatchdog(
                 app,
                 report = { frames, durationMs, uptimeMs, fg -> backend.reportMainStall(frames, durationMs, uptimeMs, fg) },
                 // The sandbox ends itself at 3.5 s of blocked main thread, before the system's 5 s input timeout
@@ -336,9 +383,11 @@ object AndroidIde {
                         pluginId = pluginId,
                     )
                 },
-            ).start()
+            )
+            undo.add(watchdog::stop)
+            watchdog.start()
         }
-        AndroidMemory.registerTrimHandler(appContext, backend)
+        undo.add(AndroidMemory.registerTrimHandler(appContext, backend)::close)
         // An installed plugin app's install, update and uninstall are taken up while the IDE runs, and the
         // restart is what is left for a change that cannot be. Both are wired here, and only in the UI process
         // (the `:build` and `:preview` processes stand up their own managers and have no screen to report it on).
@@ -346,11 +395,13 @@ object AndroidIde {
         // app), and the sandbox loads a plugin build, not installed plugin apps.
         if (!sandbox) {
             manager.applicationContainer.registerServiceIfAbsent(APP_RESTARTER) { AppRestart(appContext) }
-            PluginPackageWatcher(appContext, ApkPluginSource(appContext), manager) { id ->
+            val packages = PluginPackageWatcher(appContext, ApkPluginSource(appContext), manager) { id ->
                 // A plugin turned off for crashing that its developer just reinstalled is a new build: let the
                 // restart the Plugins screen now offers load it again, even at the same manifest version.
                 if (id in manager.pluginCrashGuard.crashSuspended()) manager.setDisabledPlugins(manager.disabledPlugins() - id)
-            }.register()
+            }
+            undo.add(packages::unregister)
+            packages.register()
         }
         // Notifications that arrived by push while no engine existed (see CodeAssistMessagingService).
         runCatching { backend.adoptHostNotifications(PendingPushes.drain(appContext)) }
@@ -373,10 +424,11 @@ object AndroidIde {
 
         // The agent outlives the screen (a long turn, the Claude link): keep the process alive and say so.
         if (!sandbox) {
-            AgentForeground.attach(
+            val agentWatch = AgentForeground.attach(
                 appContext, backend.agent,
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main),
             )
+            undo.add(agentWatch::close)
         }
 
         // What the first screen reads as it is built, read here first, off the main thread: the settings (whose
@@ -389,7 +441,7 @@ object AndroidIde {
         // Whether ART has compiled the APK yet, which decides if builds and previews may start their own process.
         dev.ide.android.daemon.ArtCompiledCode.warm(appContext)
 
-        return Session(backend)
+        return Session(backend, undo::run)
     }
 
     /**
@@ -1110,7 +1162,7 @@ object AndroidIde {
     }
 
     private fun buildAnalytics(
-        context: Context, manager: ProjectManager, home: File
+        context: Context, manager: ProjectManager, home: File, undo: SessionUndo,
     ): dev.ide.analytics.AnalyticsService {
         // One shared Supabase project; the analytics sink and the store catalog read the same pair.
         val url = BuildConfig.SUPABASE_URL
@@ -1154,7 +1206,9 @@ object AndroidIde {
         )
         // Bridge the logging facade to analytics: caught ERROR logs become scrubbed `error_logged` events
         // (no messages/paths). No-ops while the service is disabled, and starts working on consent.
-        addSink(AnalyticsLogSink(service, ignore = { dev.ide.core.PluginSandbox.isRelayed(it) }, trail = { trailSource?.invoke() }))
+        val logSink = AnalyticsLogSink(service, ignore = { dev.ide.core.PluginSandbox.isRelayed(it) }, trail = { trailSource?.invoke() })
+        addSink(logSink)
+        undo.add { dev.ide.platform.log.Log.removeSink(logSink) }
         return service
     }
 
@@ -1403,7 +1457,13 @@ object AndroidIde {
 
     /** The UI-port adapter; [backend] is held so the Activity can close the active engine on teardown.
      *  No engine is created until the user opens a project from the picker (the lazy-start path). */
-    class Session(val backend: IdeServicesBackend)
+    class Session(val backend: IdeServicesBackend, private val undo: () -> Unit) {
+        /** Close the engine, then undo what [bootstrap] registered around it. Slow: use [closeInBackground]. */
+        internal fun close() {
+            runCatching { backend.close() }
+            undo()
+        }
+    }
 
     /** How long a new [bootstrap] waits for the previous engine to finish closing before going ahead anyway. */
     private const val CLOSE_WAIT_SECONDS = 30L

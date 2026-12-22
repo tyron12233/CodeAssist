@@ -418,29 +418,24 @@ class AndroidPluginSandbox(
     context: Context,
     /** Called (on a background thread) with the crash report a dying sandbox left. */
     private val onSandboxCrash: (String) -> Unit,
-) : PluginSandbox {
+) : PluginSandbox, dev.ide.platform.Disposable {
     private val appContext = context.applicationContext
-
-    init {
-        current = this
-    }
 
     /** How far into the sandbox's [SandboxProcess.logFile] the real IDE has read. Starts at the end: a log
      *  left by an earlier session was already shown then. */
     private var logOffset = SandboxProcess.logFile(appContext).length()
     private val logLock = Any()
 
-    // ONE observer for the directory, held for the IDE's lifetime (a collected FileObserver stops observing).
-    // One because before API 29 two observers of the same path in a process share an inotify watch, and the
-    // later one's start silently replaces the earlier one's.
-    private val stateWatch = object : FileObserver(SandboxProcess.stateDir(appContext).absolutePath, MOVED_TO or CLOSE_WRITE or MODIFY or CREATE) {
-        override fun onEvent(event: Int, path: String?) {
-            when (path) {
-                SandboxProcess.LOG_FILE -> readNewLogLines()
-                SandboxProcess.CRASH_FILE -> if ((event and (MOVED_TO or CLOSE_WRITE)) != 0) relayCrash()
-            }
-        }
-    }.also { it.startWatching() }
+    // Last: the observer may call in as soon as this is [current].
+    init {
+        current = this
+        watchState(appContext)
+    }
+
+    /** With the application container: [current] outlives it otherwise. */
+    override fun dispose() {
+        if (current === this) current = null
+    }
 
     private fun relayCrash() {
         // The plugin's last lines first: the crash report ends the sandbox, and anything it logged on the way
@@ -604,6 +599,25 @@ class AndroidPluginSandbox(
         @Volatile
         var current: AndroidPluginSandbox? = null
             private set
+
+        // ONE observer for the directory, held for the life of the process (a collected FileObserver stops
+        // observing) and telling whichever instance is [current]. One because before API 29 two observers of the
+        // same path in a process share an inotify watch: the later one's start silently replaces the earlier
+        // one's, and the earlier one's end stops both.
+        private var stateWatch: FileObserver? = null
+
+        @Synchronized
+        private fun watchState(context: Context) {
+            if (stateWatch != null) return
+            stateWatch = object : FileObserver(SandboxProcess.stateDir(context).absolutePath, MOVED_TO or CLOSE_WRITE or MODIFY or CREATE) {
+                override fun onEvent(event: Int, path: String?) {
+                    when (path) {
+                        SandboxProcess.LOG_FILE -> current?.readNewLogLines()
+                        SandboxProcess.CRASH_FILE -> if ((event and (MOVED_TO or CLOSE_WRITE)) != 0) current?.relayCrash()
+                    }
+                }
+            }.also { it.startWatching() }
+        }
 
         /** How long the host waits for a running sandbox to answer a reload before starting it fresh. */
         private const val RELOAD_TIMEOUT_MS = 20_000L

@@ -47,8 +47,9 @@ object AndroidFrameMetrics {
 
     private val thread by lazy { HandlerThread("frame-metrics").apply { start() } }
 
-    fun register(activity: Activity, backend: IdeServicesBackend) {
-        val window: Window = activity.window ?: return
+    /** Close the result with [activity]: its window otherwise leads to [backend] for as long as anything holds it. */
+    fun register(activity: Activity, backend: IdeServicesBackend): AutoCloseable {
+        val window: Window = activity.window ?: return AutoCloseable {}
         val refreshHz = runCatching {
             @Suppress("DEPRECATION")
             activity.windowManager.defaultDisplay.refreshRate
@@ -62,13 +63,13 @@ object AndroidFrameMetrics {
         var evaluating = !DeviceEffects.reduced
         var seen = 0
         var overran = 0
-        window.addOnFrameMetricsAvailableListener({ _, metrics, _ ->
+        val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
             val vsync = metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP)
             val inBurst = lastVsync != 0L && vsync - lastVsync in 0..BURST_GAP_NS
             lastVsync = vsync
-            if (!inBurst) return@addOnFrameMetricsAvailableListener
+            if (!inBurst) return@OnFrameMetricsAvailableListener
             val totalNs = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
-            if (totalNs <= 0L || totalNs > MAX_PLAUSIBLE_FRAME_NS) return@addOnFrameMetricsAvailableListener
+            if (totalNs <= 0L || totalNs > MAX_PLAUSIBLE_FRAME_NS) return@OnFrameMetricsAvailableListener
             val platformDeadlineNs = platformDeadlineOf(metrics)
             val deadlineNs = platformDeadlineNs.takeIf { it > 0L } ?: fallbackDeadlineNs
             // Waiting for the display is the one span we neither cause nor can shorten; the rest is ours.
@@ -91,7 +92,10 @@ object AndroidFrameMetrics {
                     if (overran >= seen * AndroidDeviceEffects.SLOW_SHARE) AndroidDeviceEffects.markSlow(appContext, overran, seen)
                 }
             }
-        }, Handler(thread.looper))
+        }
+        window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper))
+        // Throws when the window has already let its listeners go.
+        return AutoCloseable { runCatching { window.removeOnFrameMetricsAvailableListener(listener) } }
     }
 
     /**

@@ -135,8 +135,8 @@ class IdeServicesBackend(
 
     /** Per-engine build-runner cache: the chosen runner (remote daemon OR in-process) is decided once per
      *  engine and memoized, so [engineFlow]'s selector and the imperative methods always agree on the same
-     *  instance, and the decision is stable for the project session. Weak-keyed so a closed project's runner
-     *  (and any daemon binding) becomes collectible. */
+     *  instance, and the decision is stable for the project session. An entry is taken out and closed
+     *  when its project is ([releaseRunner]); weak keys alone never drop one, since a runner refers to its engine. */
     private val runnerCache = java.util.WeakHashMap<IdeServices, BuildRunner>()
 
     override fun buildRunnerFor(services: IdeServices): BuildRunner =
@@ -158,6 +158,15 @@ class IdeServicesBackend(
                 runner
             }
         }
+
+    /** Forget [services]' build runner and let go of its daemon binding. Returns it, or null when none was made. */
+    private fun releaseRunner(services: IdeServices, stopBuild: Boolean): BuildRunner? {
+        (build as BuildBackend).engineClosed(services)
+        val runner = synchronized(runnerCache) { runnerCache.remove(services) } ?: return null
+        if (stopBuild) runCatching { runner.stopBuild() }
+        runCatching { runner.close() }
+        return runner
+    }
 
     /** The app-global "Build in a separate process" setting (default ON; see [BuiltInSettingsPages]) AND-ed
      *  with [separateProcessAffordable] and [notificationsAllowed]: the isolated process shows an ongoing foreground-service notification, so
@@ -1038,54 +1047,88 @@ class IdeServicesBackend(
         /** Turn an installed plugin off when it crashes the process (see PluginCrashGuard). Off in the plugin
          *  sandbox, whose whole purpose is running a plugin that may crash. */
         guardAgainstPluginCrashes: Boolean = true,
-    ) {
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, t ->
+    ): AutoCloseable {
+        // A closed backend's handler still on top has nothing left to do but forward, so take its place.
+        var previous = Thread.getDefaultUncaughtExceptionHandler()
+        while (previous is CrashHandler && previous.closed) previous = previous.previous
+        val handler = CrashHandler(previous, isFatal) { thread, t, fatal ->
+            reportUncaught(thread, t, fatal, processUptimeMs, guardAgainstPluginCrashes)
+        }
+        Thread.setDefaultUncaughtExceptionHandler(handler)
+        return handler
+    }
+
+    /**
+     * What [installCrashReporting] installs. Handlers chain, and one installed later keeps this one reachable for
+     * the life of the process, so closing it drops [report], which is what refers to the backend. A closed handler
+     * still ends the process on a fatal exception and still swallows a worker's: threads of the closed engine may
+     * be finishing.
+     */
+    private class CrashHandler(
+        val previous: Thread.UncaughtExceptionHandler?,
+        private val isFatal: (Thread) -> Boolean,
+        @Volatile private var report: ((Thread, Throwable, Boolean) -> Unit)?,
+    ) : Thread.UncaughtExceptionHandler, AutoCloseable {
+        val closed: Boolean get() = report == null
+
+        override fun close() {
+            report = null
+        }
+
+        override fun uncaughtException(thread: Thread, t: Throwable) {
             val fatal = runCatching { isFatal(thread) }.getOrDefault(false)
-            // Whose code it was. An installed plugin runs in this process, so its throw lands here like ours.
-            val plugin = runCatching { blamePlugin(t.stackTrace.asList(), t) }.getOrNull()
-            runCatching { Log.logger("uncaught").warn("Uncaught exception on ${thread.name}", t) } // ring/console only
-            // In the plugin's own log too, which its page in Plugins opens: where its author looks.
-            if (plugin != null) runCatching { Log.logger("CodeAssist", plugin.id).error("Uncaught exception on ${thread.name}", t) }
-            if (!fatal) runCatching {
-                val title = if (plugin != null) "${plugin.name} (plugin) failed" else "Application error"
-                showError(title, t.message ?: t.javaClass.simpleName, stackTraceString(t))
-            }
-            if (fatal && guardAgainstPluginCrashes) runCatching {
-                manager?.pluginCrashGuard?.onFatalCrash(
-                    plugin?.let { dev.ide.core.plugins.PluginCrashGuard.Blamed(it.id, it.version, it.name) },
-                    processUptimeMs(),
-                    manager.disabledPlugins(),
-                )
-            }
-            runCatching {
-                analytics.track(
-                    dev.ide.analytics.AnalyticsEvent(
-                        dev.ide.analytics.Events.APP_CRASH,
-                        dev.ide.analytics.EventCategory.CRASH,
-                        // Heap state at the crash: lets OOM-adjacent crashes (the 43 OutOfMemoryErrors, plus
-                        // any that fail from memory pressure without saying so) be told apart from logic bugs.
-                        // `in_plugin` keeps a plugin's crash out of the IDE's own crash-free rate; the plugin's
-                        // id is not sent (an unpublished plugin's id is its developer's package name).
-                        // `locale` (a language tag, e.g. "id-ID") because some crashes depend on it: Compose's
-                        // plural lookup throws for a default locale with no language.
-                        dev.ide.analytics.CrashScrub.scrub(t) + ("thread" to thread.name) + MemSample.now().props() +
-                            ("locale" to runCatching { java.util.Locale.getDefault().toLanguageTag() }.getOrDefault("?")) +
-                            (if (plugin != null) mapOf("in_plugin" to "1") else emptyMap()) +
-                            // `fatal`: whether this exception ended the process. A non-fatal row (swallowed behind
-                            // the error dialog, or reported by code that caught it) must not count against the
-                            // crash-free rate, so the dashboard can tell the two apart.
-                            ("fatal" to if (fatal) "1" else "0") +
-                            // `trail`: the last screens and tools shown, for a crash with no frame of ours.
-                            (trail.render()?.let { mapOf("trail" to it) } ?: emptyMap()),
-                    )
-                )
-                analytics.flush()
-            }
+            val report = report
+            if (report != null) report(thread, t, fatal)
+            else runCatching { Log.logger("uncaught").warn("Uncaught exception on ${thread.name} after close", t) }
             if (fatal) {
-                // `track` has already persisted the event to disk, so the next launch sends it if this flush could not.
+                // `track` has already persisted the event to disk, so the next launch sends it if the flush could not.
                 if (previous != null) previous.uncaughtException(thread, t) else kotlin.system.exitProcess(10)
             }
+        }
+    }
+
+    private fun reportUncaught(
+        thread: Thread, t: Throwable, fatal: Boolean, processUptimeMs: () -> Long, guardAgainstPluginCrashes: Boolean,
+    ) {
+        // Whose code it was. An installed plugin runs in this process, so its throw lands here like ours.
+        val plugin = runCatching { blamePlugin(t.stackTrace.asList(), t) }.getOrNull()
+        runCatching { Log.logger("uncaught").warn("Uncaught exception on ${thread.name}", t) } // ring/console only
+        // In the plugin's own log too, which its page in Plugins opens: where its author looks.
+        if (plugin != null) runCatching { Log.logger("CodeAssist", plugin.id).error("Uncaught exception on ${thread.name}", t) }
+        if (!fatal) runCatching {
+            val title = if (plugin != null) "${plugin.name} (plugin) failed" else "Application error"
+            showError(title, t.message ?: t.javaClass.simpleName, stackTraceString(t))
+        }
+        if (fatal && guardAgainstPluginCrashes) runCatching {
+            manager?.pluginCrashGuard?.onFatalCrash(
+                plugin?.let { dev.ide.core.plugins.PluginCrashGuard.Blamed(it.id, it.version, it.name) },
+                processUptimeMs(),
+                manager.disabledPlugins(),
+            )
+        }
+        runCatching {
+            analytics.track(
+                dev.ide.analytics.AnalyticsEvent(
+                    dev.ide.analytics.Events.APP_CRASH,
+                    dev.ide.analytics.EventCategory.CRASH,
+                    // Heap state at the crash: lets OOM-adjacent crashes (the 43 OutOfMemoryErrors, plus
+                    // any that fail from memory pressure without saying so) be told apart from logic bugs.
+                    // `in_plugin` keeps a plugin's crash out of the IDE's own crash-free rate; the plugin's
+                    // id is not sent (an unpublished plugin's id is its developer's package name).
+                    // `locale` (a language tag, e.g. "id-ID") because some crashes depend on it: Compose's
+                    // plural lookup throws for a default locale with no language.
+                    dev.ide.analytics.CrashScrub.scrub(t) + ("thread" to thread.name) + MemSample.now().props() +
+                        ("locale" to runCatching { java.util.Locale.getDefault().toLanguageTag() }.getOrDefault("?")) +
+                        (if (plugin != null) mapOf("in_plugin" to "1") else emptyMap()) +
+                        // `fatal`: whether this exception ended the process. A non-fatal row (swallowed behind
+                        // the error dialog, or reported by code that caught it) must not count against the
+                        // crash-free rate, so the dashboard can tell the two apart.
+                        ("fatal" to if (fatal) "1" else "0") +
+                        // `trail`: the last screens and tools shown, for a crash with no frame of ours.
+                        (trail.render()?.let { mapOf("trail" to it) } ?: emptyMap()),
+                )
+            )
+            analytics.flush()
         }
     }
 
@@ -1265,7 +1308,13 @@ class IdeServicesBackend(
         runCatching { (vcs as? VcsBackend)?.close() }
         runCatching { fsEpochSubscription?.dispose() }
         runCatching { userMessageRelay?.dispose() }
-        activeServices?.close()
+        // The agent edits the project through this engine, and its servers and relay answer for it.
+        runCatching { (agent as? AgentBackend)?.close() }
+        activeServices?.let { active ->
+            // Not stopped: a build in another process outlives the screen, and its runner waits for it.
+            releaseRunner(active, stopBuild = false)
+            active.close()
+        }
         runCatching { engineExecutor.shutdown() } // stop the dedicated ide-engine thread on teardown
         // Clean shutdown ⇒ drop the crash breadcrumb, so a file that survives to the next launch means the
         // process did NOT exit cleanly (crashed/killed) — the fallback signal where the OS exit reason is absent.
@@ -1314,7 +1363,10 @@ class IdeServicesBackend(
                 runCatching { bus.syncPublisher(ProjectTopics.LIFECYCLE).onProjectEvent(ProjectEvent.Closed(prev.workspaceRoot.toString())) }
             }
         }
-        if (prev !== next) runCatching { prev?.close() }
+        if (prev != null && prev !== next) {
+            releaseRunner(prev, stopBuild = false)
+            runCatching { prev.close() }
+        }
     }
 
     override var pluginsAtOpen: Map<String, Int> = emptyMap()
@@ -1347,8 +1399,7 @@ class IdeServicesBackend(
         val prev = activeServices ?: return
         // A build still running would go on writing outputs into the project. Only a runner already made:
         // asking for one now would start one, compiler warm-up included.
-        val runner = synchronized(runnerCache) { runnerCache.remove(prev) }
-        runCatching { (runner ?: prev.buildRunner).stopBuild() }
+        if (releaseRunner(prev, stopBuild = true) == null) runCatching { prev.buildRunner.stopBuild() }
         activeServices = null
         manager?.env?.activeEngine = null
         followFileSystem(null)
