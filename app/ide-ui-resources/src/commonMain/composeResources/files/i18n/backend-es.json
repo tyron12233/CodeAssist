@@ -2044,6 +2044,7 @@
  "Toggle case": "Alternar mayúsculas/minúsculas",
  "Sort lines": "Ordenar líneas",
  "Toggle bookmark": "Alternar marcador",
+ "Toggle breakpoint": "Alternar punto de interrupción",
  "Move line up": "Mover línea hacia arriba",
  "Move line down": "Mover línea hacia abajo",
  "Code actions": "Acciones de código",

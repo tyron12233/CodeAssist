@@ -329,6 +329,7 @@ internal object KotlinCompletionItems {
             else -> "()"
         }
         if (!list.startsWith("(") || !list.endsWith(")")) return list
+        if (varargIndex < 0 && isKotlinParamList(list)) return list
         val parts = splitParams(list.substring(1, list.length - 1))
         // A `vararg` parameter is rendered with its ELEMENT type (the source model keeps the declared text; the
         // `@Metadata` decode reads `varargElementType`; a Java `String[]` loses its `[]` here), so the keyword is
@@ -339,6 +340,41 @@ internal object KotlinCompletionItems {
             val kotlin = kotlinParam(part, vararg)
             if (!vararg) kotlin else kotlin.takeWhile { it.isWhitespace() } + "vararg " + kotlin.trimStart()
         }.joinToString(",", prefix = "(", postfix = ")")
+    }
+
+    /**
+     * Whether [list], a parenthesized parameter list, already reads as [paramListOf] would write it: every
+     * parameter is `name: Type` with one space after the colon and no Java type name or `[]` array. True of
+     * nearly every Kotlin callable, and it saves taking the list apart for each completion row.
+     */
+    private fun isKotlinParamList(list: String): Boolean {
+        val end = list.length - 1
+        var depth = 0
+        var typeStart = -1
+        for (i in 1..end) {
+            val c = list[i]
+            if (i == end || (c == ',' && depth == 0)) {
+                if (typeStart >= 0) {
+                    if (i == typeStart || list[typeStart].isWhitespace() || list[i - 1].isWhitespace()) return false
+                    for (name in JAVA_TYPE_NAMES) {
+                        if (i - typeStart == name.length && list.startsWith(name, typeStart)) return false
+                    }
+                }
+                typeStart = -1
+                continue
+            }
+            when (c) {
+                '[' -> return false
+                '<', '(' -> depth++
+                '>' -> if (depth > 0 && list[i - 1] != '-') depth--
+                ')' -> if (depth > 0) depth--
+                ':' -> if (typeStart < 0) {
+                    if (list[i + 1] != ' ') return false
+                    typeStart = i + 2
+                }
+            }
+        }
+        return true
     }
 
     /** `name: Type` with Type in Kotlin's spelling; [vararg] drops the one array level the keyword stands for. */
@@ -368,6 +404,8 @@ internal object KotlinCompletionItems {
         "int" to "Int", "long" to "Long", "short" to "Short", "byte" to "Byte", "boolean" to "Boolean",
         "char" to "Char", "float" to "Float", "double" to "Double", "void" to "Unit", "Object" to "Any",
     )
+
+    private val JAVA_TYPE_NAMES = JAVA_TO_KOTLIN_NAMES.keys.toTypedArray()
 
     private val JAVA_PRIMITIVE_ARRAYS = mapOf(
         "int" to "IntArray", "long" to "LongArray", "short" to "ShortArray", "byte" to "ByteArray",

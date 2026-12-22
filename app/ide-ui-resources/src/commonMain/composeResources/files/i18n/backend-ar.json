@@ -1816,6 +1816,7 @@
  "Toggle case": "تبديل حالة الأحرف",
  "Sort lines": "ترتيب الأسطر",
  "Toggle bookmark": "تبديل الإشارة المرجعية",
+ "Toggle breakpoint": "تبديل نقطة التوقف",
  "Move line up": "نقل السطر للأعلى",
  "Move line down": "نقل السطر للأسفل",
  "Code actions": "إجراءات الكود",

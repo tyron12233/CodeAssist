@@ -1904,6 +1904,7 @@
  "Toggle case": "切换大小写",
  "Sort lines": "排序行",
  "Toggle bookmark": "切换书签",
+ "Toggle breakpoint": "切换断点",
  "Move line up": "上移行",
  "Move line down": "下移行",
  "Code actions": "代码操作",

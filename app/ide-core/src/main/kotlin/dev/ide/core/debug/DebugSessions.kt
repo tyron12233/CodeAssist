@@ -268,7 +268,7 @@ class DebugSessions(private val sourceRoots: () -> List<Path>) {
 
     /** The `package` a source file declares, as a path (`com/acme`), or "" for the default package. */
     private fun packageOf(path: String): String = packageCache.getOrPut(path) {
-        val text = runCatching { Files.readString(Paths.get(path)) }.getOrDefault("")
+        val text = runCatching { String(Files.readAllBytes(Paths.get(path))) }.getOrDefault("")
         PACKAGE.find(text)?.groupValues?.get(1)?.replace('.', '/').orEmpty()
     }
     private val packageCache = java.util.concurrent.ConcurrentHashMap<String, String>()

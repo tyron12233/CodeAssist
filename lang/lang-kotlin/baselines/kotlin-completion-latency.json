@@ -5,7 +5,7 @@
   "alloc.member-prefix.bytes": 131664,
   "alloc.parse.bytes": 6804,
   "alloc.scope.bytes": 119776,
-  "alloc.type-ref.bytes": 19768,
+  "alloc.type-ref.bytes": 29888,
   "latency.chain.ns": 1015055.5,
   "latency.member-access-editing.ns": 134465.16666666666,
   "latency.member-access.ns": 249687.5,

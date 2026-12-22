@@ -4385,7 +4385,7 @@ class IdeServices private constructor(
         val kotlin = runCatching { analyzer.convertToKotlin(store.vfs.fileFor(abs), source) }
             .onFailure { navigationLog.warn("Java to Kotlin conversion failed for $abs", it) }
             .getOrNull()?.takeIf { it.isNotBlank() } ?: return null
-        if (runCatching { Files.writeString(destination, kotlin) }.isFailure) return null
+        if (runCatching { Files.write(destination, kotlin.toByteArray()) }.isFailure) return null
         events.fileCreated(destination)
         return destination
     }

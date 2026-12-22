@@ -9,10 +9,16 @@ package dev.ide.lang.kotlin.symbols
 object TypeRendering {
 
     fun isFunctionType(fqn: String): Boolean {
-        val tail = fqn.substringAfterLast('.')
-        return (tail.startsWith("Function") && tail.removePrefix("Function")
-            .toIntOrNull() != null) ||
-                isSuspendFunctionType(fqn) || reflectFunctionArity(fqn) != null
+        return isNumbered(fqn, "Function", fqn.lastIndexOf('.') + 1) || isSuspendFunctionType(fqn) || reflectFunctionArity(fqn) != null
+    }
+
+    /** Whether [fqn] reads, from [start] on, [name] and then only digits. Asked of every parameter of every
+     *  completion candidate, so it takes no substring. */
+    private fun isNumbered(fqn: String, name: String, start: Int = 0): Boolean {
+        val digits = start + name.length
+        if (digits >= fqn.length || !fqn.startsWith(name, start)) return false
+        for (i in digits until fqn.length) if (fqn[i] !in '0'..'9') return false
+        return true
     }
 
     /** The arity of `kotlin.reflect.KFunctionN` / `KSuspendFunctionN`, the type of a function reference (`::foo`),
@@ -32,10 +38,7 @@ object TypeRendering {
      *  non-match here is NOT proof of non-suspend for a binary callee). Used by the suspend calling-convention
      *  check to recognize a suspend lambda slot. */
     fun isSuspendFunctionType(fqn: String): Boolean {
-        val tail = fqn.substringAfterLast('.')
-        return (tail.startsWith("SuspendFunction") && tail.removePrefix("SuspendFunction")
-            .toIntOrNull() != null) ||
-            (fqn.startsWith("kotlin.reflect.KSuspendFunction") && fqn.removePrefix("kotlin.reflect.KSuspendFunction").toIntOrNull() != null)
+        return isNumbered(fqn, "SuspendFunction", fqn.lastIndexOf('.') + 1) || isNumbered(fqn, "kotlin.reflect.KSuspendFunction")
     }
 
     /** Whether [simpleName] is the synthetic key a local/anonymous type is registered under (a `$L<ordinal>`

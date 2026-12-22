@@ -147,6 +147,12 @@ class IosPreviewDependenciesTest {
             androidVariant(dep("androidx.compose.runtime", "runtime", "1.10.5")) + "," + jvmVariant(at = at(rt, "runtime-desktop", "1.10.5")))
         publishModule(central, rt, "runtime-desktop", "1.10.5",
             jvmVariant(files = """{ "name": "r.jar", "url": "runtime-desktop-1.10.5.jar" }"""), jar = true)
+        // The Compose the preview runtime is compiled against, which is a root of every preview's classpath.
+        publishModule(central, rt, "runtime", PREVIEW_COMPOSE_VERSION, jvmVariant(at = at(rt, "runtime-desktop", PREVIEW_COMPOSE_VERSION)))
+        publishModule(central, rt, "runtime-desktop", PREVIEW_COMPOSE_VERSION,
+            jvmVariant(files = """{ "name": "r.jar", "url": "runtime-desktop-$PREVIEW_COMPOSE_VERSION.jar" }"""), jar = true)
+        maven.publish("org.jetbrains.compose.ui", "ui", PREVIEW_COMPOSE_VERSION)
+        maven.publish("org.jetbrains.compose.foundation", "foundation", PREVIEW_COMPOSE_VERSION)
         maven.publishStdlib()
 
         val jars = IosPreviewDependencies(root, maven).classpath(listOf(Coordinate("androidx.compose.material3", "material3", "1.4.0")))

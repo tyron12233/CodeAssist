@@ -46,6 +46,10 @@ class BuiltinsReader(private val jars: List<String>) {
      *  [ctx] so its contained types resolve again; null if [fqn] is not a Kotlin built-in. */
     fun lookup(fqn: String, ctx: KotlinTypeContext?): TypeShape? = byFqn[fqn]?.withContext(ctx)
 
+    /** The declaration-site variances of [fqn]'s type parameters; null if [fqn] is not a Kotlin built-in. Read
+     *  straight off the decoded shape: rebinding all of its members, as [lookup] does, is not needed for these. */
+    fun variances(fqn: String): List<String>? = byFqn[fqn]?.typeParameterVariances
+
     /** Every TOP-LEVEL/extension callable declared in the jars' `.kotlin_builtins` fragments — the compiler
      *  intrinsics (`arrayOf`, `intArrayOf`, `emptyArray`, …) that have NO `.class` file. Used only when NO
      *  index is wired (standalone / tests); the IDE reads them from the `kotlin.builtinCallables` index. */

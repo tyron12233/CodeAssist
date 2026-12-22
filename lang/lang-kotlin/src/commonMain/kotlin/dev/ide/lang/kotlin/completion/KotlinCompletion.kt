@@ -3357,11 +3357,12 @@ class KotlinCompletion(
      *  parameter names and each function parameter's arity. Null for anything else. */
     private fun lambdaShapeKey(s: KotlinSymbol): String? {
         if (s.kind != SymbolKind.METHOD || s.paramTypes.isEmpty()) return null
-        val arities = s.paramTypes.map { p ->
-            val t = p as? KotlinType ?: return null
+        // Most candidates stop here, so nothing is built before every parameter is known to be a function.
+        for (i in s.paramTypes.indices) {
+            val t = s.paramTypes[i] as? KotlinType ?: return null
             if (!TypeRendering.isFunctionType(t.qualifiedName)) return null
-            t.typeArguments.size
         }
+        val arities = s.paramTypes.map { (it as KotlinType).typeArguments.size }
         return s.name + "/" + s.paramNames.joinToString(",") + "/" + arities.joinToString(",") + "/" + (s.receiverTypeFqn ?: "")
     }
 

@@ -13,6 +13,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.security.MessageDigest
+import java.util.stream.Collectors
 import kotlin.io.path.extension
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
@@ -65,7 +66,7 @@ class ArtDebugLauncher(
     private fun dexClasspath(classpath: List<Path>): List<String> {
         val out = ArrayList<String>()
         val folders = classpath.filter { it.isDirectory() }
-        val classFiles = folders.flatMap { dir -> Files.walk(dir).use { s -> s.filter { it.isRegularFile() && it.extension == "class" }.toList() } }
+        val classFiles = folders.flatMap { dir -> Files.walk(dir).use { s -> s.filter { it.isRegularFile() && it.extension == "class" }.collect(Collectors.toList()) } }
         if (classFiles.isNotEmpty()) {
             val programDex = workDir.resolve("program-dex")
             programDex.toFile().deleteRecursively()
@@ -126,7 +127,7 @@ class ArtDebugLauncher(
      * could still write (it aborts the forked VM before `main`).
      */
     private fun dexFiles(dir: Path): List<String> =
-        Files.list(dir).use { s -> s.filter { it.fileName.toString().matches(Regex("classes\\d*\\.dex")) }.sorted().toList() }
+        Files.list(dir).use { s -> s.filter { it.fileName.toString().matches(Regex("classes\\d*\\.dex")) }.sorted().collect(Collectors.toList()) }
             .onEach { it.toFile().setWritable(false, false) }
             .map { it.toString() }
 

@@ -32,7 +32,7 @@ import platform.Foundation.timeIntervalSince1970
  * The Compose the preview runtime is compiled against: `compose` in `gradle/libs.versions.toml`, which the
  * build's `previewRuntime` configuration resolves. Named here because the app, not the build, resolves it.
  */
-private const val PREVIEW_COMPOSE_VERSION = "1.11.1"
+internal const val PREVIEW_COMPOSE_VERSION = "1.11.1"
 private val PREVIEW_COMPOSE = listOf("runtime" to "runtime", "ui" to "ui", "foundation" to "foundation")
     .map { (group, name) -> Coordinate("org.jetbrains.compose.$group", name, PREVIEW_COMPOSE_VERSION) }
 

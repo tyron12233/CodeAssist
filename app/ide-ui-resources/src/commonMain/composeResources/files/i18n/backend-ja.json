@@ -1816,6 +1816,7 @@
  "Toggle case": "大文字/小文字の切り替え",
  "Sort lines": "行を並べ替え",
  "Toggle bookmark": "ブックマークの切り替え",
+ "Toggle breakpoint": "ブレークポイントの切り替え",
  "Move line up": "行を上に移動",
  "Move line down": "行を下に移動",
  "Code actions": "コードアクション",

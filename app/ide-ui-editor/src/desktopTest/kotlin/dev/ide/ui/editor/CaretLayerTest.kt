@@ -44,7 +44,7 @@ class CaretLayerTest {
         assertTrue(height >= 10, "a blink changed a ${height}px-tall region; the caret spans a whole line")
     }
 
-    /** Clicks into the first line, then renders one frame while the caret is solid and one half a blink later. */
+    /** Clicks into the first line, then renders a frame and the first one after it that a blink changed. */
     @OptIn(ExperimentalComposeUiApi::class)
     private fun renderAcrossBlink(session: EditorSession): Pair<Image, Image> {
         val scene = ImageComposeScene(width = 760, height = 400, density = Density(2f)) {
@@ -67,10 +67,16 @@ class CaretLayerTest {
             scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Mouse)
             pump(150)
             val shown = scene.render(frame)
-            // The caret hides 530 ms after it last moved and shows again 530 ms after that.
-            pump(650)
-            val hidden = scene.render(frame)
-            return shown to hidden
+            // The caret hides 530 ms after it last moved and shows again 530 ms after that, in real time. A slow
+            // machine can take longer than that over a few frames, so look at each frame rather than at one moment.
+            val deadline = System.nanoTime() + 5_000_000_000L
+            var next = shown
+            while (System.nanoTime() < deadline) {
+                pump(FRAME_MS)
+                next = scene.render(frame)
+                if (diffBounds(shown, next) != null) break
+            }
+            return shown to next
         } finally {
             scene.close()
         }

@@ -4651,7 +4651,8 @@ class KotlinSymbolService(
         // is variable, so it's computed rather than tabled.
         functionTypeVariance(fqn)?.let { return it }
         Builtins.DECLARATION_VARIANCE[fqn]?.let { return it }             // JVM-erased variance (Comparator)
-        builtinShape(fqn)?.typeParameterVariances?.takeIf { it.isNotEmpty() }?.let { return it }
+        val builtin = if (queryIndex == null) builtins.variances(fqn) else builtinShape(fqn)?.typeParameterVariances
+        builtin?.takeIf { it.isNotEmpty() }?.let { return it }
         return typeShape(fqn)?.typeParameterVariances ?: emptyList()
     }
 
