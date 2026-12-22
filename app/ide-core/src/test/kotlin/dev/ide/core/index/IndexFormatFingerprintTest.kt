@@ -1,8 +1,11 @@
 package dev.ide.core.index
 
 import dev.ide.core.plugins.BUILT_IN_INDEX_EXTENSIONS
+import dev.ide.index.IndexExtension
+import dev.ide.index.IndexInput
 import dev.ide.index.IndexScope
 import dev.ide.index.impl.IndexServiceImpl
+import dev.ide.lang.java.index.JavaClassLocatorIndex
 import dev.ide.testkit.TestJars
 import dev.ide.testkit.withTempDir
 import kotlinx.coroutines.runBlocking
@@ -33,7 +36,8 @@ import kotlin.test.fail
  * The same command re-records after the fixture itself changes (a Kotlin upgrade replaces the stdlib jar).
  *
  * Not covered: a library `res/` folder. The resource index stores each declaring file's absolute path, so its
- * segments differ with the directory they were built in and have no stable hash.
+ * segments differ with the directory they were built in and have no stable hash. The class locator stores the
+ * jar's absolute path for the same reason, and [LocatorByJarName] stands in for it here.
  */
 class IndexFormatFingerprintTest {
 
@@ -100,6 +104,18 @@ class IndexFormatFingerprintTest {
         }
     }
 
+    /**
+     * [JavaClassLocatorIndex] with the jar's name in place of its absolute path, which is the machine's Gradle
+     * cache. Everything else about its segments (the keys, the value codec, the version) is still covered.
+     */
+    private object LocatorByJarName : IndexExtension<String, String> by JavaClassLocatorIndex {
+        override fun index(input: IndexInput): Map<String, Collection<String>> =
+            JavaClassLocatorIndex.index(input).mapValues { (_, jars) -> jars.map { Paths.get(it).fileName.toString() } }
+    }
+
+    private val extensions: List<IndexExtension<*, *>> =
+        BUILT_IN_INDEX_EXTENSIONS.map { if (it === JavaClassLocatorIndex) LocatorByJarName else it }
+
     /** Index the fixture with every built-in indexer and hash each one's segments. */
     private fun fingerprint(): Recorded {
         var out: Recorded? = null
@@ -107,7 +123,7 @@ class IndexFormatFingerprintTest {
             val jar = TestJars.kotlinStdlib()
             val sources = sourcesJar(dir.resolve("fixture-sources.jar"))
             val cache = dir.resolve("cache")
-            val service = IndexServiceImpl(BUILT_IN_INDEX_EXTENSIONS, cache)
+            val service = IndexServiceImpl(extensions, cache)
             try {
                 runBlocking {
                     service.ensureUpToDate(
@@ -123,7 +139,7 @@ class IndexFormatFingerprintTest {
                 service.close()
             }
             // An indexer with nothing to say about these inputs still writes an (empty) segment, so it is recorded too.
-            val indexes = BUILT_IN_INDEX_EXTENSIONS.associate { ext ->
+            val indexes = extensions.associate { ext ->
                 val md = MessageDigest.getInstance("SHA-256")
                 val root = cache.resolve(ext.id.value)
                 val segments = if (!Files.isDirectory(root)) emptyList() else Files.walk(root).use { s ->
