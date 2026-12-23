@@ -178,6 +178,55 @@ class NativeGradleExportTest {
     }
 
     @Test
+    fun foldersFlagsAndPrebuiltLibrariesReachTheScript() {
+        testEnv("gradle-export-ndk-links") { env ->
+            writeProject(
+                env.dir, env.platform, "android-app",
+                ndk(
+                    "includeDirs" to listOf("libs/include", "src/main/cpp/inc"),
+                    "linkerFlags" to listOf("-Wl,-z,defs", "-Wl,--version-script=exports.map"),
+                    "prebuiltLibraries" to listOf("libs/{abi}/libpng.so", "libs/{abi}/libarc.a"),
+                ),
+                jniApp,
+            )
+            env.dir.writeSource("app/src/main/AndroidManifest.xml", "<manifest/>")
+            env.dir.writeSource("app/src/main/cpp/hello.cpp", "\n")
+            env.dir.writeSource("app/exports.map", "{ local: *; };")
+            val cmake = assertNotNull(GradleProjectExport.render(env.dir).files["app/src/main/cpp/CMakeLists.txt"])
+
+            assertContains(cmake, "\"\${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/include\"")
+            assertContains(cmake, "\"\${CMAKE_CURRENT_SOURCE_DIR}/inc\"")
+            assertContains(cmake, "\"-Wl,-z,defs\"")
+            assertContains(cmake, "\"-Wl,--version-script=\${CMAKE_CURRENT_SOURCE_DIR}/../../../exports.map\"")
+            assertContains(cmake, "add_library(png_prebuilt SHARED IMPORTED)")
+            assertContains(cmake, "\"\${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/\${ANDROID_ABI}/libpng.so\"")
+            assertContains(cmake, "add_library(arc_prebuilt STATIC IMPORTED)")
+            assertContains(cmake, "target_link_libraries(hello png_prebuilt arc_prebuilt log)")
+        }
+    }
+
+    @Test
+    fun theScriptAModuleNamesIsTheOneGradleRuns() {
+        testEnv("gradle-export-ndk-cmake") { env ->
+            writeProject(
+                env.dir, env.platform, "android-app",
+                ndk("cmake" to "native", "cmakeArguments" to "-DWITH_AUDIO=OFF", "compilerFlags" to listOf("-DGAME=1")), jniApp,
+            )
+            env.dir.writeSource("app/src/main/AndroidManifest.xml", "<manifest/>")
+            env.dir.writeSource("app/src/main/cpp/hello.cpp", "\n")
+            env.dir.writeSource("app/native/CMakeLists.txt", "# mine\n")
+            val rendered = GradleProjectExport.render(env.dir)
+            val app = assertNotNull(rendered.files["app/build.gradle.kts"])
+
+            assertContains(app, """path = file("native/CMakeLists.txt")""")
+            assertContains(app, """arguments += listOf("-DWITH_AUDIO=OFF")""")
+            assertContains(app, """cppFlags += listOf("-DGAME=1")""")
+            assertNull(rendered.files["app/native/CMakeLists.txt"])
+            assertNull(rendered.files["app/src/main/cpp/CMakeLists.txt"])
+        }
+    }
+
+    @Test
     fun theZipLeavesOutLibrariesAnOlderPluginBuiltIntoTheSources() {
         testEnv("gradle-export-ndk-zip") { env ->
             writeProject(env.dir, env.platform, "android-app", ndk(), jniApp)

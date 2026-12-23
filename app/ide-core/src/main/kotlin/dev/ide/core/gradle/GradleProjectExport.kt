@@ -1053,8 +1053,13 @@ object GradleProjectExport {
         val stl: String,
         val optimization: String,
         val compilerFlags: List<String>,
+        val includeDirs: List<String>,
         val linkLibraries: List<String>,
+        val linkerFlags: List<String>,
+        val prebuiltLibraries: List<String>,
+        val cmakeArguments: List<String>,
         val nativeActivity: Boolean,
+        val moduleDir: Path,
         /** The CMake script, relative to the module directory. */
         val cmakeFile: String,
         /** True when the project already has that script; it is then used as it is, never rewritten. */
@@ -1070,7 +1075,12 @@ object GradleProjectExport {
         val sourceDirs = strings("sourceDirs", listOf("src/main/cpp")).map { it.trim('/') }.ifEmpty { listOf("src/main/cpp") }
         // One source directory holds its own script, as Android Studio lays a Native C++ module out; several
         // share one at the module root.
-        val candidates = listOfNotNull(sourceDirs.singleOrNull()?.let { "$it/CMakeLists.txt" }, "CMakeLists.txt")
+        // A string where a list is meant is a command line, as the plugin reads it.
+        fun flags(key: String): List<String> =
+            (values[key] as? String)?.split(' ')?.filter(String::isNotEmpty) ?: strings(key, emptyList())
+        // A folder stands for the script in it.
+        val named = string("cmake", "").trim('/').let { if (it.isNotEmpty() && Files.isDirectory(moduleDir.resolve(it))) "$it/CMakeLists.txt" else it }
+        val candidates = if (named.isNotEmpty()) listOf(named) else listOfNotNull(sourceDirs.singleOrNull()?.let { "$it/CMakeLists.txt" }, "CMakeLists.txt")
         val existing = candidates.firstOrNull { Files.isRegularFile(moduleDir.resolve(it)) }
         val sources = nativeSources(moduleDir, sourceDirs)
         return NativeBuild(
@@ -1087,12 +1097,17 @@ object GradleProjectExport {
             stl = string("stl", "c++_static"),
             optimization = string("optimization", "-O2"),
             compilerFlags = strings("compilerFlags", emptyList()),
+            includeDirs = strings("includeDirs", emptyList()).map { it.trimEnd('/') },
             linkLibraries = strings("linkLibraries", listOf("log")),
+            linkerFlags = flags("linkerFlags"),
+            prebuiltLibraries = strings("prebuiltLibraries", emptyList()),
+            cmakeArguments = if (named.isEmpty()) emptyList() else flags("cmakeArguments"),
             nativeActivity = when (val v = values["nativeActivity"]) {
                 is Boolean -> v
                 is String -> v.trim().lowercase() == "true"
                 else -> false
             },
+            moduleDir = moduleDir,
             cmakeFile = existing ?: candidates.first(),
             ownScript = existing != null,
             executable = sources.any { file ->
@@ -1127,9 +1142,19 @@ object GradleProjectExport {
         // Exactly the ABIs CodeAssist builds; without the filter Gradle would build all four.
         k.block("ndk") { line("abiFilters += listOf(${native.abis.joinToString(", ") { "\"$it\"" }})") }
         // c++_static is AGP's default as well as the plugin's, so only another runtime needs saying.
-        if (native.stl != "c++_static") {
+        val arguments = listOfNotNull("-DANDROID_STL=${native.stl}".takeIf { native.stl != "c++_static" }) + native.cmakeArguments
+        // A generated script has the flags in it; the project's own is given them from here.
+        val flags = if (native.ownScript) native.compilerFlags else emptyList()
+        if (arguments.isNotEmpty() || flags.isNotEmpty()) {
+            fun quoted(values: List<String>) = values.joinToString(", ") { "\"${escape(it)}\"" }
             k.block("externalNativeBuild") {
-                block("cmake") { line("arguments += listOf(\"-DANDROID_STL=${escape(native.stl)}\")") }
+                block("cmake") {
+                    if (arguments.isNotEmpty()) line("arguments += listOf(${quoted(arguments)})")
+                    if (flags.isNotEmpty()) {
+                        line("cFlags += listOf(${quoted(flags)})")
+                        line("cppFlags += listOf(${quoted(flags)})")
+                    }
+                }
             }
         }
     }
@@ -1142,6 +1167,10 @@ object GradleProjectExport {
                 line("path = file(\"${escape(native.cmakeFile)}\")")
                 line("version = \"$CMAKE_VERSION\"")
             }
+        }
+        if (native.prebuiltLibraries.any { it.endsWith(".so") && it.startsWith("src/main/jniLibs/") }) {
+            notes += "Module '${module.data.name}' links a library that is in src/main/jniLibs. Gradle packages a linked " +
+                "library by itself and refuses a second copy, so move it to another folder, such as libs/."
         }
         if (native.minSdk != facet.minSdk) {
             notes += "Module '${module.data.name}' compiled its C/C++ against API ${native.minSdk} but declares " +
@@ -1199,7 +1228,33 @@ object GradleProjectExport {
         appendLine("    \$<\$<NOT:\$<CONFIG:Debug>>:${native.optimization}>")
         for (flag in native.compilerFlags) appendLine("    \"${cmakeEscape(flag)}\"")
         appendLine(")")
+        fun inModule(path: String): String = relative(path.trimStart('/')).let { if (it.isEmpty()) "\${CMAKE_CURRENT_SOURCE_DIR}" else "\${CMAKE_CURRENT_SOURCE_DIR}/$it" }
+        if (native.includeDirs.isNotEmpty()) {
+            appendLine()
+            appendLine("target_include_directories($target PRIVATE")
+            for (dir in native.includeDirs) appendLine("    \"${inModule(dir)}\"")
+            appendLine(")")
+        }
+        if (native.linkerFlags.isNotEmpty()) {
+            appendLine()
+            appendLine("target_link_options($target PRIVATE")
+            for (flag in native.linkerFlags) {
+                // A file is named from the module here, and the linker runs in the build directory there.
+                val file = flag.substringAfterLast('=', "").substringAfterLast(',')
+                val isFile = file.isNotEmpty() && Files.isRegularFile(native.moduleDir.resolve(file))
+                appendLine("    \"${if (isFile) cmakeEscape(flag.removeSuffix(file)) + inModule(file) else cmakeEscape(flag)}\"")
+            }
+            appendLine(")")
+        }
         val libraries = ArrayList<String>()
+        for (path in native.prebuiltLibraries) {
+            val shared = path.endsWith(".so")
+            val name = path.substringAfterLast('/').substringBeforeLast('.').removePrefix("lib") + "_prebuilt"
+            appendLine()
+            appendLine("add_library($name ${if (shared) "SHARED" else "STATIC"} IMPORTED)")
+            appendLine("set_target_properties($name PROPERTIES IMPORTED_LOCATION \"${inModule(path).replace("{abi}", "\${ANDROID_ABI}")}\"${if (shared) " IMPORTED_NO_SONAME TRUE" else ""})")
+            libraries += name
+        }
         if (native.nativeActivity) {
             appendLine()
             appendLine("# A NativeActivity: the NDK ships its glue as source, to be compiled into the app.")
