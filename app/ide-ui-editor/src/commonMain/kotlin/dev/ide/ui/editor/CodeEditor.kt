@@ -916,6 +916,7 @@ private fun CodeEditorContent(
         val selLen = item.caret?.selectionLength ?: 0
         val sel = if (selLen > 0) TextRange(caret, caret + selLen) else TextRange(caret)
         applyEditsKeepingViewport(edits, sel, anchorLine)
+        if (selLen > 0) editorSession.markSelectionAsPlaceholder()
         if (item.caret != null && within > 0) editorSession.trackPairAroundCaret()
         completion.dismiss()
         // Filled a template field with the accepted value → mirror it and step to the next stop. The accept edit

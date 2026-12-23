@@ -423,6 +423,8 @@ class EditorSession(
             for (l in linesShiftedListeners.toTypedArray()) l(firstLine + removed, inserted - removed)
         }
         for (l in firstLine until firstLine + inserted) maxLineChars = max(maxLineChars, doc.lineLength(l))
+        // An edit elsewhere (an import landing above) leaves a placeholder waiting; one that touches it fills it.
+        if (overtypeSelection && s < selBefore.max && e > selBefore.min) overtypeSelection = false
         selection = newSelection.coercedIn(doc.length)
         composing = newComposing?.coercedIn(doc.length)?.takeIf { it.min < it.max }
         goalColumn = -1
@@ -580,6 +582,7 @@ class EditorSession(
         if (ns == selection && nc == composing) return
         batchImeSpaceDeleteOffset = -1 // a caret/composition move breaks the swap-op adjacency
         val moved = ns != selection
+        if (moved) overtypeSelection = false
         selection = ns
         composing = nc
         if (typedPairs.isNotEmpty()) pruneTypedPairs()
@@ -831,6 +834,7 @@ class EditorSession(
         for (i in 0 until doc.lineCount) m = max(m, doc.lineLength(i))
         maxLineChars = m
         this.selection = selection.coercedIn(doc.length)
+        overtypeSelection = false
         composing = null
         diagnostics = emptyList() // a wholesale replace invalidates the old anchors; re-analysis will refill
         semanticTokens = emptyList()
@@ -957,6 +961,31 @@ class EditorSession(
         typedPairs.removeAll { p -> !sel.collapsed || sel.start <= p[0] || sel.start > p[1] }
     }
 
+    /** The selection is a placeholder waiting to be typed over, see [markSelectionAsPlaceholder]. */
+    private var overtypeSelection = false
+
+    /**
+     * The selected text is a placeholder (a template field, a name being renamed): whatever is typed replaces it,
+     * a bracket or quote included, where one typed over text the user selected wraps it. Holds until the
+     * selection changes.
+     */
+    fun markSelectionAsPlaceholder() {
+        overtypeSelection = !selection.collapsed
+    }
+
+    /** Type the bracket or quote [ch] around the selection, which stays selected. False when [ch] replaces it. */
+    private fun wrapSelectionIn(ch: Char): Boolean {
+        val sel = selection
+        if (sel.collapsed || overtypeSelection || !wrapsSelection(ch)) return false
+        val wrapped = wrapSelection(doc.substring(sel.min, sel.max), ch) ?: return false
+        val from = sel.min + 1
+        val to = sel.min + wrapped.length - 1
+        replaceRange(sel.min, sel.max, wrapped, if (sel.start <= sel.end) TextRange(from, to) else TextRange(to, from))
+        // The keyboard sent one character in place of the selection; the buffer kept the selection.
+        resyncIme()
+        return true
+    }
+
     /**
      * Paste [text] at the selection. A block of lines is fitted to the indentation of where it lands
      * ([smartPaste]); anything else goes in as typed text would.
@@ -965,7 +994,7 @@ class EditorSession(
         val from = selection.min
         val edit = smartPaste(doc.chars, selection.min, selection.max, text, language)
         if (edit == null) {
-            commitText(text)
+            insertText(text)
         } else {
             replaceRange(edit.start, edit.end, edit.text, TextRange(edit.caret))
             // The buffer moved by other than what was handed over (indentation was rewritten), so an IME that
@@ -979,8 +1008,16 @@ class EditorSession(
     /** Text was pasted into `[start, end)`: the host's cue to add the imports the pasted code needs. */
     var onPasted: ((start: Int, end: Int) -> Unit)? = null
 
-    /** Type [text] at the selection. Single chars get the smart-edit rules (auto-close, skip-over…). */
+    /**
+     * Type [text] at the selection. Single chars get the smart-edit rules (auto-close, skip-over…), and a bracket
+     * or quote typed over a selection wraps it.
+     */
     fun commitText(text: String) {
+        if (text.length == 1 && wrapSelectionIn(text[0])) return
+        insertText(text)
+    }
+
+    private fun insertText(text: String) {
         if (text.length == 1) {
             val selMin = selection.min
             val selMax = selection.max
@@ -1679,7 +1716,9 @@ class EditorSession(
             resyncIme(force = true)
         }
         // single-char direct commits (no composition) get the same smart edits as hardware typing
-        if (composing == null && selection.collapsed && t.length == 1 && newCursorPosition == 1) {
+        if (composing == null && t.length == 1 && newCursorPosition == 1 &&
+            (selection.collapsed || wrapsSelection(t[0]))
+        ) {
             if (strippedAutoSpace) {
                 beginBatch() // folds the smart path's own resync and the forced one into a single restart
                 commitText(t)

@@ -132,9 +132,13 @@ internal class InlineRenameSession(
     /** Every occurrence, for the editor to box while the rename is live. */
     fun fieldRanges(): List<IntRange> = ranges.map { it.start until it.end }
 
-    /** Select the edited name, so typing replaces it. */
+    /**
+     * Select the edited name, so typing replaces it. A bracket typed over it wraps every occurrence of a piece of
+     * text, but not a symbol's name, nor a column, whose lines read differently and would all take the first's text.
+     */
     fun selectPrimary() {
         editor.setSelectionRange(primary.start.coerceIn(0, editor.doc.length), primary.end.coerceIn(0, editor.doc.length))
+        if (!local || column) editor.markSelectionAsPlaceholder()
     }
 
     /** Copy the edited name into every other occurrence that does not already read the same. */

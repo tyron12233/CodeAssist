@@ -85,6 +85,31 @@ private fun shouldInsertClosingBracket(text: CharSequence, open: Char): Boolean 
     return opens >= closes
 }
 
+/** Whether typing [ch] over a selection wraps the selected text in it instead of replacing the text. */
+internal fun wrapsSelection(ch: Char): Boolean = ch in WRAP_PAIRS
+
+private val WRAP_PAIRS = OPEN_TO_CLOSE + mapOf('<' to '>', '"' to '"', '\'' to '\'', '`' to '`')
+
+/**
+ * [selected] wrapped in the pair [ch] opens, as IntelliJ does when a bracket or quote is typed over a selection:
+ * `name` and `(` give `(name)`. A selection already in a pair of the same family trades it for the typed one
+ * (`(a)` and `[` give `[a]`, `"a"` and `'` give `'a'`). Null when the typed character replaces the selection: it
+ * opens no pair, it is `<` over a comparison operator, or one quote is typed over another.
+ */
+fun wrapSelection(selected: String, ch: Char): String? {
+    val close = WRAP_PAIRS[ch] ?: return null
+    if (selected.isEmpty()) return null
+    if (ch == '<' && selected.length <= 3 && selected.all { it in "<>=!" }) return null
+    fun isQuote(c: Char) = WRAP_PAIRS[c] == c
+    if (selected.length == 1 && isQuote(selected[0]) && isQuote(ch)) return null
+    val first = selected.first()
+    val last = selected.last()
+    val traded = selected.length > 1 && first in WRAP_PAIRS && isQuote(first) == isQuote(ch) &&
+        last == WRAP_PAIRS[first] && (isQuote(first) || first != ch) && selected.indexOf(last, 1) == selected.length - 1
+    val inner = if (traded) selected.substring(1, selected.length - 1) else selected
+    return "$ch$inner$close"
+}
+
 /**
  * The edit for typing [ch] with the caret/selection at `[selStart, selEnd)`. A selection is replaced
  * plainly (parity with the old path, where smart rules only applied to collapsed single-char inserts).

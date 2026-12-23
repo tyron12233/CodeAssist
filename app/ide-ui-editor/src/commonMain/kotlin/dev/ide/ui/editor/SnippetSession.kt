@@ -73,6 +73,7 @@ class SnippetSession private constructor(
     private fun select(s: TabStop) {
         val r = s.ranges.first()
         editor.setSelectionRange(r.start.coerceIn(0, editor.doc.length), r.end.coerceIn(0, editor.doc.length))
+        editor.markSelectionAsPlaceholder()
     }
 
     /** Copy the (possibly edited) primary placeholder text into the stop's linked occurrences. */

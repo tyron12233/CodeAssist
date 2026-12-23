@@ -54,6 +54,18 @@ class InlineRenameSessionTest {
     }
 
     @Test
+    fun aBracketTypedOverOccurrencesWrapsEachButReplacesARenamedSymbol() {
+        val (editor, session) = occurrenceSession("a.x = b.x", TextRange(2, 3), all = true)
+        editor.commitText("(")
+        session.mirror()
+        assertEquals("a.(x) = b.(x)", editor.doc.text)
+
+        val (renamed, _) = start()
+        renamed.commitText("`")
+        assertTrue(renamed.doc.text.startsWith("fun `() {}"), renamed.doc.text)
+    }
+
+    @Test
     fun addNextTakesInTheFollowingOccurrence() {
         val text = "a.x = b.x + c.x"
         val first = text.indexOf("x")
