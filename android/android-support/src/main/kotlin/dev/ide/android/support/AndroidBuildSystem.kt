@@ -1,7 +1,6 @@
 package dev.ide.android.support
 
 import dev.ide.model.derivedOutputDirs
-import dev.ide.model.contentFilesUnder
 import dev.ide.android.support.aidl.AidlCompiler
 import dev.ide.android.support.crashlytics.Crashlytics
 import dev.ide.android.support.gms.GoogleServices
@@ -507,11 +506,13 @@ class AndroidBuildSystem(
         val directDepCompiles = directModuleDeps(app, byId).map { TaskName(":${it.name}:compileJava") }
 
         // Kotlin: upstream modules' `kotlin-classes` (sibling of their Java output) join the compile classpath;
-        // when the app itself has `.kt`, its own `compileKotlin` runs first and its output is added too.
+        // the app's own `compileKotlin` runs first and its output is added too. It is registered whether or not
+        // the app has `.kt` right now: `generateSources` runs later in this same graph, and a Java module's
+        // Kotlin can be entirely generated (Room emits Kotlin for Java entities too). With no Kotlin at all the
+        // task compiles nothing and succeeds, as Gradle's NO-SOURCE `compileKotlin` does.
         val upstreamKotlin = appModuleOutputs.map { it.resolveSibling("kotlin-classes") }
-        val appHasKotlin = kotlin != null && containsKotlin(sourceRoots, app)
-        val directDepKotlin = directModuleDeps(app, byId).filter { moduleHasKotlin(it) }
-            .map { TaskName(":${it.name}:compileKotlin") }
+        val appHasKotlin = kotlin != null
+        val directDepKotlin = if (appHasKotlin) directModuleDeps(app, byId).map { TaskName(":${it.name}:compileKotlin") } else emptyList()
         val kotlinClasspath = compileBootclasspath + libs.compileJars + appModuleOutputs + upstreamKotlin
         // The Java compile resolves `R` from the generated R.jar (Kotlin keeps resolving it from `R.java` source).
         val compileClasspath = kotlinClasspath + listOf(layout.rJar) + if (appHasKotlin) listOf(layout.kotlinClasses) else emptyList()
@@ -1366,14 +1367,14 @@ class AndroidBuildSystem(
         } else null
         val libGenSourceRoots = collapseNestedRoots(sourceRoots + listOfNotNull(libGenerateSources?.let { kspGen }), m.derivedOutputDirs())
 
-        // compileKotlin (when the lib has `.kt`): runs against android.jar + the lib's own non-final R, ahead
+        // compileKotlin (registered even with no `.kt` yet, since the lib's Kotlin may all be generated): runs against android.jar + the lib's own non-final R, ahead
         // of compileJava, which then sees its output. The Kotlin output IS dexed (it's the lib's code) — only
         // the R classes are kept out. Emits to the `kotlin-classes` sibling so dependers' classpaths find it.
         val libKotlin = classesOut.resolveSibling("kotlin-classes")
-        val libHasKotlin = kotlin != null && containsKotlin(sourceRoots, m)
+        val libHasKotlin = kotlin != null
         if (libHasKotlin) {
             val compileKotlin = TaskName(":${m.name}:compileKotlin")
-            val depKotlin = directModuleDeps(m, byId).filter { moduleHasKotlin(it) }.map { TaskName(":${it.name}:compileKotlin") }
+            val depKotlin = directModuleDeps(m, byId).map { TaskName(":${it.name}:compileKotlin") }
             val kotlinCp = compileBootclasspath + libs.compileJars + moduleOutputs + upstreamKotlin +
                 depRJars + listOfNotNull(aarRJar) + listOf(rJar)
             tasks.task(compileKotlin, listOf(compileR) + compileDeps.filter { it != compileR } + depKotlin) {
@@ -1567,15 +1568,6 @@ class AndroidBuildSystem(
     /** The signing config for [module]'s [buildType] variant — the resolver's answer, else the default debug [signing]. */
     private fun signingFor(module: Module, buildType: String): SigningConfig =
         signingResolver?.invoke(module, buildType) ?: signing
-
-    /** True if any of [roots] holds a `.kt` file (so a `compileKotlin` step is needed). */
-    private fun containsKotlin(roots: List<Path>, module: Module): Boolean = module.derivedOutputDirs().let { excluded ->
-        roots.any { root -> contentFilesUnder(root, excluded).any { it.toString().endsWith(".kt") } }
-    }
-
-    /** True if module [m] carries Kotlin sources (and Kotlin compilation is wired). */
-    private fun moduleHasKotlin(m: Module): Boolean =
-        kotlin != null && containsKotlin(contentRoots(m, null, ContentRole.SOURCE), m)
 
     /**
      * True when [m] **directly declares** the Hilt Android runtime, so its compiled classes need the

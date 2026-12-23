@@ -1053,8 +1053,11 @@ internal class AndroidKotlinCompileTask(
 
     override suspend fun execute(ctx: TaskContext): TaskResult {
         ctx.checkCanceled()
-        Files.createDirectories(outClasses)
         val kt = kotlinSources()
+        // No Kotlin (left): the compiler drops what an earlier build emitted, since this output is always
+        // jarred and dexed and a deleted or no longer generated class must not ship.
+        if (kt.isEmpty()) compiler.compile(emptyList(), emptyList(), classpath, outClasses, level)
+        Files.createDirectories(outClasses)
         if (kt.isEmpty()) return TaskResult.Success
         // Apply the compiler plugins that match the module (e.g. Compose when the runtime is on the classpath).
         val resolved = plugins.resolveFor(module, classpath + bootClasspath)

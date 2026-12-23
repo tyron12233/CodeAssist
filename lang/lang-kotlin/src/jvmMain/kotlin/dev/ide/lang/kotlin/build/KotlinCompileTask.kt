@@ -84,10 +84,13 @@ class KotlinCompileTask(
     override suspend fun execute(ctx: TaskContext): TaskResult {
         ctx.checkCanceled()
         val out = kotlinOutputDir(module)
-        Files.createDirectories(out)
         val kt = kotlinSourceFiles(module)
-        if (kt.isEmpty()) return TaskResult.Success
         val classpath = classpath()
+        // No Kotlin (left): the compiler drops what an earlier build emitted, since this output is always
+        // jarred and dexed and a deleted or no longer generated class must not ship.
+        if (kt.isEmpty()) compiler.compile(emptyList(), emptyList(), classpath, out, levelOf(module.languageLevel))
+        Files.createDirectories(out)
+        if (kt.isEmpty()) return TaskResult.Success
         val resolved = plugins.resolveFor(module, classpath + bootClasspath)
         val r = ctx.withHeartbeat("Compiling Kotlin") {
             compiler.compile(

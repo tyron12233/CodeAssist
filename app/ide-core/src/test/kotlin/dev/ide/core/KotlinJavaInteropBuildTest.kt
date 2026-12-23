@@ -33,6 +33,7 @@ import dev.ide.testkit.writeSource
 import dev.ide.vfs.local.fileFor
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.jar.JarFile
 import kotlin.test.Test
@@ -117,6 +118,33 @@ class KotlinJavaInteropBuildTest {
             // A clean rebuild does nothing: both compiles are up-to-date.
             val again = runBlocking { exec.execute(graph, SimpleTaskContext(), 2) }
             assertTrue(again.ranTasks.isEmpty(), "re-build must be up-to-date, ran=${again.ranTasks.map { it.value }}")
+        }
+    }
+
+    /** A module's last `.kt` is deleted: its class must leave the jar, though no Kotlin is left to compile. */
+    @Test
+    fun dropsTheKotlinOutputOnceNoKotlinIsLeft() {
+        testEnv("ktjava-no-kotlin-left") { env ->
+            val dir = env.dir
+            val (_, project) = buildWorkspace(dir, env.platform)
+            val build = JavaBuildSystem(kotlin = IncrementalKotlinCompiler(KotlinJvmCompiler()))
+            val exec = TaskExecutorImpl(BuildCache(dir.resolve(".caches/build")))
+            fun jarNames(): List<String> {
+                val graph = build.createBuildGraph(
+                    project, BuildRequest(listOf(ModuleId("app")), VariantSelector("main"), BuildGoal.PACKAGE),
+                )
+                val log = StringBuilder()
+                val outcome = runBlocking { exec.execute(graph, SimpleTaskContext(log = { log.appendLine(it) }), 2) }
+                assertTrue(outcome.succeeded, "build failed:\n$log")
+                return JarFile(jarPath(project.modules.single()).toFile()).use { jf -> jf.entries().toList().map { it.name } }
+            }
+            assertTrue("com/example/Greeter.class" in jarNames())
+
+            Files.delete(dir.resolve("app/src/main/kotlin/com/example/Greeter.kt"))
+            dir.writeSource("app/src/main/java/com/example/Main.java", "package com.example;\npublic class Main {}\n")
+            val names = jarNames()
+            assertTrue("com/example/Main.class" in names, "Java class missing from jar: $names")
+            assertTrue("com/example/Greeter.class" !in names, "a deleted Kotlin class is still in the jar: $names")
         }
     }
 
