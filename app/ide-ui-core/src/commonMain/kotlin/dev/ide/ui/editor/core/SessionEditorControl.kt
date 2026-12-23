@@ -33,7 +33,10 @@ class SessionEditorControl(
     private val immediate = (mainDispatcher as? MainCoroutineDispatcher)?.let { runCatching { it.immediate }.getOrNull() }
     private val postScope by lazy { CoroutineScope(SupervisorJob() + (immediate ?: kotlinx.coroutines.Dispatchers.Unconfined)) }
 
-    /** Run [block] now when on the main thread (true), else post it there (false). */
+    /**
+     * Run [block] now when on the main thread (true), else post it there (false). What a posted block found out is
+     * not an answer to give: it may or may not have run by the time this returns.
+     */
     private fun onMain(block: () -> Unit): Boolean {
         val main = immediate
         if (main == null || !main.isDispatchNeeded(EmptyCoroutineContext)) {
@@ -79,20 +82,17 @@ class SessionEditorControl(
 
     override fun undo(): Boolean {
         var done = false
-        onMain { if (isOpen) done = session.undo() }
-        return done
+        return onMain { if (isOpen) done = session.undo() } && done
     }
 
     override fun redo(): Boolean {
         var done = false
-        onMain { if (isOpen) done = session.redo() }
-        return done
+        return onMain { if (isOpen) done = session.redo() } && done
     }
 
     override fun runCommand(id: String): Boolean {
         var ran = false
-        onMain { if (isOpen) ran = session.view?.runCommand(id) ?: false }
-        return ran
+        return onMain { if (isOpen) ran = session.view?.runCommand(id) ?: false } && ran
     }
 
     override fun scrollToLine(line: Int) {

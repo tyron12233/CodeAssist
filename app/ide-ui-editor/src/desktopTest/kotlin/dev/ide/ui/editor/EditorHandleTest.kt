@@ -99,16 +99,40 @@ class EditorHandleTest {
     }
 
     /** A main thread of the test's own: a single thread, and an `immediate` that runs in place only on it. */
-    private class TestMain : MainCoroutineDispatcher() {
+    private class TestMain(
+        /** The posted block has always finished by the time the poster goes on, as on a main thread with nothing to do. */
+        private val idle: Boolean = false,
+    ) : MainCoroutineDispatcher() {
         @Volatile var thread: Thread? = null
         val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "test-main").also { thread = it } }
         override val immediate: MainCoroutineDispatcher = object : MainCoroutineDispatcher() {
             override val immediate: MainCoroutineDispatcher get() = this
             override fun isDispatchNeeded(context: CoroutineContext) = Thread.currentThread() !== thread
-            override fun dispatch(context: CoroutineContext, block: Runnable) = executor.execute(block)
+            override fun dispatch(context: CoroutineContext, block: Runnable) = post(block)
         }
-        override fun dispatch(context: CoroutineContext, block: Runnable) = executor.execute(block)
+        override fun dispatch(context: CoroutineContext, block: Runnable) = post(block)
+        private fun post(block: Runnable) {
+            val posted = executor.submit(block)
+            if (idle) posted.get()
+        }
         fun flush() = executor.submit { }.get()
+    }
+
+    @Test
+    fun anUndoFromAnotherThreadNeverSaysWhatItDid() {
+        val main = TestMain(idle = true)
+        main.flush()
+        try {
+            val session = EditorSession("abc", languageFor("Main.kt"), TextRange(0))
+            val editor = SessionEditorControl("Main.kt", session, false, { true }, main)
+            editor.replaceText(0, 0, ">")
+            assertEquals(false, editor.undo())
+            assertEquals("abc", session.doc.text)
+            assertEquals(false, editor.redo())
+            assertEquals(">abc", session.doc.text)
+        } finally {
+            main.executor.shutdownNow()
+        }
     }
 
     @Test
