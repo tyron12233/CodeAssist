@@ -339,7 +339,7 @@ class AndroidBuildSystem(
         val tasks = DefaultTaskContainer()
         // Plain library modules pulled into an Android build compile against the Android platform (android.jar)
         // like the app itself — the same boot classpath for every module in this graph.
-        val javaPlugin = JavaPlugin({ bootClasspath }, kotlin, plugins)
+        val javaPlugin = JavaPlugin({ bootClasspath }, kotlin, plugins, generators)
         val withJar = request.goal != BuildGoal.COMPILE_ONLY
         val registered = HashSet<ModuleId>()
         // Made before any task is registered, because the packaging tasks read what plugins declare on it
@@ -1367,8 +1367,8 @@ class AndroidBuildSystem(
         } else null
         val libGenSourceRoots = collapseNestedRoots(sourceRoots + listOfNotNull(libGenerateSources?.let { kspGen }), m.derivedOutputDirs())
 
-        // compileKotlin (registered even with no `.kt` yet, since the lib's Kotlin may all be generated): runs against android.jar + the lib's own non-final R, ahead
-        // of compileJava, which then sees its output. The Kotlin output IS dexed (it's the lib's code) — only
+        // compileKotlin (registered even with no `.kt` yet, since the lib's Kotlin may all be generated): runs
+        // against android.jar + the lib's own non-final R, ahead of compileJava, which then sees its output. The Kotlin output IS dexed (it's the lib's code) — only
         // the R classes are kept out. Emits to the `kotlin-classes` sibling so dependers' classpaths find it.
         val libKotlin = classesOut.resolveSibling("kotlin-classes")
         val libHasKotlin = kotlin != null

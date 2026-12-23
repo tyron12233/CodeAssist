@@ -13,6 +13,7 @@ import dev.ide.build.engine.JarTask
 import dev.ide.build.engine.LifecycleTask
 import dev.ide.build.engine.ProcessResourcesTask
 import dev.ide.build.engine.classOutputs
+import dev.ide.build.engine.clearGeneratedOutput
 import dev.ide.build.engine.depOutputDirs
 import dev.ide.build.engine.generatedRoot
 import dev.ide.build.engine.directModuleDeps
@@ -37,6 +38,7 @@ import dev.ide.lang.kotlin.compile.IncrementalKotlinCompiler
 import dev.ide.model.ContentRole
 import dev.ide.model.Module
 import dev.ide.model.ModuleId
+import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
@@ -58,8 +60,8 @@ class JavaPlugin(
     /** Kotlin compiler plugins applied by the `compileKotlin` tasks (the `platform.kotlinCompilerPlugin`
      *  EP contents; defaults to the built-ins for direct/test wiring). */
     private val plugins: List<KotlinCompilerPlugin> = BUILTIN_KOTLIN_COMPILER_PLUGINS,
-    /** Build-time source generators (the `platform.sourceGenerator` EP contents). When a module declares a
-     *  `ContentRole.GENERATED` root, a `generateSources` task runs them into it ahead of compilation. */
+    /** Build-time source generators (the `platform.sourceGenerator` EP contents). When there are any, a
+     *  `generateSources` task runs them for each module ahead of its compilation. */
     private val generators: List<SourceGenerator> = emptyList(),
     /** The module's runnable entry point → the packaged jar's manifest `Main-Class`, so the jar runs
      *  standalone (`java -jar`). Null / blank for a library module → a manifest with no `Main-Class`. */
@@ -67,8 +69,8 @@ class JavaPlugin(
 ) : Plugin {
 
     /**
-     * Where a [GenerateSourcesTask] emits for [module]: its first declared `ContentRole.GENERATED` root, or
-     * the conventional `build/generated` when it declares none. The compile tasks read both as source (see
+     * Where a [GenerateSourcesTask] emits for [module]: the first `ContentRole.GENERATED` root it declares
+     * outside `build/generated`, else [conventionalOutput]. The compile tasks read both as source (see
      * `sourceRootDirs`), so a generator contributed for a module that never declared a generated root still
      * has its output compiled.
      */
@@ -76,7 +78,25 @@ class JavaPlugin(
         .flatMap { it.contentRoots }
         .filter { ContentRole.GENERATED in it.roles }
         .map { Paths.get(it.dir.path) }
-        .firstOrNull() ?: generatedRoot(module)
+        .firstOrNull()
+        ?.takeIf { it.toAbsolutePath().normalize() != generatedRoot(module).toAbsolutePath().normalize() }
+        ?: conventionalOutput(module)
+
+    /**
+     * `build/generated/ksp/main`, the directory an Android library uses. Not `build/generated` itself: the task
+     * empties its output on every run, and build plugins write there too (`BuildEnv.generatedDir`).
+     */
+    private fun conventionalOutput(module: Module): Path = generatedRoot(module).resolve("ksp").resolve("main")
+
+    /**
+     * Generators used to emit straight into `build/generated`. What such a build left there would be compiled
+     * beside the same classes in [conventionalOutput], so it is cleared once, before the first run that uses the
+     * new directory. Done while the graph is made, when no task that writes there can be running.
+     */
+    private fun clearSharedGeneratedOutput(module: Module) {
+        val shared = generatedRoot(module)
+        if (Files.isDirectory(shared) && !Files.exists(conventionalOutput(module))) clearGeneratedOutput(shared)
+    }
 
     override fun apply(config: BuildConfiguration) {
         val byId = config.project.modules.associateBy { it.id }
@@ -97,6 +117,7 @@ class JavaPlugin(
         // task compiles nothing and succeeds when the module really has no Kotlin, which is what Gradle's
         // NO-SOURCE `compileKotlin` does for a Java-only module.
         val hasKt = kotlin != null
+        val bootClasspath = bootClasspathFor(module)
         // generateSources: run the source generators into the module's generated root ahead of compilation.
         // The compile tasks read that root as source, so they need only an explicit edge to it: the generated
         // dir is empty at graph-build time, so output/input inference alone wouldn't catch it (the same reason
@@ -104,12 +125,19 @@ class JavaPlugin(
         val generateSources: TaskName? = if (generators.isNotEmpty()) {
             val gen = TaskName(":${module.name}:generateSources")
             val out = generatedOutputRoot(module)
-            val cp = { depOutputDirs(module) + kotlinSiblings(depOutputDirs(module)) + libJars(module) }
-            tasks.register(gen) { GenerateSourcesTask(module, gen, generators, out, cp) }
+            if (out == conventionalOutput(module)) clearSharedGeneratedOutput(module)
+            // The platform is part of what a generator resolves against: on device KSP has no JDK to read
+            // `java.*` from, only these jars.
+            val cp = { bootClasspath + depOutputDirs(module) + kotlinSiblings(depOutputDirs(module)) + libJars(module) }
+            tasks.register(gen) { GenerateSourcesTask(module, gen, generators, out, cp) }.configure {
+                directModuleDeps(module, byId).forEach {
+                    dependsOn(TaskName(":${it.name}:compileJava"))
+                    dependsOn(TaskName(":${it.name}:compileKotlin"))
+                }
+            }
             gen
         } else null
 
-        val bootClasspath = bootClasspathFor(module)
         if (hasKt) {
             val kc = TaskName(":${module.name}:compileKotlin")
             tasks.register(kc) { KotlinCompileTask(module, kc, bootClasspath, kotlin, plugins) }.configure {

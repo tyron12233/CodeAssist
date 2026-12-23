@@ -168,7 +168,7 @@ class SourceGenerationTest {
             assertEquals(1, runs.get(), "the generator must have run once")
 
             // The generated source was written into the GENERATED root and compiled into the app jar.
-            assertTrue(Files.exists(dir.resolve("app/build/generated/com/gen/Greeting.java")), "generated source missing")
+            assertTrue(Files.exists(dir.resolve("app/build/generated/ksp/main/com/gen/Greeting.java")), "generated source missing")
             val jar = jarPath(project.modules.single())
             assertTrue(Files.exists(jar), "missing jar: $jar")
             assertEquals("GENERATED-HI", runJava(listOf(jar), "com.example.app.Main"), "the generated code must run")
@@ -177,6 +177,40 @@ class SourceGenerationTest {
             val again = runBlocking { exec.execute(graph, SimpleTaskContext(), 2) }
             assertTrue(again.ranTasks.isEmpty(), "rebuild must be up-to-date, ran=${again.ranTasks.map { it.value }}")
             assertEquals(1, runs.get(), "the generator must NOT re-run on an unchanged rebuild")
+        }
+    }
+
+    /**
+     * `build/generated` is shared: a build plugin's own output beside the generators' survives their run, which
+     * empties only their own directory. What an older version generated straight into it is gone, or the same
+     * class would be compiled twice.
+     */
+    @Test
+    fun aGeneratorRunKeepsABuildPluginsOutputAndDropsTheOldLayouts() {
+        testEnv("srcgen-shared") { env ->
+            val dir = env.dir
+            val project = workspaceWithoutAGeneratedRoot(dir, env.platform)
+            dir.writeSource("app/build/generated/com/gen/Greeting.java", "package com.gen; public class Greeting {}")
+            val build = JavaBuildSystem(generators = listOf(StubGenerator(AtomicInteger(0))))
+            fun build() {
+                val graph = build.createBuildGraph(
+                    project, BuildRequest(listOf(ModuleId("app")), VariantSelector("main"), BuildGoal.PACKAGE),
+                )
+                val log = StringBuilder()
+                val outcome = runBlocking {
+                    TaskExecutorImpl(BuildCache(dir.resolve(".caches/build")))
+                        .execute(graph, SimpleTaskContext(log = { log.appendLine(it) }), 2)
+                }
+                assertTrue(outcome.succeeded, "build failed:\n$log")
+            }
+            build()
+
+            val pluginFile = dir.resolve("app/build/generated/my-plugin/com/gen/Extra.java")
+            dir.writeSource("app/build/generated/my-plugin/com/gen/Extra.java", "package com.gen; public class Extra {}")
+            // An edit, so the generators run again.
+            dir.writeSource("app/src/main/java/com/example/app/Other.java", "package com.example.app; class Other {}")
+            build()
+            assertTrue(Files.exists(pluginFile), "a generator run deleted a build plugin's output")
         }
     }
 

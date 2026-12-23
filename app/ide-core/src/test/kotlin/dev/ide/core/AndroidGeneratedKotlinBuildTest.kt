@@ -20,18 +20,24 @@ import dev.ide.build.engine.TaskExecutorImpl
 import dev.ide.lang.kotlin.compile.IncrementalKotlinCompiler
 import dev.ide.lang.kotlin.compile.KotlinJvmCompiler
 import dev.ide.model.BuildSystemId
+import dev.ide.model.ContentRole
 import dev.ide.model.DependencyScope
 import dev.ide.model.FacetCodecRegistry
+import dev.ide.model.FacetTemplate
 import dev.ide.model.LanguageLevel
 import dev.ide.model.LibraryDependency
 import dev.ide.model.LibraryKind
 import dev.ide.model.LibraryRef
 import dev.ide.model.ModuleDependency
 import dev.ide.model.ModuleId
+import dev.ide.model.ModuleType
 import dev.ide.model.ModuleTypeRegistry
 import dev.ide.model.Project
+import dev.ide.model.SourceSetTemplate
 import dev.ide.model.impl.ProjectModel
 import dev.ide.model.impl.open
+import dev.ide.platform.PluginId
+import dev.ide.platform.impl.PlatformCore
 import dev.ide.testkit.TestJars
 import dev.ide.testkit.testEnv
 import dev.ide.testkit.writeSource
@@ -52,6 +58,14 @@ import kotlin.test.assertTrue
  * registered, and the build "succeeds" without the generated classes (#1849).
  */
 class AndroidGeneratedKotlinBuildTest {
+
+    private object JavaLib : ModuleType {
+        override val id = "java-lib"
+        override val displayName = "Java Library"
+        override fun defaultSourceSets(): List<SourceSetTemplate> = emptyList()
+        override fun defaultFacets(): List<FacetTemplate> = emptyList()
+        override fun supportedBuildSystems(): Set<BuildSystemId> = setOf(BuildSystemId.NATIVE)
+    }
 
     /** Emits a Kotlin `object Generated` into [module], for as long as [enabled]. */
     private class KotlinGenerator(private val module: String) : SourceGenerator {
@@ -113,25 +127,49 @@ class AndroidGeneratedKotlinBuildTest {
         }
     }
 
+    /** A plain `java-lib` in an Android build gets its generators run, as it does when built on its own. */
+    @Test
+    fun aPlainJavaModuleOfAnAndroidAppPackagesItsGeneratedKotlin() {
+        val sdk = installedSdk()
+        testEnv("android-gen-kotlin-jvm") { env ->
+            val dir = env.dir
+            val project = project(dir, env.platform, withLib = true, libType = "java-lib")
+            dir.writeSource("lib/src/main/java/com/example/lib/Store.java", """
+                package com.example.lib;
+                public class Store { public static String text() { return com.example.gen.Generated.INSTANCE.text(); } }
+            """)
+            dir.writeSource("app/src/main/java/com/example/app/MainActivity.java", activity("com.example.lib.Store.text()"))
+            build(sdk, dir, project, KotlinGenerator("lib"))
+            assertTrue(GENERATED in dexTypes(project), "the Java module's generated Kotlin class is not in the APK")
+        }
+    }
+
     private fun installedSdk(): AndroidSdk {
         val sdk = AndroidSdk.findSdkRoot()?.let { AndroidSdk.detect(it) }
         assumeTrue(sdk != null && sdk.isComplete(), "Android SDK not installed; skipping")
         return sdk!!
     }
 
-    private fun project(dir: Path, platform: dev.ide.platform.impl.PlatformCore, withLib: Boolean): Project {
+    private fun project(dir: Path, platform: PlatformCore, withLib: Boolean, libType: String = "android-lib"): Project {
         val store = ProjectModel.open(dir, platform, FacetCodecRegistry().register(AndroidFacetCodec))
         val types = ModuleTypeRegistry(platform.extensions)
         types.register(AndroidAppModuleType, AndroidSupport.PLUGIN)
         types.register(AndroidLibModuleType, AndroidSupport.PLUGIN)
+        types.register(JavaLib, PluginId("java-support"))
         store.workspace.beginModification().apply { addProject("demo", BuildSystemId.NATIVE, store.vfs.root()); commit() }
         store.workspace.libraryTable.create("kotlin-stdlib")
             .apply { kind = LibraryKind.JAR; addClassesRoot(store.vfs.fileFor(TestJars.kotlinStdlib())); commit() }
         val stdlib = LibraryDependency(LibraryRef("kotlin-stdlib"), DependencyScope.IMPLEMENTATION)
         store.workspace.projects.single().beginModification().apply {
-            if (withLib) addModule("lib", types.resolve("android-lib")).apply {
+            if (withLib) addModule("lib", types.resolve(libType)).apply {
                 languageLevel = LanguageLevel.JAVA_8
-                putFacet(AndroidFacet(namespace = "com.example.lib", compileSdk = 34, minSdk = 24, targetSdk = 34))
+                if (libType == "android-lib") {
+                    putFacet(AndroidFacet(namespace = "com.example.lib", compileSdk = 34, minSdk = 24, targetSdk = 34))
+                } else {
+                    addSourceSet(
+                        SourceSetTemplate("main", DependencyScope.IMPLEMENTATION, mapOf("src/main/java" to setOf(ContentRole.SOURCE)))
+                    )
+                }
                 addDependency(stdlib)
             }
             addModule("app", types.resolve("android-app")).apply {

@@ -128,7 +128,7 @@ class GenerateSourcesTask(
  * Deletes depth-first and tolerates a file vanishing underneath it (a concurrent editor/indexer scan);
  * what matters is that no file OUTSIDE [dir] is touched.
  */
-internal fun clearGeneratedOutput(dir: Path) {
+fun clearGeneratedOutput(dir: Path) {
     if (Files.isDirectory(dir)) {
         Files.walk(dir).use { s ->
             s.sorted(Comparator.reverseOrder())

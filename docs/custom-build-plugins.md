@@ -170,8 +170,9 @@ So a task that writes a `.kt` file into a directory nothing reads is not compile
 conventions make sure that does not happen:
 
 - A `SourceGenerator` is run by each pipeline into a directory that pipeline has already wired into its
-  compile source path: `build/generated/ksp/<variant>` on the Android pipeline, the module's declared
-  `ContentRole.GENERATED` root (or `build/generated` when it declares none) on the native one. Both register
+  compile source path: `build/generated/ksp/<variant>` for an Android module, and for a plain JVM one (in either
+  pipeline) `build/generated/ksp/main`, or the `ContentRole.GENERATED` root it declares outside
+  `build/generated`. That directory is emptied on every run, so nothing else should write there. Both register
   `generateSources` whenever a generator is contributed, so a generator never silently fails to run.
 - A `BuildPlugin`'s own task can emit source too, as long as it writes under `build/generated`, which both
   pipelines treat as a source root whether or not the module declares it. `BuildEnv.generatedDir(module, id)`
