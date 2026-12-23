@@ -51,11 +51,13 @@ import dev.ide.android.layout.LayoutRenderRequest
 import dev.ide.android.layout.LayoutRenderResult
 import dev.ide.android.layout.LayoutRenderer
 import dev.ide.android.layouteditor.generated.resources.Res
+import dev.ide.android.layouteditor.generated.resources.le_render_failed
 import dev.ide.android.layouteditor.generated.resources.le_unavailable
 import dev.ide.plugin.ui.EditorPreviewContext
 import dev.ide.plugin.ui.TextReplacement
 import dev.ide.android.layout.ElementRef
 import dev.ide.android.layout.LayoutDocument
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.snapshotFlow
@@ -70,6 +72,9 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Debounce before a render, so a burst of typing in the code view becomes one render. */
 private const val RENDER_DEBOUNCE_MS = 200L
+
+/** How long a render may be pending before the designer shows that one is. */
+private const val LATE_RENDER_MS = 1000L
 
 /** How long the finger rests on a place before the layout is rendered with the dragged view there. */
 private const val DROP_PREVIEW_REST_MS = 140L
@@ -174,6 +179,17 @@ private fun DesignerSurface(ctx: EditorPreviewContext, renderer: LayoutRenderer,
     // Whether a render is pending or in flight, reported to the host so a frame is only taken once drawn.
     var pending by remember(path) { mutableStateOf(true) }
     LaunchedEffect(pending) { currentCtx.reportRendering(pending) }
+    // A render can wait for the engine long before its first progress stage. Past a moment of that the frame on
+    // screen is visibly behind the text, so say one is on its way.
+    var late by remember(path) { mutableStateOf(false) }
+    LaunchedEffect(pending) {
+        late = false
+        if (pending) {
+            delay(LATE_RENDER_MS)
+            late = true
+        }
+    }
+    val renderFailed = stringResource(Res.string.le_render_failed)
     // The designer's own edits since the frame on screen: they render at once (the debounce is for typing), and
     // the frame they produce animates in from the one before (see Transition.kt). Plain holders, not state:
     // only the render effect reads them.
@@ -204,9 +220,20 @@ private fun DesignerSurface(ctx: EditorPreviewContext, renderer: LayoutRenderer,
             night = state.night,
             scale = state.renderScale,
         )
-        val next = runCatching { renderer.render(request) }.getOrNull()
+        val next = try {
+            renderer.render(request)
+        } catch (e: CancellationException) {
+            // Superseded: the render that replaced this one owns `pending` now.
+            throw e
+        } catch (e: Exception) {
+            // The frame on screen stays, so say that it is not of this text.
+            pending = false
+            rendered = true
+            problems = listOf(renderFailed + "\n" + (e.message ?: e::class.simpleName.orEmpty()))
+            currentCtx.reportProblems(problems)
+            return@LaunchedEffect
+        }
         pending = false
-        if (next == null) return@LaunchedEffect
         resourceErrors = next.resourceErrors
         // Errors in resources keep the last good render behind them: a half-typed edit should not blank it.
         if (next.resourceErrors.isEmpty() || render == null) {
@@ -612,7 +639,7 @@ private fun DesignerSurface(ctx: EditorPreviewContext, renderer: LayoutRenderer,
                     val r = render
                     CompactMenu(
                         state = state,
-                        rendering = progress != null || !rendered,
+                        rendering = progress != null || !rendered || late,
                         problems = problems.size,
                         resourceErrors = resourceErrors.size,
                         librariesNeedPreparing = r != null && r.librariesNeedPreparing,
@@ -636,7 +663,7 @@ private fun DesignerSurface(ctx: EditorPreviewContext, renderer: LayoutRenderer,
                         null -> {}
                     }
                 } else Column(Modifier.fillMaxSize()) {
-                    DesignTopRow(state, stage = progress, rendering = progress != null || !rendered, problems = problems, modifier = Modifier.fillMaxWidth())
+                    DesignTopRow(state, stage = progress, rendering = progress != null || !rendered || late, problems = problems, modifier = Modifier.fillMaxWidth())
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         // A phone's properties strip and panel sheets rise over the bottom of the canvas (refitting the card
                         // to the space left would shrink the whole layout on every selection); the canvas keeps the

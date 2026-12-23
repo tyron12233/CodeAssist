@@ -424,8 +424,10 @@ internal fun DesignCanvas(
                 }
                 if (previewImage == null) hover?.let { t -> if (t.zone == null) drawDropTarget(t, k, accent) }
             }
-            if (document.root != null && document.root?.children?.isEmpty() == true) {
-                EmptyLayoutHint(document.root!!, Modifier.fillMaxSize().padding(12.dp))
+            // Not over a frame from before the views were deleted: the hint would be drawn on top of them.
+            val root = document.root
+            if (root != null && root.children.isEmpty() && (tree == null || nodeFor(tree, root)?.children.isNullOrEmpty())) {
+                EmptyLayoutHint(root, Modifier.fillMaxSize().padding(12.dp))
             }
         }
 

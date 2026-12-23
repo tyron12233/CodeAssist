@@ -5298,6 +5298,12 @@ class IdeServices private constructor(
             ?: return owned(
                 "Real-view resources unavailable (${linked?.error ?: "build the project once"}) — showing owned rendering"
             )
+        // The build's table holds the layout as it was last built, not the live buffer: say so with the frame.
+        val staleResources = if (sourceResources || linked?.resourcesAp != null) null else {
+            val why = linked?.error ?: "resource linking unavailable"
+            Log.logger("ide.preview").warn("real-view: live relink failed ($why); rendering the last build's resources")
+            dev.ide.preview.PreviewProblem("real-view", "Showing the last build, not your edits: $why")
+        }
         // The R.jar: prefer the relink's (ids match the relinked arsc AND it covers every lib package); fall
         // back to the build's if the relink didn't produce one (e.g. it used the build's compiled-flats base).
         val rJar = if (sourceResources) null else linked?.rJar?.takeIf { Files.exists(it) }
@@ -5434,7 +5440,7 @@ class IdeServices private constructor(
             renderedArgbHeight = if (argb != null) result.height else 0,
             viewTree = viewTree,
             // The views that rendered as a stand-in or failed mid-frame (the rest of the frame rendered).
-            problems = result.problems.map { line ->
+            problems = listOfNotNull(staleResources) + result.problems.map { line ->
                 dev.ide.preview.PreviewProblem(line.substringBefore('\t'), line.substringAfter('\t', line))
             },
         )

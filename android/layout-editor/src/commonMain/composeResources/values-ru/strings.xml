@@ -115,6 +115,7 @@
     <string name="le_palette_project">Проект</string>
     <string name="le_tree_drag">Перетащите для перемещения</string>
     <string name="le_problems">Проблемы отрисовки</string>
+    <string name="le_render_failed">Не удалось отрисовать макет, поэтому изображение может быть устаревшим.</string>
     <string name="le_compact_menu">Параметры дизайна</string>
     <string name="le_compact_problems">Проблемы отрисовки (%1$d)</string>
     <string name="le_compact_resource_errors">Ошибки ресурсов (%1$d)</string>

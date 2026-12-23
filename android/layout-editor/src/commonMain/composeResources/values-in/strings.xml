@@ -109,6 +109,7 @@
     <string name="le_palette_project">Proyek</string>
     <string name="le_tree_drag">Seret untuk memindahkan</string>
     <string name="le_problems">Masalah render</string>
+    <string name="le_render_failed">Tata letak tidak dapat digambar, jadi gambarnya mungkin sudah usang.</string>
     <string name="le_compact_menu">Opsi desain</string>
     <string name="le_compact_problems">Masalah render (%1$d)</string>
     <string name="le_compact_resource_errors">Kesalahan resource (%1$d)</string>

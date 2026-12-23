@@ -117,6 +117,7 @@
     <string name="le_palette_project">المشروع</string>
     <string name="le_tree_drag">اسحب للنقل</string>
     <string name="le_problems">مشكلات العرض</string>
+    <string name="le_render_failed">تعذّر رسم التخطيط، لذا قد تكون الصورة قديمة.</string>
     <string name="le_compact_menu">خيارات التصميم</string>
     <string name="le_compact_problems">مشكلات العرض (%1$d)</string>
     <string name="le_compact_resource_errors">أخطاء الموارد (%1$d)</string>

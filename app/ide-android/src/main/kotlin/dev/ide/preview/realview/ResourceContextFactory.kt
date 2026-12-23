@@ -7,9 +7,12 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.Process
+import android.system.Os
 import android.util.DisplayMetrics
 import android.view.LayoutInflater
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -126,12 +129,34 @@ internal object ResourceContextFactory {
         inflaterFactory: LayoutInflater.Factory2?,
     ): PreviewContext {
         val assets = AssetManager::class.java.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
-        AssetManager::class.java.getMethod("addAssetPath", String::class.java).invoke(assets, resourcesAp.absolutePath)
+        val link = uniqueLink(appContext, resourcesAp)
+        AssetManager::class.java.getMethod("addAssetPath", String::class.java).invoke(assets, (link ?: resourcesAp).absolutePath)
         @Suppress("DEPRECATION")
         val resources = Resources(assets, DisplayMetrics().apply { setTo(appContext.resources.displayMetrics) }, config)
         val ctx = wrap(appContext, resources, classLoader, packageName, themeName, inflaterFactory)
-        return PreviewContext(ctx) { runCatching { (assets as? AutoCloseable)?.close() } }
+        return PreviewContext(ctx) {
+            runCatching { (assets as? AutoCloseable)?.close() }
+            link?.delete()
+        }
     }
+
+    private val linkCount = AtomicInteger()
+
+    /**
+     * A symlink to [resourcesAp] under a name no earlier context used, or null when none can be made. The framework
+     * caches opened APKs by path, and every relink of a layout replaces the file at one path: whether the new
+     * content is seen then rests on how the device decides a cached APK is out of date.
+     */
+    private fun uniqueLink(appContext: Context, resourcesAp: File): File? = runCatching {
+        val dir = File(appContext.cacheDir, "preview-tables").apply { mkdirs() }
+        val n = linkCount.getAndIncrement()
+        // Links a killed process left behind; another live process of the app may still use its own.
+        if (n == 0) dir.listFiles()?.forEach { f ->
+            val pid = f.name.substringBefore('-')
+            if (pid == Process.myPid().toString() || !File("/proc/$pid").exists()) f.delete()
+        }
+        File(dir, "${Process.myPid()}-$n.ap_").also { Os.symlink(resourcesAp.absolutePath, it.path) }
+    }.getOrNull()
 
     /** A context whose resources/assets/classLoader are ours and whose theme is the project's activity theme. If
      *  [inflaterFactory] is set, `LAYOUT_INFLATER_SERVICE` yields a cloned inflater carrying it, so the

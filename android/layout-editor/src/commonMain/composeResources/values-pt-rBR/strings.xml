@@ -113,6 +113,7 @@
     <string name="le_palette_project">Projeto</string>
     <string name="le_tree_drag">Arraste para mover</string>
     <string name="le_problems">Problemas de renderização</string>
+    <string name="le_render_failed">Não foi possível desenhar o layout, então a imagem pode estar desatualizada.</string>
     <string name="le_compact_menu">Opções de design</string>
     <string name="le_compact_problems">Problemas de renderização (%1$d)</string>
     <string name="le_compact_resource_errors">Erros de recurso (%1$d)</string>
