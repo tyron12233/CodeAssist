@@ -33,6 +33,12 @@ interface ComposePreviewHost {
     )
 
     /**
+     * A file with a `@Preview` has been open for a moment: get ready for its preview being opened, when that is
+     * cheap enough here. Android starts the preview process, the largest part of a first open.
+     */
+    suspend fun prepare() {}
+
+    /**
      * Compose a self-contained Learn-lesson snippet [code] (its own imports + a `@Preview @Composable` entry)
      * as live UI, WITHOUT an open project: the host lowers it through the backend's hidden Compose scratch
      * (`lowerLessonComposePreview`) and renders the result against the bundled Compose runtime — so standard

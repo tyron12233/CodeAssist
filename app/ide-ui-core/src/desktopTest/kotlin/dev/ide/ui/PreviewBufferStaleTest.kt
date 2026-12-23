@@ -30,8 +30,9 @@ class PreviewBufferStaleTest {
             val stale = mutableStateOf(false)
             val starts = AtomicInteger()
             val finish = CompletableDeferred<Unit>()
+            val attempts = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
             val job = launch(Dispatchers.Default) {
-                whileBufferCurrent(stale) { starts.incrementAndGet(); finish.await() }
+                whileBufferCurrent(stale, { _, completed -> attempts += completed }) { starts.incrementAndGet(); finish.await() }
             }
             until { starts.get() == 1 }
 
@@ -45,6 +46,7 @@ class PreviewBufferStaleTest {
             finish.complete(Unit)
             withTimeout(2_000) { job.join() }
             assertEquals(2, starts.get())
+            assertEquals(listOf(false, true), attempts.toList(), "each attempt is reported with how it ended")
         }
     }
 

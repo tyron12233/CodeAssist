@@ -228,6 +228,11 @@ internal fun EditorCenter(
     // @Preview presence (enables the Design view-mode toggle + top-bar shortcut) is set by the editor daemon's
     // PREVIEWS pass below — no separate detection effect.
     var hasPreview by remember(state.active?.path) { mutableStateOf(false) }
+    LaunchedEffect(state.active?.path, hasPreview) {
+        if (!hasPreview) return@LaunchedEffect
+        delay(PREVIEW_PREPARE_DELAY_MS) // not for a tab only passed through
+        state.composePreviewHost?.prepare()
+    }
     val active = state.active
     // Bumped by the Find button (top bar) to open the editor's in-file find bar (Ctrl/⌘-F is the keyboard path).
     var findEpoch by remember(active?.path) { mutableStateOf(0) }
@@ -997,3 +1002,5 @@ private fun RunOrDebugRow(icon: androidx.compose.ui.graphics.vector.ImageVector,
     }
 }
 
+/** How long a file with a `@Preview` stays open before the preview host is told to get ready for it. */
+private const val PREVIEW_PREPARE_DELAY_MS = 1_000L

@@ -42,6 +42,7 @@ import dev.ide.jvm.AsmPeerFactory
 import dev.ide.platform.log.Log
 import dev.ide.ui.ComposePreviewHost
 import dev.ide.ui.LocalPreviewBufferStale
+import dev.ide.ui.LocalPreviewPassReport
 import dev.ide.ui.whileBufferCurrent
 import dev.ide.ui.backend.UiComposePreview
 import dev.ide.ui.editor.preview.PreviewIssue
@@ -133,6 +134,7 @@ class DesktopComposePreviewHost(private val backend: IdeServicesBackend) : Compo
         val lastGood = remember(path, preview.variantId) { arrayOfNulls<LoweredComposePreview>(1) }
         // Stand down while the pane's buffer is already outdated (see LocalPreviewBufferStale).
         val stale = LocalPreviewBufferStale.current
+        val passReport by rememberUpdatedState(LocalPreviewPassReport.current)
         val state by produceState<PreviewState>(PreviewState.Loading, path, preview.functionName, preview.arity, text) {
             // First-run resilience: while the workspace index is still building, library composables (`Text`,
             // `Column`, `remember`) resolve to 0 candidates and the lower fails. Rather than latch that transient
@@ -142,7 +144,10 @@ class DesktopComposePreviewHost(private val backend: IdeServicesBackend) : Compo
             // Every engine call goes through [previewAttempt] and every publish through
             // [ensurePreviewPassCurrent], so a pass superseded by the next keystroke dies where it stands
             // instead of racing the live pass — see those two for the stale-tree race they close.
-            whileBufferCurrent(stale) {
+            val editing = lastGood[0] != null
+            var drawable = false
+            whileBufferCurrent(stale, { took, completed -> if (editing) passReport(took, completed, drawable) }) {
+                drawable = false
                 var attempts = 0
                 while (true) {
                     // Nothing on screen yet (just opened, or switched here): queue with the editor's passes, not behind them.
@@ -152,6 +157,7 @@ class DesktopComposePreviewHost(private val backend: IdeServicesBackend) : Compo
                     if (lowered != null) {
                         ensurePreviewPassCurrent()
                         lastGood[0] = lowered
+                        drawable = true
                         value = PreviewState.Ready(lowered)
                         break
                     }

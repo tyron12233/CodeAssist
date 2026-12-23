@@ -28,6 +28,10 @@ internal class PreviewOpenTimeline(
     /** Why the remote renderer was given up on (see `RemoteComposePreview`'s `onUnavailable`), when it was. */
     @Volatile
     var fallbackCause: String? = null
+
+    /** Why this preview was never going to use the remote renderer, when it wasn't (see `inProcessReason`). */
+    @Volatile
+    var inProcessReason: String? = null
     private val marks = LinkedHashMap<String, Long>()
     private var finished = false
 
@@ -37,9 +41,10 @@ internal class PreviewOpenTimeline(
 
     /**
      * End the timeline: [outcome] is `remote`, `inprocess` or `notInterpretable`. [reasonCode] is the
-     * [dev.ide.core.services.PreviewRefusalCategory] of a `notInterpretable` (never the reason text: it quotes source).
+     * [dev.ide.core.services.PreviewRefusalCategory] of a `notInterpretable` (never the reason text: it quotes source), and
+     * [detail] the kind of code behind an `unsupported` one.
      */
-    fun finish(outcome: String, reasonCode: String? = null) {
+    fun finish(outcome: String, reasonCode: String? = null, detail: String? = null) {
         val snapshot: Map<String, Long>
         synchronized(marks) {
             if (finished) return
@@ -51,16 +56,16 @@ internal class PreviewOpenTimeline(
         val first = synchronized(rendered) { if (outcome == "notInterpretable") path !in rendered else rendered.add(path) }
         val sincePane = PreviewOpenClock.sincePaneOpened(path)
         val done = snapshot.getValue("done")
-        // Why it ended where it did: the refusal category, or for an in-process render the fallback cause (`direct`:
-        // in-process was the plan, as with isolation off or a parameterized preview).
+        // Why it ended where it did: the refusal category, or for an in-process render the fallback cause. An
+        // in-process render that was the plan says why (isolation off, app not compiled yet, a parameterized preview).
         val cause = when (outcome) {
             "notInterpretable" -> reasonCode ?: "unknown"
-            "inprocess" -> fallbackCause ?: "direct"
+            "inprocess" -> fallbackCause ?: inProcessReason ?: "direct"
             else -> null
         }
         Log.i(
             PREVIEW_TIMING_TAG,
-            "open file=${path.substringAfterLast('/')} variant=$variant outcome=$outcome${cause?.let { " cause=$it" } ?: ""} " +
+            "open file=${path.substringAfterLast('/')} variant=$variant outcome=$outcome${cause?.let { " cause=$it" } ?: ""}${detail?.let { " detail=$it" } ?: ""} " +
                 "kind=${if (first) "first" else "again"} proc=${if (procWarm) "warm" else "cold"} " +
                 "host=[${snapshot.entries.joinToString(" ") { "${it.key}=+${it.value}" }}] " +
                 "pane=[${PreviewOpenClock.describe(path)}] sincePane=${sincePane ?: -1}",
@@ -69,10 +74,10 @@ internal class PreviewOpenTimeline(
         val proc = if (procWarm) "warm" else "cold"
         if (outcome == "notInterpretable") {
             // Counted, not just timed: without this the field data held only the opens that worked.
-            record(EVENT, sincePane ?: done, mapOf(
+            record(EVENT, sincePane ?: done, listOfNotNull(
                 "phase" to "total", "kind" to kind, "proc" to proc, "renderer" to "none",
-                "outcome" to "not_interpretable", "cause" to (cause ?: "unknown"),
-            ))
+                "outcome" to "not_interpretable", "cause" to (cause ?: "unknown"), detail?.let { "detail" to it },
+            ).toMap())
             return
         }
         if (outcome != "remote" && outcome != "inprocess") return

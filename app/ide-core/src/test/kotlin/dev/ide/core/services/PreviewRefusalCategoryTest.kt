@@ -25,6 +25,21 @@ class PreviewRefusalCategoryTest {
     }
 
     @Test
+    fun theDetailSaysWhichKindOfCodeWithoutQuotingIt() {
+        fun detail(vararg reasons: String) = PreviewRefusalCategory.detail(reasons.toList())
+        assertEquals("call_unresolved", detail("in Counter: unresolved/ambiguous call `Secret` (candidates=0) (at A.kt:3:5)"))
+        assertEquals("call_ambiguous", detail("in Counter: unresolved/ambiguous call `Secret` (candidates=2, recv=a.B) (at A.kt:3:5)"))
+        assertEquals("name", detail("in Counter: unresolved name `secret` (at A.kt:3:5)"))
+        assertEquals("index", detail("in Counter: no `get` operator (arity 1) on a.B (at A.kt:3:5)"))
+        assertEquals("operator", detail("in Counter: no `plus` on a.B (at A.kt:3:5)"))
+        assertEquals("crash", detail("in Counter: lowering failed (NullPointerException): secret"))
+        assertEquals("expression", detail("in Counter: KtDoWhileExpression (at A.kt:3:5)"))
+        assertEquals("other", detail("in Counter: something new about `secret`"))
+        assertEquals(null, detail("the file has errors \u2014 fix them to preview: `secret`"))
+        assertEquals(null, detail())
+    }
+
+    @Test
     fun theMostFundamentalReasonWins() {
         assertEquals("syntax", of("in Counter: unresolved call `Column`", "the file has syntax errors — fix them to preview"))
         assertEquals("errors", of("in Counter: unresolved call `Column`", "the file has errors — fix them to preview: x"))

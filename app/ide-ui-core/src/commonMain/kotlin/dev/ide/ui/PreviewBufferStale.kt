@@ -10,6 +10,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
+import kotlin.time.TimeSource
 
 /**
  * Whether the buffer a [ComposePreviewHost] was handed has already been edited past.
@@ -31,10 +33,16 @@ private object NeverStale : State<Boolean> {
  * Run [pass] while [stale] is false: wait for it to clear before starting, and when it turns true mid-way,
  * cancel the pass and start it again from the top once the buffer is current again (the same text can come
  * back, e.g. a character typed and deleted inside the debounce). Returns when a pass runs to completion.
+ * [onAttempt] is told how long each attempt ran and whether it completed or was stood down.
  */
-suspend fun whileBufferCurrent(stale: State<Boolean>, pass: suspend () -> Unit) {
+suspend fun whileBufferCurrent(
+    stale: State<Boolean>,
+    onAttempt: (took: Duration, completed: Boolean) -> Unit = { _, _ -> },
+    pass: suspend () -> Unit,
+) {
     while (true) {
         snapshotFlow { stale.value }.first { !it }
+        val started = TimeSource.Monotonic.markNow()
         val completed = coroutineScope {
             val work = async { pass() }
             val watch = launch {
@@ -52,6 +60,7 @@ suspend fun whileBufferCurrent(stale: State<Boolean>, pass: suspend () -> Unit) 
                 watch.cancel()
             }
         }
+        onAttempt(started.elapsedNow(), completed)
         if (completed) return
     }
 }

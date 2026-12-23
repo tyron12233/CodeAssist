@@ -1,5 +1,6 @@
 package dev.ide.android
 
+import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.draw.drawBehind
@@ -78,12 +79,14 @@ import dev.ide.ui.ComposePreviewHost
 import dev.ide.ui.EndlessAnimationWatch
 import dev.ide.ui.LocalPreviewAnimation
 import dev.ide.ui.LocalPreviewBufferStale
+import dev.ide.ui.LocalPreviewPassReport
 import dev.ide.ui.whileBufferCurrent
 import dev.ide.ui.backend.UiComposePreview
 import dev.ide.ui.editor.preview.PreviewDevices
 import dev.ide.ui.editor.preview.PreviewIssue
 import dev.ide.ui.editor.preview.PreviewIssueLevel
 import dev.ide.ui.editor.preview.PreviewRenderError
+import dev.ide.platform.DeviceMemory
 import dev.ide.platform.log.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -125,7 +128,9 @@ private val remoteLog = Log.logger("ComposePreviewRemote")
  * [ComposePreviewRenderer] into the IDE's own composition. Held by [MainActivity] over a stable
  * [IdeServicesBackend] — which swaps its inner services on project switch — so one host serves all projects.
  */
-class AndroidComposePreviewHost(private val backend: IdeServicesBackend) : ComposePreviewHost {
+class AndroidComposePreviewHost(private val backend: IdeServicesBackend, context: Context) : ComposePreviewHost {
+
+    private val context: Context = context.applicationContext
 
     private val log = Log.logger("AndroidComposePreviewHost")
 
@@ -133,11 +138,26 @@ class AndroidComposePreviewHost(private val backend: IdeServicesBackend) : Compo
     // switch and every index settle, and each read is a trip through the engine queue (130-230 ms before a switch
     // could even reach for a session). A mount starts from these and refreshes them; a changed answer (a dependency
     // added) still re-keys the session.
-    private val isolatedMemo = java.util.concurrent.atomic.AtomicReference<Boolean?>(null)
+    private val inProcessReasonMemo = java.util.concurrent.atomic.AtomicReference<InProcessReason?>(null)
+
+    /** An answer of [inProcessReason]; [code] null means the preview renders in `:preview`. */
+    private class InProcessReason(val code: String?)
+
     private val jarsMemo = java.util.concurrent.ConcurrentHashMap<String, Array<String>>()
     private val resRootsMemo = java.util.concurrent.ConcurrentHashMap<String, Pair<Array<String>, String>?>()
     private val resRootsKnown = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val sandboxIdsMemo = java.util.concurrent.atomic.AtomicReference<List<String>?>(null)
+
+    private val remoteClient: ComposePreviewRemoteClient by lazy { ComposePreviewRemoteClient.get(context) }
+
+    /** Start `:preview` ahead of a first open. Not on a phone short of memory, where a process that may go unused
+     *  can push the IDE itself out. */
+    override suspend fun prepare() {
+        if (remoteClient.isConnected()) return
+        if (AndroidMemory.lowPhysicalMemory || DeviceMemory.isLow || AndroidMemory.underPressure(context)) return
+        if (inProcessReason(backend, context) != null) return
+        withContext(Dispatchers.IO) { runCatching { remoteClient.warmUp() } }
+    }
 
     @Composable
     override fun Preview(path: String, preview: UiComposePreview, text: String, dark: Boolean, onProblems: (List<PreviewIssue>) -> Unit, onBusy: (Boolean) -> Unit, modifier: Modifier) {
@@ -150,6 +170,7 @@ class AndroidComposePreviewHost(private val backend: IdeServicesBackend) : Compo
         val lastGood = remember(path, preview.variantId) { arrayOfNulls<LoweredComposePreview>(1) }
         // Stand down while the pane's buffer is already outdated (see LocalPreviewBufferStale).
         val stale = LocalPreviewBufferStale.current
+        val passReport by rememberUpdatedState(LocalPreviewPassReport.current)
         // Where the time to this mount's first frame goes (logcat + analytics). The pane remounts this host per
         // variant and per index settle, so each timeline covers one open or switch.
         val timingContext = LocalContext.current
@@ -167,7 +188,10 @@ class AndroidComposePreviewHost(private val backend: IdeServicesBackend) : Compo
             // Every engine call goes through [previewAttempt] and every publish through
             // [ensurePreviewPassCurrent], so a pass superseded by the next keystroke dies where it stands
             // instead of racing the live pass — see those two for the stale-tree race they close.
-            whileBufferCurrent(stale) {
+            val editing = lastGood[0] != null
+            var drawable = false
+            whileBufferCurrent(stale, { took, completed -> if (editing) passReport(took, completed, drawable) }) {
+                drawable = false
                 var attempts = 0
                 while (true) {
                     // Nothing on screen yet (just opened, or switched here): queue with the editor's passes, not behind them.
@@ -177,6 +201,7 @@ class AndroidComposePreviewHost(private val backend: IdeServicesBackend) : Compo
                     if (lowered != null) {
                         ensurePreviewPassCurrent()
                         lastGood[0] = lowered
+                        drawable = true
                         timeline.mark("lowered")
                         value = PreviewState.Ready(lowered)
                         break
@@ -195,7 +220,8 @@ class AndroidComposePreviewHost(private val backend: IdeServicesBackend) : Compo
                         }
                         ensurePreviewPassCurrent()
                         if (outcome is PreviewOutcome.Unavailable) {
-                            timeline.finish("notInterpretable", dev.ide.core.services.PreviewRefusalCategory.of(outcome.reasons))
+                            timeline.finish("notInterpretable", dev.ide.core.services.PreviewRefusalCategory.of(outcome.reasons),
+                                dev.ide.core.services.PreviewRefusalCategory.detail(outcome.reasons))
                         }
                         value = when (outcome) {
                             is PreviewOutcome.Render -> PreviewState.Ready(outcome.lowered)
@@ -301,7 +327,7 @@ class AndroidComposePreviewHost(private val backend: IdeServicesBackend) : Compo
         // binding the service is the single biggest first-open cost, so overlap it with lowering / resource
         // resolution instead of paying it serially at openSession(). Idempotent — later mounts no-op.
         LaunchedEffect(Unit) {
-            if (isolatedAndAffordable(backend, context)) {
+            if (inProcessReason(backend, context) == null) {
                 runCatching { withContext(Dispatchers.IO) { remoteClient.warmUp() } }
             }
         }
@@ -330,10 +356,15 @@ class AndroidComposePreviewHost(private val backend: IdeServicesBackend) : Compo
         // Null until the isolation setting is read: rendering in-process meanwhile would start the whole in-process
         // pipeline (every jar opened, every resource parsed) only to throw it away when the remote one takes over.
         val eligibleOtherwise = !preview.hasParameter && preview.config.locale == null
-        val remoteEligible by produceState(isolatedMemo.get()?.let { it && eligibleOtherwise }, path, preview.variantId) {
-            val isolated = isolatedAndAffordable(backend, context)
-            isolatedMemo.set(isolated)
-            value = isolated && eligibleOtherwise
+        fun eligible(answer: InProcessReason): Boolean {
+            timeline.inProcessReason = answer.code ?: if (preview.hasParameter) "parameter" else if (!eligibleOtherwise) "locale" else null
+            return answer.code == null && eligibleOtherwise
+        }
+        val lastReason = remember(path, preview.variantId) { inProcessReasonMemo.get()?.let(::eligible) }
+        val remoteEligible by produceState(lastReason, path, preview.variantId) {
+            val answer = InProcessReason(inProcessReason(backend, context))
+            inProcessReasonMemo.set(answer)
+            value = eligible(answer)
         }
         var useRemote by remember(path, preview.variantId, remoteEligible) { mutableStateOf(remoteEligible == true) }
         CompositionLocalProvider(LocalConfiguration provides cfg) {
@@ -1070,10 +1101,12 @@ private fun PreviewVariants(
 }
 
 /**
- * Whether the `@Preview` renders in `:preview`: the isolation setting, and only once ART has compiled the APK. Until
- * then starting `:preview` verifies all of its dex on that process's main thread, an ANR on slow phones (Play:
+ * Why a `@Preview` renders inside the IDE, as a code for analytics, or null when it renders in `:preview`: the
+ * isolation setting is off, or ART has not compiled the APK yet. Until then starting `:preview` verifies all of its dex on that process's main thread, an ANR on slow phones (Play:
  * "Executing service ... PreviewRenderService"), so it renders in-process. Read off the main thread.
  */
-private suspend fun isolatedAndAffordable(backend: dev.ide.core.IdeServicesBackend, context: android.content.Context): Boolean =
-    runCatching { backend.composePreviewIsolated() }.getOrDefault(false) &&
-        withContext(Dispatchers.IO) { dev.ide.android.daemon.ArtCompiledCode.compiled(context) }
+private suspend fun inProcessReason(backend: dev.ide.core.IdeServicesBackend, context: Context): String? = when {
+    !runCatching { backend.composePreviewIsolated() }.getOrDefault(false) -> "isolation_off"
+    !withContext(Dispatchers.IO) { dev.ide.android.daemon.ArtCompiledCode.compiled(context) } -> "not_compiled"
+    else -> null
+}

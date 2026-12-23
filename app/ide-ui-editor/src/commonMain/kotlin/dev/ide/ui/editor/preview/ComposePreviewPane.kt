@@ -45,7 +45,9 @@ import androidx.compose.ui.unit.dp
 import dev.ide.ui.ComposePreviewHost
 import dev.ide.ui.LocalPreviewAnimation
 import dev.ide.ui.LocalPreviewBufferStale
+import dev.ide.ui.LocalPreviewPassReport
 import dev.ide.ui.PreviewAnimationControl
+import dev.ide.ui.PreviewPacing
 import dev.ide.ui.backend.IdeBackend
 import dev.ide.ui.backend.UiComposePreview
 import dev.ide.ui.components.CaDropdownMenu
@@ -65,13 +67,14 @@ import dev.ide.ui.icons.CaIcons
 import dev.ide.ui.theme.Ca
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-
-/** Idle delay before the live buffer is re-interpreted, so a burst of typing settles into one re-composition. */
-private const val PREVIEW_DEBOUNCE_MS = 400L
 
 /** How often the pane re-asks whether a preview can be lowered while nothing is indexing but it still can't. */
 private const val PREVIEW_READY_RECHECK_MS = 600L
+
+/** The keystroke a coming pass answers, and whether it only changed a literal. */
+private class PreviewEdit(val typedAt: TimeSource.Monotonic.ValueTimeMark, val literal: Boolean)
 
 /**
  * The Compose `@Preview` pane. Shares the exact [PreviewSurface] chrome with the layout-XML preview —
@@ -109,12 +112,19 @@ fun ComposePreviewPane(
     // editing does no interpretation work at all. Rebuild renders the current buffer on demand regardless.
     var live by remember(path) { mutableStateOf(true) }
     var renderText by remember(path) { mutableStateOf(text) }
+    val pacing = remember(path) { PreviewPacing() }
+    val lastEdit = remember(path) { arrayOfNulls<PreviewEdit>(1) }
     LaunchedEffect(path, text, live) {
-        if (!live) return@LaunchedEffect
+        if (!live) {
+            lastEdit[0] = null // a Rebuild while paused answers the button, not the last keystroke
+            return@LaunchedEffect
+        }
+        val typedAt = TimeSource.Monotonic.markNow()
         // A live-literal edit (only a number/string/char/boolean changed) is patched into the rendered program
         // without re-lowering, so it's cheap enough to show on every keystroke.
         val literal = host != null && runCatching { backend.preview.isLiveLiteralEdit(path, text) }.getOrDefault(false)
-        if (!literal) delay(PREVIEW_DEBOUNCE_MS.milliseconds)
+        if (!literal) delay(pacing.delay)
+        lastEdit[0] = PreviewEdit(typedAt, literal)
         renderText = text
     }
     // The host's pass works on `renderText`; once the editor moves past it (typing resumed, and the next copy is
@@ -124,6 +134,23 @@ fun ComposePreviewPane(
     val liveText = rememberUpdatedState(text)
     val liveNow = rememberUpdatedState(live)
     val bufferStale = remember(path) { derivedStateOf { liveNow.value && liveText.value != renderText } }
+    // From the last keystroke to the edited program being ready to draw, or refused. A literal patch costs next to nothing, so it
+    // says nothing about what a full pass costs.
+    val passReport = remember(path) {
+        { took: Duration, completed: Boolean, drawable: Boolean ->
+            val edit = lastEdit[0]
+            if (edit != null) {
+                if (!edit.literal) pacing.onPass(took, completed)
+                if (completed) {
+                    lastEdit[0] = null
+                    backend.diagnostics.recordPerf(
+                        UiFeatures.PREVIEW_PERF_EVENT, edit.typedAt.elapsedNow().inWholeMilliseconds,
+                        mapOf("kind" to "compose_edit", "edit" to if (edit.literal) "literal" else "code", "ok" to drawable.toString()),
+                    )
+                }
+            }
+        }
+    }
     // Paused also freezes the preview's animations (an endless one otherwise keeps the host rendering and the IDE
     // redrawing for as long as it's on screen), and a host that sees one run nonstop pauses the pane itself.
     val animation = remember(path) {
@@ -402,6 +429,7 @@ fun ComposePreviewPane(
                     CompositionLocalProvider(
                         LocalDensity provides Density(density, fontScale),
                         LocalPreviewBufferStale provides bufferStale,
+                        LocalPreviewPassReport provides passReport,
                         LocalPreviewAnimation provides animation,
                     ) {
                         val preview = @Composable {

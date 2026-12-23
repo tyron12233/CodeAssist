@@ -37,6 +37,12 @@ object AndroidMemory {
     var lowPhysicalMemory: Boolean = false
         private set
 
+    /** Whether the system is short of memory right now, close to killing processes for it. */
+    fun underPressure(context: Context): Boolean = runCatching {
+        val am = context.getSystemService(ActivityManager::class.java)
+        ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.lowMemory
+    }.getOrDefault(false)
+
     /** Classify this device and publish it as [DeviceMemory.detected]. Cheap; safe in every process. */
     fun detect(context: Context) {
         val am = context.getSystemService(ActivityManager::class.java) ?: return

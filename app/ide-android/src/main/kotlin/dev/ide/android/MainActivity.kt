@@ -432,7 +432,7 @@ open class MainActivity : ComponentActivity() {
             val b = backend
             // On-device Compose preview: render @Preview composables through the interpreter. The backend instance
             // is stable across project switches (it swaps services internally), so one host suffices.
-            val previewHost = remember(b) { (b as? IdeServicesBackend)?.let { AndroidComposePreviewHost(it) } }
+            val previewHost = remember(b) { (b as? IdeServicesBackend)?.let { AndroidComposePreviewHost(it, applicationContext) } }
             // The same previews rendered off screen, for the AI agent to look at a file the user has not opened.
             DisposableEffect(b, previewHost) {
                 val registration = b?.let {
