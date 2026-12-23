@@ -3382,4 +3382,8 @@
 <string name="band_ai_link_unavailable">AIリンク · リレーを利用できません</string>
 <string name="band_ai_link_connecting">AIリンク · 接続中</string>
 <string name="band_mcp_server_on">MCPサーバー有効</string>
+    <string name="plugins_detail_if_off">オフにした場合</string>
+    <string name="plugins_detail_why_required">常にオンになっている理由</string>
+    <string name="set_completion_enter">Enterで候補を確定</string>
+    <string name="set_completion_enter_desc">Enterでもハイライトされた候補を確定します（Tabと同じ）。オフにすると、Enterは常に改行になります。</string>
 </resources>
