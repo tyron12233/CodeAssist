@@ -89,7 +89,56 @@ data class CompletionItem(
     val caret: CaretAction = CaretAction.AtEnd,
     /** Producer-computed relevance facts the ranking weighers read; null ranks as [CompletionRelevance.NONE]. */
     val relevance: CompletionRelevance? = null,
-)
+    /** What follows this item as a finished call argument, which accepting it with Tab types or steps over; null
+     *  when it is no argument, or what comes next is not certain. */
+    val argumentTail: ArgumentTail? = null,
+) {
+    /** The constructor before [argumentTail], kept so a plugin compiled against it links. */
+    @Deprecated("Binary compatibility only", level = DeprecationLevel.HIDDEN)
+    constructor(
+        label: String,
+        insertText: String,
+        kind: CompletionItemKind,
+        detail: String? = null,
+        container: String? = null,
+        documentation: String? = null,
+        sortPriority: Int = 0,
+        symbol: Symbol? = null,
+        additionalEdits: List<TextEdit> = emptyList(),
+        caret: CaretAction = CaretAction.AtEnd,
+        relevance: CompletionRelevance? = null,
+    ) : this(
+        label, insertText, kind, detail, container, documentation, sortPriority, symbol, additionalEdits, caret, relevance, null,
+    )
+
+    /** The `copy` before [argumentTail], for the same reason as the constructor above. */
+    @Deprecated("Binary compatibility only", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        label: String = this.label,
+        insertText: String = this.insertText,
+        kind: CompletionItemKind = this.kind,
+        detail: String? = this.detail,
+        container: String? = this.container,
+        documentation: String? = this.documentation,
+        sortPriority: Int = this.sortPriority,
+        symbol: Symbol? = this.symbol,
+        additionalEdits: List<TextEdit> = this.additionalEdits,
+        caret: CaretAction = this.caret,
+        relevance: CompletionRelevance? = this.relevance,
+    ): CompletionItem = CompletionItem(
+        label, insertText, kind, detail, container, documentation, sortPriority, symbol, additionalEdits, caret, relevance,
+        argumentTail,
+    )
+}
+
+/** What comes after a finished call argument. */
+enum class ArgumentTail {
+    /** The call needs another argument. */
+    COMMA,
+
+    /** That was the last one: the call's closing parenthesis. */
+    CLOSE_PAREN,
+}
 
 /**
  * The relevance facts a producing contributor already knows at emit time, carried on the item so the

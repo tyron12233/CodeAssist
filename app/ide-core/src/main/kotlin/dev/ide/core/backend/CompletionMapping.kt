@@ -2,10 +2,12 @@ package dev.ide.core.backend
 
 import dev.ide.analysis.Diagnostic
 import dev.ide.analysis.DiagnosticTag
+import dev.ide.lang.completion.ArgumentTail
 import dev.ide.lang.completion.CaretAction
 import dev.ide.lang.completion.CompletionItemKind
 import dev.ide.lang.completion.CompletionResult
 import dev.ide.lang.dom.Severity
+import dev.ide.ui.backend.UiArgumentTail
 import dev.ide.ui.backend.UiCaret
 import dev.ide.ui.backend.UiDiagnostic
 import dev.ide.ui.backend.UiSeverity
@@ -34,12 +36,19 @@ internal fun CompletionResult.toUi(): UiCompletionResult = UiCompletionResult(
             additionalEdits = item.additionalEdits.map { UiTextEdit(it.range.start, it.range.end, it.newText) },
             caret = mapCompletionCaret(item.caret),
             snippet = mapCompletionSnippet(item.caret),
+            argumentTail = mapArgumentTail(item.argumentTail),
         )
     },
     replaceStart = replacementRange.start,
     replaceEnd = replacementRange.end,
     isIncomplete = isIncomplete,
 )
+
+internal fun mapArgumentTail(tail: ArgumentTail?): UiArgumentTail? = when (tail) {
+    ArgumentTail.COMMA -> UiArgumentTail.Comma
+    ArgumentTail.CLOSE_PAREN -> UiArgumentTail.CloseParen
+    null -> null
+}
 
 private fun mapCompletionCaret(action: CaretAction): UiCaret? = when (action) {
     CaretAction.AtEnd -> null

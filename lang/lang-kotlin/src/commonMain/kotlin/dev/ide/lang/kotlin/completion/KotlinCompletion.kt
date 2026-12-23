@@ -621,8 +621,11 @@ class KotlinCompletion(
         if (!widened && items.isEmpty() && prefix.isNotEmpty() && pos.nameReference) {
             return completeInner(document, requestedOffset, widened = true)
         }
+        // An argument with its own call syntax after it (`foo(ba|(x))`) goes on, whatever is picked.
+        val argument = if (callableRef || followingChar == '(' || followingChar == '{') null
+        else KotlinPerf.span("argumentTail") { KotlinArgumentTail.at(nameRef, resolver) }
         return CompletionResult(
-            items = items,
+            items = if (argument == null) items else items.map { if (finishesArgument(it, argument)) it.copy(argumentTail = argument.tail) else it },
             // Incomplete when the final set was truncated OR a producer capped its query — either way matches
             // exist that this page doesn't hold, so the engine must re-query as the prefix narrows instead of
             // narrowing this page client-side (which would permanently hide, e.g., `StringBuilder` typed from `S`).
@@ -3347,6 +3350,22 @@ class KotlinCompletion(
         return KotlinSymbol(s.name, s.kind, service.typeByFqn(target), origin = s.origin)
     }
 
+    /** Whether accepting [item] leaves a whole [argument] behind: a value, with the caret after it, that a
+     *  parameter there takes. A class name is only the start of one, unless it names an object. */
+    private fun finishesArgument(item: CompletionItem, argument: KotlinArgumentTail): Boolean {
+        if (item.caret != CaretAction.AtEnd) return false
+        val fits = item.relevance?.fitsExpectedType == true
+        if (item.kind == CompletionItemKind.KEYWORD) return fits && (item.label in VALUE_KEYWORDS || item.label.startsWith("this@"))
+        val symbol = item.symbol as? KotlinSymbol ?: return false
+        when (symbol.kind) {
+            SymbolKind.LOCAL_VARIABLE, SymbolKind.PARAMETER, SymbolKind.FIELD, SymbolKind.ENUM_CONSTANT -> Unit
+            SymbolKind.METHOD -> if (!item.insertText.endsWith(')')) return false
+            in TYPE_KINDS -> if (!item.insertText.endsWith(')') && !isObjectValue(symbol)) return false
+            else -> return false
+        }
+        return fits || argument.parameterTypes.any { it.isTypeParameter || matchesExpected(symbol, it) }
+    }
+
     private fun isObjectValue(s: KotlinSymbol): Boolean {
         if (s.kind !in TYPE_KINDS) return false
         val fqn = (s.type as? KotlinType)?.qualifiedName ?: return false
@@ -4362,6 +4381,9 @@ class KotlinCompletion(
 
         /** The keywords that start a compile-time constant (an annotation argument). */
         private val CONSTANT_KEYWORDS = setOf("true", "false", "if", "when")
+
+        /** The keywords that are a whole value by themselves. */
+        private val VALUE_KEYWORDS = setOf("true", "false", "null", "this")
 
         /** The `kotlin` array factories a constant may call (the compiler's `ARRAY_CALL_FQ_NAMES`). */
         private val ARRAY_FACTORIES = setOf(

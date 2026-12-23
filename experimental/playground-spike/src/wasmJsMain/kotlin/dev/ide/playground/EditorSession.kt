@@ -62,6 +62,8 @@ class CompletionOffer(
     val caretSelect: Int = 0,
     /** Tab stops to step through after the insertion (a snippet or template item); null for a plain item. */
     val snippet: SnippetOffer? = null,
+    /** What Tab types or steps over after this finished call argument: `COMMA` or `CLOSE_PAREN`; null for neither. */
+    val argumentTail: String? = null,
 )
 
 /** A snippet's tab stops: `[index, [[start, end], ...], [choice, ...]]` per stop, offsets into the insert text. */
@@ -230,6 +232,7 @@ class EditorSession(classpath: List<String>) {
                     snippet = (it.caret as? dev.ide.lang.completion.CaretAction.ExpandSnippet)?.expansion?.let { x ->
                         SnippetOffer(x.finalCaretOffset, x.stops.map { st -> Triple(st.index, st.ranges.map { r -> r.start to r.end }, st.choices) })
                     },
+                    argumentTail = it.argumentTail?.name,
                 )
             },
             millis = started.elapsedNow().inWholeMilliseconds,

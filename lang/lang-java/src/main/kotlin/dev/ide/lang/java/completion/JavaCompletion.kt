@@ -185,6 +185,11 @@ class JavaCompletion(
         // Smart ranking: flag every candidate whose produced type is assignable to the expected type; the
         // engine's ExpectedTypeWeigher floats those to the top (a boost, not a filter).
         if (expected != null) result.replaceAll { boostIfFits(it, expected) }
+
+        val argument = runCatching { JavaArgumentTail.at(ref as? PsiReferenceExpression, env) }.getOrNull()
+        if (argument != null) result.replaceAll { item ->
+            runCatching { argument.after(item) }.getOrNull()?.let { item.copy(argumentTail = it) } ?: item
+        }
     }
 
     // --- smart completion: expected type + name suggestions -----------------------------------------------

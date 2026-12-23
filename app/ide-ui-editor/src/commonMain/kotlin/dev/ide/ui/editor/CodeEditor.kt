@@ -95,6 +95,7 @@ import dev.ide.ui.editor.core.SessionEditorControl
 import dev.ide.ui.ext.EditorKeyInput
 import dev.ide.ui.ext.keymapKeyName
 import dev.ide.ui.editor.core.RangeEdit
+import dev.ide.ui.editor.core.argumentTailEdit
 import dev.ide.ui.editor.core.isLarge
 import dev.ide.ui.editor.core.mapOffsetThroughEdits
 import dev.ide.ui.editor.core.smartEnter
@@ -838,7 +839,11 @@ private fun CodeEditorContent(
     // Accept [picked], or — for the keyboard path — the currently-selected item. Callers that already know the
     // item (a click/tap on a row) MUST pass it: `safeSelected` is captured at composition time, so a same-frame
     // `selected = …; accept()` would still read the stale selection.
-    fun accept(picked: UiCompletionItem? = null) {
+    //
+    // [moveOn] is Tab's accept: an item that finishes a call argument also takes the caret to what the call needs
+    // next, a comma and the next argument or past the closing parenthesis. Every other accept leaves the caret
+    // after the item, so the argument can go on (`a.b`, `a + 1`).
+    fun accept(picked: UiCompletionItem? = null, moveOn: Boolean = false) {
         val s = liveCompletion ?: return
         val item = picked ?: displayed.getOrNull(safeSelected) ?: return
         // If the caret is inside a live-template field, accepting a completion fills the field and then advances
@@ -863,10 +868,20 @@ private fun CodeEditorContent(
         // (it produces android:x="false "). The caret should hop OUT of the quotes instead (see below), so
         // suppress the no-op space when the next char is a closing quote in a quote-hopping (XML) language.
         val nextIsCloseQuote = mainEnd < len && (chars[mainEnd] == '"' || chars[mainEnd] == '\'') && wordExtra.isNotEmpty()
-        val insert = if (noOp && !nextIsSpace && !nextIsCloseQuote) item.insertText + " " else item.insertText
+        // Where Enter doesn't accept, Tab is the only key that does, so there it stays a plain accept. In a live
+        // template Tab goes to the next field instead.
+        val argumentTail = item.argumentTail
+            ?.takeIf { moveOn && completionEnterAccepts && activeTemplate == null && item.caret == null && item.snippet == null }
+            ?.let { argumentTailEdit(chars, mainEnd, it) }
+        val insert = when {
+            // One edit with the item: with nothing typed yet the two would start at the same offset.
+            argumentTail != null -> item.insertText + argumentTail.text
+            noOp && !nextIsSpace && !nextIsCloseQuote -> item.insertText + " "
+            else -> item.insertText
+        }
 
         val edits = ArrayList<RangeEdit>()
-        edits.add(RangeEdit(mainStart, mainEnd, insert, mainStart + insert.length))
+        edits.add(RangeEdit(mainStart, argumentTail?.end ?: mainEnd, insert, mainStart + insert.length))
         for (e in item.additionalEdits) {
             val st = e.start.coerceIn(0, len)
             edits.add(RangeEdit(st, e.end.coerceIn(st, len), e.newText, st + e.newText.length))
@@ -901,6 +916,7 @@ private fun CodeEditorContent(
         val selLen = item.caret?.selectionLength ?: 0
         val sel = if (selLen > 0) TextRange(caret, caret + selLen) else TextRange(caret)
         applyEditsKeepingViewport(edits, sel, anchorLine)
+        if (item.caret != null && within > 0) editorSession.trackPairAroundCaret()
         completion.dismiss()
         // Filled a template field with the accepted value → mirror it and step to the next stop. The accept edit
         // already re-anchored the session via onSnippetEdit, so `next()` selects the correct following field.
@@ -968,7 +984,7 @@ private fun CodeEditorContent(
         }
         // Soft-keyboard Tab (the touch symbol bar) accepts the highlighted completion when the popup is up,
         // mirroring the hardware-Tab path (onPreviewKey); the caller falls back to indent when this returns false.
-        editorSession.acceptCompletionIfShowing = { if (showPopup) { accept(); true } else false }
+        editorSession.acceptCompletionIfShowing = { if (showPopup) { accept(moveOn = true); true } else false }
         editorSession.onPasted = { start, end -> importAfterPaste(start, end) }
         // Soft-keyboard Enter: the IME path (commitText "\n" / performEditorAction) bypasses onPreviewKey, so it
         // consults this, and does what the hardware key does there, in the same order: an in-place rename is
@@ -1569,7 +1585,7 @@ private fun CodeEditorContent(
             }
 
             Key.Tab -> {
-                accept(); true
+                accept(moveOn = true); true
             }
 
             Key.Enter -> if (completionEnterAccepts) { accept(); true } else false

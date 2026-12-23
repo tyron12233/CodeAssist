@@ -895,6 +895,18 @@ class EditorSession(
      */
     private val typedPairs = ArrayList<IntArray>()
 
+    /** Set while a group of edits is applied: the caret visits each of them, and only where it ends up counts. */
+    private var holdPairPruning = false
+
+    /** The caret was put inside an empty pair other than by typing it (a completed `foo(|)`): Tab steps out of
+     *  that one too. */
+    fun trackPairAroundCaret() {
+        val at = selection.start
+        if (!selection.collapsed || at < 1 || at >= doc.length) return
+        val pair = doc.substring(at - 1, at + 1)
+        if ((pair in AUTO_PAIRS || pair == "<>") && typedPairs.none { it[1] == at }) typedPairs += intArrayOf(at - 1, at)
+    }
+
     /**
      * Tab with the caret right before the closer of a pair auto-closed while typing (`foo(a|)`, `"text|"`): step
      * past the closer instead of indenting, as IntelliJ does by default. Returns false (the caller indents) when
@@ -940,6 +952,7 @@ class EditorSession(
 
     /** Forget the pairs the caret is no longer inside. */
     private fun pruneTypedPairs() {
+        if (holdPairPruning) return
         val sel = selection
         typedPairs.removeAll { p -> !sel.collapsed || sel.start <= p[0] || sel.start > p[1] }
     }
@@ -1596,10 +1609,13 @@ class EditorSession(
         dropRefillableOverlaysFor(edits.size)
         beginBatch()
         composing = null
+        holdPairPruning = true
         for (e in edits.sortedByDescending { it.start }) {
             replaceRange(e.start, e.end, e.text, TextRange(e.text.length + e.start))
         }
         updateSelectionAndComposing(finalSelection, null)
+        holdPairPruning = false
+        pruneTypedPairs()
         endBatch()
         if (wasComposing) imeListener?.onRestartInput()
     }

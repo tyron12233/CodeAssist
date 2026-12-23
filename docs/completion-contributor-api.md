@@ -87,6 +87,10 @@ Plus `markIncomplete()` (the engine sets `CompletionResult.isIncomplete`, so the
 prefix narrows) and `setReplacementRange(range)` (the authoritative language backend sets the language's
 word boundaries — e.g. XML's `:@?+/`).
 
+An item that is a whole call argument can say what the call needs after it in `CompletionItem.argumentTail`:
+`COMMA` while another argument is needed, `CLOSE_PAREN` after the last one. Accepting with Tab types that, or steps
+over it when it is already there; Enter and a tap leave the caret after the item. Leave it null when it is not certain.
+
 ## DOM patterns
 
 Target a position with an `ElementPattern<DomNode>` over the neutral DOM (`dev.ide.lang.patterns`), so one

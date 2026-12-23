@@ -2,6 +2,7 @@ package dev.ide.ui.backend.remote
 
 import dev.ide.ui.backend.AnalysisPreempted
 import dev.ide.ui.backend.EditorService
+import dev.ide.ui.backend.UiArgumentTail
 import dev.ide.ui.backend.UiCaret
 import dev.ide.ui.backend.UiCompletionItem
 import dev.ide.ui.backend.UiCompletionKind
@@ -65,6 +66,7 @@ object RemoteEditor {
                             val stops = list { UiSnippetStop(int(), list { UiTextRange(int(), int()) }, list { string()!! }) }
                             UiSnippet(stops, int())
                         } else null,
+                        argumentTail = if (bool()) UiArgumentTail.entries[int()] else null,
                     )
                 }
                 UiCompletionResult(items, int(), int(), bool())
@@ -104,6 +106,8 @@ object RemoteEditor {
                             }
                             out.int(snippet.finalCaretOffset)
                         }
+                        out.bool(item.argumentTail != null)
+                        item.argumentTail?.let { out.int(it.ordinal) }
                     }
                     out.int(result.replaceStart); out.int(result.replaceEnd); out.bool(result.mayFilterLocally)
                 }

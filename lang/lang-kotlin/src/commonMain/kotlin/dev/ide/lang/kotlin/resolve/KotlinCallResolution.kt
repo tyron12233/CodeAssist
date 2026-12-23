@@ -893,13 +893,17 @@ internal fun KotlinResolver.constructorCallee(call: KtCallExpression): KotlinSym
 
 internal fun KotlinResolver.sourceCtorSymbol(
     rc: dev.ide.lang.kotlin.symbols.RawCallable,
-    fqn: String
+    fqn: String,
+    /** Whether to say which parameters are optional; left out, a check that reads them stays silent. */
+    withDefaults: Boolean = false,
 ): KotlinSymbol = KotlinSymbol(
     name = fqn.substringAfterLast('.'),
     kind = SymbolKind.CONSTRUCTOR,
     origin = SOURCE,
     paramTypes = rc.paramTexts.map { (_, t) -> service.typeFromText(t, rc.ctx) },
     paramNames = rc.paramTexts.map { (n, _) -> n },
+    varargParamIndex = if (withDefaults) rc.varargParamIndex else -1,
+    paramHasDefault = if (withDefaults) rc.paramHasDefault else emptyList(),
 )
 
 /** The value parameters available for named-argument completion at a [call], distinct by name and with
@@ -948,21 +952,48 @@ fun KotlinResolver.delegationCallParameters(marker: KtElement?): List<ParamInfo>
     return emptyList()
 }
 
+/** [callTargets] for reading what a call still needs: its source constructors say which parameters are optional. */
+internal fun KotlinResolver.callTargetsWithDefaults(call: KtCallExpression): List<KotlinSymbol> {
+    val targets = callTargets(call)
+    if (targets.none { it.kind == SymbolKind.CONSTRUCTOR && it.origin.fromSource }) return targets
+    val callee = call.calleeExpression as? KtNameReferenceExpression ?: return targets
+    val q = call.parent as? KtQualifiedExpression
+    val name = (if (q != null && q.selectorExpression === call) q.receiverExpression.text + "." else "") + callee.getReferencedName()
+    val fqn = constructorTypeFqn(name, callee.textRange.startOffset) ?: return targets
+    return targets.filter { it.kind != SymbolKind.CONSTRUCTOR } + constructorSymbols(fqn)
+}
+
+/** The constructors a delegation call can target: the supertype's for `class X : Base(…)` and `super(…)`, the
+ *  class's own for `this(…)` (see [delegationCallParameters]). */
+internal fun KotlinResolver.delegationCallTargets(call: KtElement): List<KotlinSymbol> {
+    fun supertypeCtors(typeText: String?): List<KotlinSymbol> =
+        typeText?.let { service.resolveTypeName(it.substringBefore('<').trim(), fileContext) }?.let(::constructorSymbols).orEmpty()
+    return when (call) {
+        is KtSuperTypeCallEntry -> supertypeCtors(call.typeReference?.text)
+        is KtConstructorDelegationCall -> {
+            val cls = call.getParentOfType<KtClassOrObject>(strict = true) ?: return emptyList()
+            if (call.isCallToThis) cls.fqName?.asString()?.let(::constructorSymbols).orEmpty()
+            else cls.superTypeListEntries.flatMap { supertypeCtors(it.typeReference?.text) }
+        }
+        else -> emptyList()
+    }
+}
+
+/** A type [fqn]'s constructors, from the classpath and from source. */
+private fun KotlinResolver.constructorSymbols(fqn: String): List<KotlinSymbol> =
+    service.constructorsOf(fqn) + service.sourceClass(fqn)?.constructors.orEmpty().map { sourceCtorSymbol(it, fqn, withDefaults = true) }
+
 /** The distinct value parameters across a type [fqn]'s constructors — binary via [KotlinSymbolService.
  *  constructorsOf], source via its [dev.ide.lang.kotlin.symbols.RawClass] constructors (incl. the primary) —
  *  synthetic `p0` names dropped. Shared by delegation-call parameter completion. */
 private fun KotlinResolver.constructorParams(fqn: String): List<ParamInfo> {
     val out = LinkedHashMap<String, ParamInfo>()
-    fun add(symbols: List<KotlinSymbol>) {
-        for (s in symbols) if (!isJavaCallable(s)) s.paramNames.forEachIndexed { i, n ->
-            // `p0`-style names are stripped Java/ASM ones; a Kotlin SOURCE parameter may genuinely be `p1`.
-            if (n.isNotEmpty() && (s.origin.fromSource || !isSyntheticParamName(n))) {
-                out.getOrPut(n) { ParamInfo(n, s.paramTypes.getOrNull(i) as? KotlinType) }
-            }
+    for (s in constructorSymbols(fqn)) if (!isJavaCallable(s)) s.paramNames.forEachIndexed { i, n ->
+        // `p0`-style names are stripped Java/ASM ones; a Kotlin SOURCE parameter may genuinely be `p1`.
+        if (n.isNotEmpty() && (s.origin.fromSource || !isSyntheticParamName(n))) {
+            out.getOrPut(n) { ParamInfo(n, s.paramTypes.getOrNull(i) as? KotlinType) }
         }
     }
-    add(service.constructorsOf(fqn))
-    service.sourceClass(fqn)?.constructors?.let { ctors -> add(ctors.map { sourceCtorSymbol(it, fqn) }) }
     return out.values.toList()
 }
 

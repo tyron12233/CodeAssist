@@ -1,8 +1,10 @@
 package dev.ide.ios
 
+import dev.ide.lang.completion.ArgumentTail
 import dev.ide.lang.completion.CaretAction
 import dev.ide.lang.completion.CompletionItemKind
 import dev.ide.lang.completion.CompletionResult
+import dev.ide.ui.backend.UiArgumentTail
 import dev.ide.ui.backend.UiCaret
 import dev.ide.ui.backend.UiCompletionItem
 import dev.ide.ui.backend.UiCompletionKind
@@ -34,6 +36,11 @@ internal fun CompletionResult.toUi(): UiCompletionResult = UiCompletionResult(
             additionalEdits = item.additionalEdits.map { UiTextEdit(it.range.start, it.range.end, it.newText) },
             caret = mapCaret(item.caret),
             snippet = mapSnippet(item.caret),
+            argumentTail = when (item.argumentTail) {
+                ArgumentTail.COMMA -> UiArgumentTail.Comma
+                ArgumentTail.CLOSE_PAREN -> UiArgumentTail.CloseParen
+                null -> null
+            },
         )
     },
     replaceStart = replacementRange.start,

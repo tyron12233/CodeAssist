@@ -475,6 +475,7 @@ internal class EditorBackend(private val ctx: BackendContext) : EditorService {
                     },
                     caret = mapCaret(item.caret),
                     snippet = mapSnippet(item.caret),
+                    argumentTail = mapArgumentTail(item.argumentTail),
                 )
             },
             replaceStart = result.replacementRange.start,

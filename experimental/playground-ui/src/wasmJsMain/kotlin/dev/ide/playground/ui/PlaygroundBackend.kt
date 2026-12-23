@@ -5,6 +5,7 @@ package dev.ide.playground.ui
 
 import dev.ide.platform.JsonReader
 import dev.ide.ui.StubBackend
+import dev.ide.ui.backend.UiArgumentTail
 import dev.ide.ui.backend.UiCaret
 import dev.ide.ui.backend.UiCompletionItem
 import dev.ide.ui.backend.UiSnippet
@@ -69,6 +70,11 @@ open class PlaygroundBackend(
                     UiTextEdit((t[0] as Number).toInt(), (t[1] as Number).toInt(), t[2] as String)
                 },
                 // Where the caret lands (`map { | }`), and the tab stops of a snippet: the engine's, as they are.
+                argumentTail = when (it["tail"] as? String) {
+                    "COMMA" -> UiArgumentTail.Comma
+                    "CLOSE_PAREN" -> UiArgumentTail.CloseParen
+                    else -> null
+                },
                 caret = (it["caret"] as? List<*>)?.let { c -> UiCaret((c[0] as Number).toInt(), (c[1] as Number).toInt()) },
                 snippet = (it["snippet"] as? Map<*, *>)?.let { sn ->
                     UiSnippet(

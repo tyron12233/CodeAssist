@@ -1854,7 +1854,12 @@ data class UiCompletionItem(
      * just placing [caret]; [caret] still holds a sensible fallback (the first stop) for callers that don't.
      */
     val snippet: UiSnippet? = null,
+    /** What follows this item as a finished call argument, typed or stepped over when Tab accepts it. */
+    val argumentTail: UiArgumentTail? = null,
 )
+
+/** What comes after a finished call argument: a comma and the next one, or the call's closing parenthesis. */
+enum class UiArgumentTail { Comma, CloseParen }
 
 /** A snippet to drive after accept: ordered tab [stops] (offsets relative to the inserted text) + the final
  *  caret. A stop with more than one range is linked (mirrored) — the same placeholder in several places. */

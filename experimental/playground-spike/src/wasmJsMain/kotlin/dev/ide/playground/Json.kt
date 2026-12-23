@@ -51,6 +51,7 @@ internal fun completionsJson(r: CompletionOutcome): String = buildString {
             }
             append("]}")
         }
+        o.argumentTail?.let { append(",\"tail\":").append(jsonString(it)) }
         append('}')
     }
     append("]}")
