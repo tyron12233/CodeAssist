@@ -7,6 +7,7 @@ import dev.ide.testkit.withTempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -76,6 +77,27 @@ class CodeActionsTest {
         assertTrue(idx >= 0, "expected surround-with-try/catch, got ${actions.map { it.title }}")
         val result = applyEdits(text, ide.run { applyEditorAction(main, text, caret, caret, idx).editsFor(main) })
         assertTrue("try {" in result && "catch (Exception e)" in result, "the statement was not wrapped:\n$result")
+    }
+
+    @Test
+    fun unwrapTakesAwayTheStructureInJavaAndKotlin() = demo { ide, main ->
+        fun unwrap(file: Path, text: String): String {
+            val caret = text.indexOf("println(1)")
+            val actions = ide.editorActions(file, text, caret, caret)
+            val idx = actions.indexOfFirst { it.title == "Unwrap 'if'" }
+            assertTrue(idx >= 0, "expected unwrap, got ${actions.map { it.title }}")
+            return applyEdits(text, ide.run { applyEditorAction(file, text, caret, caret, idx).editsFor(file) })
+        }
+        val java = "package com.example.app;\nclass Main {\n    void f(boolean c) {\n%s    }\n}\n"
+        assertEquals(
+            java.format("        System.out.println(1);\n"),
+            unwrap(main, java.format("        if (c) {\n            System.out.println(1);\n        }\n")),
+        )
+        val kotlin = "package com.example.app\nfun f(c: Boolean) {\n%s}\n"
+        assertEquals(
+            kotlin.format("    println(1)\n"),
+            unwrap(main.resolveSibling("Use.kt"), kotlin.format("    if (c) {\n        println(1)\n    }\n")),
+        )
     }
 
     @Test

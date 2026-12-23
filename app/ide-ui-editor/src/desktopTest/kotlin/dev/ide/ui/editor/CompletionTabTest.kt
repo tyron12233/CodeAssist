@@ -151,7 +151,7 @@ class CompletionTabTest {
         editor("\nf", "", call(listOf(import))) {
             type("(co"); press(Key.Enter)
             assertEquals("import a.cost\n\nf(cost(|))", marked())
-            session.commitText("1"); press(Key.Escape)
+            type("1"); press(Key.Escape) // once the list has opened
             press(Key.Tab)
             assertEquals("import a.cost\n\nf(cost(1)|)", marked())
             press(Key.Tab)
