@@ -247,7 +247,7 @@ private fun generationSite(ctx: EditorActionContext): Site? = IntellijPsiHost.wi
 }
 
 /** The leading whitespace of the line containing [offset]. */
-private fun generateLineIndent(text: CharSequence, offset: Int): String {
+internal fun generateLineIndent(text: CharSequence, offset: Int): String {
     var start = offset.coerceIn(0, text.length)
     while (start > 0 && text[start - 1] != '\n') start--
     var end = start
