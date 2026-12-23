@@ -23,18 +23,26 @@ class PointerInputModeTest {
         }
         try {
             var t = 0L
-            fun frame() { t += 16_000_000L; scene.render(t) }
-            frame()
+            // An event writes state outside composition, and another thread may be the one that delivers the write to
+            // the recomposer, so the frame right after the event can still show the old mode.
+            fun renderUntil(expected: Boolean) {
+                val deadline = System.nanoTime() + 5_000_000_000L
+                do {
+                    t += 16_000_000L
+                    scene.render(t)
+                } while (mouse != expected && System.nanoTime() < deadline)
+            }
+            renderUntil(true)
             assertEquals(true, mouse, "a desktop host starts in mouse mode")
 
             val p = Offset(100f, 100f)
             scene.sendPointerEvent(PointerEventType.Press, p, type = PointerType.Touch)
             scene.sendPointerEvent(PointerEventType.Release, p, type = PointerType.Touch)
-            frame()
+            renderUntil(false)
             assertEquals(false, mouse, "a touch switches to touch mode")
 
             scene.sendPointerEvent(PointerEventType.Move, Offset(110f, 100f), type = PointerType.Mouse)
-            frame()
+            renderUntil(true)
             assertEquals(true, mouse, "moving a mouse switches back")
         } finally {
             scene.close()
