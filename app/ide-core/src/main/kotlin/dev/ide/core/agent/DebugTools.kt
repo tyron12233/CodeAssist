@@ -16,6 +16,7 @@ import dev.ide.ui.backend.RunStatus
 import dev.ide.ui.backend.consoleText
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.Paths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -207,7 +208,7 @@ internal class DebugTools(
         val line = at?.line
         if (path != null && line != null) {
             append("\n\n").append(path).append(':')
-            val source = runCatching { Files.readAllLines(Path.of(path)) }.getOrDefault(emptyList())
+            val source = runCatching { Files.readAllLines(Paths.get(path)) }.getOrDefault(emptyList())
             for (n in (line - 3).coerceAtLeast(1)..(line + 3).coerceAtMost(source.size)) {
                 append("\n").append(if (n == line) "> " else "  ").append(n).append(": ").append(source[n - 1])
             }
