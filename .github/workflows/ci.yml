@@ -50,6 +50,10 @@ jobs:
           mkdir -p ~/.gradle
           echo "kotlin.incremental=false" >> ~/.gradle/gradle.properties
 
+      - name: Plugin catalog entry (what a plugin release publishes)
+        working-directory: tools/plugin-catalog
+        run: python3 -m unittest
+
       # 1) The fast correctness gate: every framework unit test. Regression suites are @Tag("regression")
       #    and excluded from `test`, so this stays quick.
       - name: Unit tests

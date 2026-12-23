@@ -1,0 +1,59 @@
+name: Publish plugin to the catalog
+
+# Puts a plugin's release on the app's "Get plugins" page. Called by each plugin repository once its APKs are attached:
+#
+#   catalog:
+#     needs: plugin
+#     permissions: { contents: read, id-token: write }
+#     uses: tyron12233/CodeAssist/.github/workflows/publish-plugin.yml@main
+#     with: { tag: v1.2.3 }
+#
+# There is no secret. GitHub signs a token saying which repository and which workflow this run is, and the backend
+# accepts it from this workflow only, for the one plugin that repository publishes.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release to publish (v*), with its APKs already attached
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: tyron12233/CodeAssist
+          ref: main
+          sparse-checkout: tools/plugin-catalog
+
+      - name: Read the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json tagName,url,body,assets,isPrerelease,isDraft > release.json
+          gh api -H "Accept: application/vnd.github.raw" \
+            "repos/$GITHUB_REPOSITORY/contents/src/main/res/raw/codeassist_plugin.toml?ref=$TAG" > plugin.toml
+          python3 tools/plugin-catalog/release_payload.py release.json plugin.toml | tee entry.json
+
+      - name: Publish
+        shell: bash
+        run: |
+          token="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=codeassist-plugin-catalog" | jq -r .value)"
+          echo "::add-mask::$token"
+          status="$(curl -sS -o answer.json -w '%{http_code}' -H "Authorization: Bearer $token" \
+            -H 'Content-Type: application/json' --data-binary @entry.json \
+            https://lqlpkeummmmglikumotx.supabase.co/functions/v1/plugin-publish)"
+          cat answer.json
+          [[ "$status" == 200 ]] || { echo "::error::The catalog refused $TAG ($status)"; exit 1; }
+          echo "The catalog has $(jq -r '.id + " " + .version' entry.json)." >> "$GITHUB_STEP_SUMMARY"

@@ -88,3 +88,5 @@ supabase/
 # but it is a decision to make deliberately rather than by accident, and it cannot be un-published once it
 # is in the history. Builds without it simply have push disabled.
 app/ide-android/google-services.json
+
+__pycache__/
