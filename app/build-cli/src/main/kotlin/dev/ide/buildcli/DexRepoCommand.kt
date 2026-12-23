@@ -5,6 +5,7 @@ import dev.ide.android.support.pack.LibraryPack
 import dev.ide.core.headless.HeadlessEngine
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 
 /**
@@ -54,20 +55,44 @@ internal object DexRepoCommand {
                 else MavenVersions.latestStable(parts[0], parts[1], LATEST_STABLE).map { "$line:$it" }
                     .ifEmpty { println("  no stable release found for $line"); emptyList() }
             }
-        val work = Files.createTempDirectory("dexrepo")
-        // One caches root for every line: downloads and dexed libraries are shared, as on a phone with many projects.
-        val caches = cache ?: work.resolve("caches")
-        val dexCache = caches.resolve("dex-repo")
-        var written = 0
-        val failed = ArrayList<String>()
-        for ((n, line) in lines.withIndex()) {
-            println("== $line")
-            val outcome = runCatching { publishLine(line, work.resolve("p$n"), caches, dexCache, repoRoot, signingKey) }
-            outcome.onSuccess { written += it }.onFailure { failed += "$line: ${it.message}"; println("  failed: ${it.message}") }
+        val (written, failed) = publishAll(lines, cache) { line, root, caches ->
+            publishLine(line, root, caches, caches.resolve("dex-repo"), repoRoot, signingKey)
         }
         println("Published $written new library version(s) into $repoRoot" + if (failed.isEmpty()) "" else "; ${failed.size} line(s) failed")
         failed.forEach { System.err.println("  $it") }
         return if (failed.isEmpty()) 0 else 1
+    }
+
+    /**
+     * Runs [publish] for each line in a fresh project directory of its own under a temp work directory, returning the
+     * versions written and the failed lines. Each project directory is deleted when its line finishes and the work
+     * directory (with the default caches inside it) at the end; a user-supplied [cache] is kept.
+     */
+    internal fun publishAll(lines: List<String>, cache: Path?, publish: (line: String, root: Path, caches: Path) -> Int): Pair<Int, List<String>> {
+        val work = Files.createTempDirectory("dexrepo")
+        try {
+            // One caches root for every line: downloads and dexed libraries are shared, as on a phone with many projects.
+            val caches = cache ?: work.resolve("caches")
+            var written = 0
+            val failed = ArrayList<String>()
+            for ((n, line) in lines.withIndex()) {
+                println("== $line")
+                val root = work.resolve("p$n")
+                val outcome = runCatching { try { publish(line, root, caches) } finally { deleteTree(root) } }
+                outcome.onSuccess { written += it }.onFailure { failed += "$line: ${it.message}"; println("  failed: ${it.message}") }
+            }
+            return written to failed
+        } finally {
+            deleteTree(work)
+        }
+    }
+
+    /** Best-effort recursive delete; symbolic links are removed, never followed. */
+    private fun deleteTree(dir: Path) {
+        if (!Files.exists(dir, LinkOption.NOFOLLOW_LINKS)) return
+        runCatching {
+            Files.walk(dir).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach { runCatching { Files.deleteIfExists(it) } } }
+        }
     }
 
     private fun publishLine(line: String, root: Path, caches: Path, dexCache: Path, repoRoot: Path, key: java.security.PrivateKey): Int {
