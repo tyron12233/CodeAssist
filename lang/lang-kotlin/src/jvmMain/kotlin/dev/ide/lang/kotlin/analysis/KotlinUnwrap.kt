@@ -102,7 +102,8 @@ class KotlinUnwrapActionProvider : ActionProvider {
     private fun lambdaActions(lambda: KtLambdaExpression, text: CharSequence): List<QuickFix> {
         val call = (lambda.parent as? KtLambdaArgument)?.parent as? KtCallExpression ?: return emptyList()
         val name = (call.calleeExpression as? KtNameReferenceExpression)?.getReferencedName() ?: return emptyList()
-        val qualified = call.parent as? KtQualifiedExpression
+        // Only as the selector: in `run { }.trim()` the call is the receiver, and what follows it stays.
+        val qualified = (call.parent as? KtQualifiedExpression)?.takeIf { it.selectorExpression?.textRange == call.textRange }
         return listOfNotNull(unwrap(name, qualified ?: call, lambda, text))
     }
 

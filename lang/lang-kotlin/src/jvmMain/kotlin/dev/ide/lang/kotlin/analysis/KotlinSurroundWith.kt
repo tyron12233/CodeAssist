@@ -45,7 +45,7 @@ class KotlinSurroundActionProvider : ActionProvider {
         val out = ArrayList<QuickFix>()
         // Android Studio's Compose surround templates (WR / WC / WB), offered in composable code only.
         if (inComposableCode(ctx)) {
-            COMPOSE_LAYOUTS.mapTo(out) { surround(ctx, target, Wrapper(it, "$it {", import = "$COMPOSE_LAYOUT_PACKAGE.$it")) }
+            COMPOSE_LAYOUTS.mapTo(out) { surround(ctx, target, Wrapper(it, "$it {", assignsOutside = false, import = "$COMPOSE_LAYOUT_PACKAGE.$it")) }
         }
         WRAPPERS.filter { selected || it.common }.mapTo(out) { surround(ctx, target, it) }
         return out
@@ -65,6 +65,11 @@ class KotlinSurroundActionProvider : ActionProvider {
         val loop: Boolean = false,
         /** The body may not run, so a `var` moved out of it needs a value to start with. */
         val mayNotRun: Boolean = false,
+        /**
+         * Whether the body can assign a `val` declared above it. A lambda that does not promise to run exactly once
+         * cannot, so a declaration moves out of one whole, with the selected declarations it is computed from.
+         */
+        val assignsOutside: Boolean = true,
         val import: String? = null,
         val after: (indent: String, inner: String) -> String = { _, _ -> "}" },
     )
@@ -115,7 +120,7 @@ class KotlinSurroundActionProvider : ActionProvider {
         text: CharSequence,
     ): MovedOut {
         val block = target.block ?: return MovedOut()
-        val usedLater = target.namesUsedAfter
+        val usedLater = if (wrapper.assignsOutside) target.namesUsedAfter else withWhatTheyRead(target)
         if (usedLater.isEmpty()) return MovedOut()
         val declarations = ArrayList<String>()
         val edits = ArrayList<DocumentEdit>()
@@ -125,10 +130,10 @@ class KotlinSurroundActionProvider : ActionProvider {
             val range = statement.textRange
             val initializer = when (statement) {
                 is KtProperty -> statement.initializer
-                is KtDestructuringDeclaration -> statement.initializer ?: continue
+                is KtDestructuringDeclaration -> statement.initializer
                 else -> null
             }
-            if (initializer == null) {
+            if (initializer == null || !wrapper.assignsOutside) {
                 // Nothing to leave behind: a function, a class, a `by` property, or a bare declaration.
                 declarations += text.subSequence(range.startOffset, range.endOffset).toString()
                 var end = range.endOffset
@@ -157,6 +162,16 @@ class KotlinSurroundActionProvider : ActionProvider {
             edits += DocumentEdit(range.startOffset, valueStart - range.startOffset, "$name = ")
         }
         return MovedOut(declarations, edits, assignTo)
+    }
+
+    /** The names used after [target], and the names its own statements declare that those are computed from. */
+    private fun withWhatTheyRead(target: Target): Set<String> {
+        val names = HashSet(target.namesUsedAfter)
+        for (statement in target.statements.asReversed()) {
+            if (namesOf(statement).none { it in names }) continue
+            statement.collectDescendantsOfType<KtNameReferenceExpression>().mapTo(names) { it.getReferencedName() }
+        }
+        return names
     }
 
     /** The statements to wrap: `[start, end)` in the document, and the block they are in. */

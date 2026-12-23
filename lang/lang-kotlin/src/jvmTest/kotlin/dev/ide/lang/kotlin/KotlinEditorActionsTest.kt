@@ -191,6 +191,26 @@ class KotlinEditorActionsTest {
     }
 
     @Test
+    fun aDeclarationMovesOutOfALayoutWhole() {
+        // The layout's lambda cannot assign a `val` declared above it.
+        assertEquals(
+            inFunction("    run {\n        val a = g()\n        val b = a + 1\n        Column {\n            use(1)\n            use(b)\n        }\n        use(b)\n    }"),
+            applyRange(
+                inFunction("    run {\n[        val a = g()\n        use(1)\n        val b = a + 1\n        use(b)]\n        use(b)\n    }"),
+                KotlinSurroundActionProvider(), "Surround with Column",
+            ).replace("\nimport androidx.compose.foundation.layout.Column\n", ""),
+        )
+    }
+
+    @Test
+    fun surroundTakesACommentThatOpensALambda() {
+        assertEquals(
+            inFunction("    run {\n        if (true) {\n            // why\n            use(1)\n        }\n    }"),
+            surround("    run {\n[        // why\n        use(1)\n]    }", "if"),
+        )
+    }
+
+    @Test
     fun aDeclarationNobodyUsesLaterStaysInside() {
         assertEquals(
             inFunction("    if (true) {\n        val a = g()\n        use(a)\n    }\n    use(1)"),
@@ -255,6 +275,13 @@ class KotlinEditorActionsTest {
         assertEquals(emptyList(), unwrapTitles("    val x = run { us|e(1); g() }"))
         assertEquals(emptyList(), unwrapTitles("    val x = run { g|() /* why */ }"))
         assertEquals(emptyList(), unwrapTitles("    val x = if (|c) { }"))
+    }
+
+    @Test
+    fun unwrapKeepsWhatIsCalledOnTheResult() {
+        assertEquals(inFunction("    val s = g().toString()"), unwrap("    val s = run { g|() }.toString()", "Unwrap 'run'"))
+        assertEquals(inFunction("    g().toString()"), unwrap("    run { g|() }.toString()", "Unwrap 'run'"))
+        assertEquals(inFunction("    val s = use(1)"), unwrap("    val s = g().let { us|e(1) }", "Unwrap 'let'"))
     }
 
     @Test
