@@ -2106,6 +2106,7 @@
     <string name="modcfg_feature_multiplatform">Kotlin Multiplatform</string>
     <string name="modcfg_feature_multiplatform_hint">commonMain 中的共享代码，带有可切换的 Android 和桌面目标。</string>
     <string name="modcfg_run_config_hint">“运行”按钮将为该模块启动的主类。留空可自动检测。</string>
+    <string name="modcfg_run_entry_hint">“运行”按钮在该模块中启动的内容，例如某个文件。留空可自动检测。</string>
     <string name="modcfg_auto_detected">%1$s（自动检测）</string>
     <string name="modcfg_run_main_class_placeholder">例如 com.example.Main</string>
     <string name="modcfg_auto_detect">自动检测</string>

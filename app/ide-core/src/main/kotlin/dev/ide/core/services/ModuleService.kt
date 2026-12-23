@@ -121,7 +121,8 @@ internal class ModuleService(private val ctx: EngineContext) : ModuleSources {
             missingPlatform = missingPlatform(module),
             kmpTargets = kotlin?.targets?.map { it.name }?.takeIf { it.size > 1 }.orEmpty(),
             kmpActiveTarget = kotlin?.takeIf { it.targets.size > 1 }?.active?.name,
-            addableFeatures = data?.let { ModuleFeatures.addable(it) }.orEmpty().map(::featureOf),
+            // The features are for Java and Kotlin code, which a module on a plugin's own platform does not hold.
+            addableFeatures = data?.takeIf { module.type.platform in PlatformKind.entries }?.let { ModuleFeatures.addable(it) }.orEmpty().map(::featureOf),
         ) ?: return null
         // The one field the model cannot answer: which `main` this module would run. Detecting it needs the
         // module's sources analyzed, and running it needs a JVM, so it is added here rather than shared.

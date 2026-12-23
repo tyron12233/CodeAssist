@@ -621,7 +621,7 @@ internal fun EditorCenter(
                                             runCatching { state.backend.build.runTasks().firstOrNull { it.id == runTask } }.getOrNull()
                                         }
                                         val picked = listed ?: option
-                                        if (actionId.startsWith(RunGutter.ACTION_PREFIX) && state.backend.debug.supported()) runOrDebug = picked
+                                        if (actionId.startsWith(RunGutter.ACTION_PREFIX) && state.backend.debug.canDebugTask(picked.id)) runOrDebug = picked
                                         else state.startRun(picked, fromGutter = true)
                                     }
                                     else state.dispatchAction(

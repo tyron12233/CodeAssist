@@ -1232,6 +1232,7 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="modcfg_feature_multiplatform">Kotlin Multiplatform</string>
     <string name="modcfg_feature_multiplatform_hint">Kode bersama di commonMain dengan target Android dan desktop yang bisa dialihkan.</string>
     <string name="modcfg_run_config_hint">Kelas utama yang diluncurkan tombol Run untuk modul ini. Kosongkan untuk deteksi otomatis.</string>
+    <string name="modcfg_run_entry_hint">Yang dijalankan tombol Run di modul ini, misalnya sebuah file. Kosongkan untuk deteksi otomatis.</string>
     <string name="modcfg_auto_detected">%1$s  (terdeteksi otomatis)</string>
     <string name="modcfg_run_main_class_placeholder">mis. com.example.Main</string>
     <string name="modcfg_auto_detect">Deteksi otomatis</string>

@@ -44,7 +44,7 @@ internal class CreateProjectFormState(
 
     val nameValid: Boolean get() = name.isNotBlank()
     val packageValid: Boolean
-        get() = packageName.isNotBlank() && packageName.all { it.isLetterOrDigit() || it == '.' || it == '_' }
+        get() = !template.usesPackageName || packageName.isNotBlank() && packageName.all { it.isLetterOrDigit() || it == '.' || it == '_' }
     val canCreate: Boolean get() = nameValid && packageValid && !busy
 
     fun updateName(value: String) { name = value }

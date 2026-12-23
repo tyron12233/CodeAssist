@@ -1241,6 +1241,7 @@
     <string name="modcfg_feature_multiplatform">Kotlin Multiplatform</string>
     <string name="modcfg_feature_multiplatform_hint">Общий код в commonMain с платформами Android и десктоп, между которыми можно переключаться.</string>
     <string name="modcfg_run_config_hint">Главный класс, который кнопка «Запуск» запускает для этого модуля. Оставьте пустым для автоопределения.</string>
+    <string name="modcfg_run_entry_hint">Что кнопка «Запуск» запускает в этом модуле, например файл. Оставьте пустым для автоопределения.</string>
     <string name="modcfg_auto_detected">%1$s  (определено автоматически)</string>
     <string name="modcfg_run_main_class_placeholder">например com.example.Main</string>
     <string name="modcfg_auto_detect">Автоопределение</string>

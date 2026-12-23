@@ -1,6 +1,13 @@
 package dev.ide.core.debug
 
+import dev.ide.build.DebugFrame
+import dev.ide.build.DebugPauseReason
+import dev.ide.build.DebugSession
+import dev.ide.build.DebugState
+import dev.ide.build.DebugStatus
+import dev.ide.build.DebugVariable
 import dev.ide.build.InterpretRunRequest
+import dev.ide.build.LineBreakpoint
 import dev.ide.debug.jdwp.Jdwp
 import dev.ide.debug.jdwp.JdwpEvent
 import dev.ide.debug.jdwp.JdwpVm
@@ -25,17 +32,17 @@ import kotlin.concurrent.thread
  *
  * Breakpoints are kept by file and line. When a session starts, the VM is asked to report each class it prepares
  * in a breakpoint file's package; a class whose source file and line table hold a breakpoint gets it installed
- * before it runs. A Breakpoint, a finished Step or an uncaught exception pauses the program and [state] carries the
+ * before it runs. A breakpoint, a finished step or an uncaught exception pauses the program and [state] carries the
  * paused thread's frames and the selected frame's variables; [resume], [step] and [pause] drive it from there.
  *
  * [sourceRoots] are the project's source folders, used to find the file a paused frame is in.
  */
-class DebugSessions(private val sourceRoots: () -> List<Path>) {
-    private val _breakpoints = MutableStateFlow<Set<Breakpoint>>(emptySet())
-    val breakpoints: StateFlow<Set<Breakpoint>> = _breakpoints.asStateFlow()
+class DebugSessions(private val sourceRoots: () -> List<Path>) : DebugSession {
+    private val _breakpoints = MutableStateFlow<Set<LineBreakpoint>>(emptySet())
+    val breakpoints: StateFlow<Set<LineBreakpoint>> = _breakpoints.asStateFlow()
 
     private val _state = MutableStateFlow(DebugState())
-    val state: StateFlow<DebugState> = _state.asStateFlow()
+    override val state: StateFlow<DebugState> = _state.asStateFlow()
 
     @Volatile
     private var session: Session? = null
@@ -45,7 +52,7 @@ class DebugSessions(private val sourceRoots: () -> List<Path>) {
 
     /** Add a breakpoint at [line] of [path], or remove the one there. */
     fun toggleBreakpoint(path: String, line: Int) {
-        val bp = Breakpoint(path, line)
+        val bp = LineBreakpoint(path, line)
         val adding = bp !in _breakpoints.value
         _breakpoints.update { if (adding) it + bp else it - bp }
         session?.let { s ->
@@ -55,13 +62,13 @@ class DebugSessions(private val sourceRoots: () -> List<Path>) {
     }
 
     /** Replace every breakpoint (restoring saved ones). */
-    fun setBreakpoints(all: Set<Breakpoint>) {
+    override fun setBreakpoints(breakpoints: Set<LineBreakpoint>) {
         val old = _breakpoints.value
-        _breakpoints.value = all
+        _breakpoints.value = breakpoints
         session?.let { s ->
             synchronized(s) {
-                (old - all).forEach { runCatching { s.uninstall(it) } }
-                (all - old).forEach { runCatching { s.install(it) } }
+                (old - breakpoints).forEach { runCatching { s.uninstall(it) } }
+                (breakpoints - old).forEach { runCatching { s.install(it) } }
             }
         }
     }
@@ -81,25 +88,33 @@ class DebugSessions(private val sourceRoots: () -> List<Path>) {
         _state.value = DebugState(DebugStatus.Ended)
     }
 
-    fun resume() = session?.command { it.resume() }
+    override fun resume() = command { it.resume() }
 
     /** One line, in [depth] ([Jdwp.STEP_OVER], [Jdwp.STEP_INTO] or [Jdwp.STEP_OUT]). */
-    fun step(depth: Int) = session?.command { it.step(depth) }
+    fun step(depth: Int) = command { it.step(depth) }
 
-    fun pause() = session?.command { it.pauseNow() }
+    override fun stepOver() = step(Jdwp.STEP_OVER)
+    override fun stepInto() = step(Jdwp.STEP_INTO)
+    override fun stepOut() = step(Jdwp.STEP_OUT)
+
+    override fun pause() = command { it.pauseNow() }
 
     /** End the debugged program. */
-    fun stop() = session?.command { runCatching { it.vm.exit(1) } }
+    override fun stop() = command { runCatching { it.vm.exit(1) } }
 
-    fun selectFrame(index: Int) = session?.command { it.select(index) }
+    override fun selectFrame(index: Int) = command { it.select(index) }
+
+    private fun command(block: (Session) -> Unit) {
+        session?.command(block)
+    }
 
     /** The fields of an object, or the elements of an array, a [DebugVariable.ref] names. */
-    fun children(ref: Long): List<DebugVariable> = session?.let { s -> synchronized(s) { runCatching { s.values.children(ref) }.getOrDefault(emptyList()) } }.orEmpty()
+    override suspend fun children(ref: Long): List<DebugVariable> = session?.let { s -> synchronized(s) { runCatching { s.values.children(ref) }.getOrDefault(emptyList()) } }.orEmpty()
 
     private inner class Session(val vm: JdwpVm) {
         val values = ValueFormatter(vm)
         private val prepared = HashMap<Long, Prepared>()
-        private val installed = HashMap<Breakpoint, MutableList<Int>>()
+        private val installed = HashMap<LineBreakpoint, MutableList<Int>>()
         private val watchedPackages = HashSet<String>()
         private val methods = HashMap<Long, List<MethodInfo>>()
         private val lines = HashMap<Pair<Long, Long>, LineTable?>()
@@ -130,11 +145,11 @@ class DebugSessions(private val sourceRoots: () -> List<Path>) {
                     for (event in set.events) {
                         when (event) {
                             is JdwpEvent.ClassPrepare -> onPrepared(event.loaded)
-                            is JdwpEvent.Breakpoint -> if (!paused) { paused = true; pauseAt(event.thread, PauseReason.Breakpoint) }
-                            is JdwpEvent.Step -> if (!paused) { paused = true; pauseAt(event.thread, PauseReason.Step) }
+                            is JdwpEvent.Breakpoint -> if (!paused) { paused = true; pauseAt(event.thread, DebugPauseReason.Breakpoint) }
+                            is JdwpEvent.Step -> if (!paused) { paused = true; pauseAt(event.thread, DebugPauseReason.Step) }
                             is JdwpEvent.Exception -> if (!paused) {
                                 paused = true
-                                pauseAt(event.thread, PauseReason.Exception, (event.exception as? Value.Object)?.let { values.exceptionText(it.id) })
+                                pauseAt(event.thread, DebugPauseReason.Exception, (event.exception as? Value.Object)?.let { values.exceptionText(it.id) })
                             }
                             is JdwpEvent.VmDeath -> died = true
                             else -> {}
@@ -150,18 +165,18 @@ class DebugSessions(private val sourceRoots: () -> List<Path>) {
 
         // ---- breakpoints ----
 
-        fun install(bp: Breakpoint) {
+        fun install(bp: LineBreakpoint) {
             watchPackageOf(bp)
             val file = bp.path.substringAfterLast('/')
             val pkg = packageOf(bp.path)
             for (c in prepared.values) if (c.sourceFile == file && c.packagePath == pkg) installIn(c.loaded, bp)
         }
 
-        fun uninstall(bp: Breakpoint) {
+        fun uninstall(bp: LineBreakpoint) {
             installed.remove(bp)?.forEach { vm.clearRequest(Jdwp.EVENT_BREAKPOINT, it) }
         }
 
-        private fun watchPackageOf(bp: Breakpoint) {
+        private fun watchPackageOf(bp: LineBreakpoint) {
             val pkg = packageOf(bp.path)
             if (watchedPackages.add(pkg)) {
                 vm.requestClassPrepare(if (pkg.isEmpty()) "*" else pkg.replace('/', '.') + ".*")
@@ -177,7 +192,7 @@ class DebugSessions(private val sourceRoots: () -> List<Path>) {
             }
         }
 
-        private fun installIn(loaded: LoadedClass, bp: Breakpoint) {
+        private fun installIn(loaded: LoadedClass, bp: LineBreakpoint) {
             for (m in methodsOf(loaded.id)) {
                 val index = lineTableOf(loaded.id, m.id)?.firstCodeIndexOf(bp.line) ?: continue
                 val id = vm.requestBreakpoint(Location(loaded.typeTag, loaded.id, m.id, index))
@@ -187,7 +202,7 @@ class DebugSessions(private val sourceRoots: () -> List<Path>) {
 
         // ---- pausing ----
 
-        private fun pauseAt(thread: Long, reason: PauseReason, exception: String? = null) {
+        private fun pauseAt(thread: Long, reason: DebugPauseReason, exception: String? = null) {
             stepRequest?.let { vm.clearRequest(Jdwp.EVENT_SINGLE_STEP, it) }
             stepRequest = null
             pausedThread = thread
@@ -228,7 +243,7 @@ class DebugSessions(private val sourceRoots: () -> List<Path>) {
             vm.suspendAll()
             val main = vm.allThreads().firstOrNull { runCatching { vm.threadName(it) }.getOrNull() == "main" }
                 ?: vm.allThreads().firstOrNull() ?: return
-            pauseAt(main, PauseReason.Pause)
+            pauseAt(main, DebugPauseReason.Pause)
         }
 
         private fun describe(at: Location): DebugFrame {
@@ -238,7 +253,7 @@ class DebugSessions(private val sourceRoots: () -> List<Path>) {
             val method = methodsOf(at.classId).firstOrNull { it.id == at.methodId }?.name ?: "?"
             val line = lineTableOf(at.classId, at.methodId)?.lineAt(at.codeIndex)
             val path = sourceFile?.let { locate(name.substringBeforeLast('/', ""), it) }
-            return DebugFrame(name.replace('/', '.'), method, sourceFile, path, line)
+            return DebugFrame(method, name.replace('/', '.'), sourceFile, path, line)
         }
 
         private fun variablesOf(index: Int): List<DebugVariable> {

@@ -469,9 +469,6 @@ class IdeUiState(
         runCatching { backend.project.rootPath }.getOrNull()?.takeIf { it.isNotEmpty() }
             ?.let { "breakpoints." + it.hashCode().toUInt().toString(16) }
 
-    /** Breakpoints go in Java and Kotlin files, the languages a Debug run runs. */
-    private fun debuggable(path: String) = path.endsWith(".java") || path.endsWith(".kt")
-
     /** Hand the debugger every breakpoint, as 1-based lines. */
     private fun pushBreakpoints() {
         runCatching {
@@ -506,7 +503,7 @@ class IdeUiState(
             var changed = false
             for ((path, session, lines) in tabs) {
                 if (attached.add(session)) {
-                    session.breakpointsEnabled = debuggable(path)
+                    session.breakpointsEnabled = runCatching { backend.debug.canDebugFile(path) }.getOrDefault(false)
                     session.breakpoints = breakpoints[path].orEmpty()
                 } else if (lines != breakpoints[path].orEmpty()) {
                     if (lines.isEmpty()) breakpoints.remove(path) else breakpoints[path] = lines

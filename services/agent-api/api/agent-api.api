@@ -1,4 +1,4 @@
-# The compiled surface of io.github.tyron12233:agent-api, pinned at SPI 3.14.0.
+# The compiled surface of io.github.tyron12233:agent-api, pinned at SPI 3.15.0.
 # A plugin links against these by name and descriptor; see :spi-compat.
 # Regenerate with: ./gradlew :spi-compat:test -Dspi.updateBaselines=true
 dev/ide/agent/AgentContextProvider
@@ -256,6 +256,7 @@ dev/ide/agent/AgentWorkspace
 	method httpRequest(Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	method listTasks(Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	method organizeImports(Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	method prepareImage([BLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	method prepareRename(Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	method previewScreenshot(Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	method projectDiagnostics(ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -293,6 +294,7 @@ dev/ide/agent/AgentWorkspace$DefaultImpls
 	method static httpRequest(Ldev/ide/agent/AgentWorkspace;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	method static listTasks(Ldev/ide/agent/AgentWorkspace;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	method static organizeImports(Ldev/ide/agent/AgentWorkspace;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	method static prepareImage(Ldev/ide/agent/AgentWorkspace;[BLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	method static prepareRename(Ldev/ide/agent/AgentWorkspace;Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	method static previewScreenshot(Ldev/ide/agent/AgentWorkspace;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	method static projectDiagnostics$default(Ldev/ide/agent/AgentWorkspace;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -747,6 +749,17 @@ dev/ide/agent/Location
 	method hashCode()I
 	method static copy$default(Ldev/ide/agent/Location;Ljava/lang/String;IILjava/lang/String;ILjava/lang/Object;)Ldev/ide/agent/Location;
 	method toString()Ljava/lang/String;
+dev/ide/agent/ModelImage
+	kind class
+	super java/lang/Object
+	ctor (Ljava/lang/String;[BIIII)V
+	method getData()[B
+	method getHeight()I
+	method getMediaType()Ljava/lang/String;
+	method getScaled()Z
+	method getSourceHeight()I
+	method getSourceWidth()I
+	method getWidth()I
 dev/ide/agent/ModuleInfo
 	kind class
 	super java/lang/Object

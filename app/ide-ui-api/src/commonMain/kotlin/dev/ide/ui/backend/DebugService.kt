@@ -34,6 +34,12 @@ interface DebugService {
     /** Whether programs can be debugged here; false hides breakpoints and Debug. */
     fun supported(): Boolean = false
 
+    /** Whether breakpoints can be set in the file at [path]. */
+    fun canDebugFile(path: String): Boolean = false
+
+    /** Whether the Run task [taskId] can be started under the debugger. */
+    fun canDebugTask(taskId: String): Boolean = false
+
     val state: StateFlow<UiDebugState>
 
     /** Replace every breakpoint (the host keeps them, per project). */

@@ -179,6 +179,7 @@ import dev.ide.ui.generated.resources.modcfg_remove_module_content
 import dev.ide.ui.generated.resources.modcfg_removed
 import dev.ide.ui.generated.resources.modcfg_run
 import dev.ide.ui.generated.resources.modcfg_run_config_hint
+import dev.ide.ui.generated.resources.modcfg_run_entry_hint
 import dev.ide.ui.generated.resources.modcfg_run_main_class_placeholder
 import dev.ide.ui.generated.resources.modcfg_save
 import dev.ide.ui.generated.resources.modcfg_section_general
@@ -572,7 +573,9 @@ private fun ModuleDetail(
     // Whether the module has the Android pages. Unknown until its config loads, and every page shows meanwhile,
     // so an Android module's tab strip never jumps.
     val android: Boolean? = draft?.let { it.android != null }
-    val tabs = ModulesTab.entries.filter { !it.androidOnly || android != false }
+    // The Dependencies page is about Maven libraries, jars and a class path, which only code for the JVM has.
+    val jvm = config == null || config.languageLevels.isNotEmpty()
+    val tabs = ModulesTab.entries.filter { (!it.androidOnly || android != false) && (jvm || it != ModulesTab.Dependencies) }
     val current = if (tab in tabs) tab else tabs.first()
 
     var searching by remember { mutableStateOf(false) }
@@ -593,6 +596,7 @@ private fun ModuleDetail(
                     },
                     onClose = { searching = false },
                     modifier = Modifier.weight(1f).fillMaxWidth(),
+                    jvm = jvm,
                 )
             } else {
                 ModuleDetailHeader(moduleName, config?.typeDisplay ?: typeDisplay.orEmpty(), gutter, onBack, onRemove, onRename, onSearch = { searching = true })
@@ -669,8 +673,10 @@ private fun CodePage(
     val plugins = if (android) rememberCompilerPluginsState(backend, settings.moduleName) else null
     val featureList = features?.model?.features.orEmpty()
     val pluginList = plugins?.model?.plugins.orEmpty()
+    // A module that does not compile for the JVM (a plugin's own language) has no Java level, SDK or class output.
+    val jvm = config.languageLevels.isNotEmpty()
     val keys = buildList {
-        add(SettingAnchor.GENERAL)
+        if (jvm) add(SettingAnchor.GENERAL)
         if (config.kmpTargets.size > 1) add("kmp")
         if (config.runConfig != null) add(SettingAnchor.RUN)
         add(SettingAnchor.SOURCE_SETS)
@@ -681,11 +687,11 @@ private fun CodePage(
     }
     Box(modifier) {
         ModulePage(Modifier.fillMaxSize(), keys = keys, jump = jump) { twoColumn ->
-            item(SettingAnchor.GENERAL) {
+            if (jvm) item(SettingAnchor.GENERAL) {
                 GeneralCard(config, draft.level, { draft.level = it }, draft.sdk, { draft.sdk = it }, codeFont, backend.project.rootPath, twoColumn)
             }
             if (config.kmpTargets.size > 1) item("kmp") { KmpTargetCard(config.kmpTargets, config.kmpActiveTarget, settings::switchTarget) }
-            config.runConfig?.let { rc -> item(SettingAnchor.RUN) { RunConfigCard(rc, draft.mainClass, codeFont) } }
+            config.runConfig?.let { rc -> item(SettingAnchor.RUN) { RunConfigCard(rc, draft.mainClass, codeFont, runsClass = jvm) } }
             item(SettingAnchor.SOURCE_SETS) {
                 SourceSetsCard(config.sourceSets, codeFont, backend.project.rootPath, twoColumn, settings::openAddSourceRoot, settings::removeSourceRoot, settings::setSourceSetScope)
             }
@@ -1079,7 +1085,8 @@ private fun NewModuleDialog(
                             }
                         }
                     }
-                    item("level") {
+                    // A type with no levels (a plugin's own language) does not compile for the JVM.
+                    if (type.languageLevels.isNotEmpty()) item("level") {
                         LabeledField(stringResource(Res.string.modcfg_java_version)) {
                             JavaLevelPicker(type.languageLevels, level) { level = it }
                         }
@@ -1259,15 +1266,16 @@ private fun SaveBar(problems: Int, onDiscard: () -> Unit, onSave: () -> Unit) {
  * sources are offered as one-tap chips, plus an "Auto-detect" chip that clears the override.
  */
 @Composable
-private fun RunConfigCard(rc: UiRunConfig, mainClass: MutableState<String>, codeFont: FontFamily) {
-    SectionCard(stringResource(Res.string.modcfg_run), subtitle = stringResource(Res.string.modcfg_run_config_hint)) {
+private fun RunConfigCard(rc: UiRunConfig, mainClass: MutableState<String>, codeFont: FontFamily, runsClass: Boolean) {
+    SectionCard(stringResource(Res.string.modcfg_run), subtitle = stringResource(if (runsClass) Res.string.modcfg_run_config_hint else Res.string.modcfg_run_entry_hint)) {
         OutlinedTextField(
             value = mainClass.value,
             onValueChange = { mainClass.value = it },
             singleLine = true,
             placeholder = {
                 Text(
-                    rc.autoDetected?.let { stringResource(Res.string.modcfg_auto_detected, it) } ?: stringResource(Res.string.modcfg_run_main_class_placeholder),
+                    rc.autoDetected?.let { stringResource(Res.string.modcfg_auto_detected, it) } 
+                        ?: stringResource(if (runsClass) Res.string.modcfg_run_main_class_placeholder else Res.string.modcfg_auto_detect),
                     style = MaterialTheme.typography.bodyMedium.copy(fontFamily = codeFont), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             },

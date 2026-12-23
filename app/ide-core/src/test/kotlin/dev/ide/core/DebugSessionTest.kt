@@ -1,13 +1,14 @@
 package dev.ide.core
 
-import dev.ide.core.debug.DebugState
-import dev.ide.core.debug.DebugStatus
-import dev.ide.core.debug.PauseReason
+import dev.ide.build.DebugPauseReason
+import dev.ide.build.DebugState
+import dev.ide.build.DebugStatus
 import dev.ide.core.project.ProjectManager
 import dev.ide.debug.jdwp.Jdwp
 import dev.ide.testkit.withTempDir
 import dev.ide.ui.backend.RunGutter
 import dev.ide.ui.backend.RunPhase
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
@@ -67,13 +68,13 @@ class DebugSessionTest {
 
                 ide.build.runTask(RunGutter.debugOf("run:app"))
                 var state = awaitPaused(ide)
-                assertEquals(PauseReason.Breakpoint, state.reason)
+                assertEquals(DebugPauseReason.Breakpoint, state.reason)
                 val top = state.frames.first()
-                assertEquals("square", top.methodName)
+                assertEquals("square", top.function)
                 assertEquals(line("square"), top.line)
                 assertEquals(path, top.path, "the frame is found in the project's source")
                 assertEquals("1", state.variables.single { it.name == "x" }.value)
-                assertEquals("main", state.frames[1].methodName)
+                assertEquals("main", state.frames[1].function)
                 assertEquals(line("call"), state.frames[1].line)
 
                 // The caller's locals, and an object's fields.
@@ -83,13 +84,13 @@ class DebugSessionTest {
                 assertEquals("0", state.variables.single { it.name == "total" }.value)
                 val p = state.variables.single { it.name == "p" }
                 assertEquals("Point", p.type)
-                val fields = debug.children(assertNotNull(p.ref)).associate { it.name to it.value }
+                val fields = runBlocking { debug.children(assertNotNull(p.ref)) }.associate { it.name to it.value }
                 assertEquals(mapOf("x" to "3", "y" to "4"), fields)
 
                 // One line over.
                 debug.step(Jdwp.STEP_OVER)
                 state = awaitPaused(ide)
-                assertEquals(PauseReason.Step, state.reason)
+                assertEquals(DebugPauseReason.Step, state.reason)
                 assertEquals(line("return"), state.frames.first().line)
                 assertEquals("1", state.variables.single { it.name == "r" }.value)
 
@@ -135,7 +136,7 @@ class DebugSessionTest {
                 ide.debugSessions.toggleBreakpoint(main.toString(), at)
                 ide.build.runTask(RunGutter.debugOf("run:app"))
                 val state = awaitPaused(ide)
-                assertEquals("twice", state.frames.first().methodName)
+                assertEquals("twice", state.frames.first().function)
                 assertEquals(at, state.frames.first().line)
                 assertEquals(main.toString(), state.frames.first().path)
                 assertEquals("2", state.variables.single { it.name == "n" }.value)

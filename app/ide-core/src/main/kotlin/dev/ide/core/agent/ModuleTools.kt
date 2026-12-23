@@ -243,7 +243,7 @@ internal object ModuleTools {
 
     private fun describe(t: UiModuleTypeOption): String = buildString {
         append(t.id).append(": ").append(t.displayName)
-        append("\n  language_level: one of ").append(t.languageLevels.joinToString(", ")).append(", default ").append(t.defaultLanguageLevel)
+        if (t.languageLevels.isNotEmpty()) append("\n  language_level: one of ").append(t.languageLevels.joinToString(", ")).append(", default ").append(t.defaultLanguageLevel)
         t.defaultFacets.forEach { facet ->
             facet.fields.forEach { f ->
                 val shape = when (f) {

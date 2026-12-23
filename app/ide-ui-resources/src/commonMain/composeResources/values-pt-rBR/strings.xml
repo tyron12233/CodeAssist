@@ -1283,6 +1283,7 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="modcfg_feature_multiplatform">Kotlin Multiplatform</string>
     <string name="modcfg_feature_multiplatform_hint">Código compartilhado em commonMain com um alvo Android e um de desktop, alternáveis.</string>
     <string name="modcfg_run_config_hint">A classe main que o botão Executar inicia para este módulo. Deixe em branco para detectar automaticamente.</string>
+    <string name="modcfg_run_entry_hint">O que o botão Executar inicia neste módulo, como um arquivo. Deixe em branco para detectar automaticamente.</string>
     <string name="modcfg_auto_detected">%1$s  (detectado automaticamente)</string>
     <string name="modcfg_run_main_class_placeholder">ex.: com.example.Main</string>
     <string name="modcfg_auto_detect">Detectar automaticamente</string>

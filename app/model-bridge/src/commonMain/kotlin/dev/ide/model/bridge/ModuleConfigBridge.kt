@@ -6,6 +6,7 @@ import dev.ide.model.FacetData
 import dev.ide.model.LanguageLevel
 import dev.ide.model.Module
 import dev.ide.model.ModuleDependency
+import dev.ide.model.ModuleType
 import dev.ide.model.PlatformKind
 import dev.ide.model.Project
 import dev.ide.model.SdkRef
@@ -81,7 +82,7 @@ class ModuleConfigBridge(
             typeId = module.type.id,
             typeDisplay = module.type.displayName,
             languageLevel = module.languageLevel.name,
-            languageLevels = LanguageLevel.values().map { it.name },
+            languageLevels = languageLevels(module.type),
             outputDir = module.outputDir?.path.orEmpty(),
             sourceSets = module.sourceSets.map { ss ->
                 UiSourceSetInfo(ss.name, ss.scope.name, ss.contentRoots.map { it.dir.path })
@@ -89,11 +90,18 @@ class ModuleConfigBridge(
             facets = facetPanels(module),
             platformSdk = module.sdk?.name ?: "",
             resolvedSdk = SdkResolution.sdkFor(store.workspace, module)?.name ?: "",
-            availableSdks = store.workspace.sdkTable.sdks.map {
+            availableSdks = if (!compilesForJvm(module.type)) emptyList() else store.workspace.sdkTable.sdks.map {
                 UiSdkOption(it.name, "${it.name} · ${if (it.kind == PlatformKind.ANDROID) "Android" else "Java"}")
             },
         )
     }
+
+    /** Whether [type]'s modules have a Java level and a platform SDK: not one whose platform a plugin owns. */
+    private fun compilesForJvm(type: ModuleType): Boolean = type.platform in PlatformKind.entries
+
+    /** The Java levels to offer for [type], none when it has no use for one. */
+    private fun languageLevels(type: ModuleType): List<String> =
+        if (compilesForJvm(type)) LanguageLevel.values().map { it.name } else emptyList()
 
     /** One collapsible panel per facet table the module carries, with a codec-free, value-derived field list. */
     fun facetPanels(module: Module): List<UiFacetConfig> = facetTables(module).map { data ->
@@ -298,14 +306,13 @@ class ModuleConfigBridge(
      * answers none, which is right for a host whose registry carries no codec to describe one.
      */
     fun availableModuleTypes(
-        defaultFacetsFor: (dev.ide.model.ModuleType) -> List<UiFacetConfig> = { emptyList() },
+        defaultFacetsFor: (ModuleType) -> List<UiFacetConfig> = { emptyList() },
     ): List<UiModuleTypeOption> {
-        val levels = LanguageLevel.values().map { it.name }
         return store.moduleTypes.all().map { type ->
             UiModuleTypeOption(
                 id = type.id,
                 displayName = type.displayName,
-                languageLevels = levels,
+                languageLevels = languageLevels(type),
                 defaultLanguageLevel = LanguageLevel.JAVA_17.name,
                 defaultFacets = defaultFacetsFor(type),
             )

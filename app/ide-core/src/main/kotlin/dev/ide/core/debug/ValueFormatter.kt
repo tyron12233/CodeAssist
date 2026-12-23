@@ -1,5 +1,6 @@
 package dev.ide.core.debug
 
+import dev.ide.build.DebugVariable
 import dev.ide.debug.jdwp.JdwpVm
 import dev.ide.debug.jdwp.Value
 

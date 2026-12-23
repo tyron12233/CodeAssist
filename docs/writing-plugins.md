@@ -470,6 +470,7 @@ The full inventory is in [Appendix A](#appendix-a-extension-point-index). A repr
 | `dev.ide.index.INDEX_EP` | A persisted index, queried back through `INDEX_QUERIES` (section 14g) |
 | `dev.ide.build.BUILD_SYSTEM_EP` | Support for a new build system |
 | `dev.ide.build.BUILD_PLUGIN_EP` | Extra tasks wired into every build graph |
+| `dev.ide.build.DEBUGGER_EP` | `platform.debugger` | `Debugger` | A debugger for the plugin's own Run rows |
 | `dev.ide.build.SOURCE_GENERATOR_EP` | A code generator that runs before compilation |
 | `dev.ide.vcs.VCS_PROVIDER_EP` | Another version-control system |
 | `dev.ide.platform.settings.SETTINGS_PAGE_EP` | A settings category |

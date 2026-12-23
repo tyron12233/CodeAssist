@@ -486,8 +486,13 @@ const val PLUGIN_API_VERSION: Int = 4
  * `3.14.0` adds `EditorPaintLayer.Overlay` to `plugin-ui-api`: an editor painter drawn last, over the gutter and
  * the sticky headers, for something that must stay on top (a minimap). An older host has no such layer, so a
  * plugin that names it fails to link there: declare `minHostVersion = "3.56.0"`, or fall back to `AboveText`.
+ *
+ * `3.15.0` opens the debugger to plugins: `dev.ide.build.DEBUGGER_EP`, a `Debugger` that gives the debugged form of a
+ * plugin's own Run rows and a `DebugSession` the IDE's Debug tab, breakpoints and paused line are driven by. An older
+ * host has no such extension point, so a registration there throws a `LinkageError` a plugin can catch. It also adds
+ * `ProjectTemplate.usesPackageName`, which an older host never asks for.
  */
-const val PLUGIN_SPI_VERSION: String = "3.14.0"
+const val PLUGIN_SPI_VERSION: String = "3.15.0"
 
 /**
  * A plugin's identity and load-order metadata. Built-ins construct this as a Kotlin literal on their entry

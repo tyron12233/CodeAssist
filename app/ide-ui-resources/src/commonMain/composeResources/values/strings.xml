@@ -2206,6 +2206,7 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="modcfg_feature_multiplatform">Kotlin Multiplatform</string>
     <string name="modcfg_feature_multiplatform_hint">Shared code in commonMain with an Android and a desktop target, switchable.</string>
     <string name="modcfg_run_config_hint">The main class the Run button launches for this module. Leave blank to auto-detect.</string>
+    <string name="modcfg_run_entry_hint">What the Run button starts in this module, such as a file. Leave blank to auto-detect.</string>
     <string name="modcfg_auto_detected">%1$s  (auto-detected)</string>
     <string name="modcfg_run_main_class_placeholder">e.g. com.example.Main</string>
     <string name="modcfg_auto_detect">Auto-detect</string>

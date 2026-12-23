@@ -155,7 +155,7 @@ private fun FrameRow(frame: UiDebugFrame, selected: Boolean, onClick: () -> Unit
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            frame.methodName + "  " + frame.className.substringAfterLast('.'),
+            listOf(frame.methodName, frame.className.substringAfterLast('.')).filter { it.isNotEmpty() }.joinToString("  "),
             Modifier.weight(1f),
             style = Ide.type.codeSmall,
             color = if (frame.path != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,

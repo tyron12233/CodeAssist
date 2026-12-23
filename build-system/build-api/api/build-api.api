@@ -1,4 +1,4 @@
-# The compiled surface of io.github.tyron12233:build-api, pinned at SPI 3.14.0.
+# The compiled surface of io.github.tyron12233:build-api, pinned at SPI 3.15.0.
 # A plugin links against these by name and descriptor; see :spi-compat.
 # Regenerate with: ./gradlew :spi-compat:test -Dspi.updateBaselines=true
 dev/ide/build/AlwaysRun
@@ -313,6 +313,125 @@ dev/ide/build/CyclicTaskDependencyException
 	super java/lang/RuntimeException
 	ctor (Ljava/util/List;)V
 	method getCycle()Ljava/util/List;
+dev/ide/build/DebugFrame
+	kind class
+	super java/lang/Object
+	ctor (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;)V
+	method component1()Ljava/lang/String;
+	method component2()Ljava/lang/String;
+	method component3()Ljava/lang/String;
+	method component4()Ljava/lang/String;
+	method component5()Ljava/lang/Integer;
+	method copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;)Ldev/ide/build/DebugFrame;
+	method equals(Ljava/lang/Object;)Z
+	method getFunction()Ljava/lang/String;
+	method getLine()Ljava/lang/Integer;
+	method getOwner()Ljava/lang/String;
+	method getPath()Ljava/lang/String;
+	method getSourceFile()Ljava/lang/String;
+	method hashCode()I
+	method static copy$default(Ldev/ide/build/DebugFrame;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ILjava/lang/Object;)Ldev/ide/build/DebugFrame;
+	method toString()Ljava/lang/String;
+dev/ide/build/DebugLaunch
+	kind class
+	super java/lang/Object
+	ctor (Ljava/lang/Process;ILjava/io/Reader;)V
+	method getPort()I
+	method getProcess()Ljava/lang/Process;
+	method getStdout()Ljava/io/Reader;
+dev/ide/build/DebugLauncher
+	kind interface
+	method abstract launch(Ldev/ide/build/InterpretRunRequest;)Ldev/ide/build/DebugLaunch;
+dev/ide/build/DebugPauseReason
+	kind enum
+	super java/lang/Enum
+	field static Breakpoint Ldev/ide/build/DebugPauseReason;
+	field static Exception Ldev/ide/build/DebugPauseReason;
+	field static Pause Ldev/ide/build/DebugPauseReason;
+	field static Step Ldev/ide/build/DebugPauseReason;
+	method static getEntries()Lkotlin/enums/EnumEntries;
+	method static valueOf(Ljava/lang/String;)Ldev/ide/build/DebugPauseReason;
+	method static values()[Ldev/ide/build/DebugPauseReason;
+dev/ide/build/DebugRun
+	kind class
+	super java/lang/Object
+	ctor (Ldev/ide/build/RunAction;Ldev/ide/build/DebugSession;)V
+	method getAction()Ldev/ide/build/RunAction;
+	method getSession()Ldev/ide/build/DebugSession;
+dev/ide/build/DebugSession
+	kind interface
+	method abstract children(JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	method abstract getState()Lkotlinx/coroutines/flow/StateFlow;
+	method abstract pause()V
+	method abstract resume()V
+	method abstract selectFrame(I)V
+	method abstract setBreakpoints(Ljava/util/Set;)V
+	method abstract stepInto()V
+	method abstract stepOut()V
+	method abstract stepOver()V
+	method abstract stop()V
+dev/ide/build/DebugState
+	kind class
+	super java/lang/Object
+	ctor ()V
+	ctor (Ldev/ide/build/DebugStatus;Ldev/ide/build/DebugPauseReason;Ljava/lang/String;Ljava/util/List;ILjava/util/List;Ljava/lang/String;)V
+	ctor (Ldev/ide/build/DebugStatus;Ldev/ide/build/DebugPauseReason;Ljava/lang/String;Ljava/util/List;ILjava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	method component1()Ldev/ide/build/DebugStatus;
+	method component2()Ldev/ide/build/DebugPauseReason;
+	method component3()Ljava/lang/String;
+	method component4()Ljava/util/List;
+	method component5()I
+	method component6()Ljava/util/List;
+	method component7()Ljava/lang/String;
+	method copy(Ldev/ide/build/DebugStatus;Ldev/ide/build/DebugPauseReason;Ljava/lang/String;Ljava/util/List;ILjava/util/List;Ljava/lang/String;)Ldev/ide/build/DebugState;
+	method equals(Ljava/lang/Object;)Z
+	method getException()Ljava/lang/String;
+	method getFrames()Ljava/util/List;
+	method getReason()Ldev/ide/build/DebugPauseReason;
+	method getSelectedFrame()I
+	method getStatus()Ldev/ide/build/DebugStatus;
+	method getThreadName()Ljava/lang/String;
+	method getVariables()Ljava/util/List;
+	method hashCode()I
+	method static copy$default(Ldev/ide/build/DebugState;Ldev/ide/build/DebugStatus;Ldev/ide/build/DebugPauseReason;Ljava/lang/String;Ljava/util/List;ILjava/util/List;Ljava/lang/String;ILjava/lang/Object;)Ldev/ide/build/DebugState;
+	method toString()Ljava/lang/String;
+dev/ide/build/DebugStatus
+	kind enum
+	super java/lang/Enum
+	field static Ended Ldev/ide/build/DebugStatus;
+	field static Idle Ldev/ide/build/DebugStatus;
+	field static Paused Ldev/ide/build/DebugStatus;
+	field static Running Ldev/ide/build/DebugStatus;
+	method static getEntries()Lkotlin/enums/EnumEntries;
+	method static valueOf(Ljava/lang/String;)Ldev/ide/build/DebugStatus;
+	method static values()[Ldev/ide/build/DebugStatus;
+dev/ide/build/DebugVariable
+	kind class
+	super java/lang/Object
+	ctor (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;)V
+	ctor (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	method component1()Ljava/lang/String;
+	method component2()Ljava/lang/String;
+	method component3()Ljava/lang/String;
+	method component4()Ljava/lang/Long;
+	method copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;)Ldev/ide/build/DebugVariable;
+	method equals(Ljava/lang/Object;)Z
+	method getName()Ljava/lang/String;
+	method getRef()Ljava/lang/Long;
+	method getType()Ljava/lang/String;
+	method getValue()Ljava/lang/String;
+	method hashCode()I
+	method static copy$default(Ldev/ide/build/DebugVariable;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ILjava/lang/Object;)Ldev/ide/build/DebugVariable;
+	method toString()Ljava/lang/String;
+dev/ide/build/Debugger
+	kind interface
+	method abstract canDebug(Ljava/lang/String;)Z
+	method abstract debug(Ljava/lang/String;Ldev/ide/model/Project;Ldev/ide/model/Module;Ldev/ide/build/BuildContext;)Ldev/ide/build/DebugRun;
+	method abstract getFileExtensions()Ljava/util/Set;
+dev/ide/build/DebuggerKt
+	kind class
+	super java/lang/Object
+	method static getDEBUGGER_EP()Ldev/ide/platform/ExtensionPoint;
 dev/ide/build/DiagnosticKind
 	kind class
 	super java/lang/Object
@@ -390,6 +509,11 @@ dev/ide/build/InterpretRunRequest
 	method getInstanceMain()Z
 	method getInterpretPrefixes()Ljava/util/List;
 	method getMainClass()Ljava/lang/String;
+dev/ide/build/JdwpListenLine
+	kind class
+	super java/lang/Object
+	field static INSTANCE Ldev/ide/build/JdwpListenLine;
+	method portOf(Ljava/lang/String;)Ljava/lang/Integer;
 dev/ide/build/KotlinCompilerPlugin
 	kind interface
 	method abstract appliesTo(Ldev/ide/model/Module;Ljava/util/List;)Z
@@ -436,6 +560,19 @@ dev/ide/build/Lifecycle
 	method static assemble-oZchZD8$default(Ldev/ide/build/Lifecycle;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
 	method test-o5x2mL4(Ljava/lang/String;)Ljava/lang/String;
 	method testClasses-o5x2mL4(Ljava/lang/String;)Ljava/lang/String;
+dev/ide/build/LineBreakpoint
+	kind class
+	super java/lang/Object
+	ctor (Ljava/lang/String;I)V
+	method component1()Ljava/lang/String;
+	method component2()I
+	method copy(Ljava/lang/String;I)Ldev/ide/build/LineBreakpoint;
+	method equals(Ljava/lang/Object;)Z
+	method getLine()I
+	method getPath()Ljava/lang/String;
+	method hashCode()I
+	method static copy$default(Ldev/ide/build/LineBreakpoint;Ljava/lang/String;IILjava/lang/Object;)Ldev/ide/build/LineBreakpoint;
+	method toString()Ljava/lang/String;
 dev/ide/build/LoggingProgramIo
 	kind class
 	super java/lang/Object

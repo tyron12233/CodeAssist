@@ -165,6 +165,8 @@ data class UiProjectTemplate(
     /** Icon id resolved by `TreeIcons` (e.g. `module.android`, `java`). */
     val iconId: String,
     val parameters: List<UiTemplateParam>,
+    /** Whether the configure form asks for a base package. */
+    val usesPackageName: Boolean = true,
 )
 
 /** One configurable input of a template, neutral to the model layer that produced it. */

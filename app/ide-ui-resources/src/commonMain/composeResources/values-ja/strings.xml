@@ -2139,6 +2139,7 @@
     <string name="modcfg_feature_multiplatform">Kotlin Multiplatform</string>
     <string name="modcfg_feature_multiplatform_hint">commonMainの共有コードで、Androidとデスクトップのターゲットを切り替えられます。</string>
     <string name="modcfg_run_config_hint">このモジュールで「実行」ボタンが起動するメインクラスです。空欄にすると自動検出します。</string>
+    <string name="modcfg_run_entry_hint">このモジュールで「実行」ボタンが起動するもの（ファイルなど）です。空欄にすると自動検出します。</string>
     <string name="modcfg_auto_detected">%1$s（自動検出）</string>
     <string name="modcfg_run_main_class_placeholder">例：com.example.Main</string>
     <string name="modcfg_auto_detect">自動検出</string>

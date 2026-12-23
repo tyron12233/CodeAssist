@@ -37,7 +37,7 @@ class DebugRunTest {
                     }
                     """.trimIndent(),
                 )
-                assertTrue(ide.canDebug, "a desktop debugs on its own JVM")
+                assertTrue(ide.debuggers.supported(), "a desktop debugs on its own JVM")
 
                 ide.build.runTask(RunGutter.debugOf("run:app"))
                 await(60_000) { ide.build.runConsole.value?.phase == RunPhase.Running || ide.build.runConsole.value?.phase == RunPhase.Finished }

@@ -24,6 +24,7 @@ import dev.ide.build.CyclicTaskDependencyException
 import dev.ide.build.KOTLIN_COMPILER_PLUGIN_EP
 import dev.ide.lang.kotlin.compile.BUILTIN_KOTLIN_COMPILER_PLUGINS
 import dev.ide.build.KotlinCompilerPlugin
+import dev.ide.build.DebugRun
 import dev.ide.build.RUN_TASK_PROVIDER_EP
 import dev.ide.build.RunAction
 import dev.ide.build.RunCapture
@@ -775,6 +776,19 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
         return null
     }
 
+    /** The debugged form of the contributed Run row [id] and the module it is for, or null when no plugin debugs it. */
+    private fun contributedDebug(id: String): Pair<String, DebugRun>? {
+        val context = buildContext()
+        for (debugger in ctx.debuggers.contributed()) {
+            if (!debugger.canDebug(id)) continue
+            for (module in ctx.modules()) {
+                val project = ctx.projectOf(module) ?: continue
+                debugger.debug(id, project, module, context)?.let { return module.name to it }
+            }
+        }
+        return null
+    }
+
     /** A contributed build system's rows, never letting a broken extension break the Run picker. */
     private fun dev.ide.model.Project.runTasksSafely(system: dev.ide.build.BuildSystem) =
         runCatching { system.runTasks(this) }.getOrDefault(emptyList())
@@ -971,7 +985,7 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
             when {
                 id == RunGutter.CLEAN_PROJECT -> cleanProject()
 
-                id.startsWith("run:") || RunGutter.isDebug(id) -> {
+                RunGutter.isConsoleRun(if (RunGutter.isDebug(id)) RunGutter.runOf(id) else id) -> {
                     // run:<module> launches the module's configured or first-found main; run:<module>:<class>
                     // (an editor gutter mark) launches that class's. debug:<...> is the same run under the debugger.
                     val debug = RunGutter.isDebug(id)
@@ -979,6 +993,7 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
                     val interpreter = if (debug) {
                         ctx.debugInterpreter ?: return fail("Debugging is not available here.")
                     } else ctx.programInterpreter
+                    if (debug) ctx.debuggers.useJvm()
                     val moduleName = runId.removePrefix("run:").substringBefore(':')
                     val module = ctx.modules().firstOrNull { it.name == moduleName } ?: return fail(
                         "No module '$moduleName'."
@@ -1357,8 +1372,12 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
                 // Not one of the host's own ids: hand it to whoever contributed it (a plugin build system for
                 // this project, or a RunTaskProvider). Its graph runs through the same executor and console.
                 else -> {
-                    val contributed = contributedAction(id) ?: return fail("Unknown task: $id")
-                    val (label, action) = contributed
+                    val debugged = if (RunGutter.isDebug(id)) {
+                        contributedDebug(RunGutter.runOf(id)) ?: return fail("This can't be debugged.")
+                    } else null
+                    val session = debugged?.second?.session
+                    val (label, action) = debugged?.let { it.first to it.second.action }
+                        ?: contributedAction(id) ?: return fail("Unknown task: $id")
                     // A contributor running an interactive program asked for the Run console: open the same
                     // session a built-in console run gets and hand its I/O to the graph before it starts.
                     val console = action.console
@@ -1369,12 +1388,16 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
                         _runConsole.value = RunConsoleUi(sessionId, label, console.title)
                         console.io = io
                     }
+                    session?.let(ctx.debuggers::started)
                     launch(
                         label,
                         action.graph,
                         action.header,
                         action.banner,
-                        onComplete = if (console != null) ::finalizeRunConsole else null,
+                        onComplete = if (console == null && session == null) null else { succeeded ->
+                            session?.let(ctx.debuggers::finished)
+                            if (console != null) finalizeRunConsole(succeeded)
+                        },
                         onSuccess = action.onSuccess
                     )
                 }

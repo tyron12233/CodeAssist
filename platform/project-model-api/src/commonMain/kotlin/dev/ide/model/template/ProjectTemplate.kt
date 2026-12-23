@@ -33,6 +33,12 @@ interface ProjectTemplate {
     fun parameters(): List<TemplateParameter>
 
     /**
+     * Whether the screen asks for a base package. False for a template whose language has none; its
+     * [TemplateArgs.PACKAGE] is then derived from the project's name.
+     */
+    val usesPackageName: Boolean get() = true
+
+    /**
      * Author the project into [scaffold] from the collected [args]. The workspace dir
      * ([ProjectScaffold.rootDir]) already exists and is empty; the SDK is already seeded.
      */

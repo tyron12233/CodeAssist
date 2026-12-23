@@ -657,6 +657,7 @@ internal class ProjectBackend(
         category = t.category.displayName,
         iconId = t.iconId,
         parameters = t.parameters().map(::toUiParam),
+        usesPackageName = t.usesPackageName,
     )
 
     private fun toUiParam(p: TemplateParameter): UiTemplateParam = when (p) {

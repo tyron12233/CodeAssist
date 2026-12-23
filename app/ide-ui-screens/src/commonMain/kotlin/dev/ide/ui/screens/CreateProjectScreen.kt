@@ -404,7 +404,7 @@ private fun ColumnScope.Configure(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         FormField(stringResource(Res.string.project_name), state.name, "MyProject", onChange = state::updateName)
-        FormField(stringResource(Res.string.package_name), state.packageName, "com.example.app", onChange = state::updatePackage)
+        if (template.usesPackageName) FormField(stringResource(Res.string.package_name), state.packageName, "com.example.app", onChange = state::updatePackage)
         template.parameters.forEach { p ->
             ParamControl(p, value = state.paramValues[p.key] ?: defaultValue(p), onChange = { state.updateParam(p.key, it) })
         }

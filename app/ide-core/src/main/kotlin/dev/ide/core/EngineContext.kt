@@ -85,6 +85,9 @@ internal interface EngineContext {
      *  program can be launched under a debug agent. */
     val debugInterpreter: ProgramInterpreter? get() = null
 
+    /** Which debug session is current, and the debuggers plugins bring. */
+    val debuggers: dev.ide.core.debug.Debuggers
+
     /** On-device APK install+launch port (the Android Run), or null on the desktop. */
     val apkInstaller: ApkInstaller?
 

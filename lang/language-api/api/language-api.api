@@ -1,4 +1,4 @@
-# The compiled surface of io.github.tyron12233:language-api, pinned at SPI 3.14.0.
+# The compiled surface of io.github.tyron12233:language-api, pinned at SPI 3.15.0.
 # A plugin links against these by name and descriptor; see :spi-compat.
 # Regenerate with: ./gradlew :spi-compat:test -Dspi.updateBaselines=true
 dev/ide/lang/AnalysisResult
@@ -689,6 +689,11 @@ dev/ide/lang/completion/TextEdit
 	method hashCode()I
 	method static copy$default(Ldev/ide/lang/completion/TextEdit;Ldev/ide/lang/dom/TextRange;Ljava/lang/String;ILjava/lang/Object;)Ldev/ide/lang/completion/TextEdit;
 	method toString()Ljava/lang/String;
+dev/ide/lang/folding/DocSummary
+	kind class
+	super java/lang/Object
+	field static INSTANCE Ldev/ide/lang/folding/DocSummary;
+	method of(Ljava/lang/String;)Ljava/lang/String;
 dev/ide/lang/folding/FoldKind
 	kind class
 	super java/lang/Object
@@ -1367,6 +1372,27 @@ dev/ide/lang/resolve/PlatformPermissions$DefaultImpls
 	kind class
 	super java/lang/Object
 	method static mayRequire(Ldev/ide/lang/resolve/PlatformPermissions;Ljava/lang/String;)Z
+dev/ide/lang/resolve/RoomQueries
+	kind class
+	super java/lang/Object
+	field static INSTANCE Ldev/ide/lang/resolve/RoomQueries;
+	method bindVariableRanges(Ljava/lang/String;)Ljava/util/List;
+	method check(Ljava/lang/String;Ljava/util/List;)Ldev/ide/lang/resolve/RoomQueries$Result;
+	method getKEYWORDS()Ljava/util/Set;
+	method keywordRanges(Ljava/lang/String;)Ljava/util/List;
+dev/ide/lang/resolve/RoomQueries$Problem
+	kind class
+	super java/lang/Object
+	ctor (IILjava/lang/String;)V
+	method getEnd()I
+	method getMessage()Ljava/lang/String;
+	method getStart()I
+dev/ide/lang/resolve/RoomQueries$Result
+	kind class
+	super java/lang/Object
+	ctor (Ljava/util/List;Ljava/util/List;)V
+	method getProblems()Ljava/util/List;
+	method getUnusedParameters()Ljava/util/List;
 dev/ide/lang/resolve/SourceDocFallbackKt
 	kind class
 	super java/lang/Object

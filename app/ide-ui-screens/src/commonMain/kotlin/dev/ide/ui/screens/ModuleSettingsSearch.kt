@@ -49,6 +49,8 @@ internal class SettingEntry(
     val anchor: String,
     /** Only a module with a console Run configuration has this one. */
     val needsRunConfig: Boolean = false,
+    /** Set when only modules that compile for the JVM have this one (true), or only the others (false). */
+    val jvm: Boolean? = null,
 )
 
 /**
@@ -78,12 +80,13 @@ internal object ModuleSettingsIndex {
         SettingEntry(Res.string.modcfg_constants_title, Res.string.modcfg_constants_hint, ModulesTab.Build, SettingAnchor.CONSTANTS),
         SettingEntry(Res.string.modcfg_placeholders_title, Res.string.modcfg_placeholders_hint, ModulesTab.Build, SettingAnchor.PLACEHOLDERS),
 
-        SettingEntry(Res.string.modcfg_java_version, null, ModulesTab.Code, SettingAnchor.GENERAL),
-        SettingEntry(Res.string.modcfg_platform_sdk, null, ModulesTab.Code, SettingAnchor.GENERAL),
-        SettingEntry(Res.string.modcfg_run, Res.string.modcfg_run_config_hint, ModulesTab.Code, SettingAnchor.RUN, needsRunConfig = true),
+        SettingEntry(Res.string.modcfg_java_version, null, ModulesTab.Code, SettingAnchor.GENERAL, jvm = true),
+        SettingEntry(Res.string.modcfg_platform_sdk, null, ModulesTab.Code, SettingAnchor.GENERAL, jvm = true),
+        SettingEntry(Res.string.modcfg_run, Res.string.modcfg_run_config_hint, ModulesTab.Code, SettingAnchor.RUN, needsRunConfig = true, jvm = true),
+        SettingEntry(Res.string.modcfg_run, Res.string.modcfg_run_entry_hint, ModulesTab.Code, SettingAnchor.RUN, needsRunConfig = true, jvm = false),
         SettingEntry(Res.string.modcfg_section_source_sets, null, ModulesTab.Code, SettingAnchor.SOURCE_SETS),
-        SettingEntry(Res.string.modcfg_features_title, Res.string.modcfg_build_features_intro, ModulesTab.Code, SettingAnchor.FEATURES),
-        SettingEntry(Res.string.modcfg_compiler_plugins_title, Res.string.modcfg_compiler_plugins_intro, ModulesTab.Code, SettingAnchor.COMPILER_PLUGINS),
+        SettingEntry(Res.string.modcfg_features_title, Res.string.modcfg_build_features_intro, ModulesTab.Code, SettingAnchor.FEATURES, jvm = true),
+        SettingEntry(Res.string.modcfg_compiler_plugins_title, Res.string.modcfg_compiler_plugins_intro, ModulesTab.Code, SettingAnchor.COMPILER_PLUGINS, jvm = true),
 
         SettingEntry(Res.string.modcfg_tab_dependencies, null, ModulesTab.Dependencies, ""),
 
@@ -95,8 +98,8 @@ internal object ModuleSettingsIndex {
     )
 
     /** The entries a module with [tabs] has, so search never offers a page the module does not show. */
-    fun forModule(tabs: List<ModulesTab>, hasRunConfig: Boolean): List<SettingEntry> =
-        entries.filter { it.tab in tabs && (!it.needsRunConfig || hasRunConfig) }
+    fun forModule(tabs: List<ModulesTab>, hasRunConfig: Boolean, jvm: Boolean = true): List<SettingEntry> =
+        entries.filter { it.tab in tabs && (!it.needsRunConfig || hasRunConfig) && (it.jvm == null || it.jvm == jvm) }
 
     /**
      * Whether [query] finds a setting called [label] and described as [detail]: every word typed has to be
@@ -120,6 +123,7 @@ internal fun ModuleSettingsSearch(
     onClose: () -> Unit,
     modifier: Modifier,
     initialQuery: String = "",
+    jvm: Boolean = true,
 ) {
     var query by remember { mutableStateOf(initialQuery) }
     val focus = remember { FocusRequester() }
@@ -127,7 +131,7 @@ internal fun ModuleSettingsSearch(
     PlatformBackHandler(enabled = true) { onClose() }
 
     // Resolved here, not in the index: a label is whatever language the app is showing, and so is what is typed.
-    val all = ModuleSettingsIndex.forModule(tabs, hasRunConfig).map { e ->
+    val all = ModuleSettingsIndex.forModule(tabs, hasRunConfig, jvm).map { e ->
         Triple(e, stringResource(e.label), e.detail?.let { stringResource(it) })
     }
     val hits = all.filter { (_, label, detail) -> ModuleSettingsIndex.matches(query, label, detail) }

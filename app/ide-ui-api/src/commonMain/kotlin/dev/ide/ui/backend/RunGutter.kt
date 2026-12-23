@@ -28,13 +28,22 @@ object RunGutter {
     /** A Run task under the debugger: `debug:` in front of the Run task's own id without its `run:`. */
     private const val DEBUG_PREFIX = "debug:"
 
-    /** The Debug task for the Run task [runId] (`run:app` gives `debug:app`). */
-    fun debugOf(runId: String): String = DEBUG_PREFIX + runId.removePrefix("run:")
+    /** A plugin's Run task under the debugger: this in front of the task's whole id. */
+    private const val CONTRIBUTED_DEBUG_PREFIX = "debugTask:"
 
-    fun isDebug(taskId: String): Boolean = taskId.startsWith(DEBUG_PREFIX)
+    /** Whether [taskId] runs a console program of the IDE's own (`run:<module>[:<class>]`), not a plugin's task. */
+    fun isConsoleRun(taskId: String): Boolean = taskId.startsWith("run:")
+
+    /** The Debug task for the Run task [runId] (`run:app` gives `debug:app`). */
+    fun debugOf(runId: String): String =
+        if (isConsoleRun(runId)) DEBUG_PREFIX + runId.removePrefix("run:") else CONTRIBUTED_DEBUG_PREFIX + runId
+
+    fun isDebug(taskId: String): Boolean = taskId.startsWith(DEBUG_PREFIX) || taskId.startsWith(CONTRIBUTED_DEBUG_PREFIX)
 
     /** The Run task a Debug task debugs (`debug:app:Main` gives `run:app:Main`). */
-    fun runOf(debugId: String): String = "run:" + debugId.removePrefix(DEBUG_PREFIX)
+    fun runOf(debugId: String): String =
+        if (debugId.startsWith(CONTRIBUTED_DEBUG_PREFIX)) debugId.removePrefix(CONTRIBUTED_DEBUG_PREFIX)
+        else "run:" + debugId.removePrefix(DEBUG_PREFIX)
 
     /** Whether [option] is the "Current File" row ([CURRENT_FILE]) rather than a task. */
     fun isCurrentFile(option: RunTaskOption?): Boolean = option?.id == CURRENT_FILE
@@ -79,8 +88,9 @@ object RunGutter {
         return moduleOf(selected.id)?.let { it in modules } ?: false
     }
 
-    private fun moduleOf(taskId: String): String? =
-        taskId.substringAfter(':', "").substringBefore(':').substringBefore('\n').takeIf { it.isNotEmpty() }
+    /** The module in a task id of the form `<kind>:<module>[:...]`. */
+    fun moduleOf(taskId: String): String? =
+        taskId.removePrefix(CONTRIBUTED_DEBUG_PREFIX).substringAfter(':', "").substringBefore(':').substringBefore('\n').takeIf { it.isNotEmpty() }
 
     /**
      * The Run row for [taskId] started from a gutter mark (a `main` or a test), when the Run picker does not list

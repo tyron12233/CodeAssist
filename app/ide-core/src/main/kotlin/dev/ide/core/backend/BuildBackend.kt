@@ -69,7 +69,7 @@ internal class BuildBackend(private val ctx: BackendContext) : BuildService {
     }
     // The UI's entry: start, never block the main thread while the run is prepared (see BuildService.startTask).
     override fun runTask(id: String) {
-        debugging.value = RunGutter.isDebug(id) && ctx.services.canDebug
+        debugging.value = RunGutter.isDebug(id) && ctx.services.debuggers.canDebugTask(RunGutter.runOf(id))
         beforeBuild { it.startTask(id) }
     }
 
@@ -78,12 +78,14 @@ internal class BuildBackend(private val ctx: BackendContext) : BuildService {
         beforeBuild { it.startBuild() }
     }
 
-    /** Each module's Run row followed by its Debug row, where a program can be debugged here. */
+    /** Each module's own Run row followed by its Debug row, where the program can be debugged here. */
     private fun withDebugRows(tasks: List<RunTaskOption>): List<RunTaskOption> {
-        if (!ctx.services.canDebug) return tasks
+        val debuggers = ctx.services.debuggers
+        if (!debuggers.supported()) return tasks
         return tasks.flatMap { task ->
-            val module = task.id.removePrefix("run:")
-            if (task.id.startsWith("run:") && ':' !in module) {
+            // `<kind>:<module>`; a longer id is one file or class of the module, whose run mark offers Debug.
+            val module = RunGutter.moduleOf(task.id)?.takeIf { task.id.endsWith(":$it") }
+            if (module != null && debuggers.canDebugTask(task.id)) {
                 listOf(task, RunTaskOption(RunGutter.debugOf(task.id), "Debug $module", "debug"))
             } else listOf(task)
         }

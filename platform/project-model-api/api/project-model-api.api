@@ -1,4 +1,4 @@
-# The compiled surface of io.github.tyron12233:project-model-api, pinned at SPI 3.14.0.
+# The compiled surface of io.github.tyron12233:project-model-api, pinned at SPI 3.15.0.
 # A plugin links against these by name and descriptor; see :spi-compat.
 # Regenerate with: ./gradlew :spi-compat:test -Dspi.updateBaselines=true
 dev/ide/model/AndroidBuildFeatures
@@ -1591,11 +1591,13 @@ dev/ide/model/template/ProjectTemplate
 	method abstract getId-NZEbFpo()Ljava/lang/String;
 	method abstract parameters()Ljava/util/List;
 	method dependencies(Ldev/ide/model/template/TemplateArgs;)Ljava/util/List;
+	method getUsesPackageName()Z
 	method repositories(Ldev/ide/model/template/TemplateArgs;)Ljava/util/List;
 dev/ide/model/template/ProjectTemplate$DefaultImpls
 	kind class
 	super java/lang/Object
 	method static dependencies(Ldev/ide/model/template/ProjectTemplate;Ldev/ide/model/template/TemplateArgs;)Ljava/util/List;
+	method static getUsesPackageName(Ldev/ide/model/template/ProjectTemplate;)Z
 	method static repositories(Ldev/ide/model/template/ProjectTemplate;Ldev/ide/model/template/TemplateArgs;)Ljava/util/List;
 dev/ide/model/template/ProjectTemplateKt
 	kind class

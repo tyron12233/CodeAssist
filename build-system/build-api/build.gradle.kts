@@ -13,4 +13,6 @@ dependencies {
     api(project(":language-api"))
     api(project(":vfs-api"))
     api(project(":platform-core"))
+    // DebugSession.state is a StateFlow (SPI 3.15.0).
+    api(libs.kotlinx.coroutines.core)
 }

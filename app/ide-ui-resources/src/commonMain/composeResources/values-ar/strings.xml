@@ -2258,6 +2258,7 @@
     <string name="modcfg_feature_multiplatform">Kotlin Multiplatform</string>
     <string name="modcfg_feature_multiplatform_hint">شيفرة مشتركة في commonMain مع هدف Android وهدف لسطح المكتب، قابلين للتبديل.</string>
     <string name="modcfg_run_config_hint">الصنف الرئيسي الذي يشغّله زر التشغيل لهذه الوحدة. اتركه فارغًا للكشف التلقائي.</string>
+    <string name="modcfg_run_entry_hint">ما يشغّله زر التشغيل في هذه الوحدة، مثل ملف. اتركه فارغًا للكشف التلقائي.</string>
     <string name="modcfg_auto_detected">‏%1$s  (تم اكتشافه تلقائيًا)</string>
     <string name="modcfg_run_main_class_placeholder">مثلاً com.example.Main</string>
     <string name="modcfg_auto_detect">كشف تلقائي</string>

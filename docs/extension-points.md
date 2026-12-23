@@ -23,6 +23,7 @@ interface ExtensionRegistry {
 | `platform.buildSystem` | Build systems (`BuildSystem`). Selected by `Project.buildSystemId` first, then by `supports(moduleType)`. | The native Java/Android build system. |
 | `platform.buildPlugin` | Build logic (`BuildPlugin`): tasks contributed into a graph another build system assembles. | (none built in; the seam a plugin registers its own tasks through) |
 | `platform.runTaskProvider` | Run-picker rows (`RunTaskProvider`) and the `RunAction` that executes them. | (none built in) |
+| `platform.debugger` | Debuggers for a plugin's own Run rows (`Debugger`): breakpoints, stepping, frames and variables in the Debug tab. | (none built in; JVM programs use the IDE's own) |
 | `platform.projectImporter` | Foreign project models (`ProjectImporter`): build files read into an `ExternalProjectModel`. | The Gradle importer. |
 | `platform.buildFileWriter` | Declaration writes back into build files (`BuildFileWriter`). | The Gradle `build.gradle(.kts)` dependency writer. |
 | `platform.languageBackend` | Language backends (`LanguageBackend`). The host picks one per file by matching the file's `LanguageId`. | JDT (`.java`), XML (`.xml`), Kotlin (`.kt`/`.kts`). |
@@ -137,6 +138,10 @@ guide.
   `actionFor(...)` returns a `RunAction` (a graph, a console header, an optional post-build step). An id that
   reuses a built-in prefix (`build:`, `run:`, `assemble:`) runs through the host's own pipeline instead. A
   `BuildSystem` bound to a project offers the same pair through `runTasks`/`actionFor`.
+- **`platform.debugger`** debugs the rows a `RunTaskProvider` lists: `canDebug(taskId)` decides from the id alone,
+  and `debug(...)` returns a `DebugRun`, the `RunAction` that starts the program under the plugin's debugger plus
+  the `DebugSession` for it. The host sends the session every breakpoint and the user's commands, off the UI
+  thread and in order, and shows its `state` flow. `fileExtensions` names the files breakpoints can be set in.
 - **`platform.projectImporter`** reads a foreign build system's files into a declarative
   `ExternalProjectModel` (modules, source sets, dependencies, facets as table + values). The importer returns
   data and never mutates the model; the host applies the snapshot in one transaction, binds the project to the

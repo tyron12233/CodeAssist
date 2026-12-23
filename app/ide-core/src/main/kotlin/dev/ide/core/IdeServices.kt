@@ -421,8 +421,8 @@ class IdeServices private constructor(
         (env.container.getServiceOrNull(DEBUG_LAUNCHER) ?: dev.ide.core.debug.JvmDebugLauncher.forThisJvm())
             ?.let { dev.ide.core.debug.DebugProgramInterpreter(it, debugSessions) }
 
-    /** Whether a console program can be started under the debugger here. */
-    val canDebug: Boolean get() = debugInterpreter != null
+    /** The debuggers this project's runs can use: the JVM one above, and plugins' own. */
+    val debuggers = dev.ide.core.debug.Debuggers(debugSessions, debugInterpreter != null, platform.extensions)
     private val apkInstaller: ApkInstaller? = env.container.getServiceOrNull(APK_INSTALLER)
     private val appLogChannel: AppLogChannel? = env.container.getServiceOrNull(APP_LOG_CHANNEL)
 
@@ -660,6 +660,7 @@ class IdeServices private constructor(
         override val androidTools get() = this@IdeServices.androidTools
         override val programInterpreter get() = this@IdeServices.programInterpreter
         override val debugInterpreter get() = this@IdeServices.debugInterpreter
+        override val debuggers get() = this@IdeServices.debuggers
         override val apkInstaller get() = this@IdeServices.apkInstaller
         override val appLogChannel get() = this@IdeServices.appLogChannel
         override fun modules() = this@IdeServices.modules()
