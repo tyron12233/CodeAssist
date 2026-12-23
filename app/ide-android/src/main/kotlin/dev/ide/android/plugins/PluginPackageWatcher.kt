@@ -27,6 +27,8 @@ class PluginPackageWatcher(
     context: Context,
     private val source: ApkPluginSource,
     private val manager: ProjectManager,
+    /** Called after a plugin app's install, update or removal was taken up. */
+    private val onPluginsChanged: () -> Unit = {},
     /** Told the id of each plugin app installed or updated while the IDE runs (a new build of it is new code). */
     private val onPluginInstalled: (pluginId: String) -> Unit = {},
 ) {
@@ -78,6 +80,7 @@ class PluginPackageWatcher(
             // The package is gone, so it cannot be asked whether it was a plugin app. Whether it was one is
             // what the record already knows: a package it did not have is not a change to it.
             runCatching { manager.pluginPackageRemoved(pkg) }.onFailure { log.warn("could not take up the removal of $pkg", it) }
+            onPluginsChanged()
             log.debug("package removed: $pkg")
             return
         }
@@ -88,6 +91,7 @@ class PluginPackageWatcher(
         discovered?.let { runCatching { onPluginInstalled(it.manifest.id) } }
         runCatching { manager.pluginPackageInstalled(pkg, discovered, nameOf(candidate)) }
             .onFailure { log.warn("could not take up the install of $pkg", it) }
+        onPluginsChanged()
         log.info("plugin app installed or updated: $pkg")
     }
 

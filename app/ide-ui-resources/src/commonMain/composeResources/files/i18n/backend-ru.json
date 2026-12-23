@@ -2151,5 +2151,6 @@
  "Manage": "Управление",
  "Install with": "Устанавливать через",
  "What installs your app when you Run it. The system installer asks you to confirm each install; another app installs it its own way.": "Чем устанавливается приложение при запуске. Системный установщик просит подтвердить каждую установку; другое приложение устанавливает его по-своему.",
- "System installer": "Системный установщик"
+ "System installer": "Системный установщик",
+ "Plugin updates available": "Доступны обновления плагинов"
 }

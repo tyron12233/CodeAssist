@@ -309,6 +309,20 @@ for the screen to offer a restart through the `APP_RESTARTER` platform port: a p
 depends on, a load that fails, and any built-in. An open project keeps the contributions it took when it
 opened (a plugin language, a build system) until it is opened again.
 
+**Updates are found by the IDE and downloaded in the browser.** `PluginUpdates` (`ide-core`) sets the published
+list (the `plugin_catalog` table behind the Get plugins page) against the installed plugins. It is fetched when
+that page opens, and otherwise at most once a day, shortly after a launch and only with a plugin installed; the
+last list is kept, so a known update shows offline. The catalog holds several versions of a plugin, and each
+device is offered the newest one its CodeAssist (`minHostVersion`) and its ABI can run; a newer one that needs a
+newer CodeAssist is named, not offered. An update shows as a count on Settings > Plugins, a section at the top of
+the Installed tab, and one entry in Notifications, posted once per version and never over the editor.
+
+A plugin's release workflow publishes it by calling `.github/workflows/publish-plugin.yml` once its APKs are
+attached. It takes the version, `minHostVersion` and capabilities from the manifest at the tag, and What's new
+from the first bullets of the release notes (`tools/plugin-catalog/release_payload.py`). There is no secret: the
+backend accepts GitHub's signed identity of that workflow, from the repositories it lists, each for its own
+plugin and its own release files.
+
 **Consent covers what the user was shown.** Allowing a plugin records a grant: the capabilities its manifest
 declared and its signing certificate (`ConsentGrant`, `ide-core`). A later build that declares a capability
 outside the grant, or is signed by someone else, is not consented any more: at launch it is left out

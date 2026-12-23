@@ -100,6 +100,35 @@ class PluginsScreenSnapshot {
         )
     }
 
+    /** Two installed plugins: one with an update and a newer version this IDE is too old for, one only the latter. */
+    private class UpdatesBackend : StubBackend() {
+        override fun pluginCatalog(): List<UiPluginInfo> = listOf(
+            UiPluginInfo(
+                "dev.codeassist.python", "Python", "1.0.0", "Python on the device, with completion, checks and pip.",
+                essential = false, enabled = true, builtIn = false, origin = "dev.codeassist.python",
+            ),
+            UiPluginInfo(
+                "dev.codeassist.dart", "Dart & Flutter", "0.5.0", "Dart and Flutter apps, with hot reload and live previews.",
+                essential = false, enabled = true, builtIn = false, origin = "dev.codeassist.dart",
+            ),
+        )
+        override val knownPluginDownloads = kotlinx.coroutines.flow.MutableStateFlow(
+            listOf(
+                UiPluginDownload(
+                    "dev.codeassist.python", "Python", "", "", "CodeAssist", "1.1.0", 40_000_000, "https://example.com/py.apk",
+                    "https://example.com/release", emptyList(), "Python", installedVersion = "1.0.0", updateAvailable = true,
+                    whatsNew = "Highlighting tells classes, functions and parameters apart\nReformat code formats with Black\nCheck types runs mypy",
+                    newerVersion = "1.2.0", newerNeedsHost = "3.60.0",
+                ),
+                UiPluginDownload(
+                    "dev.codeassist.dart", "Dart & Flutter", "", "", "CodeAssist", "0.5.0", null, "https://example.com/dart.apk",
+                    null, emptyList(), "Dart", installedVersion = "0.5.0", newerVersion = "0.6.0", newerNeedsHost = "3.60.0",
+                ),
+            ),
+        )
+        override suspend fun pluginDownloads() = UiPluginDownloads(knownPluginDownloads.value)
+    }
+
     /** A plugin app updated on the device and a plugin turned off, both waiting for a restart. */
     private class WaitingBackend : StubBackend() {
         private val delegate = FakeBackend()
@@ -138,7 +167,9 @@ class PluginsScreenSnapshot {
                 error = "requires plugin 'com.example.base', which is not available",
             ),
         )
-        override suspend fun pluginDownloads(): UiPluginDownloads = DownloadsBackend().pluginDownloads()
+        override suspend fun pluginDownloads(): UiPluginDownloads =
+            DownloadsBackend().pluginDownloads().also { knownPluginDownloads.value = it.plugins }
+        override val knownPluginDownloads = kotlinx.coroutines.flow.MutableStateFlow(emptyList<UiPluginDownload>())
     }
 
     /** With nothing installed, the Installed tab still exists and shows its empty state. */
@@ -179,6 +210,22 @@ class PluginsScreenSnapshot {
     fun renderPluginPage() {
         // A tap on the first installed plugin's card opens its page.
         snapshot("plugins-detail.png", FakeBackend(), startTab = PluginsTab.Installed, click = FIRST_CARD, height = 2400)
+    }
+
+    @Test
+    fun renderInstalledTabWithUpdates() {
+        snapshot("plugins-updates.png", UpdatesBackend(), startTab = PluginsTab.Installed)
+    }
+
+    @Test
+    fun renderPageOfAPluginWithAnUpdate() {
+        // Tapping the update's row opens the plugin's page.
+        snapshot("plugins-updates-detail.png", UpdatesBackend(), startTab = PluginsTab.Installed, click = Offset(380f, 530f))
+    }
+
+    @Test
+    fun renderGetTabWithUpdates() {
+        snapshot("plugins-updates-get.png", UpdatesBackend(), startTab = PluginsTab.Get)
     }
 
     @Test

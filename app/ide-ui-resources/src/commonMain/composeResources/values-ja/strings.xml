@@ -1090,7 +1090,7 @@
 <string name="notif_show_less">表示を減らす</string>
 <string name="notif_repeat_count">×%1$d</string>
 <string name="notif_kind_store">ストア</string>
-<string name="notif_kind_update">ストアのアップデート</string>
+<string name="notif_kind_update">アップデート</string>
 <string name="notif_kind_build">ビルド</string>
 <string name="notif_kind_agent">AIエージェント</string>
 <string name="notif_kind_learn">学習</string>
@@ -1700,6 +1700,9 @@
 <string name="plugins_get_intro">プラグインはCodeAssistに言語やツールを追加します。各プラグインは独立したアプリで、ブラウザーでダウンロードし、Androidのインストール確認を経て、「インストール済み」に表示されたら許可します。</string>
 <string name="plugins_get_download">ダウンロード</string>
 <string name="plugins_get_update">%1$sに更新</string>
+<string name="plugins_updates_title">アップデート</string>
+<string name="plugins_whats_new">新機能</string>
+<string name="plugins_newer_needs_host">バージョン%1$sにはCodeAssist %2$s以降が必要です</string>
 <string name="plugins_get_installed">インストール済み</string>
 <string name="plugins_get_needs_host">CodeAssist %1$s以降が必要です</string>
 <string name="plugins_get_release_notes">リリースノート</string>

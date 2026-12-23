@@ -1536,7 +1536,7 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="notif_show_less">Tampilkan lebih sedikit</string>
     <string name="notif_repeat_count">×%1$d</string>
     <string name="notif_kind_store">Toko</string>
-    <string name="notif_kind_update">Pembaruan toko</string>
+    <string name="notif_kind_update">Pembaruan</string>
     <string name="notif_kind_build">Build</string>
     <string name="notif_kind_agent">Agen AI</string>
     <string name="notif_kind_learn">Belajar</string>
@@ -2358,6 +2358,9 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="plugins_get_intro">Plugin menambahkan bahasa dan alat ke CodeAssist. Masing-masing adalah aplikasi tersendiri: diunduh di browser Anda, Android meminta Anda memasangnya, lalu muncul di Terpasang untuk Anda izinkan.</string>
     <string name="plugins_get_download">Unduh</string>
     <string name="plugins_get_update">Perbarui ke %1$s</string>
+    <string name="plugins_updates_title">Pembaruan</string>
+    <string name="plugins_whats_new">Yang baru</string>
+    <string name="plugins_newer_needs_host">Versi %1$s memerlukan CodeAssist %2$s atau lebih baru</string>
     <string name="plugins_get_installed">Terpasang</string>
     <string name="plugins_get_needs_host">Memerlukan CodeAssist %1$s atau lebih baru</string>
     <string name="plugins_get_release_notes">Catatan rilis</string>

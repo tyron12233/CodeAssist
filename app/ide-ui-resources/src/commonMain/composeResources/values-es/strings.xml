@@ -1731,7 +1731,7 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="notif_show_less">Mostrar menos</string>
     <string name="notif_repeat_count">×%1$d</string>
     <string name="notif_kind_store">Tienda</string>
-    <string name="notif_kind_update">Actualización de la tienda</string>
+    <string name="notif_kind_update">Actualización</string>
     <string name="notif_kind_build">Compilación</string>
     <string name="notif_kind_agent">Agente de IA</string>
     <string name="notif_kind_learn">Aprender</string>
@@ -2575,6 +2575,9 @@ Nunca recopilamos su código, nombres de archivos o proyectos, lo que escribe o 
     <string name="plugins_get_intro">Los complementos agregan lenguajes y herramientas a CodeAssist. Cada uno es una app independiente: se descarga en tu navegador, Android te pide instalarla y luego aparece en Instalados para que la permitas.</string>
     <string name="plugins_get_download">Descargar</string>
     <string name="plugins_get_update">Actualizar a %1$s</string>
+    <string name="plugins_updates_title">Actualizaciones</string>
+    <string name="plugins_whats_new">Novedades</string>
+    <string name="plugins_newer_needs_host">La versión %1$s requiere CodeAssist %2$s o posterior</string>
     <string name="plugins_get_installed">Instalado</string>
     <string name="plugins_get_needs_host">Requiere CodeAssist %1$s o posterior</string>
     <string name="plugins_get_release_notes">Notas de la versión</string>

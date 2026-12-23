@@ -343,6 +343,7 @@ object AndroidIde {
             // An installed plugin that crashed the last launch is off now; say so, and settle safe mode. See
             // PluginCrashGuard.
             backend.startPluginCrashSafety()
+            backend.startPluginUpdateCheck()
             // A plugin that crashes the `:build` process is turned off the same way.
             val onBuildCrash = { blamed: dev.ide.core.plugins.PluginCrashGuard.Blamed ->
                 backend.suspendPluginAfterProcessCrash(blamed, "the build process")
@@ -395,7 +396,7 @@ object AndroidIde {
         // app), and the sandbox loads a plugin build, not installed plugin apps.
         if (!sandbox) {
             manager.applicationContainer.registerServiceIfAbsent(APP_RESTARTER) { AppRestart(appContext) }
-            val packages = PluginPackageWatcher(appContext, ApkPluginSource(appContext), manager) { id ->
+            val packages = PluginPackageWatcher(appContext, ApkPluginSource(appContext), manager, onPluginsChanged = backend::onInstalledPluginsChanged) { id ->
                 // A plugin turned off for crashing that its developer just reinstalled is a new build: let the
                 // restart the Plugins screen now offers load it again, even at the same manifest version.
                 if (id in manager.pluginCrashGuard.crashSuspended()) manager.setDisabledPlugins(manager.disabledPlugins() - id)

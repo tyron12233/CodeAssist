@@ -587,7 +587,7 @@ class IdeServicesBackend(
     )
     override val learn: LearnService = learnBackend
     override val sdk: SdkService = SdkBackend(this)
-    override val settings: SettingsService = SettingsBackend(this)
+    override val settings: SettingsService = SettingsBackend(this) { pluginUpdates }
     override val customize: dev.ide.ui.backend.CustomizationService = CustomizationBackend(this)
     override val actions: ActionService = ActionBackend(this)
     override val icons: dev.ide.ui.backend.IconService = IconBackend(this)
@@ -1180,6 +1180,44 @@ class IdeServicesBackend(
             delay(dev.ide.core.plugins.PluginCrashGuard.STABLE_AFTER_MS)
             runCatching { guard.markStable() }
         }
+    }
+
+    /** Which installed plugins have an update, and the daily look for them; null without a project manager. */
+    private val pluginUpdates: dev.ide.core.plugins.PluginUpdates? by lazy {
+        manager?.let { m ->
+            val key = dev.ide.core.plugins.PluginUpdates.NOTICE_KEY
+            dev.ide.core.plugins.PluginUpdates(
+                m,
+                announce = { body ->
+                    notificationCenter.post(
+                        kind = dev.ide.ui.backend.UiNotificationKind.STORE_UPDATE,
+                        title = dev.ide.core.plugins.PluginUpdates.NOTICE_TITLE,
+                        body = body,
+                        target = dev.ide.ui.backend.UiNotificationTarget.Screen(PLUGINS_ROUTE),
+                        key = key,
+                    )
+                },
+                revise = { body -> if (body == null) notificationCenter.dismiss(key) else notificationCenter.revise(key, body) },
+            )
+        }
+    }
+
+    /**
+     * Look for plugin updates, called once at startup by the host whose window the user sees: the last list at
+     * once, so an update already known shows its badge, then the network after [delayMs], when the launch is over.
+     */
+    fun startPluginUpdateCheck(delayMs: Long = 20_000) {
+        val updates = pluginUpdates ?: return
+        analyticsScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { updates.refresh() }
+            delay(delayMs)
+            runCatching { updates.check() }
+        }
+    }
+
+    /** A plugin was installed, updated or removed while the IDE runs: settle what is still an update. */
+    fun onInstalledPluginsChanged() {
+        runCatching { pluginUpdates?.refresh() }
     }
 
     /**

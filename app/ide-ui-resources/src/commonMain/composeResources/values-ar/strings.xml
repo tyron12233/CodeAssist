@@ -1202,7 +1202,7 @@
     <string name="notif_show_less">عرض أقل</string>
     <string name="notif_repeat_count">×%1$d</string>
     <string name="notif_kind_store">المتجر</string>
-    <string name="notif_kind_update">تحديث من المتجر</string>
+    <string name="notif_kind_update">تحديث</string>
     <string name="notif_kind_build">البناء</string>
     <string name="notif_kind_agent">وكيل الذكاء الاصطناعي</string>
     <string name="notif_kind_learn">تعلّم</string>
@@ -3249,6 +3249,9 @@
     <string name="plugins_get_intro">تضيف الإضافات لغات وأدوات إلى CodeAssist. كل إضافة تطبيق مستقل: تُنزَّل في متصفحك، ثم يطلب منك Android تثبيتها، وبعدها تظهر ضمن «مثبّتة» لتسمح بها.</string>
     <string name="plugins_get_download">تنزيل</string>
     <string name="plugins_get_update">التحديث إلى %1$s</string>
+    <string name="plugins_updates_title">التحديثات</string>
+    <string name="plugins_whats_new">ما الجديد</string>
+    <string name="plugins_newer_needs_host">يتطلب الإصدار %1$s تطبيق CodeAssist %2$s أو أحدث</string>
     <string name="plugins_get_installed">مثبّتة</string>
     <string name="plugins_get_needs_host">تتطلب CodeAssist %1$s أو أحدث</string>
     <string name="plugins_get_release_notes">ملاحظات الإصدار</string>

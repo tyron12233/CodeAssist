@@ -1627,7 +1627,7 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="notif_show_less">Mostrar menos</string>
     <string name="notif_repeat_count">×%1$d</string>
     <string name="notif_kind_store">Loja</string>
-    <string name="notif_kind_update">Atualização da loja</string>
+    <string name="notif_kind_update">Atualização</string>
     <string name="notif_kind_build">Compilação</string>
     <string name="notif_kind_agent">Agente de IA</string>
     <string name="notif_kind_learn">Aprender</string>
@@ -2471,6 +2471,9 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="plugins_get_intro">Plugins adicionam linguagens e ferramentas ao CodeAssist. Cada um é um app próprio: ele é baixado no navegador, o Android pede para você instalá-lo e depois ele aparece em Instalados para você permitir.</string>
     <string name="plugins_get_download">Baixar</string>
     <string name="plugins_get_update">Atualizar para %1$s</string>
+    <string name="plugins_updates_title">Atualizações</string>
+    <string name="plugins_whats_new">Novidades</string>
+    <string name="plugins_newer_needs_host">A versão %1$s requer o CodeAssist %2$s ou mais recente</string>
     <string name="plugins_get_installed">Instalado</string>
     <string name="plugins_get_needs_host">Requer o CodeAssist %1$s ou mais recente</string>
     <string name="plugins_get_release_notes">Notas da versão</string>

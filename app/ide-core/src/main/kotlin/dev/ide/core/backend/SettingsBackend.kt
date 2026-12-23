@@ -42,7 +42,10 @@ import kotlinx.coroutines.withContext
  * route by page scope and re-apply the effect. The analytics toggle is special-cased to the consent decision
  * (cross-cutting; reached through [BackendContext]).
  */
-internal class SettingsBackend(private val ctx: BackendContext) : SettingsService {
+internal class SettingsBackend(
+    private val ctx: BackendContext,
+    private val pluginUpdates: () -> dev.ide.core.plugins.PluginUpdates? = { null },
+) : SettingsService {
 
     override fun preference(key: String): String? = ctx.manager?.preference(key)
 
@@ -197,41 +200,14 @@ internal class SettingsBackend(private val ctx: BackendContext) : SettingsServic
     override fun openPluginApp(id: String): Boolean =
         packageOf(id)?.let { pluginPackages?.openApp(it) } ?: false
 
-    /**
-     * The downloadable plugins, each set against what this device has: installed (and at which version), an
-     * update, or too new for this IDE. The list as fetched is kept, so the page still shows it offline.
-     */
     override suspend fun pluginDownloads(): dev.ide.ui.backend.UiPluginDownloads =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val manager = ctx.manager
-            val service = manager?.applicationContainer?.getServiceOrNull(dev.ide.core.PLUGIN_DOWNLOAD_SERVICE)
-                ?: return@withContext dev.ide.ui.backend.UiPluginDownloads(emptyList(), unavailable = "Plugin downloads are not available in this build.")
-            val fetched = service.fetch()
-            val cachedBody = manager.preference(PLUGIN_DOWNLOADS_CACHE)
-            val (body, cached, problem) = when (fetched) {
-                is dev.ide.store.StoreResult.Ok -> {
-                    runCatching { manager.setPreference(PLUGIN_DOWNLOADS_CACHE, fetched.value) }
-                    Triple(fetched.value, false, null)
-                }
-                else -> Triple(cachedBody, cachedBody != null, "Could not reach the plugin list. Check your connection.")
-            }
-            if (body == null) return@withContext dev.ide.ui.backend.UiPluginDownloads(emptyList(), unavailable = problem)
-            val host = manager.env.hostVersion
-            val installed = manager.env.pluginCatalog.all.associateBy { it.id }
-            val plugins = service.parse(body).map { d ->
-                val have = installed[d.id]?.version
-                dev.ide.ui.backend.UiPluginDownload(
-                    id = d.id, name = d.name, tagline = d.tagline, description = d.description,
-                    publisher = d.publisher, version = d.version, sizeBytes = d.sizeBytes,
-                    downloadUrl = d.downloadUrl, pageUrl = d.pageUrl, capabilities = d.capabilities,
-                    languages = d.languages,
-                    installedVersion = have,
-                    updateAvailable = have != null && dev.ide.plugin.PluginVersions.compare(have, d.version) < 0,
-                    needsHost = d.minHostVersion?.takeUnless { dev.ide.plugin.PluginVersions.satisfies(host, it) },
-                )
-            }
-            dev.ide.ui.backend.UiPluginDownloads(plugins, unavailable = if (plugins.isEmpty()) problem else null, cached = cached)
+            pluginUpdates()?.fetch()
+                ?: dev.ide.ui.backend.UiPluginDownloads(emptyList(), unavailable = "Plugin downloads are not available in this build.")
         }
+
+    override val knownPluginDownloads: StateFlow<List<dev.ide.ui.backend.UiPluginDownload>>
+        get() = pluginUpdates()?.known ?: super.knownPluginDownloads
 
     override fun setPluginConsent(id: String, granted: Boolean) {
         val manager = ctx.manager ?: return
@@ -739,6 +715,3 @@ internal class SettingsBackend(private val ctx: BackendContext) : SettingsServic
 
 /** The shortest reparse debounce the editor uses on a [dev.ide.platform.MemoryTier.LOW] device. */
 private const val LOW_MEMORY_MIN_REPARSE_DELAY_MS = 500
-
-/** The last plugin list fetched, kept for the "Get plugins" page offline. */
-private const val PLUGIN_DOWNLOADS_CACHE = "plugins.downloads.cache"

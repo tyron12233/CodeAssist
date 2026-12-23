@@ -1120,7 +1120,7 @@
     <string name="notif_show_less">收起</string>
     <string name="notif_repeat_count">×%1$d</string>
     <string name="notif_kind_store">商店</string>
-    <string name="notif_kind_update">商店更新</string>
+    <string name="notif_kind_update">更新</string>
     <string name="notif_kind_build">构建</string>
     <string name="notif_kind_agent">AI 智能体</string>
     <string name="notif_kind_learn">学习</string>
@@ -2763,6 +2763,9 @@
     <string name="plugins_get_intro">插件可为 CodeAssist 添加语言和工具。每个插件都是一个独立的应用：它会在浏览器中下载，由 Android 提示你安装，然后出现在“已安装”中等待你允许。</string>
     <string name="plugins_get_download">下载</string>
     <string name="plugins_get_update">更新到 %1$s</string>
+    <string name="plugins_updates_title">可用更新</string>
+    <string name="plugins_whats_new">新内容</string>
+    <string name="plugins_newer_needs_host">版本 %1$s 需要 CodeAssist %2$s 或更高版本</string>
     <string name="plugins_get_installed">已安装</string>
     <string name="plugins_get_needs_host">需要 CodeAssist %1$s 或更高版本</string>
     <string name="plugins_get_release_notes">更新说明</string>

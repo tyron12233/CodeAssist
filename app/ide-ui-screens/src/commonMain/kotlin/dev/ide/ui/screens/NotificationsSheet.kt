@@ -1,5 +1,6 @@
 package dev.ide.ui.screens
 
+import dev.ide.ui.LocalBackendText
 import dev.ide.ui.distinctKeys
 import dev.ide.ui.components.SeasonalMascot
 import androidx.compose.foundation.background
@@ -334,7 +335,8 @@ fun NotificationHeadsUp(
         // A repeat bumps the count of an entry already seen, which is news again.
         val arrived = notifications.firstOrNull { !it.read && (it.id to it.count) !in seen }
         notifications.forEach { seen += it.id to it.count }
-        if (arrived != null && !suppressed) showing = arrived
+        // An available update is not worth interrupting for: the badge and the list say it.
+        if (arrived != null && !suppressed && arrived.kind != UiNotificationKind.STORE_UPDATE) showing = arrived
     }
     LaunchedEffect(showing) {
         if (showing != null) { kotlinx.coroutines.delay(5000); showing = null }
@@ -473,7 +475,7 @@ private fun NotificationCard(
                     SelectionContainer {
                         Column {
                             Text(
-                                notification.title,
+                                LocalBackendText.current.tr(notification.title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )

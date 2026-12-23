@@ -2151,5 +2151,6 @@
  "Manage": "管理",
  "Install with": "安装方式",
  "What installs your app when you Run it. The system installer asks you to confirm each install; another app installs it its own way.": "运行时用什么来安装你的应用。系统安装程序每次安装都会请你确认；其他应用会按自己的方式安装。",
- "System installer": "系统安装程序"
+ "System installer": "系统安装程序",
+ "Plugin updates available": "有可用的插件更新"
 }

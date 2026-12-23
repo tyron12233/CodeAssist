@@ -26,6 +26,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -172,7 +173,10 @@ private fun HubRow(entry: HubEntry, onClick: () -> Unit) {
             { Text(parts.joinMeta(), style = MaterialTheme.typography.bodyMedium) }
         },
         trailingContent = {
-            Icon(CaIcons.chevronRight, null, Modifier.size(18.dp), tint = scheme.outline)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (entry.badge > 0) HubBadge(entry.badge)
+                Icon(CaIcons.chevronRight, null, Modifier.size(18.dp), tint = scheme.outline)
+            }
         },
     )
 }
@@ -305,6 +309,14 @@ private fun HubSidebarItem(entry: HubEntry, selected: Boolean, onClick: () -> Un
                     )
                 }
             }
+            if (entry.badge > 0) HubBadge(entry.badge)
         }
+    }
+}
+
+@Composable
+private fun HubBadge(count: Int) {
+    Badge(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+        Text(count.toString())
     }
 }

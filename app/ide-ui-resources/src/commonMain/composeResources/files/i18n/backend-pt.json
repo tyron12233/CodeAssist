@@ -2151,5 +2151,6 @@
  "Manage": "Gerenciar",
  "Install with": "Instalar com",
  "What installs your app when you Run it. The system installer asks you to confirm each install; another app installs it its own way.": "O que instala o seu app quando você o executa. O instalador do sistema pede que você confirme cada instalação; outro app o instala do jeito dele.",
- "System installer": "Instalador do sistema"
+ "System installer": "Instalador do sistema",
+ "Plugin updates available": "Atualizações de plugins disponíveis"
 }

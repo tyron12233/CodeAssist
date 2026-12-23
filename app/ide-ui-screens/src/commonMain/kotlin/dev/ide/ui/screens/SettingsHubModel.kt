@@ -151,13 +151,20 @@ class HubEntry(
     val subtitle: String?,
     val scopeLabel: String?,
     internal val keywords: List<String>,
+    /** Things waiting there, shown as a count on the row; 0 for none. */
+    val badge: Int = 0,
 )
 
 class HubSection(val group: HubGroup, val title: String, val entries: List<HubEntry>)
 
 /** The hub's sections for [pages], with titles, icons and subtitles resolved for display. */
 @Composable
-fun hubSections(pages: List<UiSettingsPage>, hiddenTools: Set<HubTool> = emptySet()): List<HubSection> {
+fun hubSections(
+    pages: List<UiSettingsPage>,
+    hiddenTools: Set<HubTool> = emptySet(),
+    /** How many things wait in a tool's screen (plugin updates), for the count on its row. */
+    badges: Map<HubTool, Int> = emptyMap(),
+): List<HubSection> {
     val byId = pages.associateBy { it.id }
     val projectLabel = stringResource(Res.string.settings_scope_project)
     return hubPlacement(pages.map { it.id }, hiddenTools).map { (group, targets) ->
@@ -179,7 +186,7 @@ fun hubSections(pages: List<UiSettingsPage>, hiddenTools: Set<HubTool> = emptySe
                             keywords = page.controls.flatMap { c -> listOfNotNull(c.title, c.group) },
                         )
                     }
-                    is HubTarget.Tool -> toolEntry(target)
+                    is HubTarget.Tool -> toolEntry(target, badges[target.tool] ?: 0)
                 }
             },
         )
@@ -187,7 +194,7 @@ fun hubSections(pages: List<UiSettingsPage>, hiddenTools: Set<HubTool> = emptySe
 }
 
 @Composable
-private fun toolEntry(target: HubTarget.Tool): HubEntry {
+private fun toolEntry(target: HubTarget.Tool, badge: Int): HubEntry {
     val (icon, title, subtitle) = when (target.tool) {
         HubTool.Colors -> Triple(CaIcons.eye, Res.string.settings_colors, Res.string.settings_colors_subtitle)
         HubTool.CodeStyle -> Triple(CaIcons.braces, Res.string.settings_code_style, Res.string.settings_code_style_subtitle)
@@ -199,7 +206,7 @@ private fun toolEntry(target: HubTarget.Tool): HubEntry {
         HubTool.Storage -> Triple(CaIcons.layers, Res.string.settings_storage, Res.string.settings_storage_subtitle)
         HubTool.UseWithClaude -> Triple(CaIcons.share, Res.string.settings_use_with_claude, Res.string.settings_use_with_claude_subtitle)
     }
-    return HubEntry(target, icon, stringResource(title), stringResource(subtitle), scopeLabel = null, keywords = emptyList())
+    return HubEntry(target, icon, stringResource(title), stringResource(subtitle), scopeLabel = null, keywords = emptyList(), badge = badge)
 }
 
 /** The entries of [sections] matching [query] by title, subtitle, section or a page's control labels. */

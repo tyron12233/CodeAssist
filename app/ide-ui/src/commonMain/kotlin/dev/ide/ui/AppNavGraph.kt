@@ -195,7 +195,8 @@ private fun rememberHubSections(app: CodeAssistAppState, state: IdeUiState): Lis
         if (!servers) add(HubTool.LanguageServers)
         if (!claude) add(HubTool.UseWithClaude)
     }
-    return hubSections(pages, hidden)
+    val published by state.backend.settings.knownPluginDownloads.collectAsState()
+    return hubSections(pages, hidden, badges = mapOf(HubTool.Plugins to published.count { it.updateAvailable }))
 }
 
 /**

@@ -2151,5 +2151,6 @@
  "Manage": "Kelola",
  "Install with": "Instal dengan",
  "What installs your app when you Run it. The system installer asks you to confirm each install; another app installs it its own way.": "Yang menginstal aplikasi Anda saat Anda menjalankannya. Penginstal sistem meminta Anda mengonfirmasi setiap instalasi; aplikasi lain menginstalnya dengan caranya sendiri.",
- "System installer": "Penginstal sistem"
+ "System installer": "Penginstal sistem",
+ "Plugin updates available": "Pembaruan plugin tersedia"
 }

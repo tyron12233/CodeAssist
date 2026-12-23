@@ -14,7 +14,7 @@ enum class UiNotificationKind {
     /** A submission's review state changed: submitted, approved, changes requested, rejected. */
     STORE_SUBMISSION,
 
-    /** A newer version of an installed store project exists. */
+    /** A newer version of something installed exists: a plugin, a store project. */
     STORE_UPDATE,
 
     /** A build finished or failed while the user was elsewhere. */

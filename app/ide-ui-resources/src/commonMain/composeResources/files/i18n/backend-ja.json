@@ -2153,5 +2153,6 @@
  "Manage": "管理",
  "Install with": "インストール方法",
  "What installs your app when you Run it. The system installer asks you to confirm each install; another app installs it its own way.": "実行したときにアプリをインストールするもの。システムのインストーラーはインストールのたびに確認を求めます。別のアプリの場合はそのアプリ独自の方法でインストールします。",
- "System installer": "システムのインストーラー"
+ "System installer": "システムのインストーラー",
+ "Plugin updates available": "プラグインのアップデートがあります"
 }

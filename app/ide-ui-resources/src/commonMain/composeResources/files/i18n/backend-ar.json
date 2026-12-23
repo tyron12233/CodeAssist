@@ -2153,5 +2153,6 @@
  "Manage": "إدارة",
  "Install with": "التثبيت باستخدام",
  "What installs your app when you Run it. The system installer asks you to confirm each install; another app installs it its own way.": "ما الذي يثبّت تطبيقك عند تشغيله. يطلب منك مثبّت النظام تأكيد كل عملية تثبيت، بينما يثبّته تطبيق آخر بطريقته الخاصة.",
- "System installer": "مثبّت النظام"
+ "System installer": "مثبّت النظام",
+ "Plugin updates available": "تحديثات الإضافات متاحة"
 }

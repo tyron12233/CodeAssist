@@ -77,7 +77,10 @@ data class UiPluginDownloads(
     val cached: Boolean = false,
 )
 
-/** One downloadable plugin, and where this device stands with it. */
+/**
+ * One downloadable plugin, and where this device stands with it. [version], [sizeBytes], [downloadUrl], [pageUrl]
+ * and [whatsNew] describe the newest version this IDE and device can run, which need not be the newest published.
+ */
 data class UiPluginDownload(
     val id: String,
     val name: String,
@@ -92,10 +95,16 @@ data class UiPluginDownload(
     val languages: String,
     /** The version installed on this device, or null when it is not. */
     val installedVersion: String? = null,
-    /** Installed, and older than [version]. */
+    /** Installed, and older than [version], which this IDE can run. */
     val updateAvailable: Boolean = false,
-    /** The oldest CodeAssist it loads in, when this one is older; null when this IDE is new enough. */
+    /** Not installed, and no version runs in this IDE: the oldest CodeAssist that [version] loads in. */
     val needsHost: String? = null,
+    /** What changed in [version], as short plain lines; empty when unknown. */
+    val whatsNew: String = "",
+    /** A version newer than [version] and than what is installed that needs a newer CodeAssist, or null. */
+    val newerVersion: String? = null,
+    /** The CodeAssist [newerVersion] needs. */
+    val newerNeedsHost: String? = null,
 )
 
 /** What happened to a plugin that the IDE running now has not taken up. */
@@ -187,6 +196,13 @@ interface SettingsService {
      * read from the store backend), so call it off the main thread; falls back to the last list fetched.
      */
     suspend fun pluginDownloads(): UiPluginDownloads = UiPluginDownloads(emptyList(), unavailable = "Not available in this build")
+
+    /**
+     * The published plugins as last fetched, set against what this device has now, so an update can be shown
+     * without asking the network. Empty until a list was fetched once; follows plugins being installed,
+     * updated and removed.
+     */
+    val knownPluginDownloads: StateFlow<List<UiPluginDownload>> get() = MutableStateFlow(emptyList())
 
     /** Open the system page of the installed plugin app [id] (where it is also uninstalled). */
     fun openPluginAppInfo(id: String): Boolean = false

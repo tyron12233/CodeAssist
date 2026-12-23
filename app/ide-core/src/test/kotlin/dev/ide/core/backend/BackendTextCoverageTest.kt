@@ -213,6 +213,8 @@ class BackendTextCoverageTest {
             // The "connect an AI app" screen and the chat command that opens it.
             "Connect an AI app", "Let an AI app work on this project",
             "Reminders",
+            // The plugin update notice.
+            "Plugin updates available",
             "An occasional notification about a project you left unfinished. At most one a week.",
             "Share performance analytics",
             "Anonymous performance metrics only — never your code or file names",

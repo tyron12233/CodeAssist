@@ -57,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -142,6 +143,9 @@ import dev.ide.ui.generated.resources.plugins_get_offline
 import dev.ide.ui.generated.resources.plugins_get_release_notes
 import dev.ide.ui.generated.resources.plugins_get_retry
 import dev.ide.ui.generated.resources.plugins_get_update
+import dev.ide.ui.generated.resources.plugins_newer_needs_host
+import dev.ide.ui.generated.resources.plugins_updates_title
+import dev.ide.ui.generated.resources.plugins_whats_new
 import dev.ide.ui.generated.resources.plugins_installed_empty
 import dev.ide.ui.generated.resources.plugins_logs
 import dev.ide.ui.generated.resources.plugins_not_running
@@ -238,9 +242,9 @@ fun PluginsScreen(
     // What the published plugins are called, for naming a plugin another one uses by more than its id. Fetched
     // only when some plugin here uses one this device does not have.
     val wantsNames = plugins.any { it.missingRequired.isNotEmpty() || it.missingOptional.isNotEmpty() }
-    var published by remember { mutableStateOf<List<UiPluginDownload>>(emptyList()) }
+    val published by backend.settings.knownPluginDownloads.collectAsState()
     LaunchedEffect(wantsNames) {
-        if (wantsNames) published = runCatching { backend.settings.pluginDownloads().plugins }.getOrDefault(emptyList())
+        if (wantsNames && published.isEmpty()) runCatching { backend.settings.pluginDownloads() }
     }
     val getPlugin: (String) -> Unit = { id -> getFocus = id; detailId = null; tab = PluginsTab.Get; query = "" }
 
@@ -314,6 +318,7 @@ fun PluginsScreen(
                             onOpenAppInfo = detail.app?.let { { backend.settings.openPluginAppInfo(detail.id) } },
                             published = published,
                             onGet = getPlugin,
+                            onOpenUrl = onOpenUrl,
                         )
                     }
                 }
@@ -346,6 +351,10 @@ fun PluginsScreen(
                                     shape = RoundedCornerShape(Ca.radius.pill),
                                     modifier = Modifier.fillMaxWidth(),
                                 )
+                            }
+                            val updates = published.filter { it.updateAvailable }
+                            if (tab == PluginsTab.Installed && query.isBlank() && updates.isNotEmpty()) {
+                                PluginUpdatesSection(updates, onOpenUrl, onOpen = { detailId = it }, Modifier.entranceReveal(order = 2))
                             }
                             when {
                                 all.isEmpty() -> EmptyNote(stringResource(Res.string.plugins_installed_empty))
@@ -716,8 +725,10 @@ private fun PluginDetail(
     onOpenAppInfo: (() -> Unit)?,
     published: List<UiPluginDownload> = emptyList(),
     onGet: (String) -> Unit = {},
+    onOpenUrl: ((String) -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
+    val listing = published.firstOrNull { it.id == p.id }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -740,6 +751,21 @@ private fun PluginDetail(
             Text(LocalBackendText.current.tr(p.description), style = MaterialTheme.typography.bodyMedium, color = c.onSurface)
         }
 
+        if (listing != null && (listing.updateAvailable || listing.newerVersion != null)) {
+            Section {
+                if (listing.updateAvailable) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        UpdateButton(listing, onOpenUrl)
+                        val page = listing.pageUrl
+                        if (page != null && onOpenUrl != null) {
+                            TextButton({ onOpenUrl(page) }) { Text(stringResource(Res.string.plugins_get_release_notes)) }
+                        }
+                    }
+                    WhatsNew(listing.whatsNew)
+                }
+                NewerNeedsHost(listing)
+            }
+        }
         p.error?.let { error ->
             Notice(CaSymbols.error, stringResource(Res.string.plugins_detail_problem), stringResource(Res.string.plugins_failed, error), c.errorContainer, c.onErrorContainer)
         }
@@ -922,6 +948,95 @@ private fun ActionButton(glyph: Char, label: String, onClick: () -> Unit, modifi
     }
 }
 
+/**
+ * The installed plugins with a newer version to download, above the list of everything installed: each with what
+ * changed and its Update button. Tapping one opens the plugin's page.
+ */
+@Composable
+private fun PluginUpdatesSection(
+    updates: List<UiPluginDownload>,
+    onOpenUrl: ((String) -> Unit)?,
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = MaterialTheme.colorScheme
+    Column(
+        modifier.fillMaxWidth()
+            .background(c.primaryContainer.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Symbol(CaSymbols.update, contentDescription = null, size = 20.dp, tint = c.primary)
+            Text(stringResource(Res.string.plugins_updates_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+        }
+        updates.forEachIndexed { i, d ->
+            if (i > 0) HorizontalDivider(color = c.outlineVariant.copy(alpha = 0.5f))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpen(d.id) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    PluginGlyph(d.name, d.id, size = 40.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(d.name, style = MaterialTheme.typography.titleSmall, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        d.installedVersion?.let {
+                            Text(stringResource(Res.string.plugins_get_installed_version, it), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                        }
+                    }
+                }
+                WhatsNew(d.whatsNew)
+                NewerNeedsHost(d)
+                UpdateButton(d, onOpenUrl, Modifier.align(Alignment.End))
+            }
+        }
+    }
+}
+
+/** Opens the new version's download in the browser, as Download on the Get tab does. */
+@Composable
+private fun UpdateButton(d: UiPluginDownload, onOpenUrl: ((String) -> Unit)?, modifier: Modifier = Modifier) {
+    Button(onClick = { onOpenUrl?.invoke(d.downloadUrl) }, enabled = onOpenUrl != null, modifier = modifier) {
+        Symbol(CaSymbols.update, contentDescription = null, size = 18.dp)
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(Res.string.plugins_get_update, d.version))
+    }
+}
+
+/** What changed in the version on offer: its first lines, all of them on a tap. Nothing when nobody wrote it down. */
+@Composable
+private fun WhatsNew(text: String) {
+    if (text.isBlank()) return
+    val c = MaterialTheme.colorScheme
+    var expanded by remember(text) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().clickable { expanded = !expanded }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(Res.string.plugins_whats_new), style = MaterialTheme.typography.labelLarge, color = c.onSurface)
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = c.onSurfaceVariant,
+            maxLines = if (expanded) Int.MAX_VALUE else 5,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** A newer version than the one on offer exists, but not for this CodeAssist. */
+@Composable
+private fun NewerNeedsHost(d: UiPluginDownload) {
+    val version = d.newerVersion ?: return
+    val host = d.newerNeedsHost ?: return
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Symbol(CaSymbols.info, contentDescription = null, size = 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            stringResource(Res.string.plugins_newer_needs_host, version, host),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** The "Get plugins" tab: the published plugins, each against what this device has of it. */
 @Composable
 private fun GetPlugins(backend: IdeBackend, onOpenUrl: ((String) -> Unit)?, focus: String? = null) {
@@ -1023,6 +1138,8 @@ private fun DownloadCard(d: UiPluginDownload, onOpenUrl: ((String) -> Unit)?, fo
                     )
                 }
             }
+            if (d.updateAvailable) WhatsNew(d.whatsNew)
+            NewerNeedsHost(d)
             d.needsHost?.let {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Symbol(CaSymbols.update, contentDescription = null, size = 18.dp, tint = Ide.colors.warning)
@@ -1037,16 +1154,14 @@ private fun DownloadCard(d: UiPluginDownload, onOpenUrl: ((String) -> Unit)?, fo
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(Res.string.plugins_get_installed))
                     }
+                    d.updateAvailable -> UpdateButton(d, open)
                     else -> Button(
                         onClick = { open?.invoke(d.downloadUrl) },
                         enabled = open != null && d.needsHost == null,
                     ) {
-                        Symbol(if (d.updateAvailable) CaSymbols.update else CaSymbols.download, contentDescription = null, size = 18.dp)
+                        Symbol(CaSymbols.download, contentDescription = null, size = 18.dp)
                         Spacer(Modifier.width(6.dp))
-                        Text(
-                            if (d.updateAvailable) stringResource(Res.string.plugins_get_update, d.version)
-                            else stringResource(Res.string.plugins_get_download),
-                        )
+                        Text(stringResource(Res.string.plugins_get_download))
                     }
                 }
                 val page = d.pageUrl

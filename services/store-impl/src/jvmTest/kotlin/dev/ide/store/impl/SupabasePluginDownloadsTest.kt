@@ -65,4 +65,32 @@ class SupabasePluginDownloadsTest {
         // And off a device (no ABIs), the plain link too.
         assertEquals("https://example.com/ndk-arm64.apk", service.parse(perAbiRow).single().downloadUrl)
     }
+
+    @Test
+    fun theOtherVersionsComeWithTheirOwnBuilds() {
+        val body = """[{"id":"p","name":"P","version":"1.2.0","min_host_version":"3.60.0","whats_new":" - A debugger ",
+            "download_url":"https://example.com/2-arm64.apk","abi_downloads":{"arm64-v8a":{"url":"https://example.com/2-arm64.apk","size":2}},
+            "other_versions":[
+              {"version":"1.1.0","min_host_version":"3.51.0","download_url":"https://example.com/1-arm64.apk","whats_new":"- Folding",
+               "abi_downloads":{"arm64-v8a":{"url":"https://example.com/1-arm64.apk","size":1},"x86_64":{"url":"https://example.com/1-x86.apk","size":11}}},
+              {"version":"1.0.0","download_url":"http://example.com/0.apk"},
+              {"download_url":"https://example.com/noversion.apk"}]}]"""
+        val d = SupabasePluginDownloads(url = "", apiKey = "", deviceAbis = listOf("x86_64")).parse(body).single()
+        assertEquals("- A debugger", d.whatsNew)
+        assertEquals(false, d.builtForDevice, "1.2.0 has no x86_64 build")
+        val older = d.others.single()
+        assertEquals("1.1.0", older.version)
+        assertEquals("3.51.0", older.minHostVersion)
+        assertEquals("https://example.com/1-x86.apk", older.downloadUrl)
+        assertEquals(11L, older.sizeBytes)
+        assertEquals(true, older.builtForDevice)
+    }
+
+    @Test
+    fun aRowFromBeforeTheNewColumnsStillParses() {
+        val d = service.parse(perAbiRow).single()
+        assertEquals("", d.whatsNew)
+        assertEquals(emptyList(), d.others)
+        assertEquals(true, d.builtForDevice)
+    }
 }

@@ -27,6 +27,23 @@ data class PluginDownload(
     val capabilities: List<String> = emptyList(),
     /** A short label for what it is for ("C/C++", "Dart · Flutter"). */
     val languages: String = "",
+    /** What changed in [version], as short plain lines; empty when nobody wrote it down. */
+    val whatsNew: String = "",
+    /** False when it is built per ABI and none of the builds is for this device. */
+    val builtForDevice: Boolean = true,
+    /** The other versions on offer, newer or older than [version], each for the IDEs it loads in. */
+    val others: List<PluginRelease> = emptyList(),
+)
+
+/** One published version of a plugin: the part of a [PluginDownload] that differs between versions. */
+data class PluginRelease(
+    val version: String,
+    val minHostVersion: String? = null,
+    val sizeBytes: Long? = null,
+    val downloadUrl: String,
+    val pageUrl: String? = null,
+    val whatsNew: String = "",
+    val builtForDevice: Boolean = true,
 )
 
 /**

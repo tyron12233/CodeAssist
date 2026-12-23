@@ -554,28 +554,28 @@ class RemoteBackendServer(private val backend: IdeBackend, scope: CoroutineScope
             6 -> { val a0 = i.str(); val a1 = r342(i); val r = t.formatStylePreview(a0, a1); o.string(r) }
             7 -> { val r = t.inspections(); o.list(r) { e247 -> w343(o, e247) } }
             8 -> { val a0 = i.str(); val a1 = i.str(); val r = t.invokeSettingAction(a0, a1); o.opt(r) { n248 -> o.string(n248) } }
-            9 -> { val r = t.languageServerPresets(); o.list(r) { e249 -> w344(o, e249) } }
-            10 -> { val r = t.languageServers(); o.list(r) { e250 -> w344(o, e250) } }
-            11 -> { val r = t.languageServersSupported(); o.bool(r) }
-            12 -> { val a0 = i.str(); val r = t.openPluginApp(a0); o.bool(r) }
-            13 -> { val a0 = i.str(); val r = t.openPluginAppInfo(a0); o.bool(r) }
-            14 -> { val r = t.pendingPluginChanges(); o.list(r) { e251 -> w345(o, e251) } }
-            15 -> { val r = t.pluginCatalog(); o.list(r) { e252 -> w346(o, e252) } }
-            16 -> { val r = t.pluginDownloads(); w348(o, r) }
-            17 -> { val r = t.pluginLeftovers(); o.list(r) { e253 -> w350(o, e253) } }
-            18 -> { val a0 = i.str(); val r = t.preference(a0); o.opt(r) { n254 -> o.string(n254) } }
-            19 -> { val a0 = i.str(); t.reenableInspection(a0) }
-            20 -> { t.restartApplication() }
-            21 -> { val a0 = r344(i); val r = t.saveLanguageServer(a0); o.opt(r) { n255 -> o.string(n255) } }
-            22 -> { val a0 = i.str(); val a1 = r342(i); t.setCodeStyle(a0, a1) }
-            23 -> { val a0 = i.str(); val a1 = i.bool(); val a2 = dev.ide.ui.backend.UiSeverity.entries[i.int()]; t.setInspection(a0, a1, a2) }
-            24 -> { val a0 = i.str(); val a1 = i.bool(); t.setPluginConsent(a0, a1) }
-            25 -> { val a0 = i.str(); val a1 = i.bool(); t.setPluginEnabled(a0, a1) }
-            26 -> { val a0 = i.str(); val a1 = i.str(); t.setPreference(a0, a1) }
-            27 -> { val a0 = i.str(); val a1 = i.str(); val a2 = i.str(); t.setSetting(a0, a1, a2) }
-            28 -> { val r = t.settings(); w351(o, r) }
-            29 -> { val r = t.settingsPages(); o.list(r) { e256 -> w352(o, e256) } }
-            30 -> { val a0 = i.str(); val a1 = i.str(); val r = t.writeSharedFile(a0, a1); o.opt(r) { n257 -> o.string(n257) } }
+            10 -> { val r = t.languageServerPresets(); o.list(r) { e249 -> w345(o, e249) } }
+            11 -> { val r = t.languageServers(); o.list(r) { e250 -> w345(o, e250) } }
+            12 -> { val r = t.languageServersSupported(); o.bool(r) }
+            13 -> { val a0 = i.str(); val r = t.openPluginApp(a0); o.bool(r) }
+            14 -> { val a0 = i.str(); val r = t.openPluginAppInfo(a0); o.bool(r) }
+            15 -> { val r = t.pendingPluginChanges(); o.list(r) { e251 -> w346(o, e251) } }
+            16 -> { val r = t.pluginCatalog(); o.list(r) { e252 -> w347(o, e252) } }
+            17 -> { val r = t.pluginDownloads(); w349(o, r) }
+            18 -> { val r = t.pluginLeftovers(); o.list(r) { e253 -> w350(o, e253) } }
+            19 -> { val a0 = i.str(); val r = t.preference(a0); o.opt(r) { n254 -> o.string(n254) } }
+            20 -> { val a0 = i.str(); t.reenableInspection(a0) }
+            21 -> { t.restartApplication() }
+            22 -> { val a0 = r345(i); val r = t.saveLanguageServer(a0); o.opt(r) { n255 -> o.string(n255) } }
+            23 -> { val a0 = i.str(); val a1 = r342(i); t.setCodeStyle(a0, a1) }
+            24 -> { val a0 = i.str(); val a1 = i.bool(); val a2 = dev.ide.ui.backend.UiSeverity.entries[i.int()]; t.setInspection(a0, a1, a2) }
+            25 -> { val a0 = i.str(); val a1 = i.bool(); t.setPluginConsent(a0, a1) }
+            26 -> { val a0 = i.str(); val a1 = i.bool(); t.setPluginEnabled(a0, a1) }
+            27 -> { val a0 = i.str(); val a1 = i.str(); t.setPreference(a0, a1) }
+            28 -> { val a0 = i.str(); val a1 = i.str(); val a2 = i.str(); t.setSetting(a0, a1, a2) }
+            29 -> { val r = t.settings(); w351(o, r) }
+            30 -> { val r = t.settingsPages(); o.list(r) { e256 -> w352(o, e256) } }
+            31 -> { val a0 = i.str(); val a1 = i.str(); val r = t.writeSharedFile(a0, a1); o.opt(r) { n257 -> o.string(n257) } }
             else -> error("SettingsService has no member $member that is called")
         }
     }
@@ -807,6 +807,7 @@ class RemoteBackendServer(private val backend: IdeBackend, scope: CoroutineScope
         }
         21 -> when (member) {
             0 -> backend.settings.autoDisabledInspections
+            9 -> backend.settings.knownPluginDownloads
             else -> null
         }
         23 -> when (member) {
@@ -885,13 +886,14 @@ class RemoteBackendServer(private val backend: IdeBackend, scope: CoroutineScope
             }
             21 -> when (member) {
                 0 -> { val v = value as kotlin.collections.List<dev.ide.ui.backend.UiAutoDisabledInspection>; o.list(v) { e343 -> w340(o, e343) } }
+                9 -> { val v = value as kotlin.collections.List<dev.ide.ui.backend.UiPluginDownload>; o.list(v) { e344 -> w344(o, e344) } }
             }
             23 -> when (member) {
                 5 -> { val v = value as dev.ide.ui.backend.UiStoreAuthState; w367(o, v) }
-                23 -> { val v = value as kotlin.collections.Map<kotlin.String, dev.ide.ui.backend.UiInstallProgress>; o.map(v, { k344 -> o.string(k344) }, { v345 -> w434(o, v345) }) }
+                23 -> { val v = value as kotlin.collections.Map<kotlin.String, dev.ide.ui.backend.UiInstallProgress>; o.map(v, { k345 -> o.string(k345) }, { v346 -> w434(o, v346) }) }
             }
             24 -> when (member) {
-                1 -> { val v = value as kotlin.collections.List<dev.ide.ui.backend.UiVcsAccount>; o.list(v) { e346 -> w462(o, e346) } }
+                1 -> { val v = value as kotlin.collections.List<dev.ide.ui.backend.UiVcsAccount>; o.list(v) { e347 -> w462(o, e347) } }
                 2 -> { val v = value as dev.ide.ui.backend.UiVcsActivity; w463(o, v) }
                 39 -> { val v = value as dev.ide.ui.backend.UiVcsSignIn; w474(o, v) }
                 48 -> { val v = value as dev.ide.ui.backend.UiVcsStatus; w481(o, v) }

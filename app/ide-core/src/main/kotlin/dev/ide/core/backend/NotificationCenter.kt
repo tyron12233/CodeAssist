@@ -81,6 +81,13 @@ internal class NotificationCenter(
         return notification
     }
 
+    /** Correct the text of the entry with [key], leaving its place and whether it was read; nothing when it is gone. */
+    fun revise(key: String, body: String) {
+        if (state.value.none { it.key == key && it.body != body }) return
+        state.value = state.value.map { if (it.key == key) it.copy(body = body) else it }
+        afterChange()
+    }
+
     /**
      * Take notifications the host built while the engine did not exist.
      *
@@ -114,6 +121,7 @@ internal class NotificationCenter(
     }
 
     override fun dismiss(id: String) {
+        if (state.value.none { it.id == id }) return
         state.value = state.value.filterNot { it.id == id }
         afterChange()
     }

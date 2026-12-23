@@ -1625,7 +1625,7 @@
     <string name="notif_show_less">Свернуть</string>
     <string name="notif_repeat_count">×%1$d</string>
     <string name="notif_kind_store">Магазин</string>
-    <string name="notif_kind_update">Обновление из магазина</string>
+    <string name="notif_kind_update">Обновление</string>
     <string name="notif_kind_build">Сборка</string>
     <string name="notif_kind_agent">ИИ-агент</string>
     <string name="notif_kind_learn">Обучение</string>
@@ -2480,6 +2480,9 @@
     <string name="plugins_get_intro">Плагины добавляют в CodeAssist языки и инструменты. Каждый плагин является отдельным приложением: он скачивается в браузере, Android предлагает его установить, после чего он появляется в разделе «Установленные», где его нужно разрешить.</string>
     <string name="plugins_get_download">Скачать</string>
     <string name="plugins_get_update">Обновить до %1$s</string>
+    <string name="plugins_updates_title">Обновления</string>
+    <string name="plugins_whats_new">Что нового</string>
+    <string name="plugins_newer_needs_host">Для версии %1$s требуется CodeAssist %2$s или новее</string>
     <string name="plugins_get_installed">Установлен</string>
     <string name="plugins_get_needs_host">Требуется CodeAssist %1$s или новее</string>
     <string name="plugins_get_release_notes">Примечания к выпуску</string>

@@ -110,6 +110,19 @@ class NotificationCenterTest {
         assertEquals(0, c.unreadCount().value)
     }
 
+    @Test
+    fun revisingKeepsAnEntryReadAndDoesNotBringOneBack() {
+        val c = center(dir())
+        c.post(UiNotificationKind.STORE_UPDATE, "Updates", body = "A, B", key = "u")
+        c.markAllRead()
+        c.revise("u", "B")
+        assertEquals("B", c.notifications().value.single().body)
+        assertEquals(0, c.unreadCount().value)
+        c.dismiss("u")
+        c.revise("u", "C")
+        assertEquals(emptyList(), c.notifications().value)
+    }
+
     /** The whole reason this is a file: the interesting notifications arrive while the app is closed. */
     @Test
     fun notificationsSurviveARestart() {
