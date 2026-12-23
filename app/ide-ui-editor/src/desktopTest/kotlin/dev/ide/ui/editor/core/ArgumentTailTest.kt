@@ -30,6 +30,7 @@ class ArgumentTailTest {
         assertEquals("f(a, |b)", moved("f(a|,b)", Comma))
         assertEquals("f(a , |b)", moved("f(a| , b)", Comma))
         assertEquals("f(\n  a,\n  |b\n)", moved("f(\n  a|,\n  b\n)", Comma))
+        assertEquals("f(\n  a, |\n)", moved("f(\n  a|,\n)", Comma), "a trailing comma has no next argument to go to")
         assertEquals("f(a)|", moved("f(a|)", CloseParen))
         assertEquals("f(\n  a\n)|", moved("f(\n  a|\n)", CloseParen))
         assertEquals("f(\n  a,\n)|", moved("f(\n  a|,\n)", CloseParen))

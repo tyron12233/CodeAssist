@@ -13,7 +13,9 @@ import dev.ide.kotlin.syntax.psi.KtValueArgumentList
 import dev.ide.lang.completion.ArgumentTail
 import dev.ide.lang.kotlin.resolve.KotlinResolver
 import dev.ide.lang.kotlin.resolve.callTargetsWithDefaults
+import dev.ide.lang.kotlin.resolve.canonicalTypeForCheck
 import dev.ide.lang.kotlin.resolve.delegationCallTargets
+import dev.ide.lang.kotlin.resolve.isJavaCallable
 import dev.ide.lang.kotlin.symbols.KotlinSymbol
 import dev.ide.lang.kotlin.symbols.KotlinType
 import dev.ide.lang.kotlin.symbols.TypeRendering
@@ -54,8 +56,9 @@ internal class KotlinArgumentTail(val tail: ArgumentTail, val parameterTypes: Li
             val tails = HashSet<ArgumentTail>()
             for (target in targets) {
                 val index = parameterIndex(target, arg, list) ?: continue
-                (target.paramTypes[index] as? KotlinType)?.let { types += it }
-                when (val next = after(target, index, arg, list)) {
+                // A Java constructor names its types as Java does (`java.lang.String`).
+                (target.paramTypes[index] as? KotlinType)?.let { types += it; types += canonicalTypeForCheck(it) }
+                when (val next = after(target, index, arg, list, isJava = resolver.isJavaCallable(target))) {
                     Next.Unknown -> return null
                     Next.Nothing -> Unit
                     is Next.Tail -> tails += next.tail
@@ -78,9 +81,11 @@ internal class KotlinArgumentTail(val tail: ArgumentTail, val parameterTypes: Li
             return index.takeIf { it in target.paramTypes.indices }
         }
 
-        private fun after(target: KotlinSymbol, index: Int, arg: KtValueArgument, list: KtValueArgumentList): Next {
+        private fun after(target: KotlinSymbol, index: Int, arg: KtValueArgument, list: KtValueArgumentList, isJava: Boolean): Next {
             val last = target.paramTypes.lastIndex
-            fun hasDefault(i: Int): Boolean? = target.paramHasDefault.takeIf { it.size == target.paramTypes.size }?.get(i)
+            // Java has no default values, and its methods' symbols say nothing about them.
+            fun hasDefault(i: Int): Boolean? =
+                if (isJava) false else target.paramHasDefault.takeIf { it.size == target.paramTypes.size }?.get(i)
             if (arg.getArgumentName() != null) {
                 val used = list.arguments.mapNotNullTo(hashSetOf(index)) { parameterIndex(target, it, list) }
                 val left = target.paramTypes.indices.filter { it !in used }

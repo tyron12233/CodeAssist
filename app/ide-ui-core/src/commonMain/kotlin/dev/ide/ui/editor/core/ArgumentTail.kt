@@ -19,11 +19,8 @@ fun argumentTailEdit(text: CharSequence, from: Int, tail: UiArgumentTail): Argum
             charAt(next) != ',' -> ArgumentTailEdit(from, ", ")
             charAt(next + 1) == ' ' -> keep(next + 2)
             // The next argument is on a line of its own: go to it rather than leave a space at the line's end.
-            charAt(next + 1) == '\n' || charAt(next + 1) == '\r' -> {
-                var i = next + 1
-                while (charAt(i)?.isWhitespace() == true) i++
-                keep(i)
-            }
+            (charAt(next + 1) == '\n' || charAt(next + 1) == '\r') && charAt(skipBlanks(text, next + 1)) != ')' ->
+                keep(skipBlanks(text, next + 1))
             else -> ArgumentTailEdit(next + 1, text.subSequence(from, next + 1).toString() + " ")
         }
         UiArgumentTail.CloseParen -> when (charAt(next)) {
@@ -32,6 +29,12 @@ fun argumentTailEdit(text: CharSequence, from: Int, tail: UiArgumentTail): Argum
             else -> ArgumentTailEdit(from, ")")
         }
     }
+}
+
+private fun skipBlanks(text: CharSequence, from: Int): Int {
+    var i = from
+    while (i < text.length && text[i].isWhitespace()) i++
+    return i
 }
 
 private fun skipBlanksAndComments(text: CharSequence, from: Int): Int {

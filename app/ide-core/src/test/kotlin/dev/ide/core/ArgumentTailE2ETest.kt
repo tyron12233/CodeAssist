@@ -27,7 +27,7 @@ class ArgumentTailE2ETest {
             val backend = IdeServicesBackend(initial = ide)
             try {
                 val root = ide.sourceRoots(ide.modules().first()).first()
-                fun kotlin(call: String) = tail(backend, root.resolve("Use.kt"), "fun use(count: Int, name: String, all: List<Int>) { $call }", "count")
+                fun kotlin(call: String, insert: String = "count") = tail(backend, root.resolve("Use.kt"), "fun use(count: Int, name: String, all: List<Int>) { $call }", insert)
                 assertEquals(UiArgumentTail.Comma, kotlin("maxOf(cou|, 2)"))
                 assertEquals(UiArgumentTail.CloseParen, kotlin("println(cou|)"))
                 assertEquals(UiArgumentTail.CloseParen, kotlin("all.take(cou|)"))
@@ -36,6 +36,11 @@ class ArgumentTailE2ETest {
                 assertEquals(UiArgumentTail.CloseParen, kotlin("listOf(cou|)"))
                 assertEquals(null, kotlin("listOf(1, cou|)"))
                 assertEquals(null, kotlin("val x = cou|"))
+                // Compiled Java methods, which say nothing about defaults because Java has none.
+                assertEquals(UiArgumentTail.Comma, kotlin("Math.max(cou|)"))
+                assertEquals(UiArgumentTail.CloseParen, kotlin("Math.max(1, cou|)"))
+                assertEquals(UiArgumentTail.Comma, kotlin("java.util.Collections.nCopies(cou|)"))
+                assertEquals(UiArgumentTail.Comma, kotlin("StackTraceElement(nam|)", "name"))
 
                 fun java(call: String) = tail(backend, root.resolve("Use.java"), "class Use { void use(int count, String name) { $call; } }", "count")
                 assertEquals(UiArgumentTail.Comma, java("Math.max(cou|)"))
