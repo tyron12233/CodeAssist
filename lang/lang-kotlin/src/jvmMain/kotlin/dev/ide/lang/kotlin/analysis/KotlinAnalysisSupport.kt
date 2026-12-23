@@ -177,6 +177,7 @@ object KotlinAnalysisSupport {
         extensions.register(QUICK_FIX_PROVIDER_EP, KotlinDiagnosticFixProvider(), plugin)
         // Caret intentions (see KotlinEditorActions).
         extensions.register(ACTION_PROVIDER_EP, KotlinSurroundActionProvider(), plugin)
+        extensions.register(ACTION_PROVIDER_EP, KotlinUnwrapActionProvider(), plugin)
         extensions.register(ACTION_PROVIDER_EP, KotlinIntroduceVariableActionProvider(), plugin)
         extensions.register(ACTION_PROVIDER_EP, KotlinImplementMembersActionProvider(), plugin)
         extensions.register(ACTION_PROVIDER_EP, KotlinFunctionBodyActionProvider(), plugin)

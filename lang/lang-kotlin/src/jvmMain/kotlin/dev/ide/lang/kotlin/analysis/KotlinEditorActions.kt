@@ -14,7 +14,6 @@ import dev.ide.kotlin.syntax.psi.KtElement
 import dev.ide.kotlin.syntax.psi.KtExpression
 import dev.ide.kotlin.syntax.psi.KtFile
 import dev.ide.kotlin.syntax.psi.KtForExpression
-import dev.ide.kotlin.syntax.psi.KtFunctionLiteral
 import dev.ide.kotlin.syntax.psi.KtIfExpression
 import dev.ide.kotlin.syntax.psi.KtNameReferenceExpression
 import dev.ide.kotlin.syntax.psi.KtNamedFunction
@@ -26,7 +25,6 @@ import dev.ide.lang.dom.DomNode
 import dev.ide.lang.incremental.DocumentEdit
 import dev.ide.lang.kotlin.KotlinLanguageBackend
 import dev.ide.lang.kotlin.KotlinSourceAnalyzer
-import dev.ide.lang.kotlin.completion.kotlinImportEdit
 import dev.ide.lang.kotlin.parse.KotlinDomNode
 import dev.ide.lang.resolve.TypeRef
 
@@ -47,122 +45,6 @@ import dev.ide.lang.resolve.TypeRef
  * inside `computeEdits`, which runs only for the intention the user picked.
  */
 private val KOTLIN = KotlinLanguageBackend.LANGUAGE_ID
-
-private const val COMPOSE_LAYOUT_PACKAGE = "androidx.compose.foundation.layout"
-private val COMPOSE_LAYOUTS = listOf("Row", "Column", "Box")
-
-// ---------------------------------------------------------------------------------------------------
-// Surround with
-// ---------------------------------------------------------------------------------------------------
-
-/**
- * Wrap the selection (or the statement at the caret) in `if`, `try/catch`, `run` or `let`. The wrapped
- * text keeps its relative indentation and gains one level, and the caret lands where the user has to type:
- * the `if` condition, or the `catch` body.
- */
-class KotlinSurroundActionProvider : ActionProvider {
-    override val languages = setOf(KOTLIN)
-
-    override fun actions(ctx: EditorActionContext): List<QuickFix> {
-        val target = surroundTarget(ctx) ?: return emptyList()
-        val text = ctx.target.parsed.text()
-        val indent = lineIndentAt(text, target.first)
-        val body = text.subSequence(target.first, target.second).toString()
-        if (body.isBlank()) return emptyList()
-        val inner = "$indent    "
-        val reindented = body.replace("\n", "\n    ")
-
-        fun wrap(title: String, imports: List<String> = emptyList(), render: () -> String) = object : QuickFix {
-            override val title = title
-            override val kind = CodeActionKind.REFACTOR
-            override suspend fun computeEdits(ctx2: FixContext): WorkspaceEdit {
-                val importEdits = imports.mapNotNull { kotlinImportEdit(text, it) }
-                    .map { DocumentEdit(it.range.start, it.range.end - it.range.start, it.newText) }
-                return WorkspaceEdit.of(
-                    ctx2.target.file,
-                    DocumentEdit(target.first, target.second - target.first, render()),
-                    *importEdits.toTypedArray(),
-                )
-            }
-        }
-
-        // Android Studio's Compose surround templates (WR / WC / WB), offered in composable code only.
-        val layouts = if (inComposableCode(ctx)) {
-            COMPOSE_LAYOUTS.map { layout ->
-                wrap("Surround with $layout", imports = listOf("$COMPOSE_LAYOUT_PACKAGE.$layout")) {
-                    buildString {
-                        append("$layout {\n")
-                        append(inner).append(reindented).append('\n')
-                        append(indent).append('}')
-                    }
-                }
-            }
-        } else {
-            emptyList()
-        }
-
-        return layouts + listOf(
-            wrap("Surround with 'if'") {
-                buildString {
-                    append("if (true) {\n")
-                    append(inner).append(reindented).append('\n')
-                    append(indent).append('}')
-                }
-            },
-            wrap("Surround with 'try/catch'") {
-                buildString {
-                    append("try {\n")
-                    append(inner).append(reindented).append('\n')
-                    append(indent).append("} catch (e: Exception) {\n")
-                    append(inner).append("throw e\n")
-                    append(indent).append('}')
-                }
-            },
-            wrap("Surround with 'run'") {
-                buildString {
-                    append("run {\n")
-                    append(inner).append(reindented).append('\n')
-                    append(indent).append('}')
-                }
-            },
-        )
-    }
-
-    /**
-     * Whether the code at the caret composes UI: Compose's layouts are on the classpath, and the nearest
-     * enclosing function is `@Composable` or a lambda sits in between (the content of `setContent { }`, a
-     * `Column { }`, or another composable's slot).
-     */
-    private fun inComposableCode(ctx: EditorActionContext): Boolean {
-        val analyzer = ctx.target.resolver as? KotlinSourceAnalyzer ?: return false
-        // `Row` itself is a function; `RowScope` is the class that says the layouts are on the classpath.
-        if (!analyzer.isKnownType("$COMPOSE_LAYOUT_PACKAGE.RowScope")) return false
-        var n: KtElement? = (ctx.node as? KotlinDomNode)?.psi
-        while (n != null) {
-            when (n) {
-                is KtFunctionLiteral -> return true
-                is KtNamedFunction -> return n.annotationEntries.any { it.shortName?.asString() == "Composable" }
-            }
-            n = n.parent
-        }
-        return false
-    }
-
-    /** `[start, end)` of the text to wrap: the selection, widened to whole statements, else the statement. */
-    private fun surroundTarget(ctx: EditorActionContext): Pair<Int, Int>? {
-        if (ctx.range.start != ctx.range.end) {
-            val stmt = ctx.enclosingStatement() ?: return null
-            // A selection inside one statement wraps that statement, not a fragment of it.
-            return if (stmt.range.start <= ctx.range.start && stmt.range.end >= ctx.range.end) {
-                stmt.range.start to stmt.range.end
-            } else {
-                ctx.range.start to ctx.range.end
-            }
-        }
-        val stmt = ctx.enclosingStatement() ?: return null
-        return stmt.range.start to stmt.range.end
-    }
-}
 
 // ---------------------------------------------------------------------------------------------------
 // Introduce local variable
@@ -503,19 +385,6 @@ private inline fun <reified T : KtElement> EditorActionContext.nearestPsi(): T? 
         n = n.parent
     }
     return null
-}
-
-/** The leading whitespace of the line containing [offset]. */
-private fun lineIndentAt(text: CharSequence, offset: Int): String {
-    var start = offset.coerceIn(0, text.length)
-    while (start > 0 && text[start - 1] != '\n') start--
-    val sb = StringBuilder()
-    var i = start
-    while (i < text.length && (text[i] == ' ' || text[i] == '\t')) {
-        sb.append(text[i])
-        i++
-    }
-    return sb.toString()
 }
 
 /** A readable, non-clashing name for a value produced by [exprText]. */

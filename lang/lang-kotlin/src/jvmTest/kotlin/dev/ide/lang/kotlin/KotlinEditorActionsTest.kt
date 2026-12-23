@@ -17,6 +17,7 @@ import dev.ide.lang.kotlin.analysis.KotlinGenerateToStringActionProvider
 import dev.ide.lang.kotlin.analysis.KotlinFunctionBodyActionProvider
 import dev.ide.lang.kotlin.analysis.KotlinIntroduceVariableActionProvider
 import dev.ide.lang.kotlin.analysis.KotlinSurroundActionProvider
+import dev.ide.lang.kotlin.analysis.KotlinUnwrapActionProvider
 import dev.ide.model.Module
 import dev.ide.vfs.VirtualFile
 import kotlinx.coroutines.runBlocking
@@ -100,6 +101,187 @@ class KotlinEditorActionsTest {
     @Test
     fun surroundIsNotOfferedOutsideAFunctionBody() {
         assertTrue(titles("package demo\n|\nfun f() {}\n", KotlinSurroundActionProvider()).isEmpty())
+    }
+
+    // The fixtures below mark a selection with [ and ], and hold the body of one function.
+
+    private fun inFunction(body: String) = "package demo\nfun g() = 1\nfun use(a: Any?) {}\nfun f(c: Boolean) {\n$body\n}\n"
+
+    private fun surround(body: String, wrapper: String): String =
+        applyRange(inFunction(body), KotlinSurroundActionProvider(), "Surround with '$wrapper'")
+
+    @Test
+    fun aSelectionOffersEveryWrapper() {
+        assertEquals(
+            listOf("if", "if/else", "try/catch", "try/finally", "try/catch/finally", "for", "while", "do/while", "run")
+                .map { "Surround with '$it'" },
+            titlesRange(inFunction("    [use(1)]"), KotlinSurroundActionProvider()),
+        )
+    }
+
+    @Test
+    fun surroundWritesEachWrapper() {
+        val expected = mapOf(
+            "if/else" to "    if (true) {\n        use(1)\n    } else {\n\n    }",
+            "try/finally" to "    try {\n        use(1)\n    } finally {\n\n    }",
+            "try/catch/finally" to "    try {\n        use(1)\n    } catch (e: Exception) {\n        throw e\n    } finally {\n\n    }",
+            "for" to "    for (item in items) {\n        use(1)\n    }",
+            "while" to "    while (true) {\n        use(1)\n    }",
+            "do/while" to "    do {\n        use(1)\n    } while (true)",
+        )
+        for ((wrapper, code) in expected) assertEquals(inFunction(code), surround("    [use(1)]", wrapper))
+    }
+
+    @Test
+    fun surroundTakesWholeStatementsFromAnyPartOfThem() {
+        val expected = inFunction("    use(0)\n    if (true) {\n        use(1)\n\n        use(2)\n    }\n    use(3)")
+        // Part of the first and of the last, then whole lines with the line break after them.
+        assertEquals(expected, surround("    use(0)\n    us[e(1)\n\n    us]e(2)\n    use(3)", "if"))
+        assertEquals(expected, surround("    use(0)\n[    use(1)\n\n    use(2)\n]    use(3)", "if"))
+    }
+
+    @Test
+    fun surroundStaysInTheInnermostBlock() {
+        assertEquals(
+            inFunction("    run {\n        if (true) {\n            use(1)\n            use(2)\n        }\n    }"),
+            surround("    run {\n[        use(1)\n        use(2)\n]    }", "if"),
+        )
+    }
+
+    @Test
+    fun surroundKeepsCommentsSelectedWithTheCode() {
+        assertEquals(
+            inFunction("    if (true) {\n        // before\n        use(1) // after\n    }"),
+            surround("[    // before\n    use(1) // aft]er", "if"),
+        )
+    }
+
+    @Test
+    fun surroundLeavesTheContentOfARawStringAlone() {
+        val raw = "    use(\"\"\"\n  a\n\n b\"\"\")"
+        assertEquals(inFunction("    if (true) {\n    $raw\n    }"), surround("[$raw]", "if"))
+    }
+
+    @Test
+    fun aDeclarationUsedLaterMovesOutOfTheWrapper() {
+        assertEquals(
+            inFunction("    val a: Int\n    if (true) {\n        a = g()\n        use(1)\n    } else {\n\n    }\n    use(a)"),
+            surround("[    val a = g()\n    use(1)]\n    use(a)", "if/else"),
+        )
+        assertEquals(
+            inFunction("    var a: Int = 0\n    if (true) {\n        a = g()\n    }\n    use(a)"),
+            surround("[    var a = g()]\n    use(a)", "if"),
+        )
+        assertEquals(
+            inFunction("    fun h() = 2\n    if (true) {\n        use(1)\n    }\n    h()"),
+            surround("[    fun h() = 2\n    use(1)]\n    h()", "if"),
+        )
+    }
+
+    @Test
+    fun aLastDeclarationIsInitializedFromTheWrapper() {
+        assertEquals(
+            inFunction("    val a = try {\n        use(1)\n        g()\n    } catch (e: Exception) {\n        throw e\n    }\n    use(a)"),
+            surround("[    use(1)\n    val a = g()]\n    use(a)", "try/catch"),
+        )
+        assertEquals(
+            inFunction("    val (a, b) = run {\n        1 to 2\n    }\n    use(a)"),
+            surround("[    val (a, b) = 1 to 2]\n    use(a)", "run"),
+        )
+    }
+
+    @Test
+    fun aDeclarationNobodyUsesLaterStaysInside() {
+        assertEquals(
+            inFunction("    if (true) {\n        val a = g()\n        use(a)\n    }\n    use(1)"),
+            surround("[    val a = g()\n    use(a)]\n    use(1)", "if"),
+        )
+    }
+
+    // ---- unwrap -----------------------------------------------------------------------------------
+
+    private fun unwrap(body: String, title: String): String =
+        apply(inFunction(body), KotlinUnwrapActionProvider(), title)
+
+    private fun unwrapTitles(body: String) = titles(inFunction(body), KotlinUnwrapActionProvider())
+
+    @Test
+    fun unwrapKeepsWhatIsInside() {
+        val body = " {\n        // why\n        us|e(1)\n\n        if (c) {\n            use(2)\n        }\n        // end\n    }"
+        val kept = inFunction("    use(0)\n    // why\n    use(1)\n\n    if (c) {\n        use(2)\n    }\n    // end\n    use(3)")
+        val heads = mapOf("if" to "if (c)", "for" to "for (i in 0..1)", "while" to "while (c)", "run" to "run", "let" to "g().let")
+        for ((name, head) in heads) {
+            assertEquals(kept, unwrap("    use(0)\n    $head$body\n    use(3)", "Unwrap '$name'"))
+        }
+        assertEquals(kept, unwrap("    use(0)\n    do$body while (c)\n    use(3)", "Unwrap 'do'"))
+        assertEquals(kept, unwrap("    use(0)\n    try$body catch (e: Exception) {\n    }\n    use(3)", "Unwrap 'try'"))
+        assertEquals(kept, unwrap("    use(0)\n    g().let { x ->${body.removePrefix(" {")}\n    use(3)", "Unwrap 'let'"))
+    }
+
+    @Test
+    fun unwrapHandlesOneLineAndUnbracedBodies() {
+        assertEquals(inFunction("    use(1)"), unwrap("    if (c) { us|e(1) }", "Unwrap 'if'"))
+        assertEquals(inFunction("    use(1)"), unwrap("    if (c) us|e(1)", "Unwrap 'if'"))
+    }
+
+    @Test
+    fun unwrapLeavesTheContentOfARawStringAlone() {
+        val raw = "use(\"\"\"\n            a\n\"\"\")"
+        assertEquals(inFunction("    $raw"), unwrap("    if (|c) {\n        $raw\n    }", "Unwrap 'if'"))
+    }
+
+    @Test
+    fun theElseBranchUnwrapsOrGoes() {
+        val code = "    if (c) {\n        use(1)\n    } else {\n        us|e(2)\n    }"
+        assertEquals(listOf("Unwrap 'else'", "Remove 'else'"), unwrapTitles(code))
+        assertEquals(inFunction("    use(2)"), unwrap(code, "Unwrap 'else'"))
+        assertEquals(inFunction("    if (c) {\n        use(1)\n    }"), unwrap(code, "Remove 'else'"))
+    }
+
+    @Test
+    fun anElseIfUnwrapsToAnElse() {
+        assertEquals(
+            inFunction("    if (c) {\n        use(1)\n    } else {\n        use(2)\n        use(3)\n    }"),
+            unwrap("    if (c) {\n        use(1)\n    } else if (!c) {\n        us|e(2)\n        use(3)\n    }", "Unwrap 'if'"),
+        )
+    }
+
+    @Test
+    fun aValueUnwrapsOnlyToOneExpression() {
+        assertEquals(inFunction("    val x = g()"), unwrap("    val x = if (c) { g|() } else { 2 }", "Unwrap 'if'"))
+        assertEquals(inFunction("    val x = 2 * (g() + 1)"), unwrap("    val x = 2 * run { g|() + 1 }", "Unwrap 'run'"))
+        // Its `else` has to stay, and two statements are not a value.
+        assertEquals(listOf("Unwrap 'else'"), unwrapTitles("    val x = if (c) { 1 } else { g|() }"))
+        assertEquals(emptyList(), unwrapTitles("    val x = run { us|e(1); g() }"))
+        assertEquals(emptyList(), unwrapTitles("    val x = run { g|() /* why */ }"))
+        assertEquals(emptyList(), unwrapTitles("    val x = if (|c) { }"))
+    }
+
+    @Test
+    fun unwrappingATryKeepsWhatFinallyDoes() {
+        val code = "    try {\n        us|e(1)\n    } finally {\n        use(2)\n    }"
+        assertEquals(inFunction("    use(1)\n    use(2)"), unwrap(code, "Unwrap 'try'"))
+    }
+
+    @Test
+    fun catchAndFinallyGoOnlyWhenTheTryStaysValid() {
+        val both = "    try {\n        use(1)\n    } catch (e: Exception) {\n        use(%s2)\n    } finally {\n        use(%s3)\n    }"
+        assertEquals(
+            inFunction("    try {\n        use(1)\n    } finally {\n        use(3)\n    }"),
+            unwrap(both.format("|", ""), "Remove 'catch'"),
+        )
+        assertEquals(
+            inFunction("    try {\n        use(1)\n    } catch (e: Exception) {\n        use(2)\n    }"),
+            unwrap(both.format("", "|"), "Remove 'finally'"),
+        )
+        assertEquals(listOf("Unwrap 'try'"), unwrapTitles("    try {\n        use(1)\n    } catch (e: Exception) {\n        us|e(2)\n    }"))
+    }
+
+    @Test
+    fun unwrapStopsAtTheFunctionAndAtALambdaValue() {
+        assertEquals(emptyList(), unwrapTitles("    us|e(1)"))
+        assertEquals(emptyList(), unwrapTitles("    if (c) {\n        fun h() {\n            us|e(1)\n        }\n    }"))
+        assertEquals(emptyList(), unwrapTitles("    run {\n        use({ g|() })\n    }"))
     }
 
     // ---- introduce variable -----------------------------------------------------------------------
