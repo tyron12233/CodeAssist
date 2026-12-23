@@ -56,6 +56,7 @@ import dev.ide.agent.ui.generated.resources.free_ai_in_use
 import dev.ide.agent.ui.generated.resources.free_ai_section_byok
 import dev.ide.agent.ui.generated.resources.free_ai_use_this
 import dev.ide.ui.backend.IdeBackend
+import dev.ide.ui.backend.UiAgentFallback
 import dev.ide.ui.backend.UiAgentModel
 import dev.ide.ui.backend.UiAgentProvider
 import dev.ide.ui.backend.UiOpenRouterSignIn
@@ -129,7 +130,12 @@ internal fun AgentProvidersPage(backend: IdeBackend, onClose: () -> Unit) {
 
     // The provider whose details are open. One at a time, so the list stays a list however many providers there are.
     var expanded by remember { mutableStateOf<String?>(null) }
-    run {
+    // The provider a fallback is being added from, and its models once they are read.
+    val scope = rememberCoroutineScope()
+    var addingFrom by remember { mutableStateOf<UiAgentProvider?>(null) }
+    var addable by remember { mutableStateOf<List<UiAgentModel>?>(null) }
+    val setFallbacks = { list: List<UiAgentFallback> -> backend.agent.setFallbacks(list); cfg = backend.agent.config() }
+    Box(Modifier.fillMaxSize()) {
         run {
             ExpressiveScaffold(
                 title = stringResource(Res.string.chat_providers_title),
@@ -162,9 +168,9 @@ internal fun AgentProvidersPage(backend: IdeBackend, onClose: () -> Unit) {
                             gatewayModel = cfg.gatewayModel,
                             gatewayCaCert = cfg.gatewayCaCert,
                             onSelect = { select(provider.id) },
-                            onSetKey = { backend.agent.setProviderKey(provider.id, it) },
-                            onSetBackupKeys = { backend.agent.setProviderBackupKeys(provider.id, it) },
-                            onSetGateway = { url, model, ca -> backend.agent.setGateway(url, model, ca) },
+                            onSetKey = { backend.agent.setProviderKey(provider.id, it); cfg = backend.agent.config() },
+                            onSetBackupKeys = { backend.agent.setProviderBackupKeys(provider.id, it); cfg = backend.agent.config() },
+                            onSetGateway = { url, model, ca -> backend.agent.setGateway(url, model, ca); cfg = backend.agent.config() },
                             onFetchGatewayModels = { backend.agent.fetchGatewayModels() },
                             signIn = if (provider.id == OPENROUTER && backend.agent.openRouterSignInSupported()) {
                                 { OpenRouterSignInBlock(backend, signIn) }
@@ -173,9 +179,34 @@ internal fun AgentProvidersPage(backend: IdeBackend, onClose: () -> Unit) {
                             },
                         )
                     }
+                    Spacer(Modifier.height(8.dp))
+                    FallbackModels(
+                        cfg = cfg,
+                        ready = cfg.providers.filter { providerReady(it, cfg, freeAi.signedIn) },
+                        loading = addingFrom != null && addable == null,
+                        onAdd = { provider ->
+                            addingFrom = provider
+                            scope.launch { addable = backend.agent.modelsOf(provider.id).ifEmpty { provider.models } }
+                        },
+                        onChange = setFallbacks,
+                    )
                     Spacer(Modifier.height(24.dp))
                 }
             }
+        }
+        val from = addingFrom
+        val choices = addable
+        if (from != null && choices != null) {
+            val done = { addingFrom = null; addable = null }
+            ModelPickerDialog(
+                models = choices,
+                current = "",
+                favorites = emptySet(),
+                recents = emptyList(),
+                onPick = { setFallbacks((cfg.fallbacks + UiAgentFallback(from.id, it)).distinct()); done() },
+                onToggleFavorite = null,
+                onDismiss = done,
+            )
         }
     }
 }

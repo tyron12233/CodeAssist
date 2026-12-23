@@ -306,4 +306,23 @@
     <string name="chat_provider_not_set_up">Belum diatur</string>
     <string name="chat_get_api_key">Dapatkan kunci API</string>
     <string name="chat_provider_use">Gunakan penyedia ini</string>
+    <string name="chat_effort">Penalaran</string>
+    <string name="chat_effort_default">Default</string>
+    <string name="chat_effort_none">Tidak ada</string>
+    <string name="chat_effort_minimal">Minimal</string>
+    <string name="chat_effort_low">Rendah</string>
+    <string name="chat_effort_medium">Sedang</string>
+    <string name="chat_effort_high">Tinggi</string>
+    <string name="chat_effort_xhigh">Sangat tinggi</string>
+    <string name="chat_effort_max">Maksimal</string>
+    <string name="chat_switch_back">Kembali ke %1$s</string>
+    <string name="chat_switch_limit">%1$s mencapai batasnya. Melanjutkan dengan %2$s</string>
+    <string name="chat_switch_down">%1$s tidak merespons. Melanjutkan dengan %2$s</string>
+    <string name="chat_switch_failed">%1$s tidak dapat menjawab. Melanjutkan dengan %2$s</string>
+    <string name="chat_fallback_title">Model cadangan</string>
+    <string name="chat_fallback_hint">Saat model pilihan Anda mencapai batas atau sedang gangguan, chat berlanjut dengan model ini secara berurutan, lalu kembali ke model Anda setelah tersedia lagi. Pesan dan kode Anda saat itu dikirim ke penyedia tersebut.</string>
+    <string name="chat_fallback_add">Tambah model cadangan</string>
+    <string name="chat_fallback_need_provider">Atur penyedia terlebih dahulu.</string>
+    <string name="chat_fallback_move_up">Naikkan</string>
+    <string name="chat_fallback_remove">Hapus model cadangan</string>
 </resources>

@@ -52,6 +52,17 @@ class CheckpointWorkspace(private val delegate: AgentWorkspace) : AgentWorkspace
     @Synchronized
     fun hasChanges(id: Long): Boolean = turns.any { it.id == id && it.entries.isNotEmpty() }
 
+    /**
+     * Drops every snapshot, because something else rewrote the files they are of (a branch switch, a pull): putting
+     * the old contents back would mix the two. The rest of the current turn is not recorded either, since undoing
+     * half of a turn is not undoing it.
+     */
+    @Synchronized
+    fun forget() {
+        turns.clear()
+        current = null
+    }
+
     /** Attributes writes from now on to tool call [id] (see [endCall]). */
     @Synchronized
     fun beginCall(id: String) {

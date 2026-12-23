@@ -306,4 +306,23 @@
     <string name="chat_provider_not_set_up">未设置</string>
     <string name="chat_get_api_key">获取 API 密钥</string>
     <string name="chat_provider_use">使用此提供商</string>
+    <string name="chat_effort">推理</string>
+    <string name="chat_effort_default">默认</string>
+    <string name="chat_effort_none">无</string>
+    <string name="chat_effort_minimal">最少</string>
+    <string name="chat_effort_low">低</string>
+    <string name="chat_effort_medium">中</string>
+    <string name="chat_effort_high">高</string>
+    <string name="chat_effort_xhigh">很高</string>
+    <string name="chat_effort_max">最高</string>
+    <string name="chat_switch_back">已切换回 %1$s</string>
+    <string name="chat_switch_limit">%1$s 已达到限额，改用 %2$s 继续</string>
+    <string name="chat_switch_down">%1$s 没有响应，改用 %2$s 继续</string>
+    <string name="chat_switch_failed">%1$s 无法回答，改用 %2$s 继续</string>
+    <string name="chat_fallback_title">备用模型</string>
+    <string name="chat_fallback_hint">当所选模型达到限额或出现故障时，聊天会按顺序改用这些模型继续，并在您的模型恢复后切换回来。此时您的消息和代码会发送给该提供商。</string>
+    <string name="chat_fallback_add">添加备用模型</string>
+    <string name="chat_fallback_need_provider">请先设置提供商。</string>
+    <string name="chat_fallback_move_up">上移</string>
+    <string name="chat_fallback_remove">移除备用模型</string>
 </resources>

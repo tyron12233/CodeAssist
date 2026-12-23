@@ -6,6 +6,9 @@ import kotlinx.coroutines.flow.StateFlow
 /** A line breakpoint: [line] is 1-based. */
 data class UiBreakpoint(val path: String, val line: Int)
 
+/** A breakpoint the agent set or cleared; [line] is 1-based and [seq] grows by one with each. */
+data class UiBreakpointChange(val seq: Long, val path: String, val line: Int, val on: Boolean)
+
 enum class UiDebugStatus { Idle, Running, Paused, Ended }
 
 enum class UiPauseReason { Breakpoint, Step, Exception, Pause }
@@ -41,6 +44,9 @@ interface DebugService {
     fun canDebugTask(taskId: String): Boolean = false
 
     val state: StateFlow<UiDebugState>
+
+    /** The latest breakpoint changes made outside the editor, oldest first; the host takes them into its own set. */
+    val breakpointChanges: StateFlow<List<UiBreakpointChange>> get() = MutableStateFlow(emptyList())
 
     /** Replace every breakpoint (the host keeps them, per project). */
     fun setBreakpoints(breakpoints: Set<UiBreakpoint>) {}

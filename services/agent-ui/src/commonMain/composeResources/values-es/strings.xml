@@ -318,4 +318,23 @@
     <string name="chat_provider_not_set_up">Sin configurar</string>
     <string name="chat_get_api_key">Obtener una clave de API</string>
     <string name="chat_provider_use">Usar este proveedor</string>
+    <string name="chat_effort">Razonamiento</string>
+    <string name="chat_effort_default">Predeterminado</string>
+    <string name="chat_effort_none">Ninguno</string>
+    <string name="chat_effort_minimal">Mínimo</string>
+    <string name="chat_effort_low">Bajo</string>
+    <string name="chat_effort_medium">Medio</string>
+    <string name="chat_effort_high">Alto</string>
+    <string name="chat_effort_xhigh">Muy alto</string>
+    <string name="chat_effort_max">Máximo</string>
+    <string name="chat_switch_back">De vuelta a %1$s</string>
+    <string name="chat_switch_limit">%1$s alcanzó su límite. Se continúa con %2$s</string>
+    <string name="chat_switch_down">%1$s no responde. Se continúa con %2$s</string>
+    <string name="chat_switch_failed">%1$s no pudo responder. Se continúa con %2$s</string>
+    <string name="chat_fallback_title">Modelos de reserva</string>
+    <string name="chat_fallback_hint">Cuando el modelo elegido alcanza un límite o no está disponible, el chat continúa con estos, en orden, y vuelve a tu modelo cuando esté disponible. Tus mensajes y tu código se envían entonces a ese proveedor.</string>
+    <string name="chat_fallback_add">Añadir modelo de reserva</string>
+    <string name="chat_fallback_need_provider">Configura primero un proveedor.</string>
+    <string name="chat_fallback_move_up">Subir</string>
+    <string name="chat_fallback_remove">Quitar modelo de reserva</string>
 </resources>

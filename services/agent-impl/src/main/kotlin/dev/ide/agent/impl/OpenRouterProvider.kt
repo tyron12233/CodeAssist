@@ -21,7 +21,7 @@ import dev.ide.agent.ProviderConfig
  * OpenRouter keeps it on the provider endpoint that holds its cache from the first request on.
  */
 class OpenRouterProvider(private val transport: LlmTransport) : LlmProvider {
-    private val openai = OpenAiProvider(transport, explicitPromptCaching = true, stickySessions = true)
+    private val openai = OpenAiProvider(transport, explicitPromptCaching = true, stickySessions = true, gatewayEfforts = ::effortLevels)
 
     override val id: String = "openrouter"
     override val displayName: String = "OpenRouter"
@@ -34,6 +34,17 @@ class OpenRouterProvider(private val transport: LlmTransport) : LlmProvider {
     )
     override val defaultModel: String = "anthropic/claude-opus-5"
 
+    /** Effort levels by model id, from the `reasoning` object of the live model list ([listModels]). */
+    private val listedEfforts = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+    /** What the live list says, else what the vendor's own table says for a Claude, GPT or Gemini id. */
+    override fun effortLevels(model: String): List<String>? = listedEfforts[model] ?: when (model.substringBefore('/').removePrefix("~")) {
+        "anthropic" -> AnthropicModels.effortLevels(model.replace('.', '-'))
+        "openai" -> OpenAiModels.effortLevels(model)
+        "google" -> model.substringAfter('/').takeIf { it.startsWith("gemini-") }?.let(GeminiModels::effortLevels)
+        else -> null
+    }
+
     override fun client(config: ProviderConfig): LlmClient =
         openai.client(config.copy(baseUrl = config.baseUrl?.takeIf { it.isNotBlank() } ?: DEFAULT_BASE))
 
@@ -44,6 +55,9 @@ class OpenRouterProvider(private val transport: LlmTransport) : LlmProvider {
         data.mapNotNull { it.asObj() }
             .mapNotNull { m ->
                 val modelId = m["id"].asStr() ?: return@mapNotNull null
+                // A model that takes no effort level has no `supported_efforts` (or no `reasoning` at all).
+                val efforts = m["reasoning"].asObj()?.get("supported_efforts").asArr()?.mapNotNull { it.asStr() }.orEmpty()
+                listedEfforts[modelId] = EffortLevels.ordered(efforts)
                 LlmModelInfo(modelId, m["name"].asStr() ?: modelId)
             }
             .ifEmpty { models }

@@ -7,6 +7,7 @@ import dev.ide.build.LineBreakpoint
 import dev.ide.core.BackendContext
 import dev.ide.ui.backend.DebugService
 import dev.ide.ui.backend.UiBreakpoint
+import dev.ide.ui.backend.UiBreakpointChange
 import dev.ide.ui.backend.UiDebugFrame
 import dev.ide.ui.backend.UiDebugState
 import dev.ide.ui.backend.UiDebugStatus
@@ -41,6 +42,10 @@ internal class DebugBackend(private val ctx: BackendContext) : DebugService {
         .flatMapLatest { it?.state ?: flowOf(DebugState()) }
         .map { it.toUi() }
         .stateIn(scope, SharingStarted.Eagerly, UiDebugState())
+
+    override val breakpointChanges: StateFlow<List<UiBreakpointChange>> = ctx.engineFlow(emptyList()) { it.debugSessions.changes }
+        .map { all -> all.map { UiBreakpointChange(it.seq, it.path, it.line, it.on) } }
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     override fun setBreakpoints(breakpoints: Set<UiBreakpoint>) {
         val set = breakpoints.mapTo(HashSet()) { LineBreakpoint(it.path, it.line) }

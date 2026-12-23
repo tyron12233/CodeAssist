@@ -54,6 +54,11 @@ class AnthropicProvider(
     @Volatile
     private var strictRefused = false
 
+    /** Effort levels by model id, as the account's model list reported them ([listModels]). */
+    private val listedEfforts = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+    override fun effortLevels(model: String): List<String>? = listedEfforts[model] ?: AnthropicModels.effortLevels(model)
+
     override fun client(config: ProviderConfig): LlmClient = LlmClient { request ->
         flow {
             val strict = !strictRefused
@@ -100,6 +105,7 @@ class AnthropicProvider(
         data.mapNotNull { it.asObj() }
             .mapNotNull { m ->
                 val modelId = m["id"].asStr() ?: return@mapNotNull null
+                AnthropicModels.listedEffort(m)?.let { listedEfforts[modelId] = it }
                 LlmModelInfo(
                     modelId,
                     m["display_name"].asStr() ?: modelId,
@@ -118,9 +124,6 @@ class AnthropicProvider(
         }
     }.catch { e -> emit(LlmStreamEvent.Failed(e.message ?: "Anthropic stream error", e)) }
 
-    private fun modelSupportsThinking(model: String): Boolean =
-        models.firstOrNull { it.id == model }?.supportsThinking ?: true
-
     private fun buildBody(request: LlmRequest, strict: Boolean): String = buildJsonObject {
         put("model", request.model)
         put("max_tokens", request.maxTokens)
@@ -130,10 +133,10 @@ class AnthropicProvider(
         // (big token + latency win over a long agentic loop). Breakpoints on a prefix below the provider
         // minimum are simply ignored, so this never hurts.
         request.system?.takeIf { it.isNotBlank() }?.let { put("system", systemBlocks(it)) }
-        if (request.thinking && modelSupportsThinking(request.model)) {
+        if (request.thinking && AnthropicModels.adaptiveThinking(request.model)) {
             put("thinking", buildJsonObject { put("type", "adaptive") })
         }
-        effortLevel(request.effort)?.let { level ->
+        EffortLevels.fit(request.effort, effortLevels(request.model) ?: EffortLevels.LOW_TO_MAX)?.let { level ->
             put("output_config", buildJsonObject { put("effort", level) })
         }
         val toolsArray = toolBlocks(request.tools, request.webSearch, strict)
@@ -162,18 +165,6 @@ class AnthropicProvider(
                 if (webSearch) put("exclude_tools", buildJsonArray { add("web_search") })
             })
         })
-    }
-
-    /**
-     * Maps the neutral effort level onto `output_config.effort`. The two sub-`low` levels exist for the OpenAI
-     * dialect's tool-use constraint and have no counterpart here, so they become `low` rather than switching
-     * thinking off — disabled thinking on this family has documented failure modes in a tool loop, where the
-     * model can write a tool call into its visible text and the call simply never runs.
-     */
-    private fun effortLevel(effort: String?): String? = when (effort?.takeIf { it.isNotBlank() }) {
-        null -> null
-        LlmEffort.NONE, LlmEffort.MINIMAL -> LlmEffort.LOW
-        else -> effort
     }
 
     /** The system prompt as a single cached text block, on the long TTL (see [ephemeral]). */
@@ -268,7 +259,7 @@ class AnthropicProvider(
         betas += CONTEXT_MANAGEMENT_BETA
         // Let the model keep reasoning across tool calls within a turn (reasons about tool results, not only
         // up front) — the agentic-loop quality lever.
-        if (request.thinking && modelSupportsThinking(request.model)) betas += INTERLEAVED_THINKING_BETA
+        if (request.thinking && AnthropicModels.adaptiveThinking(request.model)) betas += INTERLEAVED_THINKING_BETA
         return betas.joinToString(",").takeIf { it.isNotEmpty() }
     }
 
@@ -634,4 +625,46 @@ internal class AnthropicStreamDecoder {
         "refusal" -> StopReason.REFUSAL
         else -> StopReason.END_TURN
     }
+}
+
+/** What each Claude model takes for `output_config.effort`, for when the model list has not been read. */
+internal object AnthropicModels {
+    /**
+     * `none` and `minimal` have no counterpart here, so [EffortLevels.fit] turns them into `low` rather than
+     * switching thinking off: disabled thinking on this family has documented failure modes in a tool loop, where
+     * the model can write a tool call into its visible text and the call simply never runs. Null for a model this
+     * does not know, which newer ones are; those have all taken every level.
+     */
+    fun effortLevels(model: String): List<String>? {
+        val id = model.substringAfterLast('/')
+        return when {
+            NO_EFFORT.any { id.startsWith(it) } -> emptyList()
+            id.startsWith("claude-opus-4-5") -> EffortLevels.LOW_TO_HIGH
+            id.startsWith("claude-opus-4-6") || id.startsWith("claude-sonnet-4-6") -> EffortLevels.LOW_TO_HIGH + LlmEffort.MAX
+            id.startsWith("claude-") -> EffortLevels.LOW_TO_MAX
+            else -> null
+        }
+    }
+
+    /** Whether [model] takes `thinking: adaptive`; Opus 4.5 and everything before it wants a token budget. */
+    fun adaptiveThinking(model: String): Boolean {
+        val id = model.substringAfterLast('/')
+        return NO_EFFORT.none { id.startsWith(it) } && !id.startsWith("claude-opus-4-5")
+    }
+
+    /** `capabilities.effort` of one entry of `GET /v1/models`, or null when the entry does not carry it. */
+    fun listedEffort(model: JsonObject): List<String>? {
+        val effort = model["capabilities"].asObj()?.get("effort").asObj() ?: return null
+        if (!supported(effort)) return emptyList()
+        return EffortLevels.ordered(effort.keys.filter { key -> effort[key].asObj()?.let(::supported) == true })
+            .ifEmpty { null }
+    }
+
+    private fun supported(o: JsonObject): Boolean = o["supported"].toString() == "true"
+
+    /** The models that answer an effort level with a 400. */
+    private val NO_EFFORT = listOf(
+        "claude-haiku-4", "claude-sonnet-4-5", "claude-sonnet-4-2", "claude-sonnet-4-0", "claude-opus-4-1",
+        "claude-opus-4-2", "claude-opus-4-0", "claude-3",
+    )
 }

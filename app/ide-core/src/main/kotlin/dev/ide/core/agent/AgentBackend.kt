@@ -7,6 +7,7 @@ import dev.ide.agent.AgentTool
 import dev.ide.agent.AllowAllGate
 import dev.ide.agent.ContentPart
 import dev.ide.agent.FileChange
+import dev.ide.agent.LlmEffort
 import dev.ide.agent.LlmMessage
 import dev.ide.agent.LlmModelInfo
 import dev.ide.agent.PermissionMode
@@ -25,6 +26,8 @@ import dev.ide.agent.impl.LlmErrorKind
 import dev.ide.agent.impl.RequestPacer
 import dev.ide.agent.impl.HistoryCompactor
 import dev.ide.agent.impl.KeyFailoverClient
+import dev.ide.agent.impl.ModelFallback
+import dev.ide.agent.impl.ModelRoute
 import dev.ide.agent.impl.OkHttpLlmTransport
 import dev.ide.agent.impl.OpenRouterUsage
 import dev.ide.agent.impl.SystemPrompt
@@ -49,9 +52,11 @@ import dev.ide.ui.backend.UiAgentSessionSummary
 import dev.ide.ui.backend.UiAgentTodo
 import dev.ide.ui.backend.UiAgentTodoStatus
 import dev.ide.ui.backend.UiAgentConfig
+import dev.ide.ui.backend.UiAgentFallback
 import dev.ide.ui.backend.UiAgentMessage
 import dev.ide.ui.backend.UiAgentUsage
 import dev.ide.ui.backend.UiAgentModel
+import dev.ide.ui.backend.UiAgentModelSwitch
 import dev.ide.ui.backend.UiAgentPermissionDecision
 import dev.ide.ui.backend.UiAgentPermissionMode
 import dev.ide.ui.backend.UiAgentPermissionRequest
@@ -204,6 +209,25 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
     private val moduleTools: List<AgentTool> = ModuleTools.tools({ ctx.servicesOrNull }) { ctx.bumpFileSystemEpoch() } +
         TestTools.tools({ ctx.servicesOrNull }) { ctx.buildRunnerFor(it) }
 
+    /** The debugger ([DebugTools]). The chat's alone: the user follows it in the editor beside the chat. */
+    private val debugTools: List<AgentTool> = DebugTools({ ctx.servicesOrNull }) { task ->
+        (ctx as? dev.ide.ui.backend.IdeBackend)?.build?.runTask(task) ?: ctx.services.buildRunner.runTask(task)
+    }.tools
+
+    /** Git and GitHub ([GitTools]), over the Git screen's own backend. */
+    private val gitTools: List<AgentTool> = GitTools(
+        vcs = { (ctx as? dev.ide.ui.backend.IdeBackend)?.vcs },
+        gitHub = { (ctx as? dev.ide.ui.backend.IdeBackend)?.vcs as? dev.ide.core.backend.GitHubAccess },
+        saveEditors = { ctx.servicesOrNull?.let { engine -> ctx.background { engine.flushOpenDocuments() } } },
+        onTreeReplaced = ::dropUndo,
+    ).tools
+
+    /** Undo restores files as they were before a turn, which is wrong once Git has replaced them. */
+    private fun dropUndo() {
+        checkpoints.forget()
+        _chatState.update { s -> s.copy(messages = s.messages.map { if (it.canUndo) it.copy(canUndo = false) else it }) }
+    }
+
     // --- ask_user: the agent's multiple-choice questions, answered in the chat ---
 
     private val _questionRequest = MutableStateFlow<dev.ide.ui.backend.UiAgentQuestionRequest?>(null)
@@ -241,15 +265,21 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
 
     /** The MCP server's tools write straight to the workspace: an external client's edits are not a chat turn,
      *  and recording them into one would let that turn's Undo revert someone else's work. */
-    private val mcpTools = SimpleToolRegistry(builtinTools(workspace) + ftpControlTool + moduleTools)
+    private val mcpTools = SimpleToolRegistry(builtinTools(workspace) + ftpControlTool + moduleTools + gitTools)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val log = Log.logger("ide.agent")
 
     /** The MCP servers and skills the user connected (see [AgentConnections]). */
     private val agentConnections = AgentConnections(ctx, scope)
 
+    private val helperTools: List<AgentTool> = dev.ide.agent.impl.SubAgentTools(
+        available = { tools.tools },
+        newLoop = ::helperLoop,
+        onUsage = { used -> helperUsage.updateAndGet { it + used } },
+    ).tools
+
     // ask_user is the chat's alone: an MCP client has no card to answer it with.
-    private val builtinChatTools: List<AgentTool> = builtinTools(checkpoints) + ftpControlTool + moduleTools + askUser
+    private val builtinChatTools: List<AgentTool> = builtinTools(checkpoints) + ftpControlTool + moduleTools + gitTools + debugTools + helperTools + askUser
 
     /**
      * The chat's tools: the built-ins, then whatever the connected MCP servers and installed skills add. Read on
@@ -396,7 +426,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
             port = CodeAssistMcpServer.DEFAULT_HTTP_PORT,
             tools = mcpTools,
             gate = AllowAllGate,
-            notes = listOf(ModuleTools.PROMPT),
+            notes = listOf(ModuleTools.PROMPT, GitTools.PROMPT),
         )
     } catch (e: Exception) {
         // WARN, not ERROR: an ERROR carrying a throwable is what raises the app's critical-error dialog, and
@@ -543,7 +573,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         val base = relayBaseUrl() ?: return
         val server = try {
             CodeAssistMcpServer.startHttpServer(
-                workspace = workspace, port = 0, tools = mcpTools, gate = AllowAllGate, notes = listOf(ModuleTools.PROMPT),
+                workspace = workspace, port = 0, tools = mcpTools, gate = AllowAllGate, notes = listOf(ModuleTools.PROMPT, GitTools.PROMPT),
             )
         } catch (e: Exception) {
             log.warn("The relay's MCP server did not start: ${e.message}")
@@ -672,14 +702,15 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
             get() = if (selectedId == GATEWAY) !baseUrl.isNullOrBlank() else keys.isNotEmpty()
     }
 
-    private fun resolveConfig(): ResolvedConfig {
-        val selected = pref("provider") ?: registry.providers.firstOrNull()?.id ?: "anthropic"
+    /** The user's own choice, or, given a [route], that provider and model with their keys and endpoint. */
+    private fun resolveConfig(route: ModelRoute? = null): ResolvedConfig {
+        val selected = route?.providerId ?: selectedProviderId()
         if (selected == GATEWAY) {
             return ResolvedConfig(
                 selectedId = GATEWAY,
                 clientProviderId = "openai",
                 apiKey = pref("gatewayKey"),
-                model = pref("gatewayModel").orEmpty(),
+                model = route?.model ?: pref("gatewayModel").orEmpty(),
                 baseUrl = pref("gatewayBaseUrl"),
                 caCertificatePem = pref("gatewayCaCert"),
                 backupKeys = backupKeys(GATEWAY),
@@ -696,7 +727,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
                 keylessPluginProvider(selected) -> pref(keyField(selected))?.takeIf { it.isNotBlank() } ?: KEYLESS_PLUGIN_KEY
                 else -> pref(keyField(selected))
             },
-            model = chosenModel(selected) ?: preferredModels[selected] ?: provider?.defaultModel.orEmpty(),
+            model = route?.model ?: chosenModel(selected) ?: preferredModels[selected] ?: provider?.defaultModel.orEmpty(),
             baseUrl = null,
             backupKeys = backupKeys(selected),
         )
@@ -825,6 +856,91 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         loopSignature = null
     }
 
+    // --- reasoning effort: a level per model, over the setting's default ---
+
+    private fun effortLevelsOf(cfg: ResolvedConfig): List<String> {
+        val provider = registry.provider(cfg.clientProviderId) ?: return emptyList()
+        val model = cfg.model.ifBlank { provider.defaultModel }
+        // A gateway may serve anything, so what the OpenAI client knows about an id only holds for OpenAI's own.
+        return provider.effortLevels(model) ?: if (cfg.selectedId == GATEWAY) GATEWAY_EFFORTS else emptyList()
+    }
+
+    /** The level to send for [cfg]'s model: the one picked in the chat, else the setting; null sends nothing. */
+    private fun effortFor(cfg: ResolvedConfig): String? {
+        val picked = modelEfforts(cfg.selectedId)[cfg.model]
+        return (picked ?: pref("reasoningEffort"))?.takeIf { it != REASONING_EFFORT_DEFAULT }
+    }
+
+    /** The levels picked in the chat for [providerId]'s models, kept as one `level model` a line. */
+    private fun modelEfforts(providerId: String): Map<String, String> =
+        prefList("modelEffort.$providerId").associate { it.substringAfter(' ') to it.substringBefore(' ') }
+
+    override fun setReasoningEffort(level: String) {
+        val cfg = resolveConfig()
+        val all = modelEfforts(cfg.selectedId) + (cfg.model to level.ifBlank { REASONING_EFFORT_DEFAULT })
+        ctx.manager?.setPreference(
+            "settings.$AI_PAGE.modelEffort.${cfg.selectedId}",
+            all.entries.joinToString("\n") { "${it.value} ${it.key}" },
+        )
+        resetLoop()
+    }
+
+    // --- fallback models ---
+
+    private val fallback = ModelFallback()
+
+    /** The fallback the conversation is on; null while it runs on the user's own choice. */
+    @Volatile
+    private var activeRoute: ModelRoute? = null
+
+    private fun fallbackRoutes(): List<ModelRoute> = ModelFallback.decode(pref("fallbacks"))
+
+    private fun routeOf(cfg: ResolvedConfig): ModelRoute =
+        ModelRoute(cfg.selectedId, cfg.model.ifBlank { registry.provider(cfg.clientProviderId)?.defaultModel.orEmpty() })
+
+    /** The user's own model, then their fallbacks that are set up (a key, a sign-in), in order. */
+    private fun usableRoutes(): List<ModelRoute> {
+        val primary = routeOf(resolveConfig())
+        return (listOf(primary) + fallbackRoutes().filter { registry.provider(resolveConfig(it).clientProviderId) != null && resolveConfig(it).ready })
+            .distinct()
+    }
+
+    /** The next model to try after [failed], or null when none is left; it does not sit [failed] out itself. */
+    private fun nextRoute(failed: ModelRoute): ModelRoute? = fallback.firstReady(usableRoutes().filter { it != failed })
+
+    /**
+     * Whether [error] is one a different model gets past. The free tier's own refusals (out of points, signed out)
+     * arrive as a plain bad request, or with no kind at all, and are told apart by what the wallet says.
+     */
+    private fun fallsBack(error: AgentEvent.Error, route: ModelRoute): Boolean {
+        val kind = error.kind?.let { k -> LlmErrorKind.entries.firstOrNull { it.name == k } }
+        if (ModelFallback.eligible(kind)) return true
+        if (route.providerId != FREE_AI) return false
+        if (!freeAiCredits.signedIn()) return true
+        return kind == LlmErrorKind.INVALID_REQUEST && FREE_AI_SPENT.containsMatchIn(error.message)
+    }
+
+    override fun setFallbacks(fallbacks: List<UiAgentFallback>) {
+        ctx.manager?.setPreference(
+            "settings.$AI_PAGE.fallbacks",
+            ModelFallback.encode(fallbacks.filter { it.model.isNotBlank() }.map { ModelRoute(it.providerId, it.model.trim()) }),
+        )
+        fallback.clear()
+        resetLoop()
+    }
+
+    override suspend fun modelsOf(providerId: String): List<UiAgentModel> {
+        if (providerId == GATEWAY) return fetchGatewayModels().orEmpty()
+        val provider = registry.provider(providerId) ?: return emptyList()
+        val cfg = resolveConfig(ModelRoute(providerId, provider.defaultModel))
+        if (!cfg.ready) return provider.models.map { UiAgentModel(it.id, it.displayName) }
+        val listed = withContext(Dispatchers.IO) {
+            runCatching { provider.listModels(ProviderConfig(cfg.keys.firstOrNull().orEmpty(), cfg.baseUrl, cfg.caCertificatePem)) }
+                .getOrDefault(provider.models)
+        }
+        return listed.map { UiAgentModel(it.id, it.displayName) }
+    }
+
     override fun config(): UiAgentConfig {
         val cfg = resolveConfig()
         val builtins = registry.providers.map { p ->
@@ -855,6 +971,9 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
             gatewayBaseUrl = pref("gatewayBaseUrl").orEmpty(),
             gatewayModel = pref("gatewayModel").orEmpty(),
             gatewayCaCert = pref("gatewayCaCert").orEmpty(),
+            effortLevels = effortLevelsOf(cfg),
+            effort = dev.ide.agent.impl.EffortLevels.fit(effortFor(cfg), effortLevelsOf(cfg)).orEmpty(),
+            fallbacks = fallbackRoutes().map { UiAgentFallback(it.providerId, it.model) },
         )
     }
 
@@ -864,6 +983,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
 
     override fun setModel(model: String) {
         val selected = selectedProviderId()
+        fallback.clear()
         val field = if (selected == GATEWAY) "gatewayModel" else "model.$selected"
         ctx.manager?.setPreference("settings.$AI_PAGE.$field", model)
         if (model.isNotBlank()) {
@@ -889,22 +1009,26 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
     }
 
     override fun selectProvider(id: String) {
+        fallback.clear()
         ctx.manager?.setPreference("settings.$AI_PAGE.provider", id)
         resetLoop()
     }
 
     override fun setProviderKey(providerId: String, key: String) {
+        fallback.clear()
         ctx.manager?.setPreference("settings.$AI_PAGE.${keyField(providerId)}", key)
         resetLoop()
     }
 
     override fun setProviderBackupKeys(providerId: String, keys: List<String>) {
+        fallback.clear()
         val joined = keys.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
         ctx.manager?.setPreference("settings.$AI_PAGE.${keyField(providerId)}.backups", joined)
         resetLoop()
     }
 
     override fun setGateway(baseUrl: String, model: String, caCert: String) {
+        fallback.clear()
         ctx.manager?.setPreference("settings.$AI_PAGE.gatewayBaseUrl", baseUrl)
         ctx.manager?.setPreference("settings.$AI_PAGE.gatewayModel", model)
         ctx.manager?.setPreference("settings.$AI_PAGE.gatewayCaCert", caCert)
@@ -1125,6 +1249,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         loop?.reset()
         loop = null
         loopSignature = null
+        activeRoute = null
         pendingHistory = null
         pendingNotes.clear()
         sessionAllowAll = false
@@ -1145,7 +1270,18 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
      * bound to the model that produced it. Null (with an error shown) when the agent is not configured.
      */
     private fun ensureLoop(): AgentLoop? {
-        val cfg = resolveConfig()
+        val own = routeOf(resolveConfig())
+        // The user's model first, unless it failed a moment ago and a fallback can take this turn instead.
+        val route = (if (fallbackRoutes().isEmpty()) own else fallback.firstReady(usableRoutes()) ?: own).takeIf { it != own }
+        val before = activeRoute ?: own
+        val built = buildLoop(route) ?: return null
+        if (before != (route ?: own) && _chatState.value.messages.isNotEmpty()) appendSwitch(before, route ?: own, reason = "")
+        return built
+    }
+
+    /** [ensureLoop] for one [route]: a fallback, or null for the user's own choice. */
+    private fun buildLoop(route: ModelRoute?): AgentLoop? {
+        val cfg = resolveConfig(route)
         val provider = registry.provider(cfg.clientProviderId)
         if (provider == null) {
             appendError("Unknown AI provider '${cfg.selectedId}'.")
@@ -1168,29 +1304,53 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         val maxTokens = prefInt("maxTokens") ?: if (cfg.selectedId == FREE_AI) FREE_AI_MAX_TOKENS else DEFAULT_MAX_TOKENS
         val thinkingBudget = prefInt("thinkingBudget")
         val webSearch = prefBool("webSearch", default = true)
-        // "default" (or unset) leaves the field off the request, so each provider keeps its own default.
-        val effort = pref("reasoningEffort")?.takeIf { it != REASONING_EFFORT_DEFAULT }
+        val effort = effortFor(cfg)
         val pacer = pacerFor(cfg, model)
         val clientSignature =
             "${cfg.selectedId}|$model|${cfg.baseUrl}|${cfg.keys.hashCode()}|${cfg.caCertificatePem.hashCode()}"
         val signature = "$clientSignature|$maxIterations|$maxTokens|$thinkingBudget|$webSearch|$effort|${System.identityHashCode(pacer)}"
         val existing = loop
+        activeRoute = route
         if (existing != null && loopSignature == signature) return existing
 
         val restored = pendingHistory
         val carried = restored ?: existing?.snapshot()
         val modelChanged = restored != null || (loopClientSignature != null && loopClientSignature != clientSignature)
+        val built = newLoop(
+            cfg, provider, model, tools, ::systemPrompt, maxTokens, maxIterations, checkpoints,
+            fallbackReady = { nextRoute(ModelRoute(cfg.selectedId, model)) != null },
+        )
+        if (!carried.isNullOrEmpty()) built.restore(carried, dropThinking = modelChanged)
+        pendingHistory = null
+        loop = built
+        loopSignature = signature
+        loopClientSignature = clientSignature
+        return built
+    }
+
+    /** An empty conversation with [model] on [provider], set up as the AI settings say. */
+    private fun newLoop(
+        cfg: ResolvedConfig,
+        provider: dev.ide.agent.LlmProvider,
+        model: String,
+        tools: dev.ide.agent.AgentToolRegistry,
+        systemPrompt: () -> String,
+        maxTokens: Int,
+        maxIterations: Int,
+        checkpoints: CheckpointWorkspace?,
+        fallbackReady: () -> Boolean,
+    ): AgentLoop {
         val client = KeyFailoverClient(keyPoolFor(cfg, model)) { key ->
             provider.client(ProviderConfig(key, cfg.baseUrl, cfg.caCertificatePem))
         }
-        val built = AgentLoop(
-            client, model, tools, gate, ::systemPrompt,
+        return AgentLoop(
+            client, model, tools, gate, systemPrompt,
             sessionContext = ::sessionContext,
             maxTokens = maxTokens,
             maxIterations = maxIterations,
-            thinkingBudget = thinkingBudget,
-            webSearch = webSearch,
-            effort = effort,
+            thinkingBudget = prefInt("thinkingBudget"),
+            webSearch = prefBool("webSearch", default = true),
+            effort = effortFor(cfg.copy(model = model)),
             // The free tier's proxy sees the whole request before Anthropic trims anything, so the conversation is
             // trimmed here too, and summarized once trimming is not enough.
             compactor = when {
@@ -1204,16 +1364,38 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
             },
             autoCompactChars = if (cfg.selectedId == FREE_AI) FREE_AI_COMPACT_CHARS else null,
             autoCompactTokens = if (cfg.selectedId == FREE_AI) FREE_AI_COMPACT_TOKENS else null,
-            pacer = pacer,
+            pacer = pacerFor(cfg, model),
             checkpoints = checkpoints,
+            fallbackReady = fallbackReady,
         )
-        if (!carried.isNullOrEmpty()) built.restore(carried, dropThinking = modelChanged)
-        pendingHistory = null
-        loop = built
-        loopSignature = signature
-        loopClientSignature = clientSignature
-        return built
     }
+
+    /**
+     * A helper's conversation ([SubAgentTools]): on the model the chat is on now, or the helper model of the
+     * settings when the chat runs on the provider it was set for. No checkpoints of its own: its edits go through
+     * the chat's tools, which record them under the call that started it.
+     */
+    private fun helperLoop(offered: List<AgentTool>, section: String): AgentLoop? {
+        val cfg = resolveConfig(activeRoute)
+        val provider = registry.provider(cfg.clientProviderId)?.takeIf { cfg.ready } ?: return null
+        val own = pref("helperModel")?.trim()?.takeIf { it.isNotEmpty() && activeRoute == null }
+        val model = own ?: cfg.model.ifBlank { provider.defaultModel }
+        val prompt = SystemPrompt.grounding(
+            offered.map { it.spec.name },
+            ctx.servicesOrNull?.let { projectInstructions(it) },
+            listOf(ModuleTools.PROMPT, GitTools.PROMPT, section),
+        )
+        return newLoop(
+            cfg, provider, model, SimpleToolRegistry(offered), { prompt },
+            maxTokens = prefInt("maxTokens") ?: if (cfg.selectedId == FREE_AI) FREE_AI_MAX_TOKENS else DEFAULT_MAX_TOKENS,
+            maxIterations = minOf(prefInt("maxIterations") ?: DEFAULT_MAX_ITERATIONS, HELPER_MAX_ITERATIONS),
+            checkpoints = null,
+            fallbackReady = { false },
+        )
+    }
+
+    /** What helpers used since the turn began; the turn's own total does not know about them. */
+    private val helperUsage = java.util.concurrent.atomic.AtomicReference(dev.ide.agent.TokenUsage())
 
     override fun send(text: String) {
         if (text.isBlank() || _chatState.value.busy) return
@@ -1234,10 +1416,11 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
             )
         }
         checkpoints.startTurn(userId)
+        helperUsage.set(dev.ide.agent.TokenUsage())
         val notes = pendingNotes.toList().also { pendingNotes.clear() }
-        runLoop(assistantId, userId) { sink ->
+        runLoop(activeLoop, assistantId, userId) { current, sink ->
             val (prompt, images) = buildPrompt(text, attachments, notes)
-            activeLoop.send(prompt, sink, images)
+            current.send(prompt, sink, images)
         }
     }
 
@@ -1253,7 +1436,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
             )
         }
         val userId = _chatState.value.messages.lastOrNull { it.role == UiAgentRole.USER }?.id
-        runLoop(assistantId, userId) { sink -> activeLoop.retry(sink) }
+        runLoop(activeLoop, assistantId, userId) { current, sink -> current.retry(sink) }
     }
 
     /**
@@ -1316,11 +1499,28 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
     /** Run a loop turn on the scope, folding its events into [assistantId] and mapping any failure to a
      *  retryable error bubble; afterwards mark [userId]'s turn undoable if it changed files, and save the
      *  session. Shared by [send], [retry] and the commands. */
-    private fun runLoop(assistantId: Long, userId: Long? = null, block: suspend (AgentEventSink) -> Unit) {
+    private fun runLoop(
+        start: AgentLoop,
+        assistantId: Long,
+        userId: Long? = null,
+        /** How a fallback model takes over: it resumes the conversation, whose last message is already in it. */
+        again: suspend (AgentLoop, AgentEventSink) -> Unit = { next, sink -> next.retry(sink) },
+        block: suspend (AgentLoop, AgentEventSink) -> Unit,
+    ) {
         job = scope.launch {
-            val sink = AgentEventSink { event -> applyEvent(assistantId, event) }
             try {
-                block(sink)
+                var current = start
+                var step = block
+                while (true) {
+                    val failed = runStep(assistantId, current, step) ?: break
+                    val next = moveOn(assistantId, failed)
+                    if (next == null) {
+                        applyEvent(assistantId, failed)
+                        break
+                    }
+                    current = next
+                    step = again
+                }
             } catch (e: CancellationException) {
                 finishStreaming()
                 afterTurn(userId)
@@ -1333,10 +1533,66 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         }
     }
 
+    /**
+     * Runs [step] on [current]. Returns the error that ended it when a fallback model could carry on from there,
+     * without showing it; every other event goes to the chat. A reply that broke off half-way is not one: the user
+     * has seen its start, and a second model would say it again.
+     */
+    private suspend fun runStep(
+        assistantId: Long,
+        current: AgentLoop,
+        step: suspend (AgentLoop, AgentEventSink) -> Unit,
+    ): AgentEvent.Error? {
+        val route = activeRoute ?: routeOf(resolveConfig())
+        var streamed = false
+        var failed: AgentEvent.Error? = null
+        step(current) { event ->
+            when (event) {
+                is AgentEvent.AssistantTextDelta, is AgentEvent.AssistantThinkingDelta -> streamed = true
+                is AgentEvent.ToolCallFinished, is AgentEvent.ToolCallDenied -> streamed = false
+                else -> Unit
+            }
+            if (event is AgentEvent.Error && !streamed && fallbackRoutes().isNotEmpty() && fallsBack(event, route)) failed = event
+            else applyEvent(assistantId, event)
+        }
+        return failed
+    }
+
+    /** Sits the failed model out and moves the conversation to the next one, or null when none is ready. */
+    private fun moveOn(assistantId: Long, error: AgentEvent.Error): AgentLoop? {
+        val from = activeRoute ?: routeOf(resolveConfig())
+        fallback.bench(from, error.kind?.let { k -> LlmErrorKind.entries.firstOrNull { it.name == k } })
+        val to = nextRoute(from) ?: return null
+        val next = buildLoop(to.takeIf { it != routeOf(resolveConfig()) }) ?: return null
+        appendSwitch(from, to, error.kind.orEmpty(), before = assistantId)
+        return next
+    }
+
+    /** Notes in the chat that another model is answering, ahead of message [before] when it is in progress. */
+    private fun appendSwitch(from: ModelRoute, to: ModelRoute, reason: String, before: Long? = null) {
+        val note = UiAgentMessage(
+            msgIds.incrementAndGet(), UiAgentRole.ASSISTANT,
+            modelSwitch = UiAgentModelSwitch(routeLabel(from), routeLabel(to), reason),
+        )
+        _chatState.update { s ->
+            val at = s.messages.indexOfLast { it.id == before }.takeIf { it >= 0 } ?: s.messages.size
+            s.copy(messages = s.messages.take(at) + note + s.messages.drop(at))
+        }
+    }
+
+    /** "Claude Opus 5 (Anthropic)": the provider matters as much as the model, since it is who gets the code. */
+    private fun routeLabel(route: ModelRoute): String {
+        val provider = registry.provider(route.providerId)
+        val model = _models.value.firstOrNull { it.id == route.model }?.displayName
+            ?: provider?.models?.firstOrNull { it.id == route.model }?.displayName
+            ?: route.model.substringAfterLast('/')
+        return "$model (${provider?.displayName ?: "Custom gateway"})"
+    }
+
     private fun afterTurn(userId: Long?) {
         // Each step of the turn was a request against the account's limits; show where they stand now.
         refreshUsageLimits()
-        if (resolveConfig().selectedId == FREE_AI) refreshFreeAi()
+        if (selectedProviderId() == FREE_AI || activeRoute?.providerId == FREE_AI) refreshFreeAi()
         if (userId != null && checkpoints.hasChanges(userId)) {
             _chatState.update { s ->
                 s.copy(messages = s.messages.map { if (it.id == userId) it.copy(canUndo = true) else it })
@@ -1430,7 +1686,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
                 it.copy(waitUntilMs = event.untilEpochMs, waitReason = event.reason)
             }
             is AgentEvent.TurnCompleted -> {
-                event.usage?.let { u ->
+                event.usage?.let { it + helperUsage.getAndSet(dev.ide.agent.TokenUsage()) }?.let { u ->
                     mutateAssistant(assistantId) { m ->
                         m.copy(usage = UiAgentUsage(u.inputTokens, u.outputTokens, u.cacheReadTokens, u.cacheWriteTokens))
                     }
@@ -1451,6 +1707,8 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
      * A model picked once stays picked across launches, so without this offer a retired pick failed every send.
      */
     private fun suggestionFor(kind: String?): String? {
+        // The suggestion replaces the user's own pick, which is not what failed here.
+        if (activeRoute != null) return null
         val missing = kind == LlmErrorKind.NOT_FOUND.name
         if (!missing && kind != LlmErrorKind.MODEL_NOT_ON_PLAN.name && kind != LlmErrorKind.DAILY_LIMIT.name) return null
         val cfg = resolveConfig()
@@ -1652,7 +1910,9 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
                 busy = true,
             )
         }
-        runLoop(assistantId) { sink -> activeLoop.compactConversation(sink) }
+        runLoop(activeLoop, assistantId, again = { current, sink -> current.compactConversation(sink) }) { current, sink ->
+            current.compactConversation(sink)
+        }
     }
 
     // --- saved sessions ---
@@ -1703,7 +1963,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
             SystemPrompt.grounding(
                 tools.tools.map { it.spec.name },
                 ctx.servicesOrNull?.let { projectInstructions(it) },
-                listOf(ModuleTools.PROMPT) + agentConnections.promptSections() + pluginAgent.instructions(),
+                listOf(ModuleTools.PROMPT, GitTools.PROMPT) + agentConnections.promptSections() + pluginAgent.instructions(),
             )
         }
 
@@ -1895,6 +2155,15 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         private const val RELAY_MOVE_INTERVAL_MS = 30 * 60_000L
         private const val AI_PROXY_HOST = "codeassist-ai-proxy"
         private const val MCP_RELAY_HOST = "codeassist-mcp-relay"
+
+        /** The most steps a helper takes, whatever the chat's own limit is. */
+        private const val HELPER_MAX_ITERATIONS = 40
+
+        /** What a custom gateway's reasoning control offers when nothing is known about the model behind it. */
+        private val GATEWAY_EFFORTS = listOf(LlmEffort.NONE, LlmEffort.LOW, LlmEffort.MEDIUM, LlmEffort.HIGH)
+
+        /** The free tier's refusals for want of points or budget, among its other bad requests. */
+        private val FREE_AI_SPENT = Regex("""\b(points?|budget|sign in)\b""", RegexOption.IGNORE_CASE)
 
         /** The "leave it to the provider" reasoning-effort choice: nothing is sent on the request. */
         const val REASONING_EFFORT_DEFAULT = "default"

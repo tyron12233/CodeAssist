@@ -185,7 +185,153 @@ class GitHubClient(
         return json.toPullRequest()
     }
 
+    fun pullRequest(token: String, owner: String, name: String, number: Int): GitHubPullRequest {
+        val json = getObject("$apiBase/repos/$owner/$name/pulls/$number", token)
+        return GitHubPullRequest(
+            number = json.int("number") ?: number,
+            title = json.str("title").orEmpty(),
+            state = if (json.bool("merged") == true) "merged" else json.str("state").orEmpty(),
+            author = json.login(),
+            body = json.str("body").orEmpty(),
+            headBranch = (json["head"] as? JsonObject)?.str("ref").orEmpty(),
+            headSha = (json["head"] as? JsonObject)?.str("sha").orEmpty(),
+            baseBranch = (json["base"] as? JsonObject)?.str("ref").orEmpty(),
+            webUrl = json.str("html_url").orEmpty(),
+        )
+    }
+
+    /** The first hundred files pull request [number] changes. */
+    fun pullRequestFiles(token: String, owner: String, name: String, number: Int): List<GitHubFile> =
+        getList("$apiBase/repos/$owner/$name/pulls/$number/files?per_page=100", token).map {
+            GitHubFile(
+                it.str("filename").orEmpty(), it.str("status").orEmpty(),
+                it.int("additions") ?: 0, it.int("deletions") ?: 0, it.str("patch").orEmpty(),
+            )
+        }
+
+    /** What reviewers wrote on pull request [number]: each review's summary, then the comments on its lines. */
+    fun reviewComments(token: String, owner: String, name: String, number: Int): List<GitHubComment> {
+        val base = "$apiBase/repos/$owner/$name/pulls/$number"
+        val reviews = getList("$base/reviews?per_page=100", token).mapNotNull {
+            val body = it.str("body").orEmpty()
+            val state = it.str("state").orEmpty()
+            if (body.isBlank() && state == "COMMENTED") null else GitHubComment(it.login(), "[$state] $body".trim())
+        }
+        return reviews + getList("$base/comments?per_page=100", token).map {
+            GitHubComment(it.login(), it.str("body").orEmpty(), it.str("path"), it.int("line") ?: it.int("original_line"))
+        }
+    }
+
+    // ---- issues --------------------------------------------------------------------------------
+
+    /**
+     * Issues of `owner/name`, latest activity first, or those matching [query]. [state] is `open`, `closed` or
+     * `all`. GitHub's issue list holds pull requests too; they are left out.
+     */
+    fun issues(token: String, owner: String, name: String, query: String = "", state: String = "open", perPage: Int = 30): List<GitHubIssue> {
+        val items = if (query.isBlank()) {
+            getList("$apiBase/repos/$owner/$name/issues?state=$state&sort=updated&direction=desc&per_page=100", token)
+        } else {
+            val q = "$query repo:$owner/$name is:issue" + if (state == "all") "" else " state:$state"
+            val found = getObject("$apiBase/search/issues?q=${encode(q)}&per_page=$perPage", token)["items"]
+            (found as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        }
+        return items.filter { "pull_request" !in it }.take(perPage).map { it.toIssue() }
+    }
+
+    fun issue(token: String, owner: String, name: String, number: Int): GitHubIssue =
+        getObject("$apiBase/repos/$owner/$name/issues/$number", token).toIssue()
+
+    /** The conversation under issue or pull request [number]. */
+    fun comments(token: String, owner: String, name: String, number: Int): List<GitHubComment> =
+        getList("$apiBase/repos/$owner/$name/issues/$number/comments?per_page=100", token)
+            .map { GitHubComment(it.login(), it.str("body").orEmpty()) }
+
+    fun createIssue(token: String, owner: String, name: String, title: String, body: String): GitHubIssue {
+        val payload = """{"title":${quote(title)},"body":${quote(body)}}"""
+        return postForJson("$apiBase/repos/$owner/$name/issues", payload.toRequestBody(JSON_MEDIA), token).toIssue()
+    }
+
+    /** Comment on issue or pull request [number]; returns the comment's address. */
+    fun comment(token: String, owner: String, name: String, number: Int, body: String): String {
+        val payload = """{"body":${quote(body)}}"""
+        return postForJson("$apiBase/repos/$owner/$name/issues/$number/comments", payload.toRequestBody(JSON_MEDIA), token)
+            .str("html_url").orEmpty()
+    }
+
+    /** Close issue [number], or open it again. */
+    fun setIssueOpen(token: String, owner: String, name: String, number: Int, open: Boolean): GitHubIssue {
+        val body = """{"state":"${if (open) "open" else "closed"}"}""".toRequestBody(JSON_MEDIA)
+        val request = Request.Builder().url("$apiBase/repos/$owner/$name/issues/$number").patch(body).apply { apiHeaders(token) }.build()
+        return (execute(request) as? JsonObject ?: JsonObject(emptyMap())).toIssue()
+    }
+
+    // ---- actions -------------------------------------------------------------------------------
+
+    /** The latest workflow runs, of one [branch] or commit [sha] when given. */
+    fun runs(token: String, owner: String, name: String, branch: String = "", sha: String = "", perPage: Int = 15): List<GitHubRun> {
+        val filter = (if (branch.isBlank()) "" else "&branch=${encode(branch)}") + if (sha.isBlank()) "" else "&head_sha=${encode(sha)}"
+        val json = getObject("$apiBase/repos/$owner/$name/actions/runs?per_page=$perPage$filter", token)
+        return (json["workflow_runs"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().map { it.toRun() }
+    }
+
+    fun run(token: String, owner: String, name: String, id: Long): GitHubRun =
+        getObject("$apiBase/repos/$owner/$name/actions/runs/$id", token).toRun()
+
+    /** The jobs of the latest attempt of run [id]. */
+    fun jobs(token: String, owner: String, name: String, id: Long): List<GitHubJob> {
+        val json = getObject("$apiBase/repos/$owner/$name/actions/runs/$id/jobs?per_page=100", token)
+        return (json["jobs"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().map { job ->
+            GitHubJob(
+                id = job.long("id") ?: 0L,
+                name = job.str("name").orEmpty(),
+                status = job.str("status").orEmpty(),
+                conclusion = job.str("conclusion").orEmpty(),
+                failedSteps = (job["steps"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+                    .filter { it.str("conclusion") == "failure" }.mapNotNull { it.str("name") },
+            )
+        }
+    }
+
+    /**
+     * The last [maxBytes] of job [id]'s log, which is where a failure is. The log can run to many megabytes, so it
+     * is read through without being held. GitHub answers with a redirect to its storage host, where the token is
+     * not sent.
+     */
+    fun jobLogTail(token: String, owner: String, name: String, id: Long, maxBytes: Int = 64 * 1024): String {
+        val request = Request.Builder().url("$apiBase/repos/$owner/$name/actions/jobs/$id/logs").get().apply { apiHeaders(token) }.build()
+        val response = call(request)
+        response.use {
+            if (!it.isSuccessful) throw failure(it.code, it.body?.string().orEmpty())
+            val input = it.body?.byteStream() ?: return ""
+            val ring = ByteArray(maxBytes)
+            var total = 0L
+            val chunk = ByteArray(8 * 1024)
+            try {
+                while (true) {
+                    val n = input.read(chunk)
+                    if (n < 0) break
+                    for (i in 0 until n) ring[((total + i) % maxBytes).toInt()] = chunk[i]
+                    total += n
+                }
+            } catch (e: IOException) {
+                throw VcsException(msg(VcsMessage.WITH_REASON, msg(VcsMessage.GH_UNREACHABLE), VcsText.literal(e.reason())), e)
+            }
+            if (total <= maxBytes) return String(ring, 0, total.toInt(), Charsets.UTF_8)
+            val start = (total % maxBytes).toInt()
+            val tail = String(ring, start, maxBytes - start, Charsets.ISO_8859_1) + String(ring, 0, start, Charsets.ISO_8859_1)
+            // Decoded as one piece, and from the next line on: the cut may fall inside a character.
+            return String(tail.toByteArray(Charsets.ISO_8859_1), Charsets.UTF_8).substringAfter('\n')
+        }
+    }
+
     // ---- wire ----------------------------------------------------------------------------------
+
+    private fun getObject(url: String, token: String): JsonObject =
+        getForJson(url, token) as? JsonObject ?: throw VcsException(msg(VcsMessage.GH_UNREADABLE))
+
+    private fun getList(url: String, token: String): List<JsonObject> =
+        (getForJson(url, token) as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
 
     private fun getForJson(url: String, token: String?): JsonElement {
         val request = Request.Builder().url(url).get().apply { apiHeaders(token) }.build()
@@ -219,32 +365,29 @@ class GitHubClient(
         if (!token.isNullOrBlank()) header("Authorization", "Bearer $token")
     }
 
+    private fun call(request: Request): Response = try {
+        http.newCall(request).execute()
+    } catch (e: IOException) {
+        // A DNS miss or a dead connection is the user's to fix, so say so rather than passing along the
+        // platform's wording (Android's is `android_getaddrinfo failed: EAI_NODATA`).
+        throw VcsException(
+            networkFailureText(e, request.url.host)
+                ?: msg(VcsMessage.WITH_REASON, msg(VcsMessage.GH_UNREACHABLE), VcsText.literal(e.reason())),
+            e,
+        )
+    }
+
+    /** The error for a refused request, in GitHub's own words when its [body] gives any. */
+    private fun failure(code: Int, body: String): Exception {
+        val said = parseBody(body)?.errorMessage()?.let(VcsText::literal)
+        return if (code == 401 || code == 403) VcsAuthException(said ?: msg(VcsMessage.GH_CREDENTIALS_REJECTED, code))
+        else VcsException(said ?: msg(VcsMessage.GH_HTTP_ERROR, code))
+    }
+
     private fun execute(request: Request): JsonElement {
-        val response: Response = try {
-            http.newCall(request).execute()
-        } catch (e: IOException) {
-            // A DNS miss or a dead connection is the user's to fix, so say so rather than passing along the
-            // platform's wording (Android's is `android_getaddrinfo failed: EAI_NODATA`).
-            throw VcsException(
-                networkFailureText(e, request.url.host)
-                    ?: msg(VcsMessage.WITH_REASON, msg(VcsMessage.GH_UNREACHABLE), VcsText.literal(e.reason())),
-                e,
-            )
-        }
-        response.use {
+        call(request).use {
             val text = it.body?.string().orEmpty()
-            if (it.code == 401 || it.code == 403) {
-                // GitHub's own explanation, when it gives one, is shown as it wrote it.
-                throw VcsAuthException(
-                    parseBody(text)?.errorMessage()?.let(VcsText::literal)
-                        ?: msg(VcsMessage.GH_CREDENTIALS_REJECTED, it.code),
-                )
-            }
-            if (!it.isSuccessful) {
-                throw VcsException(
-                    parseBody(text)?.errorMessage()?.let(VcsText::literal) ?: msg(VcsMessage.GH_HTTP_ERROR, it.code),
-                )
-            }
+            if (!it.isSuccessful) throw failure(it.code, text)
             if (text.isBlank()) return JsonObject(emptyMap())
             return parseBody(text)
                 ?: throw VcsException(msg(VcsMessage.GH_UNREADABLE))
@@ -280,6 +423,30 @@ class GitHubClient(
         webUrl = str("html_url").orEmpty(),
         draft = bool("draft") ?: false,
         updatedMs = timestamp(str("updated_at")),
+    )
+
+    private fun JsonObject.login(): String = (this["user"] as? JsonObject)?.str("login").orEmpty()
+
+    private fun JsonObject.toIssue(): GitHubIssue = GitHubIssue(
+        number = int("number") ?: 0,
+        title = str("title").orEmpty(),
+        state = str("state").orEmpty(),
+        author = login(),
+        body = str("body").orEmpty(),
+        labels = (this["labels"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull { it.str("name") },
+        webUrl = str("html_url").orEmpty(),
+    )
+
+    private fun JsonObject.toRun(): GitHubRun = GitHubRun(
+        id = long("id") ?: 0L,
+        name = str("name").orEmpty(),
+        title = str("display_title").orEmpty(),
+        branch = str("head_branch").orEmpty(),
+        sha = str("head_sha").orEmpty(),
+        event = str("event").orEmpty(),
+        status = str("status").orEmpty(),
+        conclusion = str("conclusion").orEmpty(),
+        webUrl = str("html_url").orEmpty(),
     )
 
     companion object {
@@ -406,6 +573,8 @@ private fun JsonObject.str(key: String): String? =
     (this[key] as? JsonPrimitive)?.takeIf { it.isString || it.content != "null" }?.content?.takeIf { it != "null" }
 
 private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+
+private fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.longOrNull
 
 private fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull
 

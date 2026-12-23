@@ -21,7 +21,6 @@ Goals (first increment):
 Deferred (tracked, not built yet):
 - Build and run as agent tools (the agent self-checks via per-file diagnostics instead).
 - Encryption at rest for API keys (a `SecretStore` seam ships with a plaintext default).
-- Sub-agents, a bundled default provider or hosted proxy, MCP, and prompt-cache tuning.
 
 ## Module layout
 
@@ -190,6 +189,27 @@ the reverse), so the builder sends whichever the model's generation takes. `maxO
 answer together, so the reasoning allowance is added on top of `maxTokens`. Search grounding next to function
 declarations is a Gemini 3 capability; on 2.x it is only sent on a request with no client tools.
 
+### Reasoning per model
+
+`LlmProvider.effortLevels(model)` says which `LlmEffort` levels a model accepts: empty for none (the chat then
+hides its reasoning control), null when the provider cannot tell. The control sits beside the model picker, and a
+level is stored per model (`settings.ai.modelEffort.<provider>`), falling back to the `reasoningEffort` setting.
+`EffortLevels` moves a level the model does not take to the nearest one it does, so a request never carries a
+value the provider would reject.
+
+### Fallback models
+
+`settings.ai.fallbacks` is an ordered list of `provider model` lines, edited on the AI providers sheet. When a
+model fails for a reason another one would not share (a rate limit too long to wait out, spent quota, a rejected
+key, a server error), `AgentBackend.runLoop` carries the same conversation to the next ready entry and adds a
+notice to the chat (`UiAgentMessage.modelSwitch`). `ModelFallback` keeps a failed model out for a while, after
+which the next message goes back to the user's own model. A turn never switches after part of its answer was
+shown, and a malformed request does not switch, since the next model would get the same one.
+
+A conversation taken to another model loses what is bound to the old one (`AgentLoop.restore`): reasoning blocks,
+signatures and the old provider's tool call ids. Gemini 3 requires a signature on replayed function calls, so
+`GeminiWire` sends Google's documented placeholder for calls another model made.
+
 ## Tools and the engine seam
 
 Tool implementations call the project only through `AgentWorkspace`, which `ide-core` implements over
@@ -208,6 +228,22 @@ Build/run tool (permission-gated): `run_program` compiles a module and runs its 
 via `IdeServices.runAndCapture` (headless — it does not touch the interactive run console), feeding optional
 stdin then EOF and returning output + exit code + compile errors. This closes the agent's edit → run →
 read-failure → fix loop; it is time-limited so a blocked or long run can't stall a turn.
+
+Git and GitHub (`GitTools`, also served over MCP): `git_info` and `github_read` only read; `git_change`,
+`git_sync`, `github_write` and `github_repository` are permission-gated. They go through the same `VcsService` and
+stored GitHub sign-in as the Git panel, and the token never reaches the model. There is no forced push and no
+merging of a pull request. Text from GitHub is returned inside `<untrusted-content>`. An operation that replaces the
+project's files (switching branch, pulling, merging, discarding, stashing) ends the chat's Undo, whose
+snapshots would otherwise put old content over the new tree.
+
+Debugger (`DebugTools`, chat only): `debug_breakpoints`, `debug_start`, `debug_step` and `debug_inspect` drive the
+same `DebugSessions` as the Debug tab, so the user sees the session and the gutter shows the agent's breakpoints.
+
+Helpers (`SubAgentTools`, chat only): `research` answers a question with a read-only `AgentLoop` of its own, up to
+three at a time; `delegate_task` does a side task with the writing tools too, under the chat's permission mode, and
+its edits belong to that one call for the diff and Undo. A helper cannot start helpers or talk to the user. It
+runs on the chat's model unless `settings.ai.helperModel` names another of the same provider, and its tokens are
+added to the turn's.
 
 Two engine additions fill the one gap (there was no public disk-persisting multi-file edit):
 

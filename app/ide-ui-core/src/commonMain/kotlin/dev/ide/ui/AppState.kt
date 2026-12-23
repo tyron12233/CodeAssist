@@ -404,6 +404,7 @@ class IdeUiState(
         launch { reanalyzeOnRequest() }
         launch { syncBookmarks() }
         launch { syncBreakpoints() }
+        launch { takeAgentBreakpoints() }
         launch { followDebugger() }
     }
 
@@ -512,11 +513,41 @@ class IdeUiState(
             }
             attached.retainAll(tabs.mapTo(HashSet()) { it.second })
             if (changed) {
-                runCatching {
-                    backend.settings.setPreference(key, breakpoints.entries.joinToString("\n") { (p, l) -> p + "\t" + l.sorted().joinToString(",") })
-                }
+                persistBreakpoints(key)
                 pushBreakpoints()
             }
+        }
+    }
+
+    private fun persistBreakpoints(key: String) {
+        runCatching {
+            backend.settings.setPreference(key, breakpoints.entries.joinToString("\n") { (p, l) -> p + "\t" + l.sorted().joinToString(",") })
+        }
+    }
+
+    /** Show the breakpoints the agent sets and clears in the gutter, and keep them with the user's own. */
+    private suspend fun takeAgentBreakpoints() {
+        if (!runCatching { backend.debug.supported() }.getOrDefault(false)) return
+        val changes = backend.debug.breakpointChanges
+        var project = breakpointsKey()
+        var seen = changes.value.lastOrNull()?.seq ?: 0L
+        changes.collect { all ->
+            val key = breakpointsKey() ?: return@collect
+            // Another project counts from one again.
+            if (key != project) { project = key; seen = 0L }
+            val fresh = all.filter { it.seq > seen }
+            if (fresh.isEmpty()) return@collect
+            seen = fresh.last().seq
+            for (change in fresh) {
+                val line = change.line - 1
+                val open = openFiles.firstOrNull { it.path == change.path }?.session
+                val old = open?.breakpoints ?: breakpoints[change.path].orEmpty()
+                val lines = if (change.on) old + line else old - line
+                open?.breakpoints = lines
+                if (lines.isEmpty()) breakpoints.remove(change.path) else breakpoints[change.path] = lines
+            }
+            persistBreakpoints(key)
+            pushBreakpoints()
         }
     }
 

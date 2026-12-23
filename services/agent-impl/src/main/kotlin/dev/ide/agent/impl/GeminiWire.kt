@@ -41,7 +41,13 @@ internal object GeminiWire {
         if (webSearch) add(buildJsonObject { put("google_search", buildJsonObject { }) })
     }
 
-    fun contents(messages: List<LlmMessage>): JsonArray {
+    /**
+     * [signCalls] is for Gemini 3 on, which refuses a turn whose first function call carries no thought signature.
+     * A call another model made has none, so it gets the value Google documents for transferred history.
+     */
+    fun contents(messages: List<LlmMessage>, signCalls: Boolean = false): JsonArray {
+        // A response names the function it answers. Only an id Gemini itself gave contains that name.
+        val names = messages.flatMap { it.content }.filterIsInstance<ContentPart.ToolUse>().associate { it.id to it.name }
         val out = ArrayList<JsonObject>(messages.size)
         var i = 0
         while (i < messages.size) {
@@ -59,7 +65,7 @@ internal object GeminiWire {
                     i++
                 }
                 LlmRole.ASSISTANT -> {
-                    out += buildJsonObject { put("role", "model"); put("parts", modelParts(m.content)) }
+                    out += buildJsonObject { put("role", "model"); put("parts", modelParts(m.content, signCalls)) }
                     i++
                 }
                 LlmRole.TOOL -> {
@@ -74,7 +80,7 @@ internal object GeminiWire {
                             results.forEach { r ->
                                 add(buildJsonObject {
                                     put("functionResponse", buildJsonObject {
-                                        put("name", r.toolCallId.substringBefore('#'))
+                                        put("name", names[r.toolCallId] ?: r.toolCallId.substringBefore('#'))
                                         put("response", buildJsonObject { put("result", r.content) })
                                     })
                                 })
@@ -121,7 +127,11 @@ internal object GeminiWire {
         })
     }
 
-    private fun modelParts(parts: List<ContentPart>): JsonArray = buildJsonArray {
+    private const val FOREIGN_CALL_SIGNATURE = "skip_thought_signature_validator"
+
+    private fun modelParts(parts: List<ContentPart>, signCalls: Boolean): JsonArray = buildJsonArray {
+        val calls = parts.filterIsInstance<ContentPart.ToolUse>()
+        val unsigned = if (signCalls && calls.none { it.signature != null }) calls.firstOrNull() else null
         parts.forEach { p ->
             when (p) {
                 is ContentPart.Text -> if (p.text.isNotEmpty()) add(buildJsonObject { put("text", p.text) })
@@ -131,7 +141,7 @@ internal object GeminiWire {
                         put("args", AgentJson.parseToJsonElement(p.arguments.ifBlank { "{}" }))
                     })
                     // Echo the thought signature captured on the way in (required for Gemini tool use).
-                    p.signature?.let { put("thoughtSignature", it) }
+                    (p.signature ?: FOREIGN_CALL_SIGNATURE.takeIf { p === unsigned })?.let { put("thoughtSignature", it) }
                 })
                 else -> Unit
             }

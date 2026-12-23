@@ -68,6 +68,12 @@ import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.nio.file.Path
 
+/** The open project's GitHub repository, for the agent's tools. */
+internal interface GitHubAccess {
+    /** Runs [body] with the client, the signed-in account's token, and the repository's owner and name. */
+    suspend fun <T> gitHub(body: (client: GitHubClient, token: String, owner: String, name: String) -> T): T
+}
+
 /**
  * [VcsService] over the Git engine (vcs-impl). Holds the open project's repository, keeps the working-tree
  * snapshot fresh, and adapts every engine type to the neutral UI DTOs.
@@ -75,7 +81,7 @@ import java.nio.file.Path
  * Repository access is serialized behind one mutex: JGit's commands are not safe for concurrent use on the
  * same repository, and the UI can easily fire a refresh while a push is still in flight.
  */
-internal class VcsBackend(private val ctx: BackendContext) : VcsService {
+internal class VcsBackend(private val ctx: BackendContext) : VcsService, GitHubAccess {
 
     private val log = Log.logger("ide.vcs")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -610,6 +616,13 @@ internal class VcsBackend(private val ctx: BackendContext) : VcsService {
             forge.createPullRequest(token, slug.first, slug.second, title.trim(), body, head, base)
         }
         ok(VcsMessage.PR_OPENED, pr.number)
+    }
+
+    /** Unlike the listings above, a failure here is thrown, in the words the user would be shown. */
+    override suspend fun <T> gitHub(body: (GitHubClient, String, String, String) -> T): T {
+        val token = activeToken() ?: throw VcsException(VcsText.of(VcsMessage.SIGN_IN_FIRST))
+        val (owner, name) = originSlug() ?: throw VcsException(VcsText.of(VcsMessage.NO_GITHUB_REMOTE))
+        return withContext(Dispatchers.IO) { body(forge, token, owner, name) }
     }
 
     // ---- repository access ---------------------------------------------------------------------

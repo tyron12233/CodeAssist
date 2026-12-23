@@ -1072,6 +1072,8 @@ data class UiAgentMessage(
     val waitReason: String = "",
     /** When [isError] came from a model the account cannot use, a model that should work instead. */
     val suggestedModel: String? = null,
+    /** Set on a message that is only a note that the chat moved to another model. */
+    val modelSwitch: UiAgentModelSwitch? = null,
     /** On a user message: the files the agent changed while answering it can be reverted ([AgentService.undoTurn]). */
     val canUndo: Boolean = false,
     /** On a user message: its changes were reverted. */
@@ -1126,7 +1128,22 @@ data class UiAgentConfig(
     /** An optional extra CA certificate (PEM) to trust for the gateway endpoint — for a custom host behind a
      *  private/regional CA not in the system trust store (e.g. GigaChat's Russian Trusted Root CA). */
     val gatewayCaCert: String = "",
+    /** The reasoning levels the current model accepts, lowest first; empty when it has no such setting. */
+    val effortLevels: List<String> = emptyList(),
+    /** The level in force for the current model, or blank to leave it to the provider. */
+    val effort: String = "",
+    /** Models to move on to, in order, when the chosen one cannot answer. */
+    val fallbacks: List<UiAgentFallback> = emptyList(),
 )
+
+/** One entry of the fallback list: a model of a configured provider. */
+data class UiAgentFallback(val providerId: String, val model: String)
+
+/**
+ * The chat moved from one model to another, because [reason] (an error kind such as `RATE_LIMIT`, or blank when the
+ * chosen model simply came back).
+ */
+data class UiAgentModelSwitch(val from: String, val to: String, val reason: String = "")
 
 /** A pending write-permission prompt (ASK_EACH mode). [changes] previews what the call would do, when known. */
 data class UiAgentPermissionRequest(

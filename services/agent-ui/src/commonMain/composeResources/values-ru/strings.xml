@@ -324,4 +324,23 @@
     <string name="chat_provider_not_set_up">Не настроен</string>
     <string name="chat_get_api_key">Получить ключ API</string>
     <string name="chat_provider_use">Использовать этого провайдера</string>
+    <string name="chat_effort">Рассуждение</string>
+    <string name="chat_effort_default">По умолчанию</string>
+    <string name="chat_effort_none">Нет</string>
+    <string name="chat_effort_minimal">Минимальное</string>
+    <string name="chat_effort_low">Низкое</string>
+    <string name="chat_effort_medium">Среднее</string>
+    <string name="chat_effort_high">Высокое</string>
+    <string name="chat_effort_xhigh">Очень высокое</string>
+    <string name="chat_effort_max">Максимальное</string>
+    <string name="chat_switch_back">Снова %1$s</string>
+    <string name="chat_switch_limit">%1$s: достигнут лимит. Продолжает %2$s</string>
+    <string name="chat_switch_down">%1$s не отвечает. Продолжает %2$s</string>
+    <string name="chat_switch_failed">%1$s не может ответить. Продолжает %2$s</string>
+    <string name="chat_fallback_title">Резервные модели</string>
+    <string name="chat_fallback_hint">Если выбранная модель достигла лимита или недоступна, чат продолжают эти модели по порядку, а затем он возвращается к вашей модели, когда она снова доступна. Сообщения и код при этом отправляются этому провайдеру.</string>
+    <string name="chat_fallback_add">Добавить резервную модель</string>
+    <string name="chat_fallback_need_provider">Сначала настройте провайдера.</string>
+    <string name="chat_fallback_move_up">Переместить вверх</string>
+    <string name="chat_fallback_remove">Удалить резервную модель</string>
 </resources>

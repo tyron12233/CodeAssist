@@ -126,13 +126,19 @@ internal object AgentSettingsPage : SettingsPage {
                 "current Flash, which the free tier supports). Picking a model in the chat overrides this for " +
                 "that provider.",
         ),
+        SettingControl.Text(
+            key = "helperModel",
+            title = "Helper model",
+            description = "Optional. The model id for the helpers the agent hands research and side tasks to, such as a " +
+                "cheaper model of the provider you use. Leave blank for the chat's own model.",
+        ),
         SettingControl.Choice(
             key = "reasoningEffort",
             title = "Reasoning effort",
             description = "How hard the model thinks, and the main cost lever after caching: routine work is " +
                 "much cheaper at Low or Medium and rarely worse, while High and above earn their cost on real " +
-                "coding tasks. Every provider honours it. Pick None for a newer OpenAI reasoning model, which " +
-                "rejects function tools combined with reasoning and so cannot use the agent's tools otherwise. " +
+                "coding tasks. A model that does not accept the chosen level gets the nearest one it does. A level " +
+                "picked in the chat applies to that model instead of this one. " +
                 "Default sends nothing and leaves each provider's own default in place.",
             default = AgentBackend.REASONING_EFFORT_DEFAULT,
             options = listOf(
@@ -160,7 +166,7 @@ internal object AgentSettingsPage : SettingsPage {
                 " (Streamable HTTP). Connect from a desktop client with \"adb forward tcp:" + AgentBackend.MCP_PORT +
                 " tcp:" + AgentBackend.MCP_PORT + "\" then add a remote MCP server at \"http://127.0.0.1:" +
                 AgentBackend.MCP_PORT + "/mcp\". Warning: any client that can reach the port can edit the open " +
-                "project, without further permission prompts. Applies on the next launch.",
+                "project, and commit, push and post to GitHub with the account signed in on the Git screen, without further permission prompts. Applies on the next launch.",
             default = false,
         ),
         SettingControl.Toggle(

@@ -37,6 +37,9 @@ class OpenAiProvider(
     private val transport: LlmTransport,
     private val explicitPromptCaching: Boolean = false,
     private val stickySessions: Boolean = false,
+    /** The effort levels of a model behind a gateway that publishes them (OpenRouter), which then takes them all
+     *  in its own `reasoning` object; null for a plain OpenAI-compatible gateway. */
+    private val gatewayEfforts: ((String) -> List<String>?)? = null,
 ) : LlmProvider {
     override val id: String = "openai"
     override val displayName: String = "OpenAI"
@@ -54,6 +57,8 @@ class OpenAiProvider(
 
     /** The newest everyday model the account lists (see [newestSol]); a gateway's list has none, and keeps its own. */
     override fun preferredModel(available: List<LlmModelInfo>): String? = newestSol(available.map { it.id })
+
+    override fun effortLevels(model: String): List<String>? = OpenAiModels.effortLevels(model)
 
     override fun client(config: ProviderConfig): LlmClient {
         // One key per client, i.e. per conversation. OpenAI routes same-key requests to the same cache, which
@@ -125,7 +130,13 @@ class OpenAiProvider(
         // A reasoning model applies a default reasoning effort even when none is sent; on chat completions
         // that default plus function tools is rejected, so forwarding "none" is how a tool-using agent runs
         // against such a model. Non-reasoning models ignore the field. Sent only when explicitly requested.
-        reasoningEffort(request.effort)?.let { put("reasoning_effort", it) }
+        if (gatewayEfforts != null) {
+            val levels = gatewayEfforts.invoke(request.model)
+            val level = if (levels == null) reasoningEffort(request.effort) else EffortLevels.fit(request.effort, levels)
+            level?.let { put("reasoning", buildJsonObject { put("effort", it) }) }
+        } else {
+            reasoningEffort(request.effort)?.let { put("reasoning_effort", it) }
+        }
         put("stream_options", buildJsonObject { put("include_usage", true) })
         if (request.tools.isNotEmpty()) {
             put("tools", buildJsonArray {
@@ -432,4 +443,42 @@ internal class OpenAiStreamDecoder {
         "content_filter" -> StopReason.REFUSAL
         else -> StopReason.END_TURN
     }
+}
+
+/** The effort levels of OpenAI's own models, which its model list does not report. */
+internal object OpenAiModels {
+    private val gpt = Regex("""^gpt-(\d+)(?:\.(\d+))?(.*)$""")
+
+    /**
+     * From OpenAI's reasoning guide and model pages. A model newer than this table gets the levels every GPT-6
+     * model has; the ones that vary (`none`, `minimal`) are refused with a 400 where they are missing, so they are
+     * offered only where known. Empty for a model that does not reason; null for one that is not OpenAI's.
+     */
+    fun effortLevels(model: String): List<String>? {
+        val id = model.substringAfterLast('/').lowercase()
+        if (!OpenAiResponses.isReasoningModel(id)) return emptyList()
+        if (O_SERIES.any { id.startsWith(it) }) return EffortLevels.LOW_TO_HIGH
+        val m = gpt.find(id) ?: return null
+        val major = m.groupValues[1].toInt()
+        val minor = m.groupValues[2].toIntOrNull() ?: 0
+        val variant = m.groupValues[3]
+        if ("chat" in variant) return emptyList()
+        val pro = "-pro" in variant
+        val none = listOf(LlmEffort.NONE)
+        return when {
+            major == 5 && minor == 0 -> listOf(LlmEffort.MINIMAL) + EffortLevels.LOW_TO_HIGH
+            major == 5 && minor == 1 -> if ("codex" in variant) EffortLevels.LOW_TO_HIGH else none + EffortLevels.LOW_TO_HIGH
+            major == 5 && minor <= 5 -> when {
+                pro -> EffortLevels.LOW_TO_XHIGH - LlmEffort.LOW
+                minor == 2 && "codex" in variant -> EffortLevels.LOW_TO_XHIGH
+                else -> none + EffortLevels.LOW_TO_XHIGH
+            }
+            major == 5 -> none + EffortLevels.LOW_TO_MAX
+            major == 6 && !pro && NONE_ON_6.any { id.startsWith(it) } -> none + EffortLevels.LOW_TO_MAX
+            else -> EffortLevels.LOW_TO_MAX
+        }
+    }
+
+    private val O_SERIES = listOf("o1", "o3", "o4")
+    private val NONE_ON_6 = listOf("gpt-6-sol", "gpt-6-luna", "gpt-6.1-terra")
 }

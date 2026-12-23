@@ -50,6 +50,9 @@ class CodeAssistFreeProvider(
     override val defaultModel: String = HAIKU
     override val managesContext: Boolean = true
 
+    /** Which model serves a tier is the proxy's to change, and it applies its own limit, so a tier offers the common three. */
+    override fun effortLevels(model: String): List<String> = EffortLevels.LOW_TO_HIGH
+
     override fun client(config: ProviderConfig): LlmClient = LlmClient { request ->
         flow {
             val token = withContext(Dispatchers.IO) { accessToken() }

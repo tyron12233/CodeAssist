@@ -318,4 +318,23 @@
     <string name="chat_provider_not_set_up">Não configurado</string>
     <string name="chat_get_api_key">Obter uma chave de API</string>
     <string name="chat_provider_use">Usar este provedor</string>
+    <string name="chat_effort">Raciocínio</string>
+    <string name="chat_effort_default">Padrão</string>
+    <string name="chat_effort_none">Nenhum</string>
+    <string name="chat_effort_minimal">Mínimo</string>
+    <string name="chat_effort_low">Baixo</string>
+    <string name="chat_effort_medium">Médio</string>
+    <string name="chat_effort_high">Alto</string>
+    <string name="chat_effort_xhigh">Muito alto</string>
+    <string name="chat_effort_max">Máximo</string>
+    <string name="chat_switch_back">De volta a %1$s</string>
+    <string name="chat_switch_limit">%1$s atingiu o limite. Continuando com %2$s</string>
+    <string name="chat_switch_down">%1$s não está respondendo. Continuando com %2$s</string>
+    <string name="chat_switch_failed">%1$s não conseguiu responder. Continuando com %2$s</string>
+    <string name="chat_fallback_title">Modelos reserva</string>
+    <string name="chat_fallback_hint">Quando o modelo escolhido atinge um limite ou está fora do ar, o chat continua com estes, em ordem, e volta ao seu modelo quando ele estiver disponível. Nesse caso, suas mensagens e seu código vão para esse provedor.</string>
+    <string name="chat_fallback_add">Adicionar modelo reserva</string>
+    <string name="chat_fallback_need_provider">Configure um provedor primeiro.</string>
+    <string name="chat_fallback_move_up">Mover para cima</string>
+    <string name="chat_fallback_remove">Remover modelo reserva</string>
 </resources>

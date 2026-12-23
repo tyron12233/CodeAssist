@@ -88,6 +88,10 @@ class ChatDrawerSnapshot {
             ),
             UiAgentMessage(3, UiAgentRole.USER, text = "Now run it."),
             UiAgentMessage(
+                6, UiAgentRole.ASSISTANT,
+                modelSwitch = dev.ide.ui.backend.UiAgentModelSwitch("Claude Opus 5 (Anthropic)", "Gemini 3.8 Flash (Google)", "RATE_LIMIT"),
+            ),
+            UiAgentMessage(
                 4, UiAgentRole.ASSISTANT, streaming = true,
                 waitUntilMs = System.currentTimeMillis() + 42_000,
                 waitReason = "Rate limited: 'gemini-3.8-flash' allows 10 requests per minute on this plan. Retrying when the limit resets (try 1 of 3).",
@@ -240,6 +244,12 @@ class ChatDrawerSnapshot {
                 model = "claude-opus-5",
                 configured = true,
                 mode = UiAgentPermissionMode.AUTO_ACCEPT,
+                effortLevels = listOf("low", "medium", "high", "xhigh", "max"),
+                effort = "xhigh",
+                fallbacks = listOf(
+                    dev.ide.ui.backend.UiAgentFallback("anthropic", "claude-opus-5"),
+                    dev.ide.ui.backend.UiAgentFallback("openrouter", "qwen/qwen3-coder:free"),
+                ),
             )
 
             override fun refreshModels() {}

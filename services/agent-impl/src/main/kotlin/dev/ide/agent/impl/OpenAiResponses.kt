@@ -1,7 +1,6 @@
 package dev.ide.agent.impl
 
 import dev.ide.agent.ContentPart
-import dev.ide.agent.LlmEffort
 import dev.ide.agent.LlmMessage
 import dev.ide.agent.LlmRequest
 import dev.ide.agent.LlmRole
@@ -40,7 +39,7 @@ internal object OpenAiResponses {
         put("max_output_tokens", request.maxTokens)
         request.system?.takeIf { it.isNotBlank() }?.let { put("instructions", it) }
         if (isReasoningModel(request.model)) {
-            effort(request.effort)?.let { e -> put("reasoning", buildJsonObject { put("effort", e) }) }
+            EffortLevels.fit(request.effort, OpenAiModels.effortLevels(request.model) ?: EffortLevels.LOW_TO_HIGH)?.let { e -> put("reasoning", buildJsonObject { put("effort", e) }) }
             // With store=false the reasoning is only reusable on the next request in its encrypted form.
             put("include", buildJsonArray { add("reasoning.encrypted_content") })
         }
@@ -59,13 +58,6 @@ internal object OpenAiResponses {
         }
         put("input", input(request.messages))
     }.toString()
-
-    /** The neutral effort as a Responses `reasoning.effort`; the levels above `high` map to `xhigh`. */
-    private fun effort(effort: String?): String? = when (effort?.takeIf { it.isNotBlank() }) {
-        null -> null
-        LlmEffort.XHIGH, LlmEffort.MAX -> "xhigh"
-        else -> effort
-    }
 
     /**
      * Whether [model] is a reasoning model, which the `reasoning` parameter and the encrypted-reasoning include are

@@ -165,7 +165,8 @@ internal fun ModelPickerDialog(
     favorites: Set<String>,
     recents: List<String>,
     onPick: (String) -> Unit,
-    onToggleFavorite: (String, Boolean) -> Unit,
+    /** Stars or unstars a model; null leaves the stars out. */
+    onToggleFavorite: ((String, Boolean) -> Unit)?,
     onDismiss: () -> Unit,
     /** A price label per model id (CodeAssist Free AI's points per step); models without one show none. */
     prices: Map<String, String> = emptyMap(),
@@ -260,7 +261,7 @@ internal fun ModelPickerDialog(
                             favorite = model.id in favorites,
                             price = prices[model.id],
                             onPick = { onPick(model.id); onDismiss() },
-                            onToggleFavorite = { onToggleFavorite(model.id, model.id !in favorites) },
+                            onToggleFavorite = onToggleFavorite?.let { toggle -> { toggle(model.id, model.id !in favorites) } },
                         )
                     }
                 }
@@ -338,7 +339,7 @@ private fun ModelRow(
     favorite: Boolean,
     price: String? = null,
     onPick: () -> Unit,
-    onToggleFavorite: () -> Unit,
+    onToggleFavorite: (() -> Unit)?,
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(Ca.radius.md)
@@ -369,7 +370,7 @@ private fun ModelRow(
             }
         }
         if (selected) Icon(CaIcons.check, null, Modifier.size(16.dp), tint = onRow)
-        IconButtonCa(
+        if (onToggleFavorite != null) IconButtonCa(
             if (favorite) CaIcons.starFilled else CaIcons.star, stringResource(Res.string.chat_models_favorite), onToggleFavorite,
             iconSize = 16, boxSize = 34,
             tint = if (favorite) scheme.primary else scheme.outline,

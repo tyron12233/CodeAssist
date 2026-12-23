@@ -312,4 +312,23 @@
     <string name="chat_provider_not_set_up">Not set up</string>
     <string name="chat_get_api_key">Get an API key</string>
     <string name="chat_provider_use">Use this provider</string>
+    <string name="chat_effort">Reasoning</string>
+    <string name="chat_effort_default">Default</string>
+    <string name="chat_effort_none">None</string>
+    <string name="chat_effort_minimal">Minimal</string>
+    <string name="chat_effort_low">Low</string>
+    <string name="chat_effort_medium">Medium</string>
+    <string name="chat_effort_high">High</string>
+    <string name="chat_effort_xhigh">Extra high</string>
+    <string name="chat_effort_max">Max</string>
+    <string name="chat_switch_back">Back to %1$s</string>
+    <string name="chat_switch_limit">%1$s hit its limit. Continuing with %2$s</string>
+    <string name="chat_switch_down">%1$s is not responding. Continuing with %2$s</string>
+    <string name="chat_switch_failed">%1$s could not answer. Continuing with %2$s</string>
+    <string name="chat_fallback_title">Fallback models</string>
+    <string name="chat_fallback_hint">When the model you chose hits a limit or is down, the chat continues with these, in order, and returns to your model once it is available again. Your messages and code then go to that provider.</string>
+    <string name="chat_fallback_add">Add fallback model</string>
+    <string name="chat_fallback_need_provider">Set up a provider first.</string>
+    <string name="chat_fallback_move_up">Move up</string>
+    <string name="chat_fallback_remove">Remove fallback</string>
 </resources>

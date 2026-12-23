@@ -136,6 +136,7 @@ import kotlinx.coroutines.launch
 import dev.ide.ui.backend.UiAgentConfig
 import dev.ide.ui.backend.UiAgentMessage
 import dev.ide.ui.backend.UiAgentModel
+import dev.ide.ui.backend.UiAgentModelSwitch
 import dev.ide.ui.backend.UiAgentPermissionMode
 import dev.ide.ui.backend.UiAgentRole
 import dev.ide.ui.backend.UiAgentSegment
@@ -143,6 +144,19 @@ import dev.ide.ui.backend.UiAgentToolCall
 import dev.ide.ui.backend.UiAgentToolStatus
 import dev.ide.ui.backend.UiAgentUsage
 import dev.ide.agent.ui.generated.resources.Res
+import dev.ide.agent.ui.generated.resources.chat_effort
+import dev.ide.agent.ui.generated.resources.chat_effort_default
+import dev.ide.agent.ui.generated.resources.chat_effort_none
+import dev.ide.agent.ui.generated.resources.chat_effort_minimal
+import dev.ide.agent.ui.generated.resources.chat_effort_low
+import dev.ide.agent.ui.generated.resources.chat_effort_medium
+import dev.ide.agent.ui.generated.resources.chat_effort_high
+import dev.ide.agent.ui.generated.resources.chat_effort_xhigh
+import dev.ide.agent.ui.generated.resources.chat_effort_max
+import dev.ide.agent.ui.generated.resources.chat_switch_back
+import dev.ide.agent.ui.generated.resources.chat_switch_limit
+import dev.ide.agent.ui.generated.resources.chat_switch_down
+import dev.ide.agent.ui.generated.resources.chat_switch_failed
 import dev.ide.agent.ui.generated.resources.conn_menu
 import dev.ide.agent.ui.generated.resources.claude_screen_title
 import dev.ide.agent.ui.generated.resources.chat_empty_claude
@@ -264,6 +278,8 @@ fun ChatDrawer(
 
     // Fetch the provider's live model list when the drawer opens or the provider changes.
     LaunchedEffect(cfg.selectedProvider) { backend.agent.refreshModels() }
+    // Some providers say in that list which reasoning levels a model takes.
+    LaunchedEffect(models) { cfg = backend.agent.config() }
     // Which limit matters depends on the provider and on whether the model is a free one.
     LaunchedEffect(cfg.selectedProvider, cfg.model, cfg.configured) { backend.agent.refreshUsageLimits() }
 
@@ -319,11 +335,20 @@ fun ChatDrawer(
                 backend.agent.setPermissionMode(it)
                 cfg = backend.agent.config()
             }
+            val onSetEffort: (String) -> Unit = {
+                backend.agent.setReasoningEffort(it)
+                cfg = backend.agent.config()
+            }
             // In a tool window the host header carries the title and the hide button; the model picker, the mode
             // chip and the menu go into it rather than a second header row.
             val hosted = ToolWindowHeaderActions(
                 leading = {
-                    ModelPicker(cfg = cfg, models = headerModels, open = modelMenuOpen, onOpen = { modelMenuOpen = it })
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.weight(1f, fill = false)) {
+                            ModelPicker(cfg = cfg, models = headerModels, open = modelMenuOpen, onOpen = { modelMenuOpen = it })
+                        }
+                        EffortPicker(cfg, onSetEffort)
+                    }
                 },
                 actions = {
                     ModeChip(cfg.mode, onSetMode)
@@ -350,6 +375,7 @@ fun ChatDrawer(
                         onConnections = { showConnections = true },
                         onUseWithClaude = openClaude,
                         onSetMode = onSetMode,
+                        onSetEffort = onSetEffort,
                         onNew = { backend.agent.newSession() },
                         onClose = onClose,
                         onBack = onBack,
@@ -579,6 +605,7 @@ private fun ChatHeader(
     onConnections: () -> Unit,
     onUseWithClaude: (() -> Unit)?,
     onSetMode: (UiAgentPermissionMode) -> Unit,
+    onSetEffort: (String) -> Unit,
     onNew: () -> Unit,
     onClose: (() -> Unit)?,
     onBack: (() -> Unit)? = null,
@@ -606,7 +633,12 @@ private fun ChatHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            ModelPicker(cfg = cfg, models = models, open = modelMenuOpen, onOpen = onModelMenu)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.weight(1f, fill = false)) {
+                    ModelPicker(cfg = cfg, models = models, open = modelMenuOpen, onOpen = onModelMenu)
+                }
+                EffortPicker(cfg, onSetEffort)
+            }
         }
         headerActions?.invoke(this)
         ModeChip(cfg.mode, onSetMode)
@@ -671,6 +703,76 @@ private fun ModeChip(mode: UiAgentPermissionMode, onSetMode: (UiAgentPermissionM
             }
         }
     }
+}
+
+/** How hard the current model thinks, beside its name. Not shown for a model that has no such setting. */
+@Composable
+private fun EffortPicker(cfg: UiAgentConfig, onSetEffort: (String) -> Unit) {
+    if (cfg.effortLevels.isEmpty()) return
+    val scheme = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.clip(RoundedCornerShape(Ca.radius.pill)).clickable { open = true },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Icon(CaIcons.lightbulb, stringResource(Res.string.chat_effort), Modifier.size(12.dp), tint = scheme.onSurfaceVariant)
+            Text(
+                effortLabel(cfg.effort), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
+                maxLines = 1, softWrap = false,
+            )
+        }
+        CaDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Text(
+                stringResource(Res.string.chat_effort), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+            (listOf("") + cfg.effortLevels).forEach { level ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            effortLabel(level), style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (level == cfg.effort) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    },
+                    trailingIcon = {
+                        if (level == cfg.effort) Icon(CaIcons.check, null, Modifier.size(16.dp), tint = scheme.primary)
+                    },
+                    onClick = { open = false; if (level != cfg.effort) onSetEffort(level) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun effortLabel(level: String): String = when (level) {
+    "" -> stringResource(Res.string.chat_effort_default)
+    "none" -> stringResource(Res.string.chat_effort_none)
+    "minimal" -> stringResource(Res.string.chat_effort_minimal)
+    "low" -> stringResource(Res.string.chat_effort_low)
+    "medium" -> stringResource(Res.string.chat_effort_medium)
+    "high" -> stringResource(Res.string.chat_effort_high)
+    "xhigh" -> stringResource(Res.string.chat_effort_xhigh)
+    "max" -> stringResource(Res.string.chat_effort_max)
+    else -> level
+}
+
+/** The line in the transcript where another model took over, and why. */
+@Composable
+private fun ModelSwitchNote(switch: UiAgentModelSwitch) {
+    val text = when (switch.reason) {
+        "" -> stringResource(Res.string.chat_switch_back, switch.to)
+        "RATE_LIMIT", "DAILY_LIMIT", "QUOTA" -> stringResource(Res.string.chat_switch_limit, switch.from, switch.to)
+        "OVERLOADED", "SERVER" -> stringResource(Res.string.chat_switch_down, switch.from, switch.to)
+        else -> stringResource(Res.string.chat_switch_failed, switch.from, switch.to)
+    }
+    Text(
+        text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    )
 }
 
 /** The header's occasional actions, in one menu so the title and the model name keep room to read. */
@@ -928,6 +1030,7 @@ private fun MessageContent(
 ) {
     Box(Modifier.fillMaxWidth()) {
         when {
+            msg.modelSwitch != null -> msg.modelSwitch?.let { ModelSwitchNote(it) }
             msg.isError -> ErrorMessage(msg.text, onRetry, suggestedModel, onUseModel)
             msg.role == UiAgentRole.USER -> Column(
                 Modifier.fillMaxWidth(),

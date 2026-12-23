@@ -71,6 +71,11 @@ class AgentLoop(
     private val pacer: RequestPacer? = null,
     /** Records what each mutating call changed, for diffs and undo; null records nothing. */
     private val checkpoints: CheckpointWorkspace? = null,
+    /**
+     * Whether another model stands ready to take over. While one does, a rate limit is waited out only when the wait
+     * is short; otherwise it is reported at once, and the host carries the conversation on with that model.
+     */
+    private val fallbackReady: () -> Boolean = { false },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private companion object {
@@ -104,6 +109,9 @@ class AgentLoop(
 
         /** A provider asking for longer than this is reported rather than waited out. */
         const val MAX_RATE_LIMIT_WAIT_MS = 120_000L
+
+        /** The longest rate-limit wait worth sitting through, once, when another model could answer now. */
+        const val MAX_WAIT_WITH_FALLBACK_MS = 10_000L
 
         /** How much of a tool's result the transcript keeps for the user to read (the model gets all of it). */
         const val MAX_SHOWN_OUTPUT = 20_000
@@ -164,15 +172,14 @@ class AgentLoop(
      *
      * [dropThinking] drops reasoning blocks, which must be set when the model or provider changed: a thinking
      * block's signature is bound to the model that produced it, so replaying one to a different model is at
-     * best ignored and at worst rejected.
+     * best ignored and at worst rejected. What else is bound to the old model goes with it ([forAnotherModel]).
      */
     fun restore(messages: List<LlmMessage>, dropThinking: Boolean) {
         history.clear()
         compactor.reset()
         measuredPrompt = null
-        pairToolResults(messages).mapTo(history) { m ->
-            if (!dropThinking) m else m.copy(content = m.content.filter { it !is ContentPart.Thinking })
-        }
+        val paired = pairToolResults(messages)
+        history += if (dropThinking) forAnotherModel(paired) else paired
     }
 
     /** Answers any tool call left without a result in [history] (see [pairToolResults]) before it is sent. */
@@ -261,7 +268,9 @@ class AgentLoop(
                     return
                 }
                 val wait = rateLimitWait(turn)
-                val stepMayWait = rateLimitWaits < MAX_RATE_LIMIT_WAITS || rateLimitWaitedMs < MIN_RATE_LIMIT_WAITED_MS
+                val stepMayWait = if (wait != null && fallbackReady()) {
+                    rateLimitWaits == 0 && wait <= MAX_WAIT_WITH_FALLBACK_MS
+                } else rateLimitWaits < MAX_RATE_LIMIT_WAITS || rateLimitWaitedMs < MIN_RATE_LIMIT_WAITED_MS
                 if (wait != null && stepMayWait && turnRateLimitWaits < MAX_TURN_RATE_LIMIT_WAITS) {
                     // Nothing reached the user, so the same request can simply be sent again once the window
                     // has moved on. The attempt does not count against the iteration cap.
@@ -751,6 +760,33 @@ internal fun pairToolResults(messages: List<LlmMessage>): List<LlmMessage> {
         pending.forEach { out += LlmMessage.toolResult(it, INTERRUPTED_TOOL_RESULT, isError = true) }
     }
     return if (changed) out else messages
+}
+
+/**
+ * [messages] made fit to continue on a different model or provider. Reasoning blocks and tool-call signatures are
+ * dropped, since only the model that wrote them can read them. Tool-call ids are written afresh: Gemini's (made
+ * from the tool's name) contain a `#` and repeat from turn to turn, and Anthropic refuses both.
+ */
+internal fun forAnotherModel(messages: List<LlmMessage>): List<LlmMessage> {
+    var next = 0
+    // An id is only unique within its own turn, so each new call replaces what the id stood for before.
+    val ids = HashMap<String, String>()
+    return messages.map { m ->
+        m.copy(
+            content = m.content.mapNotNull { part ->
+                when (part) {
+                    is ContentPart.Thinking -> null
+                    is ContentPart.ToolUse -> {
+                        val id = "call_${++next}"
+                        ids[part.id] = id
+                        part.copy(id = id, signature = null)
+                    }
+                    is ContentPart.ToolResultPart -> part.copy(toolCallId = ids[part.toolCallId] ?: part.toolCallId)
+                    else -> part
+                }
+            },
+        )
+    }
 }
 
 /** [messages] with every image replaced by a short note, for a request that needs only the words. */

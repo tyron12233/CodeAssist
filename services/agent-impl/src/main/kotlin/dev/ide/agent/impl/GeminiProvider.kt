@@ -39,6 +39,8 @@ class GeminiProvider(private val transport: LlmTransport) : LlmProvider {
     /** The newest general-purpose Flash the account lists (see [GeminiModels.newestFlash]). */
     override fun preferredModel(available: List<LlmModelInfo>): String? = GeminiModels.newestFlash(available.map { it.id })
 
+    override fun effortLevels(model: String): List<String> = GeminiModels.effortLevels(model)
+
     override fun client(config: ProviderConfig): LlmClient {
         // Per-client (per-session) context cache: the stable system instruction + tool declarations are the
         // largest payload re-sent on every step of a turn, so caching them provider-side stops re-billing
@@ -121,7 +123,7 @@ class GeminiProvider(private val transport: LlmTransport) : LlmProvider {
         } else {
             request.system?.takeIf { it.isNotBlank() }?.let { put("system_instruction", GeminiWire.systemInstruction(it)) }
         }
-        put("contents", GeminiWire.contents(request.messages))
+        put("contents", GeminiWire.contents(request.messages, signCalls = GeminiModels.generation(request.model) >= 3))
         val webSearch = effectiveWebSearch(request)
         if (cachedContent == null && (request.tools.isNotEmpty() || webSearch)) {
             put("tools", GeminiWire.toolDeclarations(request.tools, webSearch))
@@ -151,19 +153,13 @@ class GeminiProvider(private val transport: LlmTransport) : LlmProvider {
 
     /**
      * The Gemini 3 thinking level: the effort level when one is set, otherwise one implied by an explicit token
-     * budget, otherwise null (the model's own default). Pro models have no `minimal`, so that becomes `low`.
+     * budget, otherwise null (the model's own default), fitted to the levels the model has.
      */
     private fun thinkingLevel(request: LlmRequest): String? {
-        val isPro = request.model.contains("pro", ignoreCase = true)
         val budget = request.thinkingBudget
         val level = when {
-            !request.thinking -> "minimal"
-            request.effort != null -> when (request.effort) {
-                LlmEffort.NONE, LlmEffort.MINIMAL -> "minimal"
-                LlmEffort.LOW -> "low"
-                LlmEffort.MEDIUM -> "medium"
-                else -> "high"
-            }
+            !request.thinking -> LlmEffort.MINIMAL
+            request.effort != null -> request.effort
             budget != null -> when {
                 budget <= 0 -> "minimal"
                 budget <= 2_048 -> "low"
@@ -172,14 +168,14 @@ class GeminiProvider(private val transport: LlmTransport) : LlmProvider {
             }
             else -> return null
         }
-        return if (isPro && level == "minimal") "low" else level
+        return EffortLevels.fit(level, GeminiModels.effortLevels(request.model))
     }
 
-    /** Resolves the Gemini thinking budget: 0 to disable when reasoning is off, the explicitly requested cap,
-     *  otherwise the budget implied by the request's effort level, or null to leave the model's default. 2.5
+    /** Resolves the Gemini thinking budget: 0 to disable when reasoning is off, the budget implied by the
+     *  request's effort level, otherwise the explicitly requested cap, or null to leave the model's default. 2.5
      *  Pro cannot disable thinking, so a 0 there is clamped up to the minimum rather than rejected. */
     private fun thinkingBudget(request: LlmRequest): Int? {
-        val requested = request.thinkingBudget ?: effortBudget(request.effort)
+        val requested = effortBudget(request.effort) ?: request.thinkingBudget
         val budget = when {
             !request.thinking -> 0
             requested != null -> requested
@@ -218,9 +214,36 @@ internal object GeminiModels {
     private val version = Regex("""^gemini-(\d+)(?:\.(\d+))?""")
     private val plainFlash = Regex("""^gemini-(\d+)(?:\.(\d+))?-flash(-preview)?$""")
 
-    /** The major version in a model id (`gemini-3.8-flash` -> 3), or 0 when it does not parse. */
-    fun generation(model: String): Int =
-        version.find(model.removePrefix("models/"))?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    /** The major version in a model id (`gemini-3.8-flash` -> 3), or 0 when it does not parse. Helium is a
+     *  Gemini 4 model whose id carries no number. */
+    fun generation(model: String): Int {
+        val id = model.removePrefix("models/")
+        if (id.startsWith("gemini-helium")) return 4
+        return version.find(id)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    }
+
+    /**
+     * The levels a model takes. From Gemini 3 on these are its `thinkingLevel` values: `minimal` exists on the
+     * lighter models only (3.7 and 3.8 Flash and every Pro reject it) and `xhigh` arrived with Gemini 4. A 2.x
+     * model takes a token budget, which every level maps onto (see [GeminiProvider]).
+     */
+    fun effortLevels(model: String): List<String> {
+        val id = model.removePrefix("models/")
+        val base = EffortLevels.LOW_TO_HIGH
+        val withMinimal = listOf(LlmEffort.MINIMAL) + base
+        return when {
+            id.startsWith("gemini-helium") -> withMinimal + LlmEffort.XHIGH
+            id.startsWith("gemini-4-carbon") -> base
+            id.startsWith("gemini-4") -> EffortLevels.LOW_TO_XHIGH
+            id.startsWith("gemini-3-pro") -> listOf(LlmEffort.LOW, LlmEffort.HIGH)
+            generation(id) >= 3 -> if ("pro" in id || NO_MINIMAL.any { id.startsWith(it) }) base else withMinimal
+            generation(id) == 2 && id.startsWith("gemini-2.5") -> if ("pro" in id) base else listOf(LlmEffort.NONE) + base
+            generation(id) in 1..2 -> emptyList()
+            else -> base
+        }
+    }
+
+    private val NO_MINIMAL = listOf("gemini-3.7-flash", "gemini-3.8-flash")
 
     /** Reasoning allowance for a Gemini 3 thinking level, added on top of the answer cap. */
     fun levelHeadroom(level: String): Int = when (level) {

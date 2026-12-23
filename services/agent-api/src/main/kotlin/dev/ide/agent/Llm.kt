@@ -229,6 +229,13 @@ interface LlmProvider {
      * [defaultModel].
      */
     fun preferredModel(available: List<LlmModelInfo>): String? = null
+
+    /**
+     * The reasoning-effort levels ([LlmEffort]) [model] accepts, lowest first, for the chat's reasoning control.
+     * Empty when the model has no such setting, which hides the control; null when the provider cannot tell. May
+     * get more exact once [listModels] has run, for a provider whose model list says what each model supports.
+     */
+    fun effortLevels(model: String): List<String>? = null
 }
 
 /** Resolves providers by id. Built-in providers are registered by AgentPlugin; plugins may add more. */

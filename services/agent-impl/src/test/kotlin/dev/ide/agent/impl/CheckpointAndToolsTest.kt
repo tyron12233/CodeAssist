@@ -19,6 +19,26 @@ import kotlin.test.assertTrue
 
 class CheckpointAndToolsTest {
     @Test
+    fun forgettingKeepsTheFilesAndLeavesNothingToRevert() {
+        val fake = FakeWorkspace(mutableMapOf("A.kt" to "one"))
+        val ws = CheckpointWorkspace(fake)
+        runBlocking {
+            ws.startTurn(1)
+            ws.writeFile("A.kt", "two")
+            // As a Git tool does it: in the middle of its own call, with more of the turn to come.
+            ws.beginCall("c1")
+            ws.forget()
+            assertTrue(ws.endCall().isEmpty())
+            ws.beginCall("c2")
+            ws.writeFile("B.kt", "new")
+            assertEquals(listOf("B.kt"), ws.endCall().map { it.path })
+            assertTrue(!ws.hasChanges(1))
+            ws.revert(1)
+        }
+        assertEquals("two", fake.content("A.kt"))
+    }
+
+    @Test
     fun revertRestoresEditedCreatedAndDeletedFiles() {
         val fake = FakeWorkspace(mutableMapOf("A.kt" to "one", "B.kt" to "keep me"))
         val ws = CheckpointWorkspace(fake)

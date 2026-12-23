@@ -1991,7 +1991,7 @@
  "Model": "模型",
  "Optional. Leave blank to use the newest model that suits your key (on Gemini, the current Flash, which the free tier supports). Picking a model in the chat overrides this for that provider.": "可选。留空则使用最适合你密钥的最新模型（对于 Gemini，是当前的 Flash，免费额度支持它）。在聊天中选择模型会覆盖该提供方的这一设置。",
  "Reasoning effort": "推理强度",
- "How hard the model thinks, and the main cost lever after caching: routine work is much cheaper at Low or Medium and rarely worse, while High and above earn their cost on real coding tasks. Every provider honours it. Pick None for a newer OpenAI reasoning model, which rejects function tools combined with reasoning and so cannot use the agent's tools otherwise. Default sends nothing and leaves each provider's own default in place.": "模型思考的深入程度，也是除缓存之外最主要的成本调节手段：常规工作在低或中档下便宜得多，而且很少变差，而高档及以上在真正的编码任务中才物有所值。所有提供方都支持。对于较新的 OpenAI 推理模型请选择“无”，它会拒绝将函数工具与推理结合使用，因此否则无法使用智能体的工具。“默认”不发送任何内容，保留各提供方自己的默认值。",
+ "How hard the model thinks, and the main cost lever after caching: routine work is much cheaper at Low or Medium and rarely worse, while High and above earn their cost on real coding tasks. A model that does not accept the chosen level gets the nearest one it does. A level picked in the chat applies to that model instead of this one. Default sends nothing and leaves each provider's own default in place.": "模型思考的深入程度，也是除缓存之外最主要的成本调节手段：常规工作在低或中档下便宜得多，而且很少变差，而高档及以上在真正的编码任务中才物有所值。不接受所选档位的模型会使用它能接受的最接近的档位。在聊天中选择的档位会对该模型生效，取代此处的设置。“默认”不发送任何内容，保留各提供方自己的默认值。",
  "Default": "默认",
  "None": "无",
  "Minimal": "最低",
@@ -2003,7 +2003,7 @@
  "Web search": "网络搜索",
  "Let the agent search the web when the provider supports it (Anthropic and Gemini). The web_fetch and http_request tools work regardless.": "在提供方支持时（Anthropic 和 Gemini），让智能体搜索网络。web_fetch 和 http_request 工具不受影响，始终可用。",
  "MCP server": "MCP 服务器",
- "Expose the agent's tools over MCP on port 8765 (Streamable HTTP). Connect from a desktop client with \"adb forward tcp:8765 tcp:8765\" then add a remote MCP server at \"http://127.0.0.1:8765/mcp\". Warning: any client that can reach the port can edit the open project, without further permission prompts. Applies on the next launch.": "通过 MCP 在端口 8765 上暴露智能体的工具（Streamable HTTP）。从桌面客户端连接时，先执行 \"adb forward tcp:8765 tcp:8765\"，然后在 \"http://127.0.0.1:8765/mcp\" 添加一个远程 MCP 服务器。警告：任何能访问该端口的客户端都可以编辑已打开的项目，而无需进一步的权限提示。下次启动时生效。",
+ "Expose the agent's tools over MCP on port 8765 (Streamable HTTP). Connect from a desktop client with \"adb forward tcp:8765 tcp:8765\" then add a remote MCP server at \"http://127.0.0.1:8765/mcp\". Warning: any client that can reach the port can edit the open project, and commit, push and post to GitHub with the account signed in on the Git screen, without further permission prompts. Applies on the next launch.": "通过 MCP 在端口 8765 上暴露智能体的工具（Streamable HTTP）。从桌面客户端连接时，先执行 \"adb forward tcp:8765 tcp:8765\"，然后在 \"http://127.0.0.1:8765/mcp\" 添加一个远程 MCP 服务器。警告：任何能访问该端口的客户端都可以编辑已打开的项目，并以 Git 界面上登录的账号进行提交、推送和在 GitHub 上发布内容，而无需进一步的权限提示。下次启动时生效。",
  "FTP server": "FTP 服务器",
  "An anonymous upload inbox on 127.0.0.1:8021: files sent to it land in the open project's assets/ folder. Any app on this device can write to it while it runs. Reach it from a computer with \"adb forward tcp:8021 tcp:8021\" and the same for port 8022.": "位于 127.0.0.1:8021 的匿名上传收件箱：发送给它的文件会落入已打开项目的 assets/ 文件夹。它运行期间，此设备上的任何应用都可以向它写入。可在电脑上用 \"adb forward tcp:8021 tcp:8021\" 访问，端口 8022 同理。",
  "Max response tokens": "最大响应 token 数",
@@ -2152,5 +2152,7 @@
  "Install with": "安装方式",
  "What installs your app when you Run it. The system installer asks you to confirm each install; another app installs it its own way.": "运行时用什么来安装你的应用。系统安装程序每次安装都会请你确认；其他应用会按自己的方式安装。",
  "System installer": "系统安装程序",
- "Plugin updates available": "有可用的插件更新"
+ "Plugin updates available": "有可用的插件更新",
+ "Helper model": "助手模型",
+ "Optional. The model id for the helpers the agent hands research and side tasks to, such as a cheaper model of the provider you use. Leave blank for the chat's own model.": "可选。智能体将调研和附带任务交给助手时，助手所用的模型 ID，例如你所用提供方的更便宜的模型。留空则使用聊天本身的模型。"
 }

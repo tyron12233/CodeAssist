@@ -336,4 +336,23 @@
     <string name="chat_provider_not_set_up">غير مُعدّ</string>
     <string name="chat_get_api_key">احصل على مفتاح API</string>
     <string name="chat_provider_use">استخدام هذا المزوّد</string>
+    <string name="chat_effort">التفكير</string>
+    <string name="chat_effort_default">افتراضي</string>
+    <string name="chat_effort_none">بلا</string>
+    <string name="chat_effort_minimal">أدنى حد</string>
+    <string name="chat_effort_low">منخفض</string>
+    <string name="chat_effort_medium">متوسط</string>
+    <string name="chat_effort_high">مرتفع</string>
+    <string name="chat_effort_xhigh">مرتفع جدًا</string>
+    <string name="chat_effort_max">أقصى</string>
+    <string name="chat_switch_back">العودة إلى %1$s</string>
+    <string name="chat_switch_limit">بلغ %1$s حدّه. المتابعة مع %2$s</string>
+    <string name="chat_switch_down">لا يستجيب %1$s. المتابعة مع %2$s</string>
+    <string name="chat_switch_failed">تعذّر على %1$s الرد. المتابعة مع %2$s</string>
+    <string name="chat_fallback_title">النماذج الاحتياطية</string>
+    <string name="chat_fallback_hint">عندما يبلغ النموذج الذي اخترته حدّه أو يتعطل، تتابع المحادثة مع هذه النماذج بالترتيب، ثم تعود إلى نموذجك عندما يتاح مجددًا. تُرسل رسائلك وشفرتك حينها إلى ذلك المزوّد.</string>
+    <string name="chat_fallback_add">إضافة نموذج احتياطي</string>
+    <string name="chat_fallback_need_provider">قم بإعداد مزوّد أولًا.</string>
+    <string name="chat_fallback_move_up">نقل لأعلى</string>
+    <string name="chat_fallback_remove">إزالة النموذج الاحتياطي</string>
 </resources>

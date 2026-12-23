@@ -27,6 +27,9 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.concurrent.thread
 
+/** A breakpoint set or cleared from outside the editor; [seq] grows by one with each. */
+data class BreakpointChange(val seq: Long, val path: String, val line: Int, val on: Boolean)
+
 /**
  * A project's breakpoints and its debug session: what happens once a debugged program's VM is attached.
  *
@@ -61,6 +64,22 @@ class DebugSessions(private val sourceRoots: () -> List<Path>) : DebugSession {
         }
     }
 
+    private val _changes = MutableStateFlow<List<BreakpointChange>>(emptyList())
+
+    /**
+     * The latest changes made by something other than the editor (the agent), oldest first. The editor keeps the
+     * breakpoints and hands over the whole set each time ([setBreakpoints]), so it has to take these in or its
+     * next set would undo them.
+     */
+    val changes: StateFlow<List<BreakpointChange>> = _changes.asStateFlow()
+
+    /** Sets or clears the breakpoint at [line] of [path], for a caller that is not the editor. */
+    @Synchronized
+    fun setBreakpoint(path: String, line: Int, on: Boolean) {
+        if ((LineBreakpoint(path, line) in _breakpoints.value) != on) toggleBreakpoint(path, line)
+        _changes.update { all -> (all + BreakpointChange((all.lastOrNull()?.seq ?: 0L) + 1, path, line, on)).takeLast(MAX_CHANGES) }
+    }
+
     /** Replace every breakpoint (restoring saved ones). */
     override fun setBreakpoints(breakpoints: Set<LineBreakpoint>) {
         val old = _breakpoints.value
@@ -76,8 +95,9 @@ class DebugSessions(private val sourceRoots: () -> List<Path>) : DebugSession {
     /** [vm] is attached and still suspended at its start: set up the session and let the program run. */
     fun attached(vm: JdwpVm, request: InterpretRunRequest) {
         val s = Session(vm)
-        session = s
+        // Before the session shows: whoever waits for this program must not see how the last one ended.
         _state.value = DebugState(DebugStatus.Running)
+        session = s
         s.start()
     }
 
@@ -301,6 +321,7 @@ class DebugSessions(private val sourceRoots: () -> List<Path>) : DebugSession {
     private companion object {
         val log = Log.logger("ide.debug")
         const val POLL_MS = 250L
+        const val MAX_CHANGES = 100
         val PACKAGE = Regex("""(?m)^\s*package\s+([\w.]+)""")
     }
 }

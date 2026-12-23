@@ -312,4 +312,23 @@
     <string name="chat_provider_not_set_up">未設定</string>
     <string name="chat_get_api_key">APIキーを取得</string>
     <string name="chat_provider_use">このプロバイダーを使用</string>
+    <string name="chat_effort">推論</string>
+    <string name="chat_effort_default">デフォルト</string>
+    <string name="chat_effort_none">なし</string>
+    <string name="chat_effort_minimal">最小</string>
+    <string name="chat_effort_low">低</string>
+    <string name="chat_effort_medium">中</string>
+    <string name="chat_effort_high">高</string>
+    <string name="chat_effort_xhigh">非常に高い</string>
+    <string name="chat_effort_max">最大</string>
+    <string name="chat_switch_back">%1$sに戻りました</string>
+    <string name="chat_switch_limit">%1$sが上限に達しました。%2$sで続行します</string>
+    <string name="chat_switch_down">%1$sが応答しません。%2$sで続行します</string>
+    <string name="chat_switch_failed">%1$sは回答できませんでした。%2$sで続行します</string>
+    <string name="chat_fallback_title">予備のモデル</string>
+    <string name="chat_fallback_hint">選択したモデルが上限に達したり停止したりすると、チャットは次のモデルで順に続行し、元のモデルが使えるようになると戻ります。その間、メッセージとコードはそのプロバイダーに送信されます。</string>
+    <string name="chat_fallback_add">予備のモデルを追加</string>
+    <string name="chat_fallback_need_provider">先にプロバイダーを設定してください。</string>
+    <string name="chat_fallback_move_up">上へ移動</string>
+    <string name="chat_fallback_remove">予備のモデルを削除</string>
 </resources>

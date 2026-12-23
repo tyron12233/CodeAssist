@@ -1903,7 +1903,7 @@
  "Model": "モデル",
  "Optional. Leave blank to use the newest model that suits your key (on Gemini, the current Flash, which the free tier supports). Picking a model in the chat overrides this for that provider.": "任意。空欄のままにすると、キーに合った最新のモデルを使います（Geminiでは、無料枠で使える現行のFlash）。チャットでモデルを選ぶと、そのプロバイダーではこの設定より優先されます。",
  "Reasoning effort": "推論の強度",
- "How hard the model thinks, and the main cost lever after caching: routine work is much cheaper at Low or Medium and rarely worse, while High and above earn their cost on real coding tasks. Every provider honours it. Pick None for a newer OpenAI reasoning model, which rejects function tools combined with reasoning and so cannot use the agent's tools otherwise. Default sends nothing and leaves each provider's own default in place.": "モデルがどれだけ深く考えるか。キャッシュに次ぐ主なコスト調整手段です：日常的な作業は「低」や「中」ならずっと安く、結果が悪くなることもほとんどありません。「高」以上は本格的なコーディング作業で費用に見合う効果を発揮します。すべてのプロバイダーがこの設定に従います。新しいOpenAIの推論モデルでは「なし」を選んでください。このモデルは関数ツールと推論の組み合わせを拒否するため、そうしないとエージェントのツールを使えません。「デフォルト」は何も送らず、各プロバイダー自身のデフォルトをそのまま使います。",
+ "How hard the model thinks, and the main cost lever after caching: routine work is much cheaper at Low or Medium and rarely worse, while High and above earn their cost on real coding tasks. A model that does not accept the chosen level gets the nearest one it does. A level picked in the chat applies to that model instead of this one. Default sends nothing and leaves each provider's own default in place.": "モデルがどれだけ深く考えるか。キャッシュに次ぐ主なコスト調整手段です：日常的な作業は「低」や「中」ならずっと安く、結果が悪くなることもほとんどありません。「高」以上は本格的なコーディング作業で費用に見合う効果を発揮します。選んだレベルに対応していないモデルには、対応している最も近いレベルが使われます。チャットで選んだレベルは、そのモデルではこの設定より優先されます。「デフォルト」は何も送らず、各プロバイダー自身のデフォルトをそのまま使います。",
  "Default": "デフォルト",
  "None": "なし",
  "Minimal": "最小",
@@ -1915,7 +1915,7 @@
  "Web search": "ウェブ検索",
  "Let the agent search the web when the provider supports it (Anthropic and Gemini). The web_fetch and http_request tools work regardless.": "プロバイダーが対応している場合（AnthropicとGemini）、エージェントがウェブを検索できるようにします。web_fetchとhttp_requestのツールはこの設定に関係なく使えます。",
  "MCP server": "MCPサーバー",
- "Expose the agent's tools over MCP on port 8765 (Streamable HTTP). Connect from a desktop client with \"adb forward tcp:8765 tcp:8765\" then add a remote MCP server at \"http://127.0.0.1:8765/mcp\". Warning: any client that can reach the port can edit the open project, without further permission prompts. Applies on the next launch.": "エージェントのツールをポート8765でMCP（Streamable HTTP）として公開します。デスクトップのクライアントから\"adb forward tcp:8765 tcp:8765\"で接続し、\"http://127.0.0.1:8765/mcp\"をリモートMCPサーバーとして追加します。警告：このポートに到達できるクライアントは、追加の権限確認なしに、開いているプロジェクトを編集できます。次回の起動時に適用されます。",
+ "Expose the agent's tools over MCP on port 8765 (Streamable HTTP). Connect from a desktop client with \"adb forward tcp:8765 tcp:8765\" then add a remote MCP server at \"http://127.0.0.1:8765/mcp\". Warning: any client that can reach the port can edit the open project, and commit, push and post to GitHub with the account signed in on the Git screen, without further permission prompts. Applies on the next launch.": "エージェントのツールをポート8765でMCP（Streamable HTTP）として公開します。デスクトップのクライアントから\"adb forward tcp:8765 tcp:8765\"で接続し、\"http://127.0.0.1:8765/mcp\"をリモートMCPサーバーとして追加します。警告：このポートに到達できるクライアントは、追加の権限確認なしに、開いているプロジェクトの編集に加え、Git画面でサインインしているアカウントでのコミット、プッシュ、GitHubへの投稿ができます。次回の起動時に適用されます。",
  "FTP server": "FTPサーバー",
  "An anonymous upload inbox on 127.0.0.1:8021: files sent to it land in the open project's assets/ folder. Any app on this device can write to it while it runs. Reach it from a computer with \"adb forward tcp:8021 tcp:8021\" and the same for port 8022.": "127.0.0.1:8021の匿名アップロード受信箱：送られたファイルは、開いているプロジェクトのassets/フォルダーに保存されます。実行中は、このデバイス上のどのアプリでも書き込めます。パソコンからは\"adb forward tcp:8021 tcp:8021\"と、ポート8022にも同様のコマンドを実行して接続します。",
  "Max response tokens": "応答の最大トークン数",
@@ -2154,5 +2154,7 @@
  "Install with": "インストール方法",
  "What installs your app when you Run it. The system installer asks you to confirm each install; another app installs it its own way.": "実行したときにアプリをインストールするもの。システムのインストーラーはインストールのたびに確認を求めます。別のアプリの場合はそのアプリ独自の方法でインストールします。",
  "System installer": "システムのインストーラー",
- "Plugin updates available": "プラグインのアップデートがあります"
+ "Plugin updates available": "プラグインのアップデートがあります",
+ "Helper model": "ヘルパーのモデル",
+ "Optional. The model id for the helpers the agent hands research and side tasks to, such as a cheaper model of the provider you use. Leave blank for the chat's own model.": "任意。エージェントが調査や付随タスクを任せるヘルパーのモデルIDです。利用中のプロバイダーのより安価なモデルなどを指定できます。空欄にするとチャットと同じモデルを使います。"
 }

@@ -37,6 +37,15 @@ interface AgentService {
     /** Set the active model (persisted). */
     fun setModel(model: String)
 
+    /** Set how hard the current model thinks, one of [UiAgentConfig.effortLevels]; blank leaves it to the provider. */
+    fun setReasoningEffort(level: String) {}
+
+    /** Replace the models to move on to, in order, when the chosen one cannot answer (a limit, an outage). */
+    fun setFallbacks(fallbacks: List<UiAgentFallback>) {}
+
+    /** The models [providerId] offers this account, for picking a fallback. */
+    suspend fun modelsOf(providerId: String): List<UiAgentModel> = emptyList()
+
     /** The current provider's starred models, pinned to the top of the model picker. */
     fun favoriteModels(): Set<String> = emptySet()
 

@@ -5,6 +5,7 @@ import dev.ide.agent.impl.ConversationCodec
 import dev.ide.ui.backend.UiAgentAttachment
 import dev.ide.ui.backend.UiAgentAttachmentKind
 import dev.ide.ui.backend.UiAgentMessage
+import dev.ide.ui.backend.UiAgentModelSwitch
 import dev.ide.ui.backend.UiAgentRole
 import dev.ide.ui.backend.UiAgentSegment
 import dev.ide.ui.backend.UiAgentSessionSummary
@@ -109,6 +110,9 @@ internal class AgentSessionStore(private val root: () -> Path?) {
         put("text", m.text)
         if (m.thinking.isNotEmpty()) put("thinking", m.thinking)
         if (m.isError) put("error", true)
+        m.modelSwitch?.let { s ->
+            put("modelSwitch", buildJsonObject { put("from", s.from); put("to", s.to); put("reason", s.reason) })
+        }
         if (m.toolCalls.isNotEmpty()) put("tools", buildJsonArray {
             m.toolCalls.forEach { c ->
                 addJsonObject { put("id", c.id); put("title", c.title); put("status", c.status.name); put("detail", c.detail) }
@@ -157,6 +161,7 @@ internal class AgentSessionStore(private val root: () -> Path?) {
             text = obj.str("text"),
             thinking = obj.str("thinking"),
             isError = obj.str("error") == "true",
+            modelSwitch = (obj["modelSwitch"] as? JsonObject)?.let { UiAgentModelSwitch(it.str("from"), it.str("to"), it.str("reason")) },
             toolCalls = (obj["tools"] as? JsonArray)?.mapNotNull { t ->
                 val c = t as? JsonObject ?: return@mapNotNull null
                 UiAgentToolCall(
