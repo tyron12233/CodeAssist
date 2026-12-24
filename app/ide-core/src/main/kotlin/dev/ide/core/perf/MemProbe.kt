@@ -1,6 +1,5 @@
 package dev.ide.core.perf
 
-import java.lang.ref.ReferenceQueue
 import java.lang.ref.WeakReference
 
 /**
@@ -66,8 +65,12 @@ internal data class MemSample(
  *
  * `totalMemory - freeMemory` counts both, and ART lets garbage pile up to the ceiling before it collects: a build
  * that needed under 300 MB read 576 of 576 MB. Right after a collection the same reading is close to the truth,
- * and a weak reference to an otherwise unreachable object says when that is. This only listens; it never asks
- * for a collection.
+ * and the finalizer of an otherwise unreachable object says when that is. This only listens; it never asks for a
+ * collection.
+ *
+ * A finalizer that arms the next one, as the Android framework does to notice its own collections, rather than a
+ * thread waiting on a reference queue: the waiting frame never returns, so once R8 inlines the allocation into
+ * it, a register there keeps the object reachable and no collection is ever noticed.
  */
 internal object LiveHeap {
     private val estimate = LiveHeapEstimate()
@@ -79,37 +82,24 @@ internal object LiveHeap {
     @Volatile var collections = 0L
         private set
 
-    @Volatile private var started = false
+    @Volatile private var armed: WeakReference<Watcher>? = null
 
     fun start() {
-        if (started) return
-        synchronized(this) {
-            if (started) return
-            started = true
-        }
-        // Never let a measurement fail its caller, a refused thread included.
-        runCatching {
-            Thread(::listen, "live-heap").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
-        }
+        if (armed != null) return
+        synchronized(this) { if (armed == null) arm() }
     }
 
-    private fun listen() {
-        val queue = ReferenceQueue<Any>()
-        while (true) {
-            val sentinel = sentinel(queue)
-            try {
-                while (queue.remove() !== sentinel) Unit
-            } catch (_: InterruptedException) {
-                return
-            }
+    private fun arm() { armed = WeakReference(Watcher()) }
+
+    private class Watcher {
+        @Suppress("unused", "ProtectedInFinal")
+        protected fun finalize() {
             val rt = Runtime.getRuntime()
             estimate.collected(rt.totalMemory() - rt.freeMemory())
             collections++
+            arm()
         }
     }
-
-    /** In a function of its own, so no register of [listen]'s frame keeps the watched object reachable. */
-    private fun sentinel(queue: ReferenceQueue<Any>): WeakReference<Any> = WeakReference(Any(), queue)
 }
 
 /**
