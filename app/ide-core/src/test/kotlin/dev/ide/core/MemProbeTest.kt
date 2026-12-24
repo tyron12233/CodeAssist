@@ -1,5 +1,6 @@
 package dev.ide.core
 
+import dev.ide.core.perf.LiveHeapEstimate
 import dev.ide.core.perf.MemSample
 import dev.ide.core.perf.PeakHeap
 import kotlin.test.Test
@@ -40,5 +41,31 @@ class MemProbeTest {
         assertTrue(p.samples >= readings.size, "peak must count every sample")
         assertTrue(readings.all { p.usedMb >= it.usedMb }, "peak used must dominate every reading")
         assertTrue(readings.all { p.headroomMb <= it.headroomMb }, "peak headroom must be the tightest seen")
+    }
+
+    @Test
+    fun liveHeapIgnoresGarbageThatTheNextCollectionFrees() {
+        val live = LiveHeapEstimate()
+        assertEquals(null, live.bytes, "nothing to report before the first collection")
+        val seen = listOf(343L, 163L, 230L, 301L, 248L).map { live.collected(it); live.bytes }
+        assertEquals(listOf<Long?>(343, 163, 163, 230, 248), seen)
+    }
+
+    @Test
+    fun aCollectionIsNoticedAndItsReadingLeavesTheGarbageOut() {
+        val peak = PeakHeap()
+        var garbage: ByteArray? = ByteArray(64 * 1024 * 1024)
+        val withGarbage = MemSample.now().usedMb
+        assertTrue(garbage!!.isNotEmpty())
+        garbage = null
+        // Collections noticed before this window don't count for it, so keep going until one of its own has.
+        val deadline = System.nanoTime() + 20_000_000_000L
+        fun noticed() = peak.apply { record() }.peak().liveMb != null &&
+            MemSample.now().liveMb!! <= withGarbage - 32
+        while (!noticed() && System.nanoTime() < deadline) {
+            System.gc(); Thread.sleep(20)
+        }
+        assertTrue(noticed(), "live=${MemSample.now().liveMb} MB, with garbage $withGarbage MB")
+        assertTrue(peak.peak().props().containsKey("heap_live_mb"), "a window reports its live heap")
     }
 }

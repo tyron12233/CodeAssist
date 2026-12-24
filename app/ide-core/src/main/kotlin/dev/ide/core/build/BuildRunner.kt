@@ -48,8 +48,8 @@ interface BuildRunner {
 
     /**
      * Facts about the last finished build that only this runner can see, for the `build_result` event: its heap
-     * peak (`peak_heap_mb`, `min_headroom_mb`, `heap_max_mb`) in whichever process ran it, and for a runner in
-     * another process how that process started for it (`daemon_start`). Keys and values from closed sets and
+     * peak (`peak_heap_mb`, `min_headroom_mb`, `heap_max_mb`, `peak_live_mb`) in whichever process ran it,
+     * and for a runner in another process how that process started for it (`daemon_start`). Keys and values from closed sets and
      * numbers only. Empty when there is nothing to say. May block briefly (a runner elsewhere asks over IPC), so
      * never call it on the main thread.
      */
@@ -75,7 +75,7 @@ internal class InProcessBuildRunner(
             "peak_heap_mb" to it.usedMb.toString(),
             "min_headroom_mb" to it.headroomMb.toString(),
             "heap_max_mb" to it.maxMb.toString(),
-        )
+        ) + (it.liveMb?.let { live -> mapOf("peak_live_mb" to live.toString()) } ?: emptyMap())
     } ?: emptyMap()
     override val buildState: StateFlow<BuildState> get() = build.buildState
     override val runConsole: StateFlow<RunConsoleUi?> get() = build.runConsole
