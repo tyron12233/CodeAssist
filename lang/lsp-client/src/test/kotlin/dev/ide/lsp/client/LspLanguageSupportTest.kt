@@ -341,7 +341,8 @@ class LspLanguageSupportTest {
             val session = manager.sessions().single()
             manager.closeProject(root)
             val deadline = System.currentTimeMillis() + 3_000
-            while (session.state != LspSession.State.CLOSED && System.currentTimeMillis() < deadline) Thread.sleep(10)
+            // The session reads CLOSED before the server is sent `shutdown`, so wait for the request itself.
+            while ("shutdown" !in server.received && System.currentTimeMillis() < deadline) Thread.sleep(10)
             assertEquals(LspSession.State.CLOSED, session.state)
             // `exit` follows, but the fake tears its pipes down with the connection, so it may never read it.
             assertTrue("shutdown" in server.received, server.received.toString())
