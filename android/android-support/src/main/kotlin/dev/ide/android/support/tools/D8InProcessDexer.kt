@@ -88,7 +88,7 @@ class D8InProcessDexer : Dexer {
         // or class at fault) and position intact, which a printed line would drop. See [DexDiagnosticsCollector].
         val collected = DexDiagnosticsCollector()
         val handler: DiagnosticsHandler = collected
-        val compile: () -> ToolResult = compile@{ try {
+        val compile: () -> ToolResult = compile@{ SharedDexClasspath.lease().use { shared -> try {
             val builder =
                 D8Command.builder(handler)
                     .addProgramFiles(programs)
@@ -117,11 +117,11 @@ class D8InProcessDexer : Dexer {
             // call, not re-parsed per library. A jar that can't be opened as an archive (e.g. a directory)
             // falls back to addClasspathFiles.
             for (cp in classpath.filter { Files.exists(it) }) {
-                val p = SharedDexClasspath.provider(cp)
+                val p = shared.provider(cp)
                 if (p != null) builder.addClasspathResourceProvider(p) else builder.addClasspathFiles(cp)
             }
             if (Files.exists(androidJar)) {
-                val lib = SharedDexClasspath.provider(androidJar)
+                val lib = shared.provider(androidJar)
                 if (lib != null) builder.addLibraryResourceProvider(lib) else builder.addLibraryFiles(androidJar)
             }
             // Core-library desugaring: rewrite java.* backport references per the config (the L8 step dexes
@@ -157,7 +157,7 @@ class D8InProcessDexer : Dexer {
                 DexDiagnostics.humanize(collected.log + "D8 dexing failed: ${t.message}"),
                 collected.diagnostics + ToolDiagnostic(ToolSeverity.ERROR, "D8 dexing failed: ${t.message}"),
             )
-        } }
+        } } }
         // Draw from the process-wide in-process heap budget so concurrent dex tasks (the three scope merges run
         // as one DAG level) don't each plan against the full app heap and over-commit on a phone — see
         // [InProcessDexGate]. A merge (DexIndexed) has a larger working set than a per-class archive, so it draws
