@@ -25,6 +25,14 @@ import org.objectweb.asm.Opcodes
  *    without a charset push UTF-8 themselves, which is one more value on the stack. (Malformed input is replaced
  *    where `readString` would throw; a keep-rule file that is not UTF-8 then fails in the parser instead.)
  *
+ *  - `map.keySet()` on a `ConcurrentHashMap`, compiled against a JDK, names the method by the return type the
+ *    JDK declares: `keySet()Ljava/util/concurrent/ConcurrentHashMap$KeySetView;`. Android declares it as
+ *    returning `Set` and only carries the `KeySetView` form from Android 9, so on Android 8.0 and 8.1 the call is
+ *    a `NoSuchMethodError`. R8 9.x makes it when it lists the program's types to dex the core-library desugaring
+ *    runtime (L8), which every project with desugaring enabled runs. It becomes `keySet()Ljava/util/Set;`, on
+ *    every Android version, followed by a cast to `KeySetView`: that is what the method returns everywhere, and
+ *    the cast leaves the verifier with the type the code after it was compiled for.
+ *
  * All sites are plain invoke instructions here. A method reference to either would sit in an
  * `invokedynamic`'s bootstrap arguments and be missed; the scan of the built asset's method table is what
  * says there is none (see `R8CollectionArtPassTest`, which also runs the pass over the
@@ -76,6 +84,14 @@ class R8CollectionArtPass : ArtPatchPass {
                         super.visitMethodInsn(Opcodes.INVOKESTATIC, BYTE_BUFFER, "wrap", "([B)L$BYTE_BUFFER;", false)
                         super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, CHARSET, "decode", "(L$BYTE_BUFFER;)Ljava/nio/CharBuffer;", false)
                         super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/nio/CharBuffer", "toString", "()Ljava/lang/String;", false)
+                        return
+                    }
+                    if (opcode == Opcodes.INVOKEVIRTUAL && owner == CONCURRENT_HASH_MAP && methodName == "keySet" &&
+                        methodDescriptor == "()L$KEY_SET_VIEW;"
+                    ) {
+                        // [map] -> [set] -> [key set view]
+                        super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, CONCURRENT_HASH_MAP, "keySet", "()Ljava/util/Set;", false)
+                        super.visitTypeInsn(Opcodes.CHECKCAST, KEY_SET_VIEW)
                         return
                     }
                     if (opcode == Opcodes.INVOKESTATIC && owner == FILES && rewriteFiles(methodName, methodDescriptor)) return
@@ -161,6 +177,8 @@ class R8CollectionArtPass : ArtPatchPass {
         const val BYTE_STREAM = "java/io/ByteArrayOutputStream"
         const val CHARSET = "java/nio/charset/Charset"
         const val BYTE_BUFFER = "java/nio/ByteBuffer"
+        const val CONCURRENT_HASH_MAP = "java/util/concurrent/ConcurrentHashMap"
+        const val KEY_SET_VIEW = "java/util/concurrent/ConcurrentHashMap\$KeySetView"
         const val FILES = "java/nio/file/Files"
         const val PATH = "java/nio/file/Path"
         const val OPEN_OPTION = "java/nio/file/OpenOption"

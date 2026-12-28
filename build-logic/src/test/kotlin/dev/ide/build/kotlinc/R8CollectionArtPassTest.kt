@@ -103,6 +103,50 @@ class R8CollectionArtPassTest {
     }
 
     /**
+     * `ConcurrentHashMap.keySet()` is called by the name Android has on every version (returning `Set`), not the
+     * JDK's (returning `KeySetView`), which Android 8 lacks; the result is still a `KeySetView` to the code after.
+     */
+    @Test
+    fun concurrentHashMapKeySetIsCalledByTheNameAndroid8Has() {
+        val map = "java/util/concurrent/ConcurrentHashMap"
+        val view = "java/util/concurrent/ConcurrentHashMap\$KeySetView"
+        val cw = ClassWriter(0)
+        cw.visit(Opcodes.V11, Opcodes.ACC_PUBLIC, "com/android/tools/r8/SyntheticKeys", null, "java/lang/Object", null)
+        // static KeySetView keys(ConcurrentHashMap m) { return m.keySet(); }
+        cw.visitMethod(Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC, "keys", "(L$map;)L$view;", null, null).apply {
+            visitCode()
+            visitVarInsn(Opcodes.ALOAD, 0)
+            visitMethodInsn(Opcodes.INVOKEVIRTUAL, map, "keySet", "()L$view;", false)
+            visitInsn(Opcodes.ARETURN)
+            visitMaxs(1, 1)
+            visitEnd()
+        }
+        // The one-argument keySet(V) has been on Android since API 24 and must be left alone.
+        cw.visitMethod(Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC, "keys", "(L$map;Ljava/lang/Object;)L$view;", null, null).apply {
+            visitCode()
+            visitVarInsn(Opcodes.ALOAD, 0)
+            visitVarInsn(Opcodes.ALOAD, 1)
+            visitMethodInsn(Opcodes.INVOKEVIRTUAL, map, "keySet", "(Ljava/lang/Object;)L$view;", false)
+            visitInsn(Opcodes.ARETURN)
+            visitMaxs(2, 2)
+            visitEnd()
+        }
+        cw.visitEnd()
+        val writer = ClassWriter(0)
+        ClassReader(cw.toByteArray()).accept(pass.visitor("com.android.tools.r8.SyntheticKeys", writer), 0)
+        val out = writer.toByteArray()
+        assertEquals(listOf("$map.keySet()Ljava/util/Set;", "$map.keySet(Ljava/lang/Object;)L$view;"), callsIn(out))
+
+        val loaded = object : ClassLoader(javaClass.classLoader) {
+            fun define(): Class<*> = defineClass("com.android.tools.r8.SyntheticKeys", out, 0, out.size)
+        }.define()
+        val source = java.util.concurrent.ConcurrentHashMap<String, Int>().apply { put("a", 1); put("b", 2) }
+        val keys = loaded.getMethod("keys", java.util.concurrent.ConcurrentHashMap::class.java).invoke(null, source)
+        assertTrue(keys is java.util.concurrent.ConcurrentHashMap.KeySetView<*, *>)
+        assertEquals(setOf("a", "b"), (keys as Set<*>).toSet())
+    }
+
+    /**
      * The pass run over the R8 this build bundles: no call the pass exists to remove may be left, as an invoke
      * instruction or as a method reference in an `invokedynamic` (which the pass does not rewrite, so one
      * appearing after an R8 upgrade has to fail here and not on a device).
@@ -112,6 +156,7 @@ class R8CollectionArtPassTest {
         val jar = java.io.File(com.android.tools.r8.R8::class.java.protectionDomain.codeSource.location.toURI())
         val banned = { owner: String, name: String, descriptor: String ->
             (owner == "java/nio/file/Files" && (name == "readString" || name == "writeString")) ||
+                (owner == "java/util/concurrent/ConcurrentHashMap" && name == "keySet" && descriptor.endsWith("KeySetView;")) ||
                 (owner == "java/io/ByteArrayOutputStream" && name == "toString" && descriptor == "(Ljava/nio/charset/Charset;)Ljava/lang/String;") ||
                 (name == "toArray" && descriptor == "(Ljava/util/function/IntFunction;)[Ljava/lang/Object;" &&
                     owner.startsWith("java/util/") && !owner.startsWith("java/util/stream/"))
