@@ -55,6 +55,14 @@ object R8ForkSupport {
      * `androidx.activity` every time, and passes it every time with the JIT off (or with `-Xint`). Lowering or
      * raising the JIT threshold and turning inlining off do not help. Interpreting R8 is slower than compiling
      * it, which is the price of a build that finishes; other Android versions keep the JIT.
+     *
+     * Only code the runtime has to verify as it loads it is affected, which is why this is a property of the
+     * FORK and not of R8 on Android 12. The asset is a zip in the app's files with no verification data, so a
+     * fork verifies it at run time. The D8/R8 inside the app's own APK was verified when the app was installed:
+     * on the same image the released APK's copy fails these merges when loaded raw, and completes them, and the
+     * per-class dexing of a 2,000-class library, with the JIT on once the APK has been through `dex2oat
+     * --compiler-filter=verify` as an install does. So in-process dexing needs no workaround, and stays the
+     * fallback for a fork that could not run.
      */
     fun vmWorkarounds(sdkInt: Int = Build.VERSION.SDK_INT): List<String> =
         if (sdkInt == 31 || sdkInt == 32) listOf("-Xusejit:false") else emptyList()
