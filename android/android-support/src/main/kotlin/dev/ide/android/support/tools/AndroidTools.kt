@@ -25,8 +25,8 @@ import java.nio.file.Path
  * neither the origin nor the position the way a printed line does.
  *
  * [processFailed] marks a subprocess that never reached a verdict of its own: it could not be launched, or a
- * signal ended it (a VM aborting because it could not reserve its heap, the low-memory killer). Such a failure
- * says nothing about the inputs, so a caller with another way to run the same work can retry it there.
+ * signal ended it (a VM aborting because it could not reserve its heap, the low-memory killer), or the VM could
+ * not link the tool's own code (see `Subprocess.toolLinkageFailure`). Such a failure says nothing about the inputs, so a caller with another way to run the same work can retry it there.
  */
 data class ToolResult(
     val success: Boolean,

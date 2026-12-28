@@ -51,6 +51,39 @@ class ForkedDexPolicyTest {
     }
 
     @Test
+    fun aVmThatCannotLinkTheToolIsAProcessFailure() {
+        // Both as reported: Android 12's ART mis-dispatching an interface call inside R8 during a dex merge, and
+        // R8 calling a JDK method no Android release has. Neither says anything about the project being built.
+        val misdispatch = "Error: java.lang.IncompatibleClassChangeError: Class 'com.android.tools.r8.internal.a73' does " +
+            "not implement interface 'java.util.Iterator' in call to 'boolean java.util.Iterator.hasNext()' " +
+            "(declaration of 'com.android.tools.r8.internal.i51' appears in /data/user/0/app/no_backup/r8-dex/r8-1.dex.zip)"
+        val missing = "Error: java.lang.NoSuchMethodError: No static method readString(Ljava/nio/file/Path;)Ljava/lang/String; " +
+            "in class Ljava/nio/file/Files; or its super classes"
+        for (line in listOf(misdispatch, missing)) {
+            val r = Subprocess.run(listOf("/bin/sh", "-c", "cat <<'EOF'\n$line\nCompilation failed with an internal error.\nEOF\nexit 1"))
+            assertFalse(r.success)
+            assertTrue(r.processFailed, "a VM that cannot link the tool reached no verdict about the inputs: ${r.log}")
+            assertTrue(ForkedDexPolicy.toolLinkageFailure(r))
+        }
+    }
+
+    @Test
+    fun aLinkageFailureInTheForkIsRetriedInProcess() {
+        withTempDir("fork-linkage") { out ->
+            var failures = 0
+            val r = ForkedDexPolicy.runWithFallback(
+                out,
+                forked = { ToolResult(false, listOf("Error: java.lang.IncompatibleClassChangeError: Class 'a' does not implement interface 'b'"), processFailed = true) },
+                inProcess = { ToolResult.ok(listOf("merged")) },
+                onProcessFailure = { failures++ },
+            )
+            assertTrue(r.success)
+            assertEquals(1, failures)
+            assertTrue(r.log.first().contains("could not run D8 on this device"), r.log.toString())
+        }
+    }
+
+    @Test
     fun aToolThatReportsAnErrorIsNotAProcessFailure() {
         val r = Subprocess.run(listOf("/bin/sh", "-c", "echo 'Error: Type a.B is defined multiple times'; exit 1"))
         assertFalse(r.success)

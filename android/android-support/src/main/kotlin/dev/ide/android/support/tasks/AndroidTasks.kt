@@ -1377,6 +1377,15 @@ internal class DexArchiveBuilderTask(
 // from the pre-strip format are re-dexed once into the new namespace rather than reused with stale metadata.
 internal const val DEX_CACHE_FORMAT = "v2-r8-9.5.29"
 
+/**
+ * Stamp of how per-class dex is MERGED into indexed dex, separate from [DEX_CACHE_FORMAT] because a change here
+ * leaves the per-class archives (the expensive part) valid and only the merges have to run again.
+ *
+ * m2: a class is merged in the same bucket as its nested classes (`DexMergeTask.nestRoot`). Merges made by R8
+ * 9.5.29 before that could give a lambda the name of an anonymous class (`Outer$1`), so they must not be reused.
+ */
+internal const val DEX_MERGE_FORMAT = "m2"
+
 /** Content-addressing + bucket bookkeeping for [DexArchiveBuilderTask]'s per-scope dex archives. */
 internal object DexArchives {
     /**
@@ -2078,6 +2087,7 @@ internal class DexMergeTask(
         get() = TaskInputsImpl().apply {
             dirPaths("archives", dexArchives)
             property("dexFormat", DEX_CACHE_FORMAT)
+            property("mergeFormat", DEX_MERGE_FORMAT)
             property("minApi", minApi)
             property("release", release)
             property("perBucket", groupPerBucket)
@@ -2112,7 +2122,7 @@ internal class DexMergeTask(
     /** Cache key for the merged output: the (order-independent) set of input bucket dir names — which are the
      *  per-library content hashes for the ext scope — folded with the dexing params + format stamp. */
     private fun mergeCacheKey(buckets: List<Path>): String =
-        DexArchives.digestOf(buckets.map { it.fileName.toString() } + listOf("minApi$minApi", if (release) "rel" else "dbg", DEX_CACHE_FORMAT))
+        DexArchives.digestOf(buckets.map { it.fileName.toString() } + listOf("minApi$minApi", if (release) "rel" else "dbg", DEX_CACHE_FORMAT, DEX_MERGE_FORMAT))
 
     private suspend fun runMerge(ctx: TaskContext, buckets: List<Path>, perBucketDexes: List<List<Path>>): TaskResult {
         if (groupPerBucket) {
@@ -2182,8 +2192,8 @@ internal class DexMergeTask(
 
     /**
      * AGP-faithful native-multidex merge ([com.android.build.gradle.internal.tasks] `DexMergingTask`): assign each
-     * per-class `.dex` to one of a FIXED number of buckets by a stable hash of its class path, merge each bucket
-     * into its own `g<b>` indexed group, and — keyed by a persisted per-bucket signature — re-merge only the
+     * per-class `.dex` to one of a FIXED number of buckets by a stable hash of its outermost class ([nestRoot]),
+     * merge each bucket into its own `g<b>` indexed group, and — keyed by a persisted per-bucket signature — re-merge only the
      * buckets whose classes changed, leaving the rest byte-for-byte. So editing one class re-merges one bucket
      * instead of the whole scope. No dedup: two copies of a class hash to the same bucket and D8 surfaces the
      * duplicate, exactly as the pass-through merge did.
@@ -2201,12 +2211,13 @@ internal class DexMergeTask(
         val byBucket = Array(n) { ArrayList<Path>() }
         val sigParts = Array(n) { ArrayList<String>() }
         for ((rel, abs) in entries) {
-            val b = Math.floorMod(rel.hashCode(), n)
+            val b = Math.floorMod(nestRoot(rel).hashCode(), n)
             byBucket[b].add(abs)
             sigParts[b].add(rel + " " + hashCache.hashOf(abs))
         }
         hashCache.flush()
-        val sig = Array(n) { DexArchives.digestOf(sigParts[it]) }   // order-independent digest of a bucket's classes
+        // Order-independent digest of a bucket's classes, and of how they are merged.
+        val sig = Array(n) { DexArchives.digestOf(sigParts[it] + DEX_MERGE_FORMAT) }
         val prev = readMergeManifest(stateDir)                       // (bucketCount, bucket -> signature)
         val manifestValid = prev.first == n
         pruneStaleOutputs(n)                                          // drop anything but the current g<0..n-1> buckets
@@ -2244,6 +2255,25 @@ internal class DexMergeTask(
     }
 
     private fun groupDir(b: Int): Path = outDexDir.resolve("g$b")
+
+    /**
+     * What a class dex is bucketed by: its path up to the first `$` of the file name, so `p/Outer.dex`,
+     * `p/Outer$1.dex` and `p/Outer$Inner$2.dex` share a bucket.
+     *
+     * Up to R8 8.x a lambda in `Outer` became `Outer$$ExternalSyntheticLambda0`, a name no compiler emits. R8 9.x
+     * shortens that to `Outer$<n>`, and a release merge numbers those afresh, skipping only the names of the
+     * classes it is merging WITH. Bucketed by the hash of each class's own path, `Outer` and its anonymous class
+     * `Outer$1` usually landed in different merges, a lambda took the name `Outer$1` as well, and the APK carried
+     * two different classes of that name: a release build crashed with `NoSuchMethodError: No direct method
+     * <init>(…) in class Outer$2`, a Kotlin one with a `ClassCastException` inside `Outer$2.invoke`. Changing the
+     * separator R8 uses (`com.android.tools.r8.synthesis.syntheticseparator`) is not an option: D8 then refuses
+     * to merge its own per-class archives ("Attempt at compiling intermediate artifact without its context").
+     */
+    private fun nestRoot(rel: String): String {
+        val name = rel.lastIndexOf('/') + 1
+        val dollar = rel.indexOf('$', name)
+        return if (dollar > name) rel.substring(0, dollar) else rel.removeSuffix(".dex")
+    }
 
     /**
      * Remove anything under [outDexDir] that isn't a current bucket dir `g<0..n-1>`: a stale `classes*.dex` or

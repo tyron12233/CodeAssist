@@ -123,6 +123,17 @@ class ForkedD8Dexer(
      * another abort for every remaining bucket of the build.
      */
     private fun noteForkFailure(result: ToolResult) {
+        if (ForkedDexPolicy.toolLinkageFailure(result)) {
+            // Not a memory dip that passes: this device's runtime cannot link the forked D8 (Android 12's ART sends
+            // some of its interface calls to the wrong method). Every later fork would fail the same way after
+            // paying for a launch, so the rest of this process dexes in-process.
+            lastForkFailureMs = FORK_UNUSABLE
+            log.warn(
+                "forked-D8: this device's runtime cannot run the forked D8; dexing in-process from now on. Tool output:\n" +
+                    result.log.takeLast(20).joinToString("\n")
+            )
+            return
+        }
         lastForkFailureMs = System.currentTimeMillis()
         log.warn(
             "forked-D8: the forked VM died without a result (${result.log.lastOrNull()}); running in-process, and " +
@@ -132,7 +143,7 @@ class ForkedD8Dexer(
 
     private fun forkRecentlyDied(): Boolean {
         val at = lastForkFailureMs
-        return at != 0L && System.currentTimeMillis() - at < FORK_FAILURE_BACKOFF_MS
+        return at == FORK_UNUSABLE || (at != 0L && System.currentTimeMillis() - at < FORK_FAILURE_BACKOFF_MS)
     }
 
     /**
@@ -279,5 +290,7 @@ class ForkedD8Dexer(
 
         // How long forking pauses after a forked VM died without a verdict (see [noteForkFailure]).
         const val FORK_FAILURE_BACKOFF_MS = 120_000L
+        /** [lastForkFailureMs] once a fork has shown that this device's runtime cannot run the forked D8 at all. */
+        const val FORK_UNUSABLE = -1L
     }
 }

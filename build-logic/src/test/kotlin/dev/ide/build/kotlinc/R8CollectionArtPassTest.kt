@@ -73,6 +73,103 @@ class R8CollectionArtPassTest {
         )
     }
 
+    /** `Files.readString`/`writeString` exist in no Android release; all four overloads are replaced and still work. */
+    @Test
+    fun filesReadStringAndWriteStringAreReplacedAndStillWork() {
+        val out = runPass(syntheticFiles())
+        val calls = callsIn(out)
+        assertTrue(calls.none { "Files.readString" in it || "Files.writeString" in it }, calls.toString())
+
+        val loaded = object : ClassLoader(javaClass.classLoader) {
+            fun define(): Class<*> = defineClass("com.android.tools.r8.SyntheticFiles", out, 0, out.size)
+        }.define()
+        val path = java.nio.file.Path::class.java
+        val text = CharSequence::class.java
+        val charset = java.nio.charset.Charset::class.java
+        val options = Array<java.nio.file.OpenOption>::class.java
+        val none = arrayOf<java.nio.file.OpenOption>()
+        val file = java.nio.file.Files.createTempFile("r8-files-pass", ".txt")
+        try {
+            assertEquals(file, loaded.getMethod("write", path, text, options).invoke(null, file, StringBuilder("héllo"), none))
+            assertEquals("héllo", String(java.nio.file.Files.readAllBytes(file), Charsets.UTF_8))
+            assertEquals("héllo", loaded.getMethod("read", path).invoke(null, file))
+
+            assertEquals(file, loaded.getMethod("write", path, text, charset, options).invoke(null, file, "wörld", Charsets.ISO_8859_1, none))
+            assertEquals("wörld", String(java.nio.file.Files.readAllBytes(file), Charsets.ISO_8859_1))
+            assertEquals("wörld", loaded.getMethod("read", path, charset).invoke(null, file, Charsets.ISO_8859_1))
+        } finally {
+            java.nio.file.Files.deleteIfExists(file)
+        }
+    }
+
+    /**
+     * The pass run over the R8 this build bundles: no call the pass exists to remove may be left, as an invoke
+     * instruction or as a method reference in an `invokedynamic` (which the pass does not rewrite, so one
+     * appearing after an R8 upgrade has to fail here and not on a device).
+     */
+    @Test
+    fun theBundledR8IsLeftWithNoneOfTheCalls() {
+        val jar = java.io.File(com.android.tools.r8.R8::class.java.protectionDomain.codeSource.location.toURI())
+        val banned = { owner: String, name: String, descriptor: String ->
+            (owner == "java/nio/file/Files" && (name == "readString" || name == "writeString")) ||
+                (owner == "java/io/ByteArrayOutputStream" && name == "toString" && descriptor == "(Ljava/nio/charset/Charset;)Ljava/lang/String;") ||
+                (name == "toArray" && descriptor == "(Ljava/util/function/IntFunction;)[Ljava/lang/Object;" &&
+                    owner.startsWith("java/util/") && !owner.startsWith("java/util/stream/"))
+        }
+        val left = ArrayList<String>()
+        var rewritten = 0
+        java.util.zip.ZipFile(jar).use { zip ->
+            for (entry in zip.entries()) {
+                if (!entry.name.endsWith(".class") || !entry.name.startsWith("com/android/tools/r8/")) continue
+                val bytes = zip.getInputStream(entry).use { it.readBytes() }
+                val writer = ClassWriter(0)
+                ClassReader(bytes).accept(pass.visitor(entry.name.removeSuffix(".class").replace('/', '.'), writer), 0)
+                val patched = writer.toByteArray()
+                if (!patched.contentEquals(bytes)) rewritten++
+                ClassReader(patched).accept(object : ClassVisitor(Opcodes.ASM9) {
+                    override fun visitMethod(access: Int, name: String?, descriptor: String?, signature: String?, exceptions: Array<out String>?): MethodVisitor =
+                        object : MethodVisitor(Opcodes.ASM9) {
+                            override fun visitMethodInsn(opcode: Int, owner: String, name: String, descriptor: String, isInterface: Boolean) {
+                                if (banned(owner, name, descriptor)) left += "${entry.name}: $owner.$name$descriptor"
+                            }
+                            override fun visitInvokeDynamicInsn(name: String, descriptor: String, bootstrap: org.objectweb.asm.Handle, vararg arguments: Any?) {
+                                for (h in arguments.filterIsInstance<org.objectweb.asm.Handle>()) {
+                                    if (banned(h.owner, h.name, h.desc)) left += "${entry.name}: method reference to ${h.owner}.${h.name}${h.desc}"
+                                }
+                            }
+                        }
+                }, 0)
+            }
+        }
+        assertTrue(rewritten > 0, "the pass rewrote nothing in ${jar.name}; is this still the R8 jar?")
+        assertTrue(left.isEmpty(), "calls ART cannot resolve are left in ${jar.name}:\n" + left.joinToString("\n"))
+    }
+
+    /** `read(Path)`, `read(Path, Charset)`, `write(Path, CharSequence, OpenOption[])` and
+     *  `write(Path, CharSequence, Charset, OpenOption[])`, each one `Files` call with javac's exact max stack. */
+    private fun syntheticFiles(): ByteArray {
+        val cw = ClassWriter(0)
+        cw.visit(Opcodes.V11, Opcodes.ACC_PUBLIC, "com/android/tools/r8/SyntheticFiles", null, "java/lang/Object", null)
+        fun method(name: String, descriptor: String, target: String) {
+            val args = org.objectweb.asm.Type.getArgumentTypes(descriptor).size
+            cw.visitMethod(Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC, name, descriptor, null, null).apply {
+                visitCode()
+                for (i in 0 until args) visitVarInsn(Opcodes.ALOAD, i)
+                visitMethodInsn(Opcodes.INVOKESTATIC, "java/nio/file/Files", target, descriptor, false)
+                visitInsn(Opcodes.ARETURN)
+                visitMaxs(args, args)
+                visitEnd()
+            }
+        }
+        val p = "Ljava/nio/file/Path;"; val c = "Ljava/nio/charset/Charset;"; val o = "[Ljava/nio/file/OpenOption;"
+        method("read", "($p)Ljava/lang/String;", "readString")
+        method("read", "($p$c)Ljava/lang/String;", "readString")
+        method("write", "(${p}Ljava/lang/CharSequence;$o)$p", "writeString")
+        method("write", "(${p}Ljava/lang/CharSequence;$c$o)$p", "writeString")
+        cw.visitEnd()
+        return cw.toByteArray()
+    }
+
     private fun runPass(bytes: ByteArray): ByteArray {
         val writer = ClassWriter(0)
         ClassReader(bytes).accept(pass.visitor("com.android.tools.r8.Synthetic", writer), 0)
