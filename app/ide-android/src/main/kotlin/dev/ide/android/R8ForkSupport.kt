@@ -3,6 +3,7 @@ package dev.ide.android
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import dev.ide.android.support.tools.InstalledAppFork
 import dev.ide.platform.ForkedToolVm
 import dev.ide.platform.log.Log
 import java.io.File
@@ -66,6 +67,49 @@ object R8ForkSupport {
      */
     fun vmWorkarounds(sdkInt: Int = Build.VERSION.SDK_INT): List<String> =
         if (sdkInt == 31 || sdkInt == 32) listOf("-Xusejit:false") else emptyList()
+
+    /**
+     * How a fork on this device starts a tool from the INSTALLED app, verified and with the JIT on, in place of
+     * the asset with the JIT off: the arguments for [dev.ide.lang.jdt.compat.InstalledAppMain] (which the R8
+     * asset also carries, so the asset stays the fork's `-cp`), or null to use the asset as it is.
+     *
+     * Only on Android 12 and 12L, where the asset has to give up the JIT ([vmWorkarounds]); elsewhere the asset
+     * loads faster than a 180MB APK and nothing is wrong with it. And only when the app's install record for the
+     * [launcher]'s instruction set is there and describes loaders that can be rebuilt. A caller pairs this with
+     * the asset launch and falls back to it ([dev.ide.android.support.tools.TieredForkDexer]).
+     */
+    fun installedAppMain(context: Context, launcher: String, sdkInt: Int = Build.VERSION.SDK_INT): List<String>? {
+        if (sdkInt != 31 && sdkInt != 32) return null
+        return runCatching {
+            val info = context.applicationContext.applicationInfo
+            val base = info.sourceDir?.let(::File)?.takeIf { it.isFile } ?: return null
+            val isa = instructionSetOf(launcher) ?: return null
+            val odex = File(base.parentFile, "oat/$isa/${base.nameWithoutExtension}.odex")
+            val dexPath = listOf(base.path) + (info.splitSourceDirs?.filter { File(it).isFile } ?: emptyList())
+            InstalledAppFork.mainPrefix(dexPath, odex.toPath()).also {
+                log.info("r8-fork: " + if (it != null) "forks run the installed app's tools (verified at install: ${odex.name})"
+                    else "no usable install record at $odex; forks run the asset with the JIT off")
+            }
+        }.getOrNull()
+    }
+
+    /** ART's name for the instruction set [launcher] runs: `dalvikvm64` the device's 64-bit one, else its 32-bit. */
+    private fun instructionSetOf(launcher: String): String? {
+        val name = File(launcher).name
+        val abi = when {
+            name.endsWith("64") -> Build.SUPPORTED_64_BIT_ABIS.firstOrNull()
+            name.endsWith("32") -> Build.SUPPORTED_32_BIT_ABIS.firstOrNull()
+            else -> Build.SUPPORTED_ABIS.firstOrNull()
+        }
+        return when (abi) {
+            "arm64-v8a" -> "arm64"
+            "armeabi-v7a", "armeabi" -> "arm"
+            "x86_64" -> "x86_64"
+            "x86" -> "x86"
+            "riscv64" -> "riscv64"
+            else -> null
+        }
+    }
 
     /**
      * Copy `assets/$R8_DEX_ASSET` out to `noBackupFilesDir/r8-dex/` and return it, ready to put on a fork's `-cp`.

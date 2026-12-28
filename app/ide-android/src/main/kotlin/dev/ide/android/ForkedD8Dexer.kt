@@ -8,6 +8,7 @@ import dev.ide.android.support.tools.Dexer
 import dev.ide.android.support.tools.ForkedDexPolicy
 import dev.ide.android.support.tools.MergePlan
 import dev.ide.android.support.tools.OffHeapArchiveDexer
+import dev.ide.android.support.tools.TieredForkDexer
 import dev.ide.android.support.tools.ToolResult
 import dev.ide.platform.log.Log
 import java.nio.file.Path
@@ -205,7 +206,14 @@ class ForkedD8Dexer(
                 log.info("forked-D8 merge: runs in a forked $launcher -Xmx${xmx}m (${toolClasspath.name})")
                 // The tool classpath is the bundled R8 asset, not a jar a version marker can be read from;
                 // state its global-synthetics support (R8 8) rather than have it probed.
-                return D8Dexer(listOf(toolClasspath.toPath()), Paths.get(launcher), listOf("-Xmx${xmx}m") + R8ForkSupport.vmWorkarounds(), supportsGlobalSynthetics = true)
+                val asset = D8Dexer(listOf(toolClasspath.toPath()), Paths.get(launcher), listOf("-Xmx${xmx}m") + R8ForkSupport.vmWorkarounds(), supportsGlobalSynthetics = true)
+                // Android 12: the installed app's own D8, verified at install, runs with the JIT the asset has to
+                // give up there. The asset stays the way back if that launch does not work on this device.
+                val viaApp = R8ForkSupport.installedAppMain(appContext, launcher) ?: return asset
+                val installed = D8Dexer(listOf(toolClasspath.toPath()), Paths.get(launcher), listOf("-Xmx${xmx}m"), supportsGlobalSynthetics = true, mainPrefix = viaApp)
+                return TieredForkDexer(installed, asset) { failed ->
+                    log.warn("forked-D8: the installed app's D8 did not run in a fork; using the D8 asset from now on. Tool output:\n" + failed.log.takeLast(20).joinToString("\n"))
+                }
             }
         }
         return inProcess("the device wouldn't start a forked VM at ${candidates.last()}MB+")

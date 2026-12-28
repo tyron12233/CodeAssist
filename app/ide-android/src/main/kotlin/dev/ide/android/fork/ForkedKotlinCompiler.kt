@@ -76,6 +76,23 @@ class ForkedKotlinCompiler(
             (appContext.applicationInfo.splitSourceDirs?.toList() ?: emptyList())
         ).filter { File(it).isFile }.joinToString(File.pathSeparator)
 
+    /**
+     * On Android 12 and 12L, how to start the worker so that ART uses the verification it did when the app was
+     * installed: the R8 asset (which carries the bootstrap) as the VM's class path, and the bootstrap's arguments.
+     * Null elsewhere, and when the install record cannot be used.
+     *
+     * A VM started as `dalvikvm -cp base.apk` has another class-loader context than the app, so ART drops that
+     * record and verifies the compiler as it loads, and that release's JIT sends interface calls in such code to
+     * the wrong method. In the compiler that is the SIGSEGV under `PsiBuilderImpl.bind` on Android 12 that
+     * `FastutilInterfaceDispatchArtPass` patches at two call sites; this takes the cause away for the whole VM.
+     * See [dev.ide.lang.jdt.compat.InstalledAppMain].
+     */
+    private fun installedAppLaunch(launcher: String): Pair<String, List<String>>? {
+        val mainPrefix = R8ForkSupport.installedAppMain(appContext, launcher) ?: return null
+        val bootstrapDex = R8ForkSupport.extractR8Zip(appContext) ?: return null
+        return bootstrapDex.absolutePath to mainPrefix
+    }
+
     // --- pool state ---------------------------------------------------------------------------------------
     // `slots` bounds how many workers exist at once; `idle` holds the started-and-healthy ones. A caller takes
     // a slot, then an idle worker or a newly started one, and returns the worker to `idle` when done. A worker
@@ -255,7 +272,14 @@ class ForkedKotlinCompiler(
         }
         status("Starting the Kotlin compiler VM")
         for (xmx in candidates) {
-            val worker = runCatching { Worker.start(launcher, xmx, workRoot, forkClasspath, log) }
+            // Android 12: start the worker under the app's own class-loader arrangement first, so ART uses the
+            // verification it did at install ([installedAppLaunch]); a plain launch is the way back.
+            val verified = installedAppLaunch(launcher)?.let { launch ->
+                runCatching { Worker.start(launcher, xmx, workRoot, forkClasspath, log, launch) }
+                    .onFailure { log.warn("forked-kotlinc: verified launch at ${xmx}MB failed (${it.message}); starting it plainly") }
+                    .getOrNull()
+            }
+            val worker = verified ?: runCatching { Worker.start(launcher, xmx, workRoot, forkClasspath, log) }
                 .getOrElse {
                     log.warn("forked-kotlinc: worker at ${xmx}MB failed to start: ${it.message}")
                     null
@@ -363,6 +387,8 @@ class ForkedKotlinCompiler(
                 workRoot: Path,
                 forkClasspath: String,
                 log: Logger,
+                /** The class path holding the bootstrap main and that main's arguments, or null for a plain launch. */
+                installedApp: Pair<String, List<String>>? = null,
             ): Worker? {
                 Files.createDirectories(workRoot)
                 // The forked VM has no app framework around it, so anything the compiler reads out of the
@@ -393,7 +419,11 @@ class ForkedKotlinCompiler(
                 }
                 val cmd = buildList {
                     add(launcher); addAll(vmArgs)
-                    add("-cp"); add(forkClasspath)
+                    if (installedApp != null) {
+                        add("-cp"); add(installedApp.first); addAll(installedApp.second)
+                    } else {
+                        add("-cp"); add(forkClasspath)
+                    }
                     add(KotlincWorkerMain::class.java.name)
                     add(KotlincWorkerMain.PROTOCOL_ARG); add(KotlinCompileWire.PROTOCOL_VERSION.toString())
                     add(KotlincWorkerMain.IDLE_EXIT_ARG); add(IDLE_EXIT_SEC.toString())

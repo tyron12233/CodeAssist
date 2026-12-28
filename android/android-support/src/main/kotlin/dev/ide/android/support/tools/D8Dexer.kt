@@ -30,6 +30,11 @@ class D8Dexer(
      * file to write what it reports to, it answers D8's exit code. See [D8Native].
      */
     private val tool: ((argFile: Path, log: Path) -> Int)? = null,
+    /**
+     * Arguments placed between the VM's `-cp` and D8's own main class: a bootstrap main and what it takes
+     * before the class it runs ([InstalledAppFork.mainPrefix]). Empty launches D8 directly.
+     */
+    private val mainPrefix: List<String> = emptyList(),
 ) : Dexer {
     // A linked-in D8 dexes one library at a time, as the in-process dexer does: each is then taken from, and
     // kept in, the caches that are keyed by library.
@@ -132,7 +137,7 @@ class D8Dexer(
             }
         }
         return ToolArgFile.withArgFile(outDir, d8Args) { argFile ->
-            val cmd = listOf(javaLauncher.toString()) + vmArgs + listOf("-cp", toolCp, "com.android.tools.r8.D8", argFile)
+            val cmd = listOf(javaLauncher.toString()) + vmArgs + listOf("-cp", toolCp) + mainPrefix + listOf("com.android.tools.r8.D8", argFile)
             val r = Subprocess.run(cmd)
             // A failed forked D8 dumps the process stderr (a Java stack trace); humanize it to the actual cause.
             r.copy(log = DexDiagnostics.humanize(r.log))
