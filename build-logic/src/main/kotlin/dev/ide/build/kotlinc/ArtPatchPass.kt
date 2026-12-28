@@ -88,7 +88,11 @@ object ArtPatchPasses {
                                   // record in the dex is one D8 desugared, for which the platform says no too
         // Reaches the R8 jar dexed into the forked-VM asset (ArtPatchJarTask), which has no desugaring at all.
         R8CollectionArtPass(),    // Collection.toArray(IntFunction) + ByteArrayOutputStream.toString(Charset)
-                                  // (API 33): every forked minify build failed below Android 13
+                                  // (API 33): every forked minify build failed below Android 13.
+                                  // Files.readString/writeString (in no Android release): R8 9.x reads keep
+                                  // rules with it, so release builds failed on every Android version.
+                                  // ConcurrentHashMap.keySet()KeySetView (Android 9+): not reached by a
+                                  // build today, rewritten so it cannot fail on Android 8.x later
         // Reaches Compose foundation too: not an ART gap but a library bug.
         ComposeSelectionCrossedPass(), // "unexpectedly miss-crossed selection" precondition while dragging a
                                   // selection in bidi text → the crossed flag is corrected instead

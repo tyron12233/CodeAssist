@@ -103,6 +103,37 @@ class DexMergeIncrementalTest {
         }
     }
 
+    /**
+     * D8 names the classes it synthesizes for `Outer` while merging and can only steer clear of the classes it is
+     * merging with, so `Outer` must share a bucket with `Outer$1` and `Outer$Inner$2`.
+     */
+    @Test
+    fun aClassIsMergedTogetherWithItsNestedClasses() = runBlocking {
+        withTempDir("dexmerge-nest") { tmp ->
+            val arch = tmp.resolve("project-archives")
+            val nests = (0 until 40).map { i -> listOf("pkg/C$i.dex", "pkg/C$i\$1.dex", "pkg/C$i\$Inner.dex", "pkg/C$i\$Inner\$2.dex") }
+            nests.flatten().forEach { writeDex(arch, it, byteArrayOf(1)) }
+            val merges = java.util.Collections.synchronizedList(ArrayList<Set<String>>())
+            val dexer = object : Dexer {
+                override fun dex(inputs: List<Path>, androidJar: Path, minApi: Int, release: Boolean, outDir: Path, threads: Int, desugaredLibConfig: Path?): ToolResult {
+                    merges += inputs.mapTo(HashSet()) { arch.relativize(it).toString().replace('\\', '/') }
+                    Files.createDirectories(outDir); Files.write(outDir.resolve("classes.dex"), byteArrayOf(1)); return ToolResult.ok(emptyList())
+                }
+                override fun dexArchive(inputs: List<Path>, classpath: List<Path>, androidJar: Path, minApi: Int, release: Boolean, outDir: Path, threads: Int, desugaredLibConfig: Path?): ToolResult =
+                    ToolResult.ok(emptyList())
+            }
+            val task = DexMergeTask(TaskName("mergeProjectDex"), listOf(arch), tmp.resolve("android.jar"), 21, true, tmp.resolve("project-dex"), dexer, groupPerBucket = false, mergeChunk = 1)
+
+            assertEquals(TaskResult.Success, task.execute(SimpleTaskContext()))
+            assertTrue(merges.size >= 2, "the scope is split across several merges: ${merges.size}")
+            for (nest in nests) {
+                val holders = merges.filter { m -> nest.any { it in m } }
+                assertEquals(1, holders.size, "one merge holds ${nest.first()} and all of its nested classes")
+                assertTrue(holders.single().containsAll(nest), "one merge holds ${nest.first()} and all of its nested classes")
+            }
+        }
+    }
+
     @Test
     fun mergedExtDexIsReusedFromSharedCacheAcrossCleans() = runBlocking {
         withTempDir("dexmerge-cache") { tmp ->

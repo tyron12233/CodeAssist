@@ -5,7 +5,7 @@ import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 
 /**
- * Backports the two Java 11 methods R8 calls that Android only added in API 33, for the R8 a forked VM runs.
+ * Backports the Java 11 methods R8 calls that Android added in API 33 or never, for the R8 a forked VM runs.
  *
  * That R8 is dexed on its own into an asset, with no core-library desugaring, so on Android 12 and older the
  * calls resolve to nothing. `Collection.toArray(IntFunction)` sits in the shrinker's set-up, so EVERY minified
@@ -17,9 +17,28 @@ import org.objectweb.asm.Opcodes
  *  - `out.toString(charset)` becomes `charset.decode(ByteBuffer.wrap(out.toByteArray())).toString()`, which
  *    decodes exactly as `new String(bytes, charset)` does (malformed input replaced, not thrown).
  *
- * Both sites are plain invoke instructions here. A method reference to either would sit in an
+ *  - `Files.readString(path[, charset])` becomes `charset.decode(ByteBuffer.wrap(Files.readAllBytes(path))).toString()`
+ *    and `Files.writeString(path, text[, charset], options)` becomes
+ *    `Files.write(path, text.toString().getBytes(charset), options)`. NO Android release has either method, so
+ *    this one is not confined to old devices: R8 9.x reads every keep-rule file with `Files.readString`, and a
+ *    release build failed on Android 14 with `NoSuchMethodError: No static method readString`. The forms
+ *    without a charset push UTF-8 themselves, which is one more value on the stack. (Malformed input is replaced
+ *    where `readString` would throw; a keep-rule file that is not UTF-8 then fails in the parser instead.)
+ *
+ *  - `map.keySet()` on a `ConcurrentHashMap`, compiled against a JDK, names the method by the return type the
+ *    JDK declares: `keySet()Ljava/util/concurrent/ConcurrentHashMap$KeySetView;`. Android declares it as
+ *    returning `Set` and only carries the `KeySetView` form from Android 9, so on Android 8.0 and 8.1 the call is
+ *    a `NoSuchMethodError` (seen on an API 26 emulator with a three-line program). R8 9.x has the call in
+ *    `LazyLoadedDexApplication.forEachProgramType`. Nothing a build runs today gets there: D8 merges, a release
+ *    R8 run and L8 all complete on API 26 without it. It is rewritten anyway, so that a later R8 calling that
+ *    method on a path builds do take cannot fail only on Android 8. It becomes `keySet()Ljava/util/Set;`,
+ *    followed by a cast to `KeySetView`: that is what the method returns everywhere, and the cast leaves the
+ *    verifier with the type the code after it was compiled for.
+ *
+ * All sites are plain invoke instructions here. A method reference to either would sit in an
  * `invokedynamic`'s bootstrap arguments and be missed; the scan of the built asset's method table is what
- * says there is none (see `R8CollectionArtPassTest` for the jar-level check).
+ * says there is none (see `R8CollectionArtPassTest`, which also runs the pass over the
+ * real R8 jar and fails if any of these calls, or a method reference to one, is left).
  */
 class R8CollectionArtPass : ArtPatchPass {
 
@@ -69,7 +88,74 @@ class R8CollectionArtPass : ArtPatchPass {
                         super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/nio/CharBuffer", "toString", "()Ljava/lang/String;", false)
                         return
                     }
+                    if (opcode == Opcodes.INVOKEVIRTUAL && owner == CONCURRENT_HASH_MAP && methodName == "keySet" &&
+                        methodDescriptor == "()L$KEY_SET_VIEW;"
+                    ) {
+                        // [map] -> [set] -> [key set view]
+                        super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, CONCURRENT_HASH_MAP, "keySet", "()Ljava/util/Set;", false)
+                        super.visitTypeInsn(Opcodes.CHECKCAST, KEY_SET_VIEW)
+                        return
+                    }
+                    if (opcode == Opcodes.INVOKESTATIC && owner == FILES && rewriteFiles(methodName, methodDescriptor)) return
                     super.visitMethodInsn(opcode, owner, methodName, methodDescriptor, isInterface)
+                }
+
+                /** Emits the replacement for a `Files.readString`/`writeString` call; false for any other method. */
+                private fun rewriteFiles(methodName: String, methodDescriptor: String): Boolean {
+                    when (methodName + methodDescriptor) {
+                        "readString(L$PATH;)L$STRING;" -> {
+                            // [path] -> [bytes] -> [buffer] -> [buffer, utf8] -> [utf8, buffer] -> [chars] -> [string]
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, FILES, "readAllBytes", "(L$PATH;)[B", false)
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, BYTE_BUFFER, "wrap", "([B)L$BYTE_BUFFER;", false)
+                            super.visitFieldInsn(Opcodes.GETSTATIC, STANDARD_CHARSETS, "UTF_8", "L$CHARSET;")
+                            super.visitInsn(Opcodes.SWAP)
+                            decodeToString()
+                            deeper = true
+                        }
+                        "readString(L$PATH;L$CHARSET;)L$STRING;" -> {
+                            // [path, charset] -> [charset, path] -> [charset, bytes] -> [charset, buffer] -> [string]
+                            super.visitInsn(Opcodes.SWAP)
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, FILES, "readAllBytes", "(L$PATH;)[B", false)
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, BYTE_BUFFER, "wrap", "([B)L$BYTE_BUFFER;", false)
+                            decodeToString()
+                        }
+                        "writeString(L$PATH;L$CHAR_SEQUENCE;[L$OPEN_OPTION;)L$PATH;" -> {
+                            // [path, text, options] -> [path, options, text] -> [path, options, string]
+                            //   -> [path, options, string, utf8] -> [path, options, bytes] -> [path, bytes, options]
+                            super.visitInsn(Opcodes.SWAP)
+                            super.visitMethodInsn(Opcodes.INVOKEINTERFACE, CHAR_SEQUENCE, "toString", "()L$STRING;", true)
+                            super.visitFieldInsn(Opcodes.GETSTATIC, STANDARD_CHARSETS, "UTF_8", "L$CHARSET;")
+                            writeBytes()
+                            deeper = true
+                        }
+                        "writeString(L$PATH;L$CHAR_SEQUENCE;L$CHARSET;[L$OPEN_OPTION;)L$PATH;" -> {
+                            // [path, text, charset, options] -> [path, options, text, charset, options]
+                            //   -> [path, options, text, charset] -> [path, options, charset, text]
+                            //   -> [path, options, charset, string] -> [path, options, string, charset]
+                            super.visitInsn(Opcodes.DUP_X2)
+                            super.visitInsn(Opcodes.POP)
+                            super.visitInsn(Opcodes.SWAP)
+                            super.visitMethodInsn(Opcodes.INVOKEINTERFACE, CHAR_SEQUENCE, "toString", "()L$STRING;", true)
+                            super.visitInsn(Opcodes.SWAP)
+                            writeBytes()
+                            deeper = true
+                        }
+                        else -> return false
+                    }
+                    return true
+                }
+
+                /** [charset, buffer] -> [string] */
+                private fun decodeToString() {
+                    super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, CHARSET, "decode", "(L$BYTE_BUFFER;)Ljava/nio/CharBuffer;", false)
+                    super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/nio/CharBuffer", "toString", "()L$STRING;", false)
+                }
+
+                /** [path, options, string, charset] -> [path, options, bytes] -> [path, bytes, options] -> [path] */
+                private fun writeBytes() {
+                    super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, STRING, "getBytes", "(L$CHARSET;)[B", false)
+                    super.visitInsn(Opcodes.SWAP)
+                    super.visitMethodInsn(Opcodes.INVOKESTATIC, FILES, "write", "(L$PATH;[B[L$OPEN_OPTION;)L$PATH;", false)
                 }
 
                 override fun visitMaxs(maxStack: Int, maxLocals: Int) {
@@ -93,5 +179,13 @@ class R8CollectionArtPass : ArtPatchPass {
         const val BYTE_STREAM = "java/io/ByteArrayOutputStream"
         const val CHARSET = "java/nio/charset/Charset"
         const val BYTE_BUFFER = "java/nio/ByteBuffer"
+        const val CONCURRENT_HASH_MAP = "java/util/concurrent/ConcurrentHashMap"
+        const val KEY_SET_VIEW = "java/util/concurrent/ConcurrentHashMap\$KeySetView"
+        const val FILES = "java/nio/file/Files"
+        const val PATH = "java/nio/file/Path"
+        const val OPEN_OPTION = "java/nio/file/OpenOption"
+        const val STRING = "java/lang/String"
+        const val CHAR_SEQUENCE = "java/lang/CharSequence"
+        const val STANDARD_CHARSETS = "java/nio/charset/StandardCharsets"
     }
 }

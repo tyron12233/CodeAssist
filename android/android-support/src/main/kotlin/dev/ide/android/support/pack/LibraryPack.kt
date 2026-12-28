@@ -62,21 +62,85 @@ object LibraryPack {
     /** How a client reads the repository: the bytes at a URL, or null when it isn't there or can't be read. */
     fun interface Net {
         fun get(url: String): ByteArray?
+
+        /**
+         * [get], except that a HOST that could not be reached (no route, a timeout, a server error) is told apart
+         * from a file that is not there: it throws [Unreachable]. One missing file says nothing about the next;
+         * an unreachable host says the next request will wait out the same timeout. See [HostGate].
+         */
+        fun read(url: String): ByteArray? = get(url)
     }
+
+    /** The repository's host did not answer, as opposed to answering that a file is not there. */
+    class Unreachable(message: String, cause: Throwable? = null) : java.io.IOException(message, cause)
 
     /** Plain HTTPS with short timeouts: a download is an optimization, and a slow or absent host must not hold up a build. */
     object HttpNet : Net {
-        override fun get(url: String): ByteArray? = runCatching {
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 5_000; readTimeout = 20_000; instanceFollowRedirects = true
-                setRequestProperty("Accept-Encoding", "identity")
+        override fun get(url: String): ByteArray? = runCatching { read(url) }.getOrNull()
+
+        override fun read(url: String): ByteArray? {
+            val conn = try {
+                (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5_000; readTimeout = 20_000; instanceFollowRedirects = true
+                    setRequestProperty("Accept-Encoding", "identity")
+                }
+            } catch (e: Exception) {
+                return null   // not a URL this can open: nothing to say about any host
             }
             try {
-                if (conn.responseCode != HttpURLConnection.HTTP_OK) null else conn.inputStream.use { it.readBytes() }
+                val code = conn.responseCode
+                // The host refusing to serve (rate limit, outage) is as good as not answering.
+                if (code == 429 || code >= 500) throw Unreachable("HTTP $code from ${conn.url.host}")
+                return if (code != HttpURLConnection.HTTP_OK) null else conn.inputStream.use { it.readBytes() }
+            } catch (e: java.io.IOException) {
+                throw e as? Unreachable ?: Unreachable("${conn.url.host}: $e", e)
             } finally {
                 conn.disconnect()
             }
-        }.getOrNull()
+        }
+    }
+
+    /**
+     * Stops asking a host that does not answer.
+     *
+     * A repository is asked for one file per library, and a build has dozens of libraries. Where the host cannot
+     * be reached (a network that blocks it, no connectivity) every one of those requests waited out its own
+     * timeouts before the build went on to do the work itself: a reported build spent seven minutes learning that
+     * 0 of 64 libraries would arrive. After [limit] requests in a row fail to reach the host, the gate closes for
+     * [retryAfterMs] and every read returns null at once, as if nothing were published. Any answer from the host,
+     * a "not found" included, shows it is there and starts the count again.
+     */
+    class HostGate(
+        private val retryAfterMs: Long,
+        private val clock: () -> Long = System::currentTimeMillis,
+        private val limit: Int = 2,
+    ) {
+        private val failures = java.util.concurrent.atomic.AtomicInteger()
+
+        @Volatile
+        private var closedAt: Long? = null
+
+        /** Whether the host is being left alone for now. */
+        val closed: Boolean
+            get() {
+                val at = closedAt ?: return false
+                if (clock() - at < retryAfterMs) return true
+                closedAt = null; failures.set(0)
+                return false
+            }
+
+        /** The bytes at [url] through [net], or null when they are not there, cannot be read, or the gate is closed. */
+        fun read(net: Net, url: String): ByteArray? {
+            if (closed) return null
+            return try {
+                net.read(url).also { failures.set(0) }
+            } catch (e: Unreachable) {
+                if (failures.incrementAndGet() >= limit) closedAt = clock()
+                null
+            } catch (e: Exception) {
+                null
+            }
+        }
     }
 }
 

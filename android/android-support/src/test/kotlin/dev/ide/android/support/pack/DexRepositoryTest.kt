@@ -190,6 +190,60 @@ class DexRepositoryTest {
         assertEquals(1, net.requests.get())
     }
 
+    /**
+     * A reported build spent seven minutes asking a host its network could not reach for each of 64 libraries in
+     * turn, every request waiting out its own timeouts, to learn that none would arrive. Two requests in a row
+     * that cannot reach the host are enough: the rest of that build, and the builds of the next while, do not ask.
+     */
+    @Test
+    fun anUnreachableHostStopsBeingAskedInsteadOfTimingOutPerLibrary() {
+        val root = tmp()
+        val jars = (1..40).map { resolvedJar(root, "com/example/lib$it/1.0/lib$it-1.0.jar", "p$it/A.class") }
+        val requests = AtomicInteger()
+        var reachable = false
+        val net = object : LibraryPack.Net {
+            override fun get(url: String): ByteArray? = runCatching { read(url) }.getOrNull()
+            override fun read(url: String): ByteArray? {
+                requests.incrementAndGet()
+                if (!reachable) throw LibraryPack.Unreachable("connect timed out")
+                return null
+            }
+        }
+        var now = 1_000_000L
+        val repo = DexRepository("https://repo", keys.public, net, parallel = 6, retryAfterMs = 600_000L, clock = { now })
+        val lines = ArrayList<String>()
+
+        assertEquals(0, repo.fetch(jars.map(::wanted), tmp()) { lines += it })
+        // Two failures close the gate; requests the other five workers had already started may still land.
+        assertTrue(requests.get() in 2..7, "asked ${requests.get()} times for 40 libraries of an unreachable host")
+        assertTrue(lines.single().contains("could not be reached"), lines.toString())
+
+        // The next build does not ask at all, and says nothing.
+        val asked = requests.get()
+        assertEquals(0, repo.fetch(jars.map(::wanted), tmp()) { lines += it })
+        assertEquals(asked, requests.get())
+        assertEquals(1, lines.size)
+
+        // Later the host is tried again, and none of the libraries was written off as unpublished meanwhile.
+        now += 600_001L
+        reachable = true
+        assertEquals(0, repo.fetch(jars.map(::wanted), tmp()) { lines += it })
+        assertEquals(asked + 40, requests.get(), "every library is asked for once the host answers again")
+    }
+
+    /** "Not published" is an answer from the host: it must not be mistaken for the host being away. */
+    @Test
+    fun unpublishedLibrariesDoNotCloseTheHost() {
+        val root = tmp()
+        val jars = (1..12).map { resolvedJar(root, "com/example/gone$it/1.0/gone$it-1.0.jar", "g$it/A.class") }
+        val published = resolvedJar(root, "com/example/here/1.0/here-1.0.jar", "h/A.class")
+        val net = MapNet(publish(published))
+        val repo = repository(net)
+        assertEquals(0, repo.fetch(jars.map(::wanted), tmp()) {})
+        assertEquals(12, net.requests.get())
+        assertEquals(1, repo.fetch(listOf(wanted(published)), tmp()) {})
+    }
+
     @Test
     fun signedArchivesRejectUnsafeNames() {
         assertFalse(SignedArchive.isSafeName("../x")); assertFalse(SignedArchive.isSafeName("/x")); assertFalse(SignedArchive.isSafeName("a//b"))

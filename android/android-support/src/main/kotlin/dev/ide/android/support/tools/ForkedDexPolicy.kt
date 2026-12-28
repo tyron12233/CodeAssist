@@ -29,6 +29,13 @@ object ForkedDexPolicy {
         inputs.sumOf { runCatching { if (Files.isRegularFile(it)) Files.size(it) else 0L }.getOrDefault(0L) }
 
     /**
+     * Whether a forked tool failed because the VM could not link the TOOL's own code (see
+     * [Subprocess.toolLinkageFailure]). Unlike a refused heap this does not pass: the same asset on the same
+     * runtime fails the same way every time, so a caller should stop forking for the rest of the process.
+     */
+    fun toolLinkageFailure(result: ToolResult): Boolean = !result.success && Subprocess.toolLinkageFailure(result.log)
+
+    /**
      * Run [forked]; if its process never reached a verdict ([ToolResult.processFailed]), report it through
      * [onProcessFailure], drop whatever `.dex` the dead VM left directly in [outDir] (a partial `classes2.dex` would
      * otherwise be packaged next to the retry's output) and run [inProcess] instead.
@@ -48,7 +55,8 @@ object ForkedDexPolicy {
         clearDexOutput(outDir)
         val retry = inProcess()
         val reason = r.log.lastOrNull { it.isNotBlank() }?.trim() ?: "no output"
-        return retry.copy(log = listOf("dex: the forked VM did not finish ($reason); ran in-process instead") + retry.log)
+        val what = if (toolLinkageFailure(r)) "the forked VM could not run D8 on this device" else "the forked VM did not finish"
+        return retry.copy(log = listOf("dex: $what ($reason); ran in-process instead") + retry.log)
     }
 
     private fun clearDexOutput(outDir: Path) {

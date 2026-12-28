@@ -2,6 +2,7 @@ package dev.ide.android
 
 import android.app.ActivityManager
 import android.content.Context
+import android.os.Build
 import dev.ide.platform.ForkedToolVm
 import dev.ide.platform.log.Log
 import java.io.File
@@ -41,6 +42,30 @@ object R8ForkSupport {
     )
 
     fun launcher(): String? = LAUNCHERS.firstOrNull { File(it).exists() }
+
+    /**
+     * VM options every forked R8/D8/L8 needs on this device beyond its heap size, [sdkInt] being the device's
+     * API level.
+     *
+     * Android 12 and 12L (API 31, 32): `-Xusejit:false`. With the JIT enabled, that release's ART sends some
+     * interface calls to the wrong method. Inside R8 9.x the call `ObjectSet.iterator()` on a fastutil map's
+     * entry set lands on `spliterator()`, and every dex merge of more than a few dozen classes fails with
+     * `IncompatibleClassChangeError: Class '…r8.internal.a73' does not implement interface 'java.util.Iterator'`.
+     * It is the runtime, not the device or the inputs: an Android 12 emulator image fails the same merge of
+     * `androidx.activity` every time, and passes it every time with the JIT off (or with `-Xint`). Lowering or
+     * raising the JIT threshold and turning inlining off do not help. Interpreting R8 is slower than compiling
+     * it, which is the price of a build that finishes; other Android versions keep the JIT.
+     *
+     * Only code the runtime has to verify as it loads it is affected, which is why this is a property of the
+     * FORK and not of R8 on Android 12. The asset is a zip in the app's files with no verification data, so a
+     * fork verifies it at run time. The D8/R8 inside the app's own APK was verified when the app was installed:
+     * on the same image the released APK's copy fails these merges when loaded raw, and completes them, and the
+     * per-class dexing of a 2,000-class library, with the JIT on once the APK has been through `dex2oat
+     * --compiler-filter=verify` as an install does. So in-process dexing needs no workaround, and stays the
+     * fallback for a fork that could not run.
+     */
+    fun vmWorkarounds(sdkInt: Int = Build.VERSION.SDK_INT): List<String> =
+        if (sdkInt == 31 || sdkInt == 32) listOf("-Xusejit:false") else emptyList()
 
     /**
      * Copy `assets/$R8_DEX_ASSET` out to `noBackupFilesDir/r8-dex/` and return it, ready to put on a fork's `-cp`.
@@ -113,7 +138,8 @@ object R8ForkSupport {
     /** True if a forked `launcher -Xmx<n>m -cp <r8 asset> R8 --version` starts (heap granted + R8 loaded). */
     fun canFork(launcher: String, toolClasspath: File, xmxMb: Int): Boolean = runCatching {
         val proc = ProcessBuilder(
-            launcher, "-Xmx${xmxMb}m", "-cp", toolClasspath.absolutePath, "com.android.tools.r8.R8", "--version",
+            listOf(launcher, "-Xmx${xmxMb}m") + vmWorkarounds() +
+                listOf("-cp", toolClasspath.absolutePath, "com.android.tools.r8.R8", "--version"),
         ).redirectErrorStream(true).start()
         if (!proc.waitFor(30, TimeUnit.SECONDS)) {
             proc.destroyForcibly()

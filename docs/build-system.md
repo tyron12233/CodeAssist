@@ -299,7 +299,9 @@ mergeNativeLibs, mergeJavaResource ⇒ packageApk    (run alongside dexing; feed
   per-jar content-hash buckets (an unchanged library is reused). Scope merges run only when their
   scope changed. `minSdk ≥ 21` uses native multidex; below that, a single merge produces one
   `classes.dex`. **The native-multidex merge is itself bucketed + incremental (AGP's `DexMergingTask`):**
-  classes are distributed across a fixed number of buckets by a stable hash of their class path, each bucket
+  classes are distributed across a fixed number of buckets by a stable hash of their outermost class's path (so a
+  class always merges together with its nested and anonymous classes: R8 9.x names a lambda's class `Outer$<n>`
+  and only avoids the names it can see in the same merge), each bucket
   merges into its own indexed group, and — keyed by a persisted per-bucket signature — only the buckets whose
   classes changed are re-merged, so editing one class re-merges one bucket instead of the whole scope. Library
   jars are dexed **in parallel** (a worker pool sized from cores and free heap,

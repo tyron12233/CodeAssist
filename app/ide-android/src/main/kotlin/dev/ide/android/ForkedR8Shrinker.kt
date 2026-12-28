@@ -1,6 +1,7 @@
 package dev.ide.android
 
 import android.content.Context
+import dev.ide.android.support.tools.ForkedDexPolicy
 import dev.ide.android.support.tools.L8Request
 import dev.ide.android.support.tools.R8InProcessShrinker
 import dev.ide.android.support.tools.R8Subprocess
@@ -58,8 +59,31 @@ class ForkedR8Shrinker(
     private var profile: String = ""
     override val heapProfile: String get() { delegate; return profile }
 
-    override fun shrink(request: ShrinkRequest): ToolResult = withNote(delegate.shrink(request))
-    override fun l8(request: L8Request): ToolResult = withNote(delegate.l8(request))
+    /** Set once a forked run showed that this device's runtime cannot link the forked R8 (see [orInProcess]). */
+    @Volatile
+    private var forkUnusable = false
+
+    override fun shrink(request: ShrinkRequest): ToolResult =
+        withNote(if (forkUnusable) fallback.shrink(request) else orInProcess(delegate.shrink(request)) { fallback.shrink(request) })
+    override fun l8(request: L8Request): ToolResult =
+        withNote(if (forkUnusable) fallback.l8(request) else orInProcess(delegate.l8(request)) { fallback.l8(request) })
+
+    /**
+     * A forked run that failed because the VM could not LINK R8's own code ([ForkedDexPolicy.toolLinkageFailure])
+     * is run again inside the app. Such an error is about this device's runtime and the forked copy of R8, not
+     * about the project: Android 12's ART sends some of R8's interface calls to the wrong method, and an R8 built
+     * for a desktop JDK can call a method Android lacks. The app's own copy is dexed and instrumented separately,
+     * so it is worth the attempt, and from then on this process no longer forks R8. Any other failure (a keep-rule
+     * error, running out of memory) is R8's verdict and is returned as it is.
+     */
+    private fun orInProcess(forked: ToolResult, inProcess: () -> ToolResult): ToolResult {
+        if (delegate === fallback || !ForkedDexPolicy.toolLinkageFailure(forked)) return forked
+        forkUnusable = true
+        log.warn("forked-R8: this device's runtime cannot run the forked R8; running in-process. Tool output:\n" + forked.log.takeLast(20).joinToString("\n"))
+        val reason = forked.log.lastOrNull { it.isNotBlank() && "exited with" !in it }?.trim() ?: "no output"
+        val retry = inProcess()
+        return retry.copy(log = listOf("R8: the forked VM could not run R8 on this device ($reason); ran in-process instead") + retry.log)
+    }
 
     private fun withNote(result: ToolResult): ToolResult {
         val advice = outOfMemoryAdvice
@@ -114,7 +138,7 @@ class ForkedR8Shrinker(
                 }
                 outOfMemoryAdvice = forkedAdvice(xmx)
                 profile = "forked-$xmx"
-                return R8Subprocess(listOf(toolClasspath.toPath()), Paths.get(launcher), listOf("-Xmx${xmx}m"))
+                return R8Subprocess(listOf(toolClasspath.toPath()), Paths.get(launcher), listOf("-Xmx${xmx}m") + R8ForkSupport.vmWorkarounds())
             }
         }
         return forkUnavailable("the device wouldn't start a forked VM at ${candidates.last()}MB+")

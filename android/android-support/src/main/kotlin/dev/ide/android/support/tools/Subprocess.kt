@@ -48,7 +48,7 @@ internal object Subprocess {
         // bundled aapt2/zipalign prebuilt usually means an ABI/page-size/kernel mismatch on this device.
         val signal = signalName(code)
         val detail = signal?.let { "$it (code $code), the native binary crashed" } ?: "code $code"
-        return ToolResult(false, out + "$tool exited with $detail", processFailed = signal != null || mainClassNotLoaded(out))
+        return ToolResult(false, out + "$tool exited with $detail", processFailed = signal != null || mainClassNotLoaded(out) || toolLinkageFailure(out))
     }
 
     /**
@@ -61,6 +61,22 @@ internal object Subprocess {
      */
     internal fun mainClassNotLoaded(out: List<String>): Boolean =
         out.any { it.startsWith("Unable to locate class '") || it.startsWith("Error: Could not find or load main class") }
+
+    /**
+     * Whether a tool VM failed to LINK the tool's own code: an `IncompatibleClassChangeError`, `NoSuchMethodError`,
+     * `VerifyError` and the like. D8 and R8 never load the classes they compile, so such an error says nothing
+     * about the inputs; it says this copy of the tool does not run on this device's runtime. Two reports of it:
+     * Android 12's ART dispatching an interface call inside R8 to the wrong method (`Class '…r8.internal.a73' does
+     * not implement interface 'java.util.Iterator'`, failing every dex merge on that device), and R8 calling a JDK
+     * method Android does not have (`No static method readString(…) in class Ljava/nio/file/Files;`). The app's own
+     * copy of the tool is dexed and instrumented separately, so the caller may run the work in-process instead.
+     */
+    internal fun toolLinkageFailure(out: List<String>): Boolean = out.any { LINKAGE_ERROR.containsMatchIn(it) }
+
+    private val LINKAGE_ERROR = Regex(
+        """(?:^\s*|Error: |Caused by: |Exception in thread "[^"]*" )java\.lang\.(?:IncompatibleClassChangeError|""" +
+            """NoSuchMethodError|NoSuchFieldError|NoClassDefFoundError|VerifyError|AbstractMethodError|IllegalAccessError)\b"""
+    )
 
     /** Map a 128+N shell exit status to its POSIX signal name, or null if [code] is not a signal death. */
     private fun signalName(code: Int): String? = when (code - 128) {
