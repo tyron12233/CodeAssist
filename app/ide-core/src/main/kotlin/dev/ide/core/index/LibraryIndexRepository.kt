@@ -94,6 +94,9 @@ class LibraryIndexRepository(
 ) {
     private val missing = ConcurrentHashMap<String, Long>()
 
+    /** Leaves the host alone for a while once it stops answering, instead of timing out once per library. */
+    private val host = LibraryPack.HostGate(retryAfterMs, clock)
+
     /**
      * Download into [cacheRoot] the segments of every artifact in [keys] (a library jar or `res/` folder, to its
      * segment key) that lacks one of [indexes] (index id to version). Returns how many artifacts it completed.
@@ -113,7 +116,7 @@ class LibraryIndexRepository(
         // Jars the editor indexes that the repository can't serve, named so a gap shows up in the log.
         val unmapped = keys.keys.filter { LibraryCoordinate.of(it) == null }
         if (unmapped.isNotEmpty()) log("index repository: ${unmapped.size} artifact(s) without a Maven coordinate, e.g. ${unmapped.take(5).joinToString { it.toString() }}")
-        if (byArtifact.isEmpty()) return 0
+        if (byArtifact.isEmpty() || host.closed) return 0
         val flavor = flavorOf(indexes)
         val t0 = System.nanoTime()
         val pool = java.util.concurrent.Executors.newFixedThreadPool(6.coerceAtMost(byArtifact.size))
@@ -124,15 +127,17 @@ class LibraryIndexRepository(
         } finally {
             pool.shutdownNow()
         }
-        log("index repository: $done of ${wanted.size} library artifact(s) arrived pre-indexed in ${(System.nanoTime() - t0) / 1_000_000}ms")
+        val unreachable = if (host.closed) "; the repository could not be reached, so it is not asked again for ${retryAfterMs / 60_000} min" else ""
+        log("index repository: $done of ${wanted.size} library artifact(s) arrived pre-indexed in ${(System.nanoTime() - t0) / 1_000_000}ms$unreachable")
         done
     }.getOrDefault(0)
 
     private fun install(coordinate: LibraryCoordinate, flavor: String, wantedKeys: Set<String>, cacheRoot: Path, indexes: Map<String, Int>): Int {
         val url = "${baseUrl.trimEnd('/')}/${pathOf(coordinate, flavor)}"
         missing[url]?.let { at -> if (clock() - at < retryAfterMs) return 0 }
-        val opened = net.get(url)?.let { SignedArchive.open(it, publicKey) }
-        if (opened == null) { missing[url] = clock(); return 0 }
+        if (host.closed) return 0   // not this library's fault: do not remember it as missing
+        val opened = host.read(net, url)?.let { SignedArchive.open(it, publicKey) }
+        if (opened == null) { if (!host.closed) missing[url] = clock(); return 0 }
         // "artifact <segment key> <path in the version dir>"
         val published = opened.attributes.mapNotNull { it.split(' ').takeIf { p -> p.size >= 2 && p[0] == "artifact" }?.get(1) }.toSet()
         var completed = 0

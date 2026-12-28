@@ -130,7 +130,7 @@ data class LibraryCoordinate(val group: String, val artifact: String, val versio
  * One [SignedArchive] per library version at `dex/<flavor>/<group path>/<artifact>/<version>/<artifact>-<version>.dex.zip`,
  * holding the dex of each jar the version ships (one for a jar; the `classes.jar` and any `libs/` jars of an
  * AAR) and, in its signed manifest, each jar's content hash. A library nobody published is a 404, and the build
- * dexes it as before.
+ * dexes it as before. A host that does not answer at all stops being asked ([LibraryPack.HostGate]).
  *
  * Each jar's dex is already MERGED (`classes.dex`, …, as `mergeExtDex` would make it), so a phone writes a file or
  * two per library instead of thousands and its build passes them through without merging. Built for minSdk 26
@@ -150,10 +150,13 @@ class DexRepository(
     /** Artifacts that weren't there (or didn't verify), so a build doesn't ask for them again for a while. */
     private val missing = ConcurrentHashMap<String, Long>()
 
+    /** Leaves the host alone for a while once it stops answering, so a build is not held up asking (see the class). */
+    private val host = LibraryPack.HostGate(retryAfterMs, clock)
+
     override fun fetch(wanted: List<DexPackSource.Wanted>, tagDir: Path, log: (String) -> Unit): Int = runCatching {
         val byArtifact = wanted.mapNotNull { w -> LibraryCoordinate.of(w.jar)?.let { (c, _) -> c to w } }
             .groupBy({ it.first }, { it.second })
-        if (byArtifact.isEmpty()) return 0
+        if (byArtifact.isEmpty() || host.closed) return 0
         Files.createDirectories(tagDir)
         val t0 = System.nanoTime()
         // Read on the caller's thread: the downloads below run on the pool's.
@@ -166,7 +169,8 @@ class DexRepository(
         } finally {
             pool.shutdownNow()
         }
-        val summary = "dex repository: $installed of ${wanted.size} library jar(s) arrived pre-dexed in ${(System.nanoTime() - t0) / 1_000_000}ms"
+        val unreachable = if (host.closed) "; the repository could not be reached, so it is not asked again for ${retryAfterMs / 60_000} min" else ""
+        val summary = "dex repository: $installed of ${wanted.size} library jar(s) arrived pre-dexed in ${(System.nanoTime() - t0) / 1_000_000}ms$unreachable"
         log(summary)
         repoLog.info(summary)
         installed
@@ -179,8 +183,9 @@ class DexRepository(
         if (yieldToBuilds) kotlinx.coroutines.runBlocking { dev.ide.platform.BuildActivity.awaitIdle() }
         val url = "${baseUrl.trimEnd('/')}/${pathOf(coordinate)}"
         missing[url]?.let { at -> if (clock() - at < retryAfterMs) return 0 }
-        val opened = net.get(url)?.let { SignedArchive.open(it, publicKey) }
-        if (opened == null) { missing[url] = clock(); return 0 }
+        if (host.closed) return 0   // not this library's fault: do not remember it as missing
+        val opened = host.read(net, url)?.let { SignedArchive.open(it, publicKey) }
+        if (opened == null) { if (!host.closed) missing[url] = clock(); return 0 }
         // "jar <folder> <content hash> <path in the version dir>"
         val folderOfHash = opened.attributes.mapNotNull { line ->
             line.split(' ').takeIf { it.size >= 4 && it[0] == "jar" }?.let { it[2] to it[1] }
