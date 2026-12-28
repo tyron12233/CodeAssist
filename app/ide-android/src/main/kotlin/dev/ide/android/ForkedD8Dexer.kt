@@ -205,7 +205,7 @@ class ForkedD8Dexer(
                 log.info("forked-D8 merge: runs in a forked $launcher -Xmx${xmx}m (${toolClasspath.name})")
                 // The tool classpath is the bundled R8 asset, not a jar a version marker can be read from;
                 // state its global-synthetics support (R8 8) rather than have it probed.
-                return D8Dexer(listOf(toolClasspath.toPath()), Paths.get(launcher), listOf("-Xmx${xmx}m"), supportsGlobalSynthetics = true)
+                return D8Dexer(listOf(toolClasspath.toPath()), Paths.get(launcher), listOf("-Xmx${xmx}m") + R8ForkSupport.vmWorkarounds(), supportsGlobalSynthetics = true)
             }
         }
         return inProcess("the device wouldn't start a forked VM at ${candidates.last()}MB+")

@@ -138,7 +138,7 @@ class ForkedR8Shrinker(
                 }
                 outOfMemoryAdvice = forkedAdvice(xmx)
                 profile = "forked-$xmx"
-                return R8Subprocess(listOf(toolClasspath.toPath()), Paths.get(launcher), listOf("-Xmx${xmx}m"))
+                return R8Subprocess(listOf(toolClasspath.toPath()), Paths.get(launcher), listOf("-Xmx${xmx}m") + R8ForkSupport.vmWorkarounds())
             }
         }
         return forkUnavailable("the device wouldn't start a forked VM at ${candidates.last()}MB+")

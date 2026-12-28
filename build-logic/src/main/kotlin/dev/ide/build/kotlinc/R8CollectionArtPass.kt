@@ -28,10 +28,12 @@ import org.objectweb.asm.Opcodes
  *  - `map.keySet()` on a `ConcurrentHashMap`, compiled against a JDK, names the method by the return type the
  *    JDK declares: `keySet()Ljava/util/concurrent/ConcurrentHashMap$KeySetView;`. Android declares it as
  *    returning `Set` and only carries the `KeySetView` form from Android 9, so on Android 8.0 and 8.1 the call is
- *    a `NoSuchMethodError`. R8 9.x makes it when it lists the program's types to dex the core-library desugaring
- *    runtime (L8), which every project with desugaring enabled runs. It becomes `keySet()Ljava/util/Set;`, on
- *    every Android version, followed by a cast to `KeySetView`: that is what the method returns everywhere, and
- *    the cast leaves the verifier with the type the code after it was compiled for.
+ *    a `NoSuchMethodError` (seen on an API 26 emulator with a three-line program). R8 9.x has the call in
+ *    `LazyLoadedDexApplication.forEachProgramType`. Nothing a build runs today gets there: D8 merges, a release
+ *    R8 run and L8 all complete on API 26 without it. It is rewritten anyway, so that a later R8 calling that
+ *    method on a path builds do take cannot fail only on Android 8. It becomes `keySet()Ljava/util/Set;`,
+ *    followed by a cast to `KeySetView`: that is what the method returns everywhere, and the cast leaves the
+ *    verifier with the type the code after it was compiled for.
  *
  * All sites are plain invoke instructions here. A method reference to either would sit in an
  * `invokedynamic`'s bootstrap arguments and be missed; the scan of the built asset's method table is what
