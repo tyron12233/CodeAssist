@@ -465,7 +465,13 @@ val patchR8ForArt = tasks.register<dev.ide.build.kotlinc.ArtPatchJarTask>("patch
     inputJar.from(r8DexTool)
     shims.from(
         project(":lang-jdt").layout.buildDirectory.dir("classes/java/main").map {
-            fileTree(it) { include("dev/ide/lang/jdt/compat/InputStreamCompat*.class") }
+            fileTree(it) {
+                include("dev/ide/lang/jdt/compat/InputStreamCompat*.class")
+                // Not a shim R8 calls: the bootstrap a fork starts the INSTALLED app's tools through on
+                // Android 12 (R8ForkSupport.installedAppMain). It rides in this asset because the asset is
+                // already the dex a fork has on its class path.
+                include("dev/ide/lang/jdt/compat/InstalledAppMain*.class")
+            }
         },
     )
     outputJar.set(layout.buildDirectory.file("r8-art/r8-art.jar"))

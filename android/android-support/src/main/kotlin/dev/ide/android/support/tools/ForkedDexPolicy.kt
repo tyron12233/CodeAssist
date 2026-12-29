@@ -59,7 +59,7 @@ object ForkedDexPolicy {
         return retry.copy(log = listOf("dex: $what ($reason); ran in-process instead") + retry.log)
     }
 
-    private fun clearDexOutput(outDir: Path) {
+    internal fun clearDexOutput(outDir: Path) {
         if (!Files.isDirectory(outDir)) return
         runCatching {
             Files.list(outDir).use { s ->

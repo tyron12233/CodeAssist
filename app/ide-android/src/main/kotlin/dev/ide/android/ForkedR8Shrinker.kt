@@ -6,6 +6,7 @@ import dev.ide.android.support.tools.L8Request
 import dev.ide.android.support.tools.R8InProcessShrinker
 import dev.ide.android.support.tools.R8Subprocess
 import dev.ide.android.support.tools.ShrinkRequest
+import dev.ide.android.support.tools.TieredForkShrinker
 import dev.ide.android.support.tools.Shrinker
 import dev.ide.android.support.tools.ToolMemory
 import dev.ide.android.support.tools.ToolResult
@@ -138,7 +139,14 @@ class ForkedR8Shrinker(
                 }
                 outOfMemoryAdvice = forkedAdvice(xmx)
                 profile = "forked-$xmx"
-                return R8Subprocess(listOf(toolClasspath.toPath()), Paths.get(launcher), listOf("-Xmx${xmx}m") + R8ForkSupport.vmWorkarounds())
+                val asset = R8Subprocess(listOf(toolClasspath.toPath()), Paths.get(launcher), listOf("-Xmx${xmx}m") + R8ForkSupport.vmWorkarounds())
+                // Android 12: prefer the installed app's own R8 (verified at install, so the JIT can stay on),
+                // with the asset as the way back. See [R8ForkSupport.installedAppMain].
+                val viaApp = R8ForkSupport.installedAppMain(appContext, launcher) ?: return asset
+                val installed = R8Subprocess(listOf(toolClasspath.toPath()), Paths.get(launcher), listOf("-Xmx${xmx}m"), mainPrefix = viaApp)
+                return TieredForkShrinker(installed, asset) { failed ->
+                    log.warn("forked-R8: the installed app's R8 did not run in a fork; using the R8 asset from now on. Tool output:\n" + failed.log.takeLast(20).joinToString("\n"))
+                }
             }
         }
         return forkUnavailable("the device wouldn't start a forked VM at ${candidates.last()}MB+")

@@ -21,6 +21,8 @@ class R8Subprocess(
     private val toolClasspath: List<Path>,
     private val javaLauncher: Path,
     private val vmArgs: List<String> = emptyList(),
+    /** As [D8Dexer]'s: a bootstrap main and its arguments, placed ahead of the tool's main class. */
+    private val mainPrefix: List<String> = emptyList(),
 ) : Shrinker {
     private val classpath: String get() = toolClasspath.joinToString(File.pathSeparator) { it.toString() }
 
@@ -63,7 +65,7 @@ class R8Subprocess(
                 addAll(existing.map { it.toString() })
             }
             ToolArgFile.withArgFile(request.outDir, r8Args) { argFile ->
-                val cmd = listOf(javaLauncher.toString()) + vmArgs + listOf("-cp", classpath, "com.android.tools.r8.R8", argFile)
+                val cmd = listOf(javaLauncher.toString()) + vmArgs + listOf("-cp", classpath) + mainPrefix + listOf("com.android.tools.r8.R8", argFile)
                 // A failed forked R8 dumps the process stderr (a Java stack trace); humanize it to the actual cause.
                 // A fork whose worker ran out of heap can hang instead of exiting; see [Subprocess.run].
                 Subprocess.run(cmd, fatalLine = { DexDiagnostics.OOM_TOKEN in it })
@@ -87,7 +89,7 @@ class R8Subprocess(
             request.extraProgramFiles.filter { Files.exists(it) }.forEach { add(it.toString()) }
         }
         return ToolArgFile.withArgFile(request.outDir, l8Args) { argFile ->
-            val cmd = listOf(javaLauncher.toString()) + vmArgs + listOf("-cp", classpath, "com.android.tools.r8.L8", argFile)
+            val cmd = listOf(javaLauncher.toString()) + vmArgs + listOf("-cp", classpath) + mainPrefix + listOf("com.android.tools.r8.L8", argFile)
             Subprocess.run(cmd).let { it.copy(log = DexDiagnostics.humanize(it.log)) }
         }
     }
