@@ -181,6 +181,164 @@ class IncrementalKotlinCompilerTest {
         }
     }
 
+    // ---- edits no other file can see (#1818) -------------------------------------------------------------
+
+    /** A library file with one of each kind of declaration a caller reaches differently from compiled code. */
+    private val uiSource = """
+        package demo.ui
+        internal fun internalTop(): Int = 1
+        fun Int.sceneButton(): Int = this + 1
+        val Int.doubled: Int get() = this * 2
+        const val LIMIT = 10
+        typealias Handler = (Int) -> Int
+        inline fun <reified T> describe(v: T): String = T::class.java.simpleName + ":" + v
+        sealed class Shape { class Circle(val r: Int) : Shape(); object Dot : Shape() }
+        class Service { internal fun secret(): Int = 5; fun open(x: Int = 3): Int = x }
+        enum class Mode { A, B }
+    """.trimIndent()
+
+    /** The file being edited: it uses all of [uiSource], and `User` in a third file uses it. */
+    private fun cardSource(statements: String = "", members: String = "", fileLevel: String = "") = """
+        package demo
+        import demo.ui.*
+        class Card {
+            fun compute(): Int {
+                $statements
+                val h: Handler = { it + internalTop() }
+                return h(LIMIT).sceneButton().doubled + Service().secret() + Service().open() + describe(Mode.A).length +
+                    when (Shape.Dot as Shape) { is Shape.Circle -> 1; Shape.Dot -> 2 }
+            }
+            $members
+        }
+        fun cardTop(): Int = Card().compute()
+        $fileLevel
+    """.trimIndent()
+
+    private val userSource = "package demo\nclass User { fun go(): Int = cardTop() + Card().compute() }"
+
+    /**
+     * Compiles the three files with `Card.kt` as [from], rewrites it as [to], compiles again and returns that
+     * second result with the output dir, having checked that the program still gives the same answer.
+     */
+    private fun editCard(dir: Path, from: String, to: String, check: (IncrementalKotlinCompiler.Result, Path) -> Unit) {
+        val src = dir.resolve("src"); val out = dir.resolve("out")
+        val sources = listOf(write(src, "demo/ui/Util.kt", uiSource), write(src, "demo/Card.kt", from), write(src, "demo/User.kt", userSource))
+        val ic = IncrementalKotlinCompiler()
+        val first = ic.compile(sources, emptyList(), listOf(stdlib), out)
+        assertTrue(first.success, "initial compile failed: ${first.messages}")
+        val expected = invoke(out, "demo.User", "go")
+
+        write(src, "demo/Card.kt", to)
+        val second = ic.compile(sources, emptyList(), listOf(stdlib), out)
+        assertTrue(second.success, "compile after the edit failed: ${second.messages}")
+        assertEquals(expected, invoke(out, "demo.User", "go"), "the program still works after the edit")
+        check(second, out)
+        // The state must describe the output exactly, or the next build distrusts it and compiles everything.
+        assertEquals(IncrementalKotlinCompiler.Mode.NOOP, ic.compile(sources, emptyList(), listOf(stdlib), out).mode)
+    }
+
+    /**
+     * Each of these edits changes the file's `@kotlin.Metadata` or its set of classes, and nothing another file
+     * can refer to. They used to compile the whole module (258 s for the reporter's 651 files), both when the
+     * declaration was added and when it was taken away again.
+     */
+    @Test
+    fun editsNoOtherFileCanSeeKeepTheFastPath() {
+        val edits = mapOf(
+            "a private function" to cardSource(members = "private fun helper(): Int = 7"),
+            "a private property" to cardSource(members = "private val cache = HashMap<Int, Int>()"),
+            "a private top-level function" to cardSource(fileLevel = "private fun fileHelper(): Int = 7"),
+            "a private class" to cardSource(fileLevel = "private class Scratch { fun a(): Int = 1 }"),
+            "a local delegated property" to cardSource(statements = "val lz by lazy { 4 }\n lz.hashCode()"),
+            "an anonymous object" to cardSource(statements = "val r = object : Runnable { override fun run() {} }\n r.run()"),
+            "a local function" to cardSource(statements = "fun local(): Int = 3\n local()"),
+            "a suspend lambda" to cardSource(statements = "val s: suspend () -> Int = { 1 }\n s.hashCode()"),
+            "a when over an enum" to cardSource(statements = "val w = when (Mode.A as Mode) { Mode.A -> 1; Mode.B -> 2 }\n w.hashCode()"),
+        )
+        withTempDir("kt-ic-private") { dir ->
+            for ((what, withIt) in edits) {
+                val tag = what.filter { it.isLetterOrDigit() }
+                editCard(dir.resolve("add-$tag"), cardSource(), withIt) { r, _ ->
+                    assertEquals(IncrementalKotlinCompiler.Mode.INCREMENTAL, r.mode, "adding $what must not recompile the module")
+                }
+                editCard(dir.resolve("remove-$tag"), withIt, cardSource()) { r, _ ->
+                    assertEquals(IncrementalKotlinCompiler.Mode.INCREMENTAL, r.mode, "removing $what must not recompile the module")
+                }
+            }
+        }
+    }
+
+    /**
+     * A nested class reaches its outer class's private member through a synthetic `access$…` method, which is
+     * not private in the bytecode. It appears with the first such use and belongs to this file alone.
+     */
+    @Test
+    fun aNestedClassStartingToUseAPrivateMemberKeepsTheFastPath() {
+        withTempDir("kt-ic-accessor") { dir ->
+            val before = cardSource(members = "private fun secret(): Int = 7\n class Inner { fun peek(c: Card): Int = 0 }")
+            val after = cardSource(members = "private fun secret(): Int = 7\n class Inner { fun peek(c: Card): Int = c.secret() }")
+            editCard(dir.resolve("use"), before, after) { r, _ -> assertEquals(IncrementalKotlinCompiler.Mode.INCREMENTAL, r.mode) }
+            editCard(dir.resolve("stop"), after, before) { r, _ -> assertEquals(IncrementalKotlinCompiler.Mode.INCREMENTAL, r.mode) }
+        }
+    }
+
+    /** A class only its own file can name is deleted with the code that made it, not left for the dexer. */
+    @Test
+    fun theClassOfADeletedLambdaIsRemovedFromTheOutput() {
+        withTempDir("kt-ic-gone") { dir ->
+            val withObject = cardSource(statements = "val r = object : Runnable { override fun run() {} }\n r.run()")
+            editCard(dir, withObject, cardSource()) { r, out ->
+                assertEquals(IncrementalKotlinCompiler.Mode.INCREMENTAL, r.mode)
+                val left = Files.walk(out).use { s -> s.map { it.fileName.toString() }.filter { it.startsWith("Card$") }.toList() }
+                assertTrue(left.none { "compute" in it }, "the anonymous class is gone from the output: $left")
+            }
+        }
+    }
+
+    /** What another file CAN see still recompiles the module: there is no record of who uses what. */
+    @Test
+    fun editsAnotherFileCanSeeStillRecompileTheModule() {
+        val edits = mapOf(
+            "a new public function" to (cardSource() to cardSource(members = "fun added(): Int = 7")),
+            "a private function made public" to (cardSource(members = "private fun helper(): Int = 7") to cardSource(members = "fun helper(): Int = 7")),
+            "a public function made private" to (cardSource(members = "fun helper(): Int = 7") to cardSource(members = "private fun helper(): Int = 7")),
+            "a new internal function" to (cardSource() to cardSource(members = "internal fun added(): Int = 7")),
+            "a removed nested class" to (cardSource(members = "class Inner") to cardSource()),
+            "a changed constant" to (cardSource(members = "companion object { const val N = 1 }") to cardSource(members = "companion object { const val N = 2 }")),
+        )
+        withTempDir("kt-ic-visible") { dir ->
+            for ((what, edit) in edits) {
+                editCard(dir.resolve(what.filter { it.isLetterOrDigit() }), edit.first, edit.second) { r, _ ->
+                    assertEquals(IncrementalKotlinCompiler.Mode.FULL, r.mode, "$what is visible to other files")
+                }
+            }
+        }
+    }
+
+    /**
+     * A caller of an inline function carries a copy of the anonymous classes that function creates, when they
+     * use a `crossinline` lambda or a reified type. Such a class is its own class file with an unchanged
+     * signature, so editing its method body looked like a body edit: the file was recompiled alone and the
+     * caller in the other file kept running its old copy.
+     */
+    @Test
+    fun aBodyInsideAnInlineFunctionsObjectReachesItsCallers() {
+        withTempDir("kt-ic-inline-object") { dir ->
+            val src = dir.resolve("src"); val out = dir.resolve("out")
+            fun a(n: Int) = "package demo\ninterface Op { fun run(): Int }\ninline fun op(crossinline f: () -> Int): Op = object : Op { override fun run(): Int = f() + $n }"
+            val sources = listOf(write(src, "demo/A.kt", a(1)), write(src, "demo/B.kt", "package demo\nclass B { fun compute(): Int = op { 40 }.run() }"))
+            val ic = IncrementalKotlinCompiler()
+            assertTrue(ic.compile(sources, emptyList(), listOf(stdlib), out).success)
+            assertEquals(41, invoke(out, "demo.B", "compute"))
+
+            write(src, "demo/A.kt", a(2))
+            val edit = ic.compile(sources, emptyList(), listOf(stdlib), out)
+            assertTrue(edit.success, "compile failed: ${edit.messages}")
+            assertEquals(42, invoke(out, "demo.B", "compute"), "B must run the edited body, not the copy it was compiled with")
+            assertEquals(IncrementalKotlinCompiler.Mode.FULL, edit.mode)
+        }
+    }
+
     /** Load [fqcn] from [outDir] (+ the stdlib) and invoke its no-arg [method], returning the result. */
     private fun invoke(outDir: Path, fqcn: String, method: String): Any? {
         val loader = URLClassLoader(arrayOf(outDir.toUri().toURL(), stdlib.toUri().toURL()), javaClass.classLoader)

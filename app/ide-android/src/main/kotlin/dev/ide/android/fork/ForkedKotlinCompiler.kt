@@ -8,6 +8,7 @@ import dev.ide.lang.kotlin.compile.KotlinCompileWire
 import dev.ide.lang.kotlin.compile.KotlinCompilerBackend
 import dev.ide.lang.kotlin.compile.KotlinDiagnostic
 import dev.ide.lang.kotlin.compile.KotlinDiagnosticSeverity
+import dev.ide.platform.ForkHeapRecord
 import dev.ide.platform.log.Log
 import dev.ide.platform.log.Logger
 import java.io.BufferedReader
@@ -92,6 +93,12 @@ class ForkedKotlinCompiler(
         val bootstrapDex = R8ForkSupport.extractR8Zip(appContext) ?: return null
         return bootstrapDex.absolutePath to mainPrefix
     }
+
+    /** Which heaps a forked VM has started with, and aborted at, on this OS build; see [ForkHeapRecord]. */
+    private val heapRecord = ForkHeapRecord(
+        File(appContext.noBackupFilesDir, "fork-heap.properties"),
+        android.os.Build.FINGERPRINT.orEmpty(),
+    )
 
     // --- pool state ---------------------------------------------------------------------------------------
     // `slots` bounds how many workers exist at once; `idle` holds the started-and-healthy ones. A caller takes
@@ -271,15 +278,22 @@ class ForkedKotlinCompiler(
             return null
         }
         status("Starting the Kotlin compiler VM")
-        for (xmx in candidates) {
+        // Heaps this device's runtime has already shown it cannot place are not asked for again: each such
+        // start is an aborted VM, filed as a crash of this app ([heapRecord]). If the record rules out every
+        // candidate it is not believed, so a wrong record cannot switch the compiler VM off.
+        val startable = candidates.filterNot { heapRecord.refuses(it) }.ifEmpty { candidates }
+        val aborted = ArrayList<Int>()
+        for (xmx in startable) {
+            var abortedHere = false
+            val onAbort = { abortedHere = true }
             // Android 12: start the worker under the app's own class-loader arrangement first, so ART uses the
             // verification it did at install ([installedAppLaunch]); a plain launch is the way back.
             val verified = installedAppLaunch(launcher)?.let { launch ->
-                runCatching { Worker.start(launcher, xmx, workRoot, forkClasspath, log, launch) }
+                runCatching { Worker.start(launcher, xmx, workRoot, forkClasspath, log, launch, onAbort) }
                     .onFailure { log.warn("forked-kotlinc: verified launch at ${xmx}MB failed (${it.message}); starting it plainly") }
                     .getOrNull()
             }
-            val worker = verified ?: runCatching { Worker.start(launcher, xmx, workRoot, forkClasspath, log) }
+            val worker = verified ?: runCatching { Worker.start(launcher, xmx, workRoot, forkClasspath, log, onAborted = onAbort) }
                 .getOrElse {
                     log.warn("forked-kotlinc: worker at ${xmx}MB failed to start: ${it.message}")
                     null
@@ -289,8 +303,19 @@ class ForkedKotlinCompiler(
                     "forked-kotlinc: worker up in $launcher -Xmx${xmx}m " +
                         "(vs the ${Runtime.getRuntime().maxMemory() / MB}MB app heap cap)",
                 )
+                // A larger heap that aborted where this one starts was refused for its size; remember it.
+                heapRecord.started(xmx)
+                aborted.forEach { heapRecord.refused(it) }
+                if (xmx < requested) {
+                    val limit = heapRecord.smallestRefusedMb?.takeIf { it <= requested }
+                    val why = if (limit != null) "this device's Android runtime cannot start a compiler VM of $limit MB or more"
+                        else "this device cannot back the $requested MB asked for"
+                    log.info("forked-kotlinc: the compiler VM has ${xmx}MB, not the ${requested}MB set: $why")
+                    status("Kotlin compiler VM: $xmx MB ($why)")
+                }
                 return worker
             }
+            if (abortedHere) aborted += xmx
         }
         noteFailure("no worker started at ${candidates.last()}MB or above")
         return null
@@ -389,6 +414,8 @@ class ForkedKotlinCompiler(
                 log: Logger,
                 /** The class path holding the bootstrap main and that main's arguments, or null for a plain launch. */
                 installedApp: Pair<String, List<String>>? = null,
+                /** Called when the VM aborted (SIGABRT) before its handshake, which is how ART refuses a heap. */
+                onAborted: () -> Unit = {},
             ): Worker? {
                 Files.createDirectories(workRoot)
                 // The forked VM has no app framework around it, so anything the compiler reads out of the
@@ -436,7 +463,16 @@ class ForkedKotlinCompiler(
                 val stderr = StderrTail(process.errorStream.bufferedReader())
                 val ready = replies.poll(START_TIMEOUT_SEC, TimeUnit.SECONDS)
                 if (ready == null || !ready.startsWith(KotlincWorkerMain.READY)) {
-                    log.warn("forked-kotlinc: worker handshake failed (got '${ready ?: "nothing"}')${stderr.suffix()}")
+                    // ART prints nothing when it cannot place the heap: it aborts, and all there is to see is the
+                    // exit status (128 + SIGABRT). Say so, where "handshake failed (got EOF)" explained nothing.
+                    val exit = runCatching { if (process.waitFor(2, TimeUnit.SECONDS)) process.exitValue() else null }.getOrNull()
+                    val abortedAtStart = exit == SIGABRT_EXIT
+                    if (abortedAtStart) onAborted()
+                    log.warn(
+                        "forked-kotlinc: worker handshake failed at ${xmxMb}MB (got '${ready ?: "nothing"}', " +
+                            (if (abortedAtStart) "the VM aborted while starting, which is how Android's runtime refuses a heap it cannot place"
+                            else "exit ${exit ?: "pending"}") + ")${stderr.suffix()}",
+                    )
                     runCatching { process.destroyForcibly() }
                     stderr.stop()
                     return null
@@ -493,6 +529,8 @@ class ForkedKotlinCompiler(
 
         /** The compiler's own peak is well under this; the headroom is what the app heap cannot offer. */
         const val DEFAULT_XMX_MB = 1536
+        /** A process ended by SIGABRT, as the shell and `Process.exitValue` report it. */
+        const val SIGABRT_EXIT = 128 + 6
         const val MIN_XMX_MB = 768
         val FALLBACK_LADDER = listOf(2048, 1536, 1024, 768)
 

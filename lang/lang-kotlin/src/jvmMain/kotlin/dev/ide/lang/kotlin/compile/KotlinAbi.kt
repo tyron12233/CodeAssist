@@ -8,37 +8,113 @@ import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 import java.security.MessageDigest
 import kotlin.metadata.KmDeclarationContainer
+import kotlin.metadata.Visibility
 import kotlin.metadata.isInline
 import kotlin.metadata.jvm.KotlinClassMetadata
+import kotlin.metadata.jvm.localDelegatedProperties
+import kotlin.metadata.visibility
 
 /**
  * The ABI snapshot of a compiled `.class`, used by [IncrementalKotlinCompiler]'s fast path: a hash that
  * changes iff a change to this class could force a dependent to recompile. When a recompiled class's
  * snapshot equals its previous one, dependents are provably unaffected, so only the edited file is rebuilt.
  *
- * For an ordinary class the snapshot covers the public surface only: the class header, its non-private
- * field/method signatures, and the `@kotlin.Metadata` blob (which carries Kotlin-level shape erased from the
- * bytecode: nullability, variance, default-argument presence, the declaration set, `internal` visibility).
- * Method bodies and private members are excluded, so editing a method body leaves the snapshot stable.
+ * For an ordinary class the snapshot covers what ANOTHER SOURCE FILE can see: the class header, its
+ * non-private field/method signatures, and its `@kotlin.Metadata` (which carries Kotlin-level shape erased from
+ * the bytecode: nullability, variance, default-argument presence, the declaration set, `internal` visibility)
+ * with the private declarations taken out. Method bodies are excluded, so editing one leaves the snapshot
+ * stable, and so does adding, removing or changing a private function or property, or a local `by` delegate:
+ * the metadata lists all of those, and hashing it whole sent every such edit to a full module compile.
  *
- * A class that declares an inline function (or inline property accessor) is a special case: callers bake its
- * body into their own bytecode, so its body is part of its ABI. For those the whole class file is hashed
- * conservatively, so any change at all re-snapshots and forces a full module recompile.
+ * Some classes cannot be named from another file at all ([FILE_LOCAL]): a local or anonymous class (a lambda,
+ * an `object :` expression, a suspend lambda's state machine), a class Kotlin declares `private`, and the
+ * holders the compiler generates per file or class (`$WhenMappings`, Compose's `ComposableSingletons$…`). What
+ * they look like, and whether they exist, is the file's own business.
+ *
+ * A source that declares an inline function (or inline property accessor) is the exception to all of that:
+ * callers bake its body into their own bytecode, and with it copies of the anonymous classes it creates, so the
+ * body of every class the file compiles to is part of its ABI. Those are hashed whole ([snapshotSource]), so
+ * any change at all re-snapshots and forces a full module recompile.
  *
  * `.class` bytes are deterministic (no timestamps), so an unchanged class always re-snapshots identically.
  */
 object KotlinAbi {
 
-    /** A stable hex digest of [classBytes]'s ABI (see the class doc for what's included). */
-    fun snapshot(classBytes: ByteArray): String {
+    /** The snapshot of a class no other source file can refer to; see the class doc. */
+    const val FILE_LOCAL = "local"
+
+    /**
+     * The snapshots of the classes ONE source file compiled to (output-relative path → class bytes). They are
+     * taken together because an inline declaration in any of them makes the bodies of all of them ABI: an
+     * anonymous object created inside an inline function is its own class file, and a caller in another file
+     * may carry a copy of its methods.
+     */
+    fun snapshotSource(classes: Map<String, ByteArray>): Map<String, String> {
+        val inline = classes.values.any { hasInlineDeclarations(it) }
+        return classes.mapValues { (_, bytes) -> if (inline) whole(bytes) else surface(bytes, allowFileLocal = true) }
+    }
+
+    /**
+     * The snapshot of one class taken on its own, for a class no source is on record for. Never [FILE_LOCAL]:
+     * without the file it came from there is no telling whether that file declares something inline.
+     */
+    fun snapshot(classBytes: ByteArray): String =
+        if (hasInlineDeclarations(classBytes)) whole(classBytes) else surface(classBytes, allowFileLocal = false)
+
+    /** Inline bodies are part of the ABI → hash everything (any change re-snapshots). */
+    private fun whole(classBytes: ByteArray): String {
         val md = MessageDigest.getInstance("SHA-256")
-        if (hasInlineDeclarations(classBytes)) {
-            // Inline bodies are part of the ABI → hash everything (any change re-snapshots).
-            md.update(classBytes)
-            return hex(md)
+        md.update(classBytes)
+        return "w:" + hex(md)
+    }
+
+    private fun surface(classBytes: ByteArray, allowFileLocal: Boolean): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        val reader = AbiReader(md)
+        reader.read(classBytes)
+        if (allowFileLocal && (reader.fileLocal || declaredPrivate(classBytes))) return FILE_LOCAL
+        return "a:" + hex(md)
+    }
+
+    /** Whether Kotlin declares this class `private` (file-private at top level) or local. */
+    private fun declaredPrivate(classBytes: ByteArray): Boolean {
+        val annotation = extractMetadata(classBytes) ?: return false
+        val md = runCatching { KotlinClassMetadata.readLenient(annotation) }.getOrNull() as? KotlinClassMetadata.Class ?: return false
+        return hidden(md.kmClass.visibility)
+    }
+
+    private fun hidden(v: Visibility): Boolean =
+        v == Visibility.PRIVATE || v == Visibility.PRIVATE_TO_THIS || v == Visibility.LOCAL
+
+    /**
+     * [annotation] with the declarations another file cannot see taken out: private functions, properties,
+     * constructors and type aliases, and the local delegated properties of method bodies. Written back out
+     * through the metadata library, so nothing it knows about is lost; null when it cannot be read strictly
+     * (a metadata version newer than the library) or is not a kind that lists declarations, and the caller
+     * then hashes the annotation as it is.
+     */
+    private fun withoutPrivateDeclarations(annotation: Metadata): Metadata? = runCatching {
+        when (val md = KotlinClassMetadata.readStrict(annotation)) {
+            is KotlinClassMetadata.Class -> {
+                val c = md.kmClass
+                c.functions.removeAll { hidden(it.visibility) }
+                c.properties.removeAll { hidden(it.visibility) }
+                c.constructors.removeAll { hidden(it.visibility) }
+                c.typeAliases.removeAll { hidden(it.visibility) }
+                c.localDelegatedProperties.clear()
+                md.write()
+            }
+            is KotlinClassMetadata.FileFacade -> { strip(md.kmPackage); md.write() }
+            is KotlinClassMetadata.MultiFileClassPart -> { strip(md.kmPackage); md.write() }
+            else -> null
         }
-        AbiReader(md).read(classBytes)
-        return hex(md)
+    }.getOrNull()
+
+    private fun strip(p: kotlin.metadata.KmPackage) {
+        p.functions.removeAll { hidden(it.visibility) }
+        p.properties.removeAll { hidden(it.visibility) }
+        p.typeAliases.removeAll { hidden(it.visibility) }
+        p.localDelegatedProperties.clear()
     }
 
     private fun hex(md: MessageDigest): String =
@@ -110,19 +186,34 @@ object KotlinAbi {
 
     /** Digests the public-surface members of an ordinary (non-inline) class, ignoring bodies and privates. */
     private class AbiReader(private val md: MessageDigest) {
+        /** Set by [read]: the class is local/anonymous, or a per-file holder the compiler generates. */
+        var fileLocal = false
+            private set
+
         fun read(classBytes: ByteArray) {
+            val metadata = extractMetadata(classBytes)?.let { withoutPrivateDeclarations(it) }
             val cv = object : ClassVisitor(Opcodes.ASM9) {
                 override fun visit(version: Int, access: Int, name: String?, signature: String?, superName: String?, interfaces: Array<out String>?) {
                     // Class version is excluded on purpose: a tooling/jvmTarget bump that only shifts the
                     // class-file version must not masquerade as an API change.
                     feed("C", access and ABI_CLASS_FLAGS, name, signature, superName, interfaces?.sorted()?.joinToString(","))
+                    val simple = name.orEmpty().substringAfterLast('/')
+                    val synthetic = access and Opcodes.ACC_SYNTHETIC != 0
+                    if (simple.startsWith("ComposableSingletons$") ||
+                        (synthetic && (simple.endsWith("\$WhenMappings") || simple.endsWith("\$EntriesMappings")))
+                    ) fileLocal = true
                 }
+                // An EnclosingMethod attribute: a local or anonymous class, which only its own file can name.
+                override fun visitOuterClass(owner: String?, name: String?, descriptor: String?) { fileLocal = true }
                 override fun visitField(access: Int, name: String?, descriptor: String?, signature: String?, value: Any?): FieldVisitor? {
                     if (access and Opcodes.ACC_PRIVATE == 0) feed("F", access, name, descriptor, signature, value?.toString())
                     return null
                 }
                 override fun visitMethod(access: Int, name: String?, descriptor: String?, signature: String?, exceptions: Array<out String>?): MethodVisitor? {
-                    if (access and Opcodes.ACC_PRIVATE == 0) feed("M", access, name, descriptor, signature, exceptions?.sorted()?.joinToString(","))
+                    // `access$foo` is the door a private member gets when a nested class or lambda of the same
+                    // class uses it; it comes and goes with code in this file and nothing else can call it.
+                    val accessor = access and Opcodes.ACC_SYNTHETIC != 0 && name.orEmpty().startsWith("access$")
+                    if (access and Opcodes.ACC_PRIVATE == 0 && !accessor) feed("M", access, name, descriptor, signature, exceptions?.sorted()?.joinToString(","))
                     return null   // no MethodVisitor → bodies are never inspected
                 }
                 override fun visitAnnotation(descriptor: String?, visible: Boolean): AnnotationVisitor? {
@@ -130,6 +221,13 @@ object KotlinAbi {
                     // `internal`) the erased JVM signatures above miss. Body-only edits leave it unchanged.
                     if (descriptor != "Lkotlin/Metadata;") return null
                     feed("A", 0, descriptor)
+                    if (metadata != null) {
+                        // The declarations another file can see, re-encoded; private ones never reach the hash.
+                        feed("km", metadata.kind, metadata.metadataVersion.joinToString(","), metadata.extraString, metadata.packageName, metadata.extraInt.toString())
+                        metadata.data1.forEach { feed("d1", 0, it) }
+                        metadata.data2.forEach { feed("d2", 0, it) }
+                        return null
+                    }
                     return object : AnnotationVisitor(Opcodes.ASM9) {
                         // Primitive arrays (e.g. the `mv` IntArray) arrive here, not via visitArray — render
                         // their *contents*, never Object.toString() (which is a nondeterministic identity hash).
