@@ -20,6 +20,16 @@ object ForkedToolVm {
      * ART's concurrent-copying collector reserves TWICE `-Xmx` of address space for the region space when the
      * runtime starts, so a 2048MB `-Xmx` asks the kernel for one 4GB anonymous mapping. That reservation, not
      * `-Xmx` itself, is what fails on a phone.
+     *
+     * What it runs out of is address space, not memory. The heap of a 64-bit ART has to sit below 4GB (object
+     * references are 32 bits wide) in one piece, and the boot image sits in the middle of that range. Measured
+     * on an Android 12 image: the region space is asked for at 300MB, the boot image starts near 1776MB, and so
+     * `-Xmx736m` (a 1472MB reservation) starts on every launch and `-Xmx752m` on none, with 3GB of RAM and with
+     * 8GB alike (the few MB between vary with the boot image's load address). That x86-64 runtime only takes
+     * the gap below the image; an arm64 one can also use the ~1.9GB above it, and a collector that does not
+     * copy between two halves needs the heap once, not twice, which is where a phone's "1536MB starts, 2048MB
+     * does not" comes from, whatever its RAM (#1818). So the ceiling belongs to the device's runtime, it does not
+     * move with load, and a heap that failed to start once will fail again: see [ForkHeapRecord].
      */
     const val HEAP_RESERVATION_FACTOR: Int = 2
 
@@ -74,4 +84,75 @@ object ForkedToolVm {
 
     /** Frames only a VM that is still starting has: the zygote ran them long before any app process existed. */
     private val RUNTIME_STARTUP_FRAMES = listOf("art::Runtime::Create(", "art::Runtime::Init(")
+}
+
+/**
+ * What this device has shown about the heaps a forked VM will start with, kept across sessions.
+ *
+ * A fork asked for more heap than the runtime can place does not report an error: it aborts, and Android files
+ * that abort under this app as a native crash. The limit is a property of the runtime's address space
+ * ([ForkedToolVm.HEAP_RESERVATION_FACTOR]), so asking again gives the same abort. Without a record every start
+ * of a long-lived worker repeated it: a "Kotlin compiler VM heap" of 2048MB on a phone whose runtime stops near
+ * 1.9GB aborted one VM each time the compiler VM was started, before settling on 1536MB.
+ *
+ * The record is two numbers under a [deviceKey] (the OS build: an update can move the limit, and then the
+ * record starts over): the largest heap seen to start and the smallest seen to abort while a smaller one then
+ * started. A heap at or above the latter is not tried again.
+ */
+class ForkHeapRecord(private val file: java.io.File, private val deviceKey: String) {
+    private var loaded = false
+    private var largestStarted = 0
+    private var smallestRefused = Int.MAX_VALUE
+
+    /** Whether a VM of [xmxMb] is known not to start here. */
+    @Synchronized
+    fun refuses(xmxMb: Int): Boolean { load(); return xmxMb >= smallestRefused }
+
+    /** The smallest heap known not to start, or null when none is. */
+    @get:Synchronized
+    val smallestRefusedMb: Int? get() { load(); return smallestRefused.takeIf { it != Int.MAX_VALUE } }
+
+    /** A VM of [xmxMb] started. A record that says it could not have is wrong (another OS build) and is dropped. */
+    @Synchronized
+    fun started(xmxMb: Int) {
+        load()
+        if (xmxMb <= largestStarted && xmxMb < smallestRefused) return
+        largestStarted = maxOf(largestStarted, xmxMb)
+        if (xmxMb >= smallestRefused) smallestRefused = Int.MAX_VALUE
+        save()
+    }
+
+    /** A VM of [xmxMb] aborted while starting, and a smaller one then started: the heap was the reason. */
+    @Synchronized
+    fun refused(xmxMb: Int) {
+        load()
+        if (xmxMb >= smallestRefused || xmxMb <= largestStarted) return
+        smallestRefused = xmxMb
+        save()
+    }
+
+    private fun load() {
+        if (loaded) return
+        loaded = true
+        runCatching {
+            val p = java.util.Properties()
+            file.inputStream().use { p.load(it) }
+            if (p.getProperty("device") != deviceKey) return
+            largestStarted = p.getProperty("started")?.toIntOrNull() ?: 0
+            smallestRefused = p.getProperty("refused")?.toIntOrNull() ?: Int.MAX_VALUE
+        }
+    }
+
+    private fun save() {
+        runCatching {
+            val p = java.util.Properties()
+            p.setProperty("device", deviceKey)
+            p.setProperty("started", largestStarted.toString())
+            if (smallestRefused != Int.MAX_VALUE) p.setProperty("refused", smallestRefused.toString())
+            file.parentFile?.mkdirs()
+            val tmp = java.io.File(file.path + ".tmp")
+            tmp.outputStream().use { p.store(it, null) }
+            if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+        }
+    }
 }

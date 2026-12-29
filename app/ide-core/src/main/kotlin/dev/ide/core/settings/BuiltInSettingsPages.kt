@@ -472,7 +472,7 @@ object BuiltInSettingsPages {
             ),
             SettingControl.IntSlider(
                 KOTLINC_MAX_HEAP, "Kotlin compiler VM heap",
-                "Memory the Kotlin compiler VM may use. The device may grant less, in which case the largest heap it can back is used.",
+                "Memory the Kotlin compiler VM may use. Android's runtime limits how large a VM it can start, often to under 2 GB whatever the device's RAM. A value above that limit is tried once; after that the largest size that starts is used, and the build log says which.",
                 default = KOTLINC_MAX_HEAP_DEFAULT, min = 768, max = 4096, step = 128, unit = "MB",
             ),
             SettingControl.IntSlider(
