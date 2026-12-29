@@ -85,6 +85,74 @@ class KotlinComposeBuildTest {
     }
 
     /** The JVM descriptor of the (first) `Greeting` method in the compiled `ScreenKt.class` under [outDir]. */
+    /**
+     * Issue #1818, as it looks in a Compose project: one file of a screen is edited, the rest of the module is
+     * not. The Compose plugin moves a file's non-capturing lambdas into a generated `ComposableSingletons$<File>Kt`
+     * holder and gives composable lambdas classes of their own, so adding or removing a lambda changes that
+     * holder's members and the file's set of classes. None of it can be named from another file, and none of it
+     * may send the module back to a full compile.
+     */
+    @Test
+    fun editsInsideAComposableKeepTheFastPath() {
+        val pluginJar = ComposeCompilerPlugin.jar()
+        assumeTrue(pluginJar != null, "Compose plugin jar not bundled on the test classpath")
+        val runtime = composeRuntimeJars()
+        assumeTrue(runtime.isNotEmpty(), "Compose runtime jar not on the test classpath")
+        val stdlib = Path.of(Unit::class.java.protectionDomain.codeSource.location.toURI())
+
+        fun card(body: String) = """
+            package demo
+            import androidx.compose.runtime.Composable
+            import androidx.compose.runtime.remember
+            import demo.ui.SceneButton
+            import demo.ui.scaled
+            @Composable fun EventFeatureCard(level: Int) {
+                $body
+            }
+        """
+        val base = card("SceneButton { }")
+        val edits = listOf(
+            "a local variable" to card("val size = level.scaled()\n SceneButton { size.hashCode() }"),
+            "a second lambda" to card("SceneButton { }\n SceneButton { SceneButton { } }"),
+            "a remembered value" to card("val seen = remember { HashSet<Int>() }\n SceneButton { seen.add(level) }"),
+            "a private helper" to card("SceneButton { }") + "\nprivate fun helper(): Int = 3\n",
+        )
+        withTempDir("kt-compose-ic") { dir ->
+            for ((what, edited) in edits) {
+                val root = dir.resolve(what.filter { it.isLetterOrDigit() })
+                val src = root.resolve("src"); val out = root.resolve("out")
+                val sources = listOf(
+                    write(src, "demo/ui/Widgets.kt", """
+                        package demo.ui
+                        import androidx.compose.runtime.Composable
+                        @Composable fun SceneButton(content: @Composable () -> Unit) { content() }
+                        fun Int.scaled(): Int = this * 2
+                    """),
+                    write(src, "demo/Card.kt", base),
+                    write(src, "demo/Screen.kt", """
+                        package demo
+                        import androidx.compose.runtime.Composable
+                        @Composable fun Screen() { EventFeatureCard(1) }
+                    """),
+                )
+                val ic = IncrementalKotlinCompiler()
+                fun build() = ic.compile(sources, emptyList(), runtime + listOf(stdlib), out, compilerPlugins = listOf(pluginJar!!))
+                assertTrue(build().success, "initial compile failed")
+
+                write(src, "demo/Card.kt", edited)
+                val added = build()
+                assertTrue(added.success, "compile after adding $what failed: ${added.messages}")
+                kotlin.test.assertEquals(IncrementalKotlinCompiler.Mode.INCREMENTAL, added.mode, "adding $what must not recompile the module")
+
+                write(src, "demo/Card.kt", base)
+                val removed = build()
+                assertTrue(removed.success, "compile after removing $what failed: ${removed.messages}")
+                kotlin.test.assertEquals(IncrementalKotlinCompiler.Mode.INCREMENTAL, removed.mode, "removing $what must not recompile the module")
+                kotlin.test.assertEquals(IncrementalKotlinCompiler.Mode.NOOP, build().mode, "the state matches the output afterwards")
+            }
+        }
+    }
+
     private fun greetingDescriptor(outDir: Path): String? {
         val classFile = Files.walk(outDir).use { s ->
             s.filter { Files.isRegularFile(it) && it.toString().endsWith(".class") }.toList()

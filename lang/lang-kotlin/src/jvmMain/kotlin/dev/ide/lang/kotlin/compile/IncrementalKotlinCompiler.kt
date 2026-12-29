@@ -18,9 +18,10 @@ import kotlin.metadata.jvm.KotlinModuleMetadata
  * It is ABI-aware and conservative. State for a module lives in a sidecar next to its output dir: each
  * source's content hash, the source→`.class` mapping, and a per-class ABI snapshot ([KotlinAbi]).
  *
- *  - Fast path: only method bodies of the changed files changed (every recompiled class's ABI is unchanged,
- *    no class was removed): recompile just those files against the unchanged classes as a binary classpath,
- *    drop the new `.class` into the output dir, keep everything else. The common edit.
+ *  - Fast path: nothing another file can see changed in the changed files (every recompiled class's ABI is
+ *    unchanged, and no class another file could name was removed): recompile just those files against the
+ *    unchanged classes as a binary classpath, drop the new `.class` into the output dir, keep everything else.
+ *    The common edit: a method body, a private function or property, a lambda added or removed.
  *  - Full recompile: anything that could affect a dependent: a public signature/declaration change (ABI
  *    snapshot differs), a class removed, a source deleted, or the compile context (Java interop sources,
  *    classpath, jvmTarget) changed. Conservative because no file→file dependency graph is kept; when in
@@ -141,7 +142,7 @@ class IncrementalKotlinCompiler(private val compiler: KotlinCompilerBackend = Ko
         val compileMs = msSince(compileStarted)
         val recordStarted = System.nanoTime()
         val srcToOut = relativizeMapping(r.outputs, outputDir, srcHash.keys)
-        val abi = snapshotAll(outputDir)
+        val abi = snapshotAll(outputDir, srcToOut.values)
         state(outputDir).write(State(context, srcHash, srcToOut, abi, javaSig))
         perf.info("kotlin: full compile of ${kt.size} file(s): compiler=${compileMs}ms state=${msSince(recordStarted)}ms (${abi.size} classes)")
         return Result(true, r.messages, Mode.FULL, kt, r.diagnostics)
@@ -230,19 +231,28 @@ class IncrementalKotlinCompiler(private val compiler: KotlinCompilerBackend = Ko
         val newMapping = relativizeMapping(r.outputs, stagingDir, dirty.toSet())
         val produced = currentClasses(stagingDir)
 
-        // A class a dirty source used to own but no longer produces is a structural (removal) change.
+        // A class a dirty source used to own but no longer produces is a structural (removal) change, unless no
+        // other file could have referred to it ([KotlinAbi.FILE_LOCAL]: a lambda or `object :` expression that
+        // was deleted, the `$WhenMappings` of a `when` that is gone). Those are simply dropped from the output.
         val stillOwned = newMapping.values.flatten().toSet()
-        if (dirtyOwned.any { it !in stillOwned }) {
+        val gone = dirtyOwned.filter { it !in stillOwned }
+        gone.firstOrNull { prev.abi[it] != KotlinAbi.FILE_LOCAL }?.let { named ->
             clearDir(cleanDir); clearDir(stagingDir)
-            return abandoned("a class is no longer produced: ${dirtyOwned.first { it !in stillOwned }} (compiler=${compileMs}ms)")
+            return abandoned("a class is no longer produced: $named (compiler=${compileMs}ms)")
         }
 
         // An ABI change on any pre-existing class can affect dependents → full. A brand-new class cannot
-        // (nothing referenced it yet), so it does not trip the fast path.
+        // (nothing referenced it yet), so it does not trip the fast path. Snapshots are taken per source file:
+        // one inline declaration makes the body of every class of its file part of the ABI.
         val newAbi = HashMap<String, String>()
-        for (rel in produced) {
-            val abi = KotlinAbi.snapshot(Files.readAllBytes(stagingDir.resolve(rel)))
-            newAbi[rel] = abi
+        val attributed = HashSet<String>()
+        for (classes in newMapping.values) {
+            val present = classes.filter { Files.isRegularFile(stagingDir.resolve(it)) }
+            attributed += present
+            newAbi += KotlinAbi.snapshotSource(present.associateWith { Files.readAllBytes(stagingDir.resolve(it)) })
+        }
+        for (rel in produced) if (rel !in attributed) newAbi[rel] = KotlinAbi.snapshot(Files.readAllBytes(stagingDir.resolve(rel)))
+        for ((rel, abi) in newAbi) {
             val before = prev.abi[rel]
             if (before != null && before != abi) {
                 clearDir(cleanDir); clearDir(stagingDir)
@@ -270,8 +280,11 @@ class IncrementalKotlinCompiler(private val compiler: KotlinCompilerBackend = Ko
             Files.copy(stagingDir.resolve(rel), dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         }
         for ((dest, bytes) in mergedMappings) { Files.createDirectories(dest.parent); Files.write(dest, bytes) }
+        // The output dir has to hold exactly the classes the state lists (the next build checks), and a stale
+        // class of a deleted lambda would also be dexed into the app.
+        for (rel in gone) runCatching { Files.deleteIfExists(outputDir.resolve(rel)) }
         val srcToOut = HashMap(prev.srcToOut).apply { dirty.forEach { put(it, newMapping[it].orEmpty()) } }
-        val abi = HashMap(prev.abi).apply { putAll(newAbi) }
+        val abi = HashMap(prev.abi).apply { keys.removeAll(gone.toSet()); putAll(newAbi) }
         state(outputDir).write(State(context, HashMap(prev.srcHash).apply { putAll(srcHash) }, srcToOut, abi, javaSig))
         clearDir(cleanDir); clearDir(stagingDir)
         perf.info(
@@ -293,9 +306,22 @@ class IncrementalKotlinCompiler(private val compiler: KotlinCompilerBackend = Ko
 
     // ---- helpers -----------------------------------------------------------------------------------------
 
-    /** Snapshot every `.class` under [dir], keyed by output-relative path. */
-    private fun snapshotAll(dir: Path): Map<String, String> =
-        currentClasses(dir).associateWith { KotlinAbi.snapshot(Files.readAllBytes(dir.resolve(it))) }
+    /**
+     * Snapshot every `.class` under [dir], keyed by output-relative path. [bySource] groups the classes each
+     * source compiled to, which are snapshotted together ([KotlinAbi.snapshotSource]); a class no source is on
+     * record for is snapshotted on its own.
+     */
+    private fun snapshotAll(dir: Path, bySource: Collection<List<String>>): Map<String, String> {
+        val all = currentClasses(dir)
+        val present = all.toSet()
+        val out = HashMap<String, String>()
+        for (classes in bySource) {
+            val group = classes.filter { it in present && it !in out }
+            out += KotlinAbi.snapshotSource(group.associateWith { Files.readAllBytes(dir.resolve(it)) })
+        }
+        for (rel in all) if (rel !in out) out[rel] = KotlinAbi.snapshot(Files.readAllBytes(dir.resolve(rel)))
+        return out
+    }
 
     /** The output-relative paths of every `.class` under [dir] (empty when [dir] is absent). */
     private fun currentClasses(dir: Path): List<String> {
@@ -363,6 +389,9 @@ class IncrementalKotlinCompiler(private val compiler: KotlinCompilerBackend = Ko
         commonSources: List<Path>, optIns: List<String>,
     ): String {
         val md = MessageDigest.getInstance("SHA-256")
+        // What a snapshot in the state means; a state written under another meaning is not comparable, so it
+        // reads as a changed context and the module is compiled in full once.
+        md.update(ABI_FORMAT.toByteArray(Charsets.UTF_8))
         md.update(jvmTarget.toByteArray(Charsets.UTF_8))
         // An opt-in changes what compiles at all (an unopted experimental call is an error), so it is context.
         optIns.sorted().forEach { md.update("opt-in:$it".toByteArray(Charsets.UTF_8)) }
@@ -429,6 +458,11 @@ class IncrementalKotlinCompiler(private val compiler: KotlinCompilerBackend = Ko
     }
 
     private fun state(outputDir: Path) = ManifestStore(outputDir.resolveSibling("${outputDir.fileName}.ic"))
+
+    private companion object {
+        /** Bump when [KotlinAbi]'s snapshots change meaning. 2: private declarations and file-local classes left out. */
+        const val ABI_FORMAT = "abi-2"
+    }
 
     /** A Java source's stat at the time [hash] (its content hash) was taken. */
     private data class JavaSig(val size: Long, val mtime: Long, val hash: String)
