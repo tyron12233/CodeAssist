@@ -29,9 +29,6 @@ import kotlin.io.path.readText
  */
 internal object AarPackaging {
 
-    /** An empty (zero-entry) zip — a valid `classes.jar` when the library compiled no classes. */
-    private val EMPTY_ZIP = byteArrayOf(0x50, 0x4B, 0x05, 0x06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-
     fun assembleAar(
         classesJar: Path,
         manifest: Path,

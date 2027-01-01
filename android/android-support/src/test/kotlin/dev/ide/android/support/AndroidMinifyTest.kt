@@ -13,6 +13,7 @@ import dev.ide.build.VariantSelector
 import dev.ide.build.engine.BuildCache
 import dev.ide.build.engine.SimpleTaskContext
 import dev.ide.build.engine.TaskExecutorImpl
+import dev.ide.lang.kotlin.compile.IncrementalKotlinCompiler
 import dev.ide.model.BuildSystemId
 import dev.ide.model.LanguageLevel
 import dev.ide.model.ModuleId
@@ -190,6 +191,67 @@ class AndroidMinifyTest {
             assertTrue(dex.size >= 2, "the project's dex plus the libraries': ${dex.keys}")
             assertTrue(dex.values.any { "Lcom/example/app/MainActivity;" in it }, "the activity survives the shrink")
             assertTrue(dex.values.any { "Lcom/example/app/R\$string;" in it }, "the R classes are packaged unshrunk: ${dex.keys}")
+        }
+    }
+
+    /**
+     * No program R8 is handed is an archive without entries. With the Kotlin compiler installed, as it is in
+     * the IDE, a Java-only module still has a Kotlin output directory, and it holds nothing. That directory
+     * used to be jarred all the same: closing the jar's stream throws `ZipException: No entries` on a device
+     * (Android 8.1), which failed every minified build there, and a device cannot read such an archive back
+     * either. The desktop JVM does both without complaint, so the build passing here proves nothing about it;
+     * what R8 is given does.
+     */
+    @Test
+    fun noProgramHandedToR8IsAnArchiveWithoutEntries() {
+        val sdk = assumeAndroidSdk()
+
+        testEnv("android-minify-empty-classes") { env ->
+            val dir = env.dir
+            val platform = env.platform
+            val store = ProjectModel.open(dir, platform, FacetCodecRegistry().register(AndroidFacetCodec))
+            ModuleTypeRegistry(platform.extensions).register(AndroidAppModuleType, AndroidSupport.PLUGIN)
+            val appType = ModuleTypeRegistry(platform.extensions).resolve("android-app")
+            store.workspace.beginModification().apply { addProject("demo", BuildSystemId.NATIVE, store.vfs.root()); commit() }
+            store.workspace.projects.single().beginModification().apply {
+                addModule("app", appType).apply {
+                    languageLevel = LanguageLevel.JAVA_17
+                    putFacet(
+                        AndroidFacet(
+                            namespace = "com.example.app", compileSdk = 34, minSdk = 24, targetSdk = 34,
+                            buildTypes = listOf(BuildType("release", debuggable = false, minifyEnabled = true)),
+                        ),
+                    )
+                }
+                commit()
+            }
+            dir.writeSource("app/src/main/AndroidManifest.xml", MANIFEST)
+            dir.writeSource("app/src/main/res/values/strings.xml", STRINGS)
+            dir.writeSource("app/src/main/java/com/example/app/MainActivity.java", ACTIVITY)
+
+            val requests = ArrayList<ShrinkRequest>()
+            val real = R8InProcessShrinker()
+            val shrinker = object : Shrinker {
+                override fun shrink(request: ShrinkRequest): ToolResult {
+                    requests.add(request)
+                    return real.shrink(request)
+                }
+                override fun l8(request: L8Request): ToolResult = real.l8(request)
+            }
+            val signing = DebugKeystore.getOrCreate(dir.resolve(".keystore/debug.ks"), sdk.keytool)
+            val buildSystem = AndroidBuildSystem.inProcess(sdk, signing, kotlin = IncrementalKotlinCompiler(), shrinker = shrinker)
+            val request = BuildRequest(listOf(ModuleId("app")), VariantSelector("release"), BuildGoal.PACKAGE)
+            val log = StringBuilder()
+            val outcome = runBlocking {
+                TaskExecutorImpl(BuildCache(dir.resolve(".caches/build")))
+                    .execute(buildSystem.createBuildGraph(store.workspace.projects.single(), request), SimpleTaskContext(log = { log.appendLine(it) }), 2)
+            }
+            assertTrue(outcome.succeeded, "minified build failed:\n$log")
+            assertTrue(outcome.ranTasks.any { it.value == ":app:compileKotlinRelease" }, "the Kotlin step must be part of the build: ${outcome.ranTasks.map { it.value }}")
+            val programs = requests.single().programs
+            assertTrue(programs.isNotEmpty(), "R8 must be handed the project's classes")
+            val empty = programs.filter { java.util.zip.ZipFile(it.toFile()).use { zip -> zip.size() == 0 } }
+            assertTrue(empty.isEmpty(), "archives without entries handed to R8: $empty")
         }
     }
 

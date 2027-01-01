@@ -2451,8 +2451,13 @@ internal class R8MinifyTask(
         }
 
         // Each input beside whether it is a library (left out of R8 by the fallback) or the project's own code.
-        val staged = programs.filter { Files.exists(it) }.mapIndexed { i, p ->
-            val input = if (Files.isDirectory(p)) stagingDir.resolve("in$i.jar").also { ApkPackaging.jarClasses(p, it) } else p
+        // A class directory that holds no classes (a source set that compiled nothing) is left out: it adds
+        // nothing to the program, and its jar would be an archive with no entries, which a device cannot read
+        // back. Writing one through a `ZipOutputStream` failed the task outright there with `No entries`.
+        val staged = programs.filter { Files.exists(it) }.mapIndexedNotNull { i, p ->
+            val input = if (Files.isDirectory(p)) {
+                stagingDir.resolve("in$i.jar").takeIf { ApkPackaging.jarClasses(p, it) > 0 } ?: return@mapIndexedNotNull null
+            } else p
             input to (libraryFallback != null && p in libraryFallback.libraryPrograms)
         }
         val inputs = staged.map { it.first }

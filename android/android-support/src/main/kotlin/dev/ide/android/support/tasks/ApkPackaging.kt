@@ -21,17 +21,27 @@ import java.util.zip.ZipOutputStream
  */
 internal object ApkPackaging {
 
-    /** Pack every `.class` under [classesDir] into [outJar] (deterministic order). */
-    fun jarClasses(classesDir: Path, outJar: Path) {
+    /**
+     * Pack every `.class` under [classesDir] into [outJar] (deterministic order). Answers how many it packed.
+     *
+     * With none to pack, [outJar] is the canonical empty archive ([EMPTY_ZIP]) and no stream is opened: closing
+     * a `ZipOutputStream` that was given no entry throws `No entries` on a device.
+     */
+    fun jarClasses(classesDir: Path, outJar: Path): Int {
         outJar.parent?.let { Files.createDirectories(it) }
+        val classes = if (Files.isDirectory(classesDir)) classFiles(classesDir) else emptyList()
+        if (classes.isEmpty()) {
+            Files.write(outJar, EMPTY_ZIP)
+            return 0
+        }
         ZipOutputStream(Files.newOutputStream(outJar)).use { zos ->
-            if (!Files.isDirectory(classesDir)) return
-            classFiles(classesDir).forEach { f ->
+            classes.forEach { f ->
                 zos.putNextEntry(ZipEntry(classesDir.relativize(f).toString().replace('\\', '/')))
                 Files.copy(f, zos)
                 zos.closeEntry()
             }
         }
+        return classes.size
     }
 
     /**

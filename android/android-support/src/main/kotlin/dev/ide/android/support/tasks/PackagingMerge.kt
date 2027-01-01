@@ -23,6 +23,14 @@ import java.util.zip.ZipOutputStream
 internal fun openZipOrNull(jar: Path): ZipFile? = runCatching { ZipFile(jar.toFile()) }.getOrNull()
 
 /**
+ * The 22-byte End-Of-Central-Directory record: a valid archive with no entries. What to write where an archive
+ * may come out empty, because a `ZipOutputStream` closed with no entries throws `ZipException: No entries` on
+ * a device (on Android 8.1 at least) while the desktop JVM writes these same bytes.
+ */
+internal val EMPTY_ZIP: ByteArray =
+    byteArrayOf(0x50, 0x4B, 0x05, 0x06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+
+/**
  * AGP-faithful merge rules for the packaging step: when the same archive path is contributed by more than
  * one input (the module's own files, a sub-module, an AAR, an external jar) the packager either drops it
  * ([Action.EXCLUDE]), keeps the first provider ([Action.PICK_FIRST]), concatenates every provider
@@ -144,9 +152,6 @@ internal object JavaResMerger {
         }
         return merger.size
     }
-
-    /** The 22-byte End-Of-Central-Directory record = a valid archive with no entries (ART-readable). */
-    private val EMPTY_ZIP = byteArrayOf(0x50, 0x4B, 0x05, 0x06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
     /** Accumulates offered entries, applying the [PackagingRules.Filter]. Emits in first-seen order. */
     private class Merger(private val filter: PackagingRules.Filter, private val warn: (String) -> Unit) {
