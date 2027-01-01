@@ -4,9 +4,11 @@ import dev.ide.testkit.withTempDir
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.Handle
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 import java.lang.reflect.Constructor
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.jar.JarEntry
@@ -22,9 +24,10 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * [ArtReflectionRewrite] — patches out `AccessibleObject.trySetAccessible()` (JDK-9, absent on ART) from
- * processor/plugin jars before they are dexed for a device `DexClassLoader`, replacing it with the ART-present
- * `setAccessible(true)`. A jar that never calls it must be returned untouched (never re-jarred).
+ * [ArtReflectionRewrite] — patches out `AccessibleObject.trySetAccessible()` (JDK-9, absent on ART) and
+ * `Path.of(...)` (JDK-11, only on ART from Android 14) from processor/plugin jars before they are dexed for a
+ * device `DexClassLoader`, replacing them with the ART-present `setAccessible(true)` / `Paths.get(...)`.
+ * A jar that calls neither must be returned untouched (never re-jarred).
  */
 class ArtReflectionRewriteTest {
 
@@ -60,6 +63,76 @@ class ArtReflectionRewriteTest {
         mv.visitEnd()
         cw.visitEnd()
         return cw.toByteArray()
+    }
+
+    /** Calls both `Path.of` overloads and loads a `Path.of` method handle — the shapes bundled processor
+     *  bytecode uses that crash on Android 13 and below (issue #1872). */
+    private fun pathProbeClassBytes(): ByteArray {
+        val cw = ClassWriter(0)
+        cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, PATH_PROBE, null, "java/lang/Object", null)
+        var mv = cw.visitMethod(
+            Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC, "first",
+            "(Ljava/lang/String;)Ljava/nio/file/Path;", null, null,
+        )
+        mv.visitCode()
+        mv.visitVarInsn(Opcodes.ALOAD, 0)
+        mv.visitInsn(Opcodes.ICONST_0)
+        mv.visitTypeInsn(Opcodes.ANEWARRAY, "java/lang/String")
+        mv.visitMethodInsn(
+            Opcodes.INVOKESTATIC, "java/nio/file/Path", "of",
+            "(Ljava/lang/String;[Ljava/lang/String;)Ljava/nio/file/Path;", false,
+        )
+        mv.visitInsn(Opcodes.ARETURN)
+        mv.visitMaxs(2, 1)
+        mv.visitEnd()
+        mv = cw.visitMethod(
+            Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC, "uri",
+            "(Ljava/net/URI;)Ljava/nio/file/Path;", null, null,
+        )
+        mv.visitCode()
+        mv.visitVarInsn(Opcodes.ALOAD, 0)
+        mv.visitMethodInsn(
+            Opcodes.INVOKESTATIC, "java/nio/file/Path", "of",
+            "(Ljava/net/URI;)Ljava/nio/file/Path;", false,
+        )
+        mv.visitInsn(Opcodes.ARETURN)
+        mv.visitMaxs(1, 1)
+        mv.visitEnd()
+        mv = cw.visitMethod(
+            Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC, "handle",
+            "()Ljava/lang/invoke/MethodHandle;", null, null,
+        )
+        mv.visitCode()
+        mv.visitLdcInsn(
+            Handle(
+                Opcodes.H_INVOKESTATIC, "java/nio/file/Path", "of",
+                "(Ljava/lang/String;[Ljava/lang/String;)Ljava/nio/file/Path;", false,
+            ),
+        )
+        mv.visitInsn(Opcodes.ARETURN)
+        mv.visitMaxs(1, 0)
+        mv.visitEnd()
+        cw.visitEnd()
+        return cw.toByteArray()
+    }
+
+    /** (owner, name, descriptor) of every INVOKESTATIC, plus every `ldc` method handle, in this class. */
+    private fun staticCallsAndHandles(bytes: ByteArray): Pair<List<Triple<String, String, String>>, List<Handle>> {
+        val calls = mutableListOf<Triple<String, String, String>>()
+        val handles = mutableListOf<Handle>()
+        ClassReader(bytes).accept(object : ClassVisitor(Opcodes.ASM9) {
+            override fun visitMethod(a: Int, n: String?, d: String?, s: String?, e: Array<out String>?): MethodVisitor =
+                object : MethodVisitor(Opcodes.ASM9) {
+                    override fun visitMethodInsn(op: Int, owner: String?, mn: String?, md: String?, itf: Boolean) {
+                        if (op == Opcodes.INVOKESTATIC) calls += Triple(owner!!, mn!!, md!!)
+                    }
+
+                    override fun visitLdcInsn(value: Any?) {
+                        if (value is Handle) handles += value
+                    }
+                }
+        }, 0)
+        return calls to handles
     }
 
     private fun jarOf(dir: Path, name: String, entries: Map<String, ByteArray>): Path {
@@ -119,6 +192,58 @@ class ArtReflectionRewriteTest {
     }
 
     @Test
+    fun rewritesBothPathOfOverloadsAndMethodHandlesToPathsGet() {
+        withTempDir("art-path-of") { tmp ->
+            val src = jarOf(tmp, "processor.jar", mapOf("$PATH_PROBE.class" to pathProbeClassBytes()))
+            val outDir = tmp.resolve("art-safe")
+
+            val patched = ArtReflectionRewrite.patch(listOf(src), outDir)
+            assertNotEquals(src, patched[0], "a jar that calls Path.of is rewritten to a new path")
+
+            val rewritten = classEntry(patched[0], "$PATH_PROBE.class")
+            val (calls, handles) = staticCallsAndHandles(rewritten)
+            assertFalse(
+                calls.any { it.first == "java/nio/file/Path" && it.second == "of" },
+                "Path.of must be gone: $calls",
+            )
+            assertTrue(
+                calls.contains(
+                    Triple(
+                        "java/nio/file/Paths", "get",
+                        "(Ljava/lang/String;[Ljava/lang/String;)Ljava/nio/file/Path;",
+                    ),
+                ),
+                "must call Paths.get(String, String...): $calls",
+            )
+            assertTrue(
+                calls.contains(Triple("java/nio/file/Paths", "get", "(Ljava/net/URI;)Ljava/nio/file/Path;")),
+                "must call Paths.get(URI): $calls",
+            )
+            assertTrue(handles.isNotEmpty(), "the method handle must survive the rewrite")
+            assertFalse(
+                handles.any { it.owner == "java/nio/file/Path" && it.name == "of" },
+                "Path.of handle must be remapped: $handles",
+            )
+            assertTrue(
+                handles.any { it.owner == "java/nio/file/Paths" && it.name == "get" },
+                "handle must point at Paths.get: $handles",
+            )
+
+            // The rewritten bytecode must verify and run: both overloads return the same Path Path.of would.
+            val cls = object : ClassLoader(javaClass.classLoader) {
+                fun define(b: ByteArray): Class<*> = defineClass(PATH_PROBE, b, 0, b.size)
+            }.define(rewritten)
+            assertEquals(
+                Path.of("a"),
+                cls.getMethod("first", String::class.java).invoke(null, "a"),
+                "Paths.get(String, String...) result (single-segment case)",
+            )
+            val uri = URI.create("file:///tmp/x")
+            assertEquals(Path.of(uri), cls.getMethod("uri", URI::class.java).invoke(null, uri))
+        }
+    }
+
+    @Test
     fun aJarThatNeverCallsTrySetAccessibleIsReturnedUnchanged() {
         withTempDir("art-reflect-plain") { tmp ->
             val src = jarOf(tmp, "plain.jar", mapOf("Plain.class" to plainClassBytes(), "META-INF/x.txt" to "hi".toByteArray()))
@@ -159,5 +284,6 @@ class ArtReflectionRewriteTest {
 
     private companion object {
         const val PROBE = "Probe"
+        const val PATH_PROBE = "PathProbe"
     }
 }

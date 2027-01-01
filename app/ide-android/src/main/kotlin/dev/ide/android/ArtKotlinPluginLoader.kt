@@ -39,8 +39,9 @@ class ArtKotlinPluginLoader(
         val pluginJar = cacheDir.resolve("plugin.jar")
         if (!Files.isRegularFile(pluginJar)) {
             Files.createDirectories(cacheDir)
-            // ART lacks a few JDK-9 reflection methods (AccessibleObject.trySetAccessible) that processor bytecode
-            // calls — androidx.room's XProcessing hits it and crashes Room's KSP processor on device. Patch them
+            // ART lacks a few newer JDK methods processor bytecode calls (AccessibleObject.trySetAccessible;
+            // Path.of, absent before Android 14 — issue #1872) — androidx.room's XProcessing hits the former
+            // and crashes Room's KSP processor on device. Patch them
             // out before dexing so the DexClassLoader'd code doesn't NoSuchMethodError. The rewrite is deterministic
             // in `jars`, so the dex the `hash(jars)` cache stores stays valid; the patched jars are throwaway
             // (only D8 reads them), so they go to a UNIQUE temp dir — two concurrent loads of the same classpath
@@ -131,6 +132,9 @@ class ArtKotlinPluginLoader(
 
     private fun hash(jars: List<Path>): String {
         val md = MessageDigest.getInstance("SHA-256")
+        // The rewrite set is part of the cached dex's identity: when ArtReflectionRewrite learns a new
+        // rewrite, devices holding dex patched by the old set must re-dex, not reuse the stale cache.
+        md.update("art-reflection-rewrite-v${ArtReflectionRewrite.CACHE_VERSION}".toByteArray(Charsets.UTF_8))
         for (j in jars.sortedBy { it.toString() }) {
             md.update(j.toString().toByteArray(Charsets.UTF_8))
             runCatching {
