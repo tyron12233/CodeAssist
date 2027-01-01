@@ -510,7 +510,8 @@ internal class LearnBackend(
         val key = workspaceSpec(step.language).key
         val root = services.workspaceRoot
         val marker = "$lessonId/${step.id}"
-        if (pref(KEY_WORKSPACE_STEP + key) != marker) {
+        val entered = pref(KEY_WORKSPACE_STEP + key) != marker
+        if (entered) {
             for ((rel, text) in step.files) {
                 runCatching { services.save(root.resolve(rel), text.trimIndent().trimEnd() + "\n") }
                     .onFailure { log.warn("Couldn't seed $rel for ${step.id}", it) }
@@ -518,13 +519,11 @@ internal class LearnBackend(
             setPref(KEY_WORKSPACE_STEP + key, marker)
             setPref(KEY_WORKSPACE_START + key, System.currentTimeMillis().toString())
         }
-        // ConcurrentHashMap takes no nulls: -1 stands for "no run yet".
-        runBaseline[key] = services.build.runConsole.value?.id ?: NO_RUN
+        runBaseline.stepOpened(key, entered, services.build.runConsole.value?.id)
         return step.openFile?.let { root.resolve(it).toString() }
     }
 
-    /** Per tour workspace: the run console session that was current when the step was entered. */
-    private val runBaseline = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private val runBaseline = RunBaselines()
 
     /** [WorkspaceProbe] over the active tour workspace. */
     private fun probeFor(services: IdeServices, language: String): WorkspaceProbe {
@@ -543,7 +542,7 @@ internal class LearnBackend(
 
             override fun runOutputSinceStep(): String? {
                 val rc = services.build.runConsole.value ?: return null
-                if (rc.id == runBaseline[key]) return null
+                if (!runBaseline.ranSince(key, rc.id)) return null
                 return stripAnsi(rc.transcript.joinToString("") { it.text })
             }
 
@@ -1036,8 +1035,6 @@ internal class LearnBackend(
         /** Per workspace: when the current step was first opened, for "since the step started" checks. */
         const val KEY_WORKSPACE_START = "learn.workspace.start."
 
-        /** [runBaseline]'s value when no run had happened when the step was entered. */
-        const val NO_RUN = -1
 
         /** Cap [prepare]: creating the scratch + (first time) downloading coroutines + the first index build.
          *  A slow start shouldn't block the lesson forever — the gate opens and the editor catches up. */

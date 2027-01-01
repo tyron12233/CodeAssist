@@ -69,6 +69,38 @@ class LearnIdeCheckTest {
         assertEquals(4, checkIde(conditions, stale).output.lines().count { it.startsWith("✗") })
     }
 
+    /**
+     * "Run it" on a phone: the learner runs the program, answers it in the full-screen console, and comes back.
+     * Coming back opens the step again, and that used to make the run just finished the baseline, so the step
+     * could never be passed.
+     */
+    @Test
+    fun openingTheSameStepAgainKeepsTheRunThatHappenedSinceItWasEntered() {
+        val runs = RunBaselines()
+        runs.stepOpened("ws-kotlin", entered = true, currentRun = null)
+        assertTrue(runs.ranSince("ws-kotlin", 1), "the first run after entering the step counts")
+        runs.stepOpened("ws-kotlin", entered = false, currentRun = 1)
+        assertTrue(runs.ranSince("ws-kotlin", 1), "back from the console: the run still counts")
+
+        // The next step starts from the run that is current now: its output is not this step's.
+        runs.stepOpened("ws-kotlin", entered = true, currentRun = 1)
+        assertFalse(runs.ranSince("ws-kotlin", 1), "a run from the step before does not pass the next one")
+        runs.stepOpened("ws-kotlin", entered = false, currentRun = 1)
+        assertFalse(runs.ranSince("ws-kotlin", 1))
+        assertTrue(runs.ranSince("ws-kotlin", 2))
+    }
+
+    /** After a restart the workspace is still on its step, with nothing remembered: the run on screen when the
+     *  step is first opened is the baseline, and another workspace's is its own. */
+    @Test
+    fun aStepOpenedWithNothingRememberedTakesTheCurrentRunAsItsBaseline() {
+        val runs = RunBaselines()
+        runs.stepOpened("ws-kotlin", entered = false, currentRun = 7)
+        assertFalse(runs.ranSince("ws-kotlin", 7))
+        assertTrue(runs.ranSince("ws-kotlin", 8))
+        assertTrue(runs.ranSince("ws-java", 7), "a workspace that has opened no step has no baseline")
+    }
+
     @Test
     fun commitsAreCountedFromTheReflogSinceTheStepStarted() {
         val start = 1_700_000_000_000L

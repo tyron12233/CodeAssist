@@ -44,6 +44,37 @@ internal sealed interface IdeCondition {
 }
 
 /**
+ * Per tour workspace, the run that was current when its step was entered: what "a run since the step started"
+ * is measured against, so output left over from an earlier step does not pass this one.
+ *
+ * The step is opened again every time its banner comes back on screen. On a phone that is each return from
+ * the full-screen console, right after the learner ran the program, and taking the baseline again there made
+ * the run they had just finished the baseline: "Run it" could never be passed. So only entering a step takes
+ * one; opening it again keeps the one it has.
+ */
+internal class RunBaselines {
+    private val byWorkspace = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /**
+     * The step of workspace [key] was opened while run [currentRun] was the current one (null for none).
+     * [entered] says it is a step the workspace was not already on.
+     */
+    fun stepOpened(key: String, entered: Boolean, currentRun: Int?) {
+        val run = currentRun ?: NO_RUN
+        // After a restart the step is the same but nothing is remembered: the first opening takes one then too.
+        if (entered) byWorkspace[key] = run else byWorkspace.putIfAbsent(key, run)
+    }
+
+    /** Whether [currentRun] is a run started after workspace [key]'s step was entered. */
+    fun ranSince(key: String, currentRun: Int): Boolean = byWorkspace[key] != currentRun
+
+    private companion object {
+        /** ConcurrentHashMap takes no nulls: this stands for "no run yet". Run ids start above it. */
+        const val NO_RUN = -1
+    }
+}
+
+/**
  * What [checkIde] reads from the workspace. An interface so the conditions are testable without an engine,
  * and so the backend decides how each fact is found (an open editor buffer wins over the file on disk).
  */
