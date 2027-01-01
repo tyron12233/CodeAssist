@@ -59,7 +59,7 @@ class KotlinUsagesTest {
     fun aClassIsFoundInTypesAndConstructorCalls() {
         val t = assertNotNull(target("Shapes.kt", "Circle"))
         assertEquals("class", t.kind)
-        assertEquals(srcDir.resolve("Shapes.kt").toString(), t.declarations.single().first)
+        assertEquals(DiskFile(srcDir.resolve("Shapes.kt")).path, t.declarations.single().first)
         val found = usages(t)
         assertTrue("Use.kt:Circle(2.0)" in found, "the constructor call; got $found")
         assertTrue(found.any { it.startsWith("Use.kt:Circle =") }, "the type in `val c: Circle`; got $found")

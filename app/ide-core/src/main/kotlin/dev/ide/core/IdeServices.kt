@@ -1800,9 +1800,16 @@ class IdeServices private constructor(
 
     /** A Kotlin file changed on disk (save, outside write): its light classes are read again on next use. */
     private fun kotlinSourceChanged(path: Path) {
-        kotlinLightClasses.invalidate(path.toAbsolutePath().normalize().toString())
+        kotlinLightClasses.invalidate(vfsPathKey(path.toAbsolutePath().normalize()))
         kotlinLightGeneration.incrementAndGet()
     }
+
+    /**
+     * [path], absolute and normalized already, as `VirtualFile.path` writes it: separated by `/` on every
+     * host. `Path.toString` writes `\` on Windows, which is a key nothing keyed by a file's path holds: another
+     * open file's unsaved Kotlin edits never reached completion, and a saved one kept its old light classes.
+     */
+    private fun vfsPathKey(path: Path): String = path.toString().replace(java.io.File.separatorChar, '/')
 
     private fun isKotlinPath(path: Path): Boolean =
         path.fileName?.toString()?.let { it.endsWith(".kt") || it.endsWith(".kts") } == true
@@ -1953,7 +1960,7 @@ class IdeServices private constructor(
     private fun kotlinOverlay(): Map<String, String> {
         val out = HashMap<String, String>()
         for ((path, content) in openDocuments) {
-            val s = path.toString()
+            val s = vfsPathKey(path)
             if (s.endsWith(".kt") || s.endsWith(".kts")) out[s] = content
         }
         return out

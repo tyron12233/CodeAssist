@@ -252,7 +252,8 @@ class ModelBridgeTest {
 
         val created = bridge.createModule("common", "java-lib", null, emptyMap(), parentDir = " \\core\\ ")
         assertTrue(created.success, created.message)
-        assertEquals(dir.resolve("core/common").toString(), assertNotNull(bridge.module("common")).dir.path)
+        // The model names a path with `/` on every host; `Path.toString` answers backslashes on Windows.
+        assertEquals(dir.resolve("core/common").toString().replace('\\', '/'), assertNotNull(bridge.module("common")).dir.path)
         assertTrue(dir.resolve("core/common/src/main/kotlin").exists(), "the layout lands under the parent")
         assertTrue(bridge.createModule("ui", "java-lib", null, emptyMap(), parentDir = "features/home").success)
         assertTrue(dir.resolve("features/home/ui/src/main/kotlin").exists(), "a parent may be several folders deep")

@@ -42,7 +42,8 @@ class KotlinAnalysisDigestTest {
 
         val recorded = corpus.joinToString("\n") { file ->
             val digest = KotlinAnalysisDigest.syntax(file.name, file.readText())
-            "${file.toRelativeString(corpusRoot())}  ${ContentHash.of(digest).value}"
+            // `/`-separated whatever the host's separator is: the golden is one file for every platform.
+            "${file.relativeTo(corpusRoot()).invariantSeparatorsPath}  ${ContentHash.of(digest).value}"
         } + "\n"
 
         compare(File(parityDir(), "syntax-digest.txt"), recorded)

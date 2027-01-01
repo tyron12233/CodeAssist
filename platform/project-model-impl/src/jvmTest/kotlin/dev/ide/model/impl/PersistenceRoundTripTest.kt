@@ -194,8 +194,9 @@ class PersistenceRoundTripTest {
                 commit()
             }
 
-            val moduleRoot = dir.resolve("lib").toString()
-            fun rel(p: String) = p.substringAfter(moduleRoot).trimStart('/', '\\').replace('\\', '/')
+            // Folded on both sides: the model names a path with `/`, and `Path.toString` does not on Windows.
+            val moduleRoot = dir.resolve("lib").toString().replace('\\', '/')
+            fun rel(p: String) = p.replace('\\', '/').substringAfter(moduleRoot).trimStart('/')
             fun rootsOf(set: String) = store.workspace.projects.single().modules.first { it.name == "lib" }
                 .sourceSets.first { it.name == set }.contentRoots
 

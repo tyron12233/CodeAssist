@@ -68,7 +68,8 @@ class KotlinIncrementalAnalyzeTest {
             "Main.kt" to "package demo\nfun use() { with(Test()) { s = null } }",
         ))
         val analyzer = KotlinSourceAnalyzer(fakeContext(dir))
-        val testPath = dir.resolve("Test.kt").toString()
+        // Keyed as the model names the file (`VirtualFile.path`), not as `Path.toString` writes it on Windows.
+        val testPath = DiskFile(dir.resolve("Test.kt")).path
         fun analyzeMainCodes(): List<String?> {
             val doc = SnippetDoc("package demo\nfun use() { with(Test()) { s = null } }", DiskFile(dir.resolve("Main.kt")))
             return runBlocking { analyzer.incrementalParser.parseFull(doc); analyzer.analyze(doc.file).diagnostics }.map { it.code }

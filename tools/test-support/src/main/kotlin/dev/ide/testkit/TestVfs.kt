@@ -2,15 +2,20 @@ package dev.ide.testkit
 
 import dev.ide.platform.ContentHash
 import dev.ide.vfs.VirtualFile
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 
 /**
  * A [VirtualFile] backed by a real filesystem path — enough for source-root walking and classpath reads in
  * tests. Replaces the byte-identical `DiskFile` copies in interp-core / lang-kotlin and similar stubs.
+ *
+ * [path] is separated by `/` on every platform, as the IDE's own `LocalVirtualFile` names one. On Windows
+ * `Path.toString` answers backslashes, and a backend handed those saw two files where there was one: it takes
+ * a file's name with `substringAfterLast('/')`, so a declaration private to a file looked like another file's.
  */
 class DiskVirtualFile(val p: Path) : VirtualFile {
-    override val path: String get() = p.toString()
+    override val path: String get() = p.toString().replace(File.separatorChar, '/')
     override val name: String get() = p.fileName?.toString() ?: p.toString()
     override val isDirectory: Boolean get() = Files.isDirectory(p)
     override val exists: Boolean get() = Files.exists(p)

@@ -128,7 +128,7 @@ class KotlinCompletionBenchmark {
         // above measure the model-WARM case (empty overlay); this measures what you actually pay while typing.
         run {
             val s = scenario("member-access", "sb.appe|")
-            val servicePath = srcDir.resolve("app/Service.kt").toString()
+            val servicePath = DiskFile(srcDir.resolve("app/Service.kt")).path
             var edit = 0
             analyzer.liveOverlayProvider = { mapOf(servicePath to s.text + "\n// e$edit") }
             val req = CompletionRequest(SnippetDoc(s.text, DiskFile(srcDir.resolve("app/Service.kt"))), s.offset, CompletionTrigger.TypedChar('.'))

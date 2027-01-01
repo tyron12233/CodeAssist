@@ -79,7 +79,8 @@ class KotlinCompletionE2ETest {
         // via the live overlay the host feeds the symbol model. On disk A.kt has no such declarations.
         val dir = tempProject(mapOf("A.kt" to "package demo\n", "B.kt" to "package demo\nfun use() {}\n"))
         val a = KotlinSourceAnalyzer(fakeContext(dir))
-        val aPath = dir.resolve("A.kt").toString()
+        // The overlay is keyed by `VirtualFile.path`, which is not `Path.toString` where the host writes `\`.
+        val aPath = DiskFile(dir.resolve("A.kt")).path
         a.liveOverlayProvider = { mapOf(aPath to "package demo\nfun crossFileFn() {}\nval crossFileVal = 1\n") }
         val items = runBlocking { a.completeAtCaret(dir, "B.kt", "package demo\nfun use() { crossFil| }") }
             .items.mapNotNull { it.symbol?.name }
@@ -98,7 +99,7 @@ class KotlinCompletionE2ETest {
         // Renaming a function must invalidate the old name in completion (the live overlay re-syncs the model).
         val dir = tempProject(mapOf("A.kt" to "package demo\nfun oldName() {}\n", "B.kt" to "package demo\nfun use() {}\n"))
         val a = KotlinSourceAnalyzer(fakeContext(dir))
-        val aPath = dir.resolve("A.kt").toString()
+        val aPath = DiskFile(dir.resolve("A.kt")).path
         a.liveOverlayProvider = { mapOf(aPath to "package demo\nfun oldName() {}\n") }
         val before = runBlocking { a.completeAtCaret(dir, "B.kt", "package demo\nfun use() { oldNam| }") }.items.mapNotNull { it.symbol?.name }
         assertTrue("oldName" in before, "before rename oldName is offered; got $before")

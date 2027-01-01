@@ -1,5 +1,6 @@
 package dev.ide.platform
 
+import java.io.File
 import java.nio.file.Paths
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -82,7 +83,7 @@ class PathNamesOracleTest {
      */
     @Test
     fun `relativize answers a path outside the base whole rather than climbing out`() {
-        assertEquals("../elsewhere", Paths.get("/work").relativize(Paths.get("/elsewhere")).toString())
+        assertEquals("../elsewhere", Paths.get("/work").relativize(Paths.get("/elsewhere")).toString().replace('\\', '/'))
         assertEquals("/elsewhere", relativizePath("/work", "/elsewhere"))
     }
 
@@ -95,11 +96,19 @@ class PathNamesOracleTest {
         }
     }
 
+    /**
+     * Stated as well as compared. On Windows `Path` does not call `/a/b` absolute (it names no drive), and
+     * [isAbsolutePath] does on every host, because a path that starts at `/` starts at a root wherever the
+     * model was written. So the oracle is asked only where `/` is the host's own separator.
+     */
     @Test
     fun `absoluteness agrees with java nio`() {
-        for (case in listOf("/a/b", "a/b", "/", "")) {
-            assertEquals(Paths.get(case).isAbsolute, isAbsolutePath(case), "'$case'")
+        for ((case, absolute) in listOf("/a/b" to true, "a/b" to false, "/" to true, "" to false)) {
+            assertEquals(absolute, isAbsolutePath(case), "'$case'")
+            if (File.separatorChar == '/') assertEquals(Paths.get(case).isAbsolute, isAbsolutePath(case), "'$case' against java nio")
         }
+        assertEquals(true, isAbsolutePath("C:/Users/me"), "a Windows drive is a root")
+        assertEquals(true, isAbsolutePath("C:\\Users\\me"), "and so is one written with backslashes")
     }
 
     /** Windows-style separators can still arrive in a file read off disk; they fold to the one separator. */

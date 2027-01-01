@@ -1,5 +1,6 @@
 package dev.ide.platform
 
+import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -9,11 +10,18 @@ import java.util.stream.Collectors
 import kotlin.io.path.isDirectory
 import kotlin.io.path.name
 
+/**
+ * [this] as the rest of the build names a path: separated by `/` ([PATH_SEPARATOR]) on every platform. A no-op
+ * wherever the file system already uses it; on Windows `Path.toString` answers backslashes, and a caller that
+ * takes a file's name with `substringAfterLast('/')` then got the whole path back.
+ */
+private fun Path.portable(): String = toString().replace(File.separatorChar, PATH_SEPARATOR)
+
 actual fun fileInfo(path: String): FileInfo? = runCatching {
     val file: Path = Paths.get(path)
     if (!Files.exists(file)) return null
     FileInfo(
-        path = file.toString(),
+        path = file.portable(),
         isDirectory = file.isDirectory(),
         size = if (file.isDirectory()) 0 else Files.size(file),
         lastModified = Files.getLastModifiedTime(file).toMillis(),
@@ -25,7 +33,7 @@ actual fun listDirectory(path: String): List<String> = runCatching {
     // dexes clean and throws `NoSuchMethodError` at the call site, and the `runCatching` here would swallow
     // that into an empty listing -- a classpath directory that silently contributes no classes at all.
     Files.list(Paths.get(path)).use { stream ->
-        stream.map { it.toString() }.sorted().collect(Collectors.toList())
+        stream.map { it.portable() }.sorted().collect(Collectors.toList())
     }
 }.getOrDefault(emptyList())
 
