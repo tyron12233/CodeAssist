@@ -481,8 +481,11 @@ internal class RefactorService(
         var newPath: Path? = null
         if (renameFile != null) {
             val dest = renameFile.resolveSibling("$newName$extension")
-            if (!Files.exists(dest)) runCatching {
-                Files.move(renameFile, dest)
+            // A type renamed only in letter case (`Greeter` to `greeter`): where the file system ignores case
+            // its file "exists" under the new name already, and was left with the old one.
+            val caseOnly = dev.ide.core.CaseOnlyRename.applies(renameFile, dest)
+            if (caseOnly || !Files.exists(dest)) runCatching {
+                if (caseOnly) dev.ide.core.CaseOnlyRename.move(renameFile, dest) else Files.move(renameFile, dest)
                 ctx.removeOverlay(renameFile)?.let { ctx.updateDocument(dest, it) }
                 newPath = dest
             }

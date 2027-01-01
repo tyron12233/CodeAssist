@@ -80,6 +80,85 @@ class IdeFileOperationsTest {
         }
     }
 
+    /** The names [dir] lists, as the file system spells them. */
+    private fun names(dir: java.nio.file.Path): List<String> =
+        Files.list(dir).use { s -> s.map { it.fileName.toString() }.sorted().toList() }
+
+    /**
+     * A rename that changes only the letter case. Where the file system ignores case (Android's shared storage,
+     * Windows, macOS) the new name already "exists", being the file itself: the rename was refused as taken,
+     * and `Files.move` would have done nothing with it anyway. The directory listing is what is checked, since
+     * `Files.exists` answers true for either spelling there.
+     */
+    @Test
+    fun renamesAFileAndADirectoryWhenOnlyTheLetterCaseChanges() {
+        withTempDir("fileops-case") { dir ->
+        IdeServices.bootstrapJavaDemo(dir).use { ide ->
+            val core = ide.modules().first { it.name == "core" }
+            val home = ide.sourceRoots(core).first().resolveSibling("docs")
+            Files.createDirectories(home.resolve("Notes"))
+            val example = home.resolve("Example.txt")
+            Files.writeString(example, "hi")
+
+            val file = runBlocking { ide.renameFile(example, "example.txt") }
+            assertTrue(file.success, file.message)
+            assertEquals(listOf("Notes", "example.txt"), names(home))
+            assertEquals("hi", Files.readString(home.resolve("example.txt")))
+
+            val folder = runBlocking { ide.renameFile(home.resolve("Notes"), "notes") }
+            assertTrue(folder.success, folder.message)
+            assertEquals(listOf("example.txt", "notes"), names(home))
+
+            val same = runBlocking { ide.renameFile(home.resolve("example.txt"), "example.txt") }
+            assertFalse(same.success, "the very same name is still refused")
+        }
+        dir.toFile().deleteRecursively()
+        }
+    }
+
+    /** A Java type renamed only in letter case takes its file with it. */
+    @Test
+    fun renamingAJavaClassOnlyInLetterCaseRenamesItsFileToo() {
+        withTempDir("fileops-case-java") { dir ->
+        IdeServices.bootstrapJavaDemo(dir).use { ide ->
+            val core = ide.modules().first { it.name == "core" }
+            val greeter = ide.sourceRoots(core).first().resolve("com/example/core/Greeter.java")
+
+            val outcome = runBlocking { ide.renameFile(greeter, "GREETER.java") }
+            assertTrue(outcome.success, "rename failed: ${outcome.message}")
+            val listed = names(greeter.parent)
+            assertTrue("GREETER.java" in listed, "the file carries the new case: $listed")
+            assertFalse("Greeter.java" in listed, "and not the old one: $listed")
+            assertTrue(Files.readString(greeter.resolveSibling("GREETER.java")).contains("class GREETER"), "the type is renamed")
+        }
+        dir.toFile().deleteRecursively()
+        }
+    }
+
+    /** Where the file system tells case apart, a name in another case can be a file of its own, and renaming
+     *  onto it is the conflict it always was. Skipped where two such names cannot exist. */
+    @Test
+    fun aDifferentFileWhoseNameDiffersOnlyInCaseIsStillAConflict() {
+        withTempDir("fileops-case-conflict") { dir ->
+        IdeServices.bootstrapJavaDemo(dir).use { ide ->
+            val core = ide.modules().first { it.name == "core" }
+            val home = ide.sourceRoots(core).first().resolveSibling("docs")
+            Files.createDirectories(home)
+            Files.writeString(home.resolve("Example.txt"), "upper")
+            org.junit.jupiter.api.Assumptions.assumeFalse(
+                Files.exists(home.resolve("example.txt")), "this file system ignores case; skipping",
+            )
+            Files.writeString(home.resolve("example.txt"), "lower")
+
+            val outcome = runBlocking { ide.renameFile(home.resolve("Example.txt"), "example.txt") }
+            assertFalse(outcome.success, "must not replace the other file")
+            assertEquals("upper", Files.readString(home.resolve("Example.txt")))
+            assertEquals("lower", Files.readString(home.resolve("example.txt")))
+        }
+        dir.toFile().deleteRecursively()
+        }
+    }
+
     @Test
     fun movesAndCopiesFilesWithConflictGuards() {
         withTempDir("fileops-move") { dir ->

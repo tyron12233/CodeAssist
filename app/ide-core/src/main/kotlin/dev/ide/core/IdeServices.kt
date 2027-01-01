@@ -4429,10 +4429,15 @@ class IdeServices private constructor(
         }
 
         val dest = parent.resolve(name)
-        if (dest == abs) return RenameOutcome(false, "The new name is the same as the current one.")
-        if (Files.exists(dest)) return RenameOutcome(false, "'$name' already exists here.")
+        // Asked before the two checks below: where the file system ignores case, a name that differs only in
+        // case both "exists" and, on Windows, is an equal path.
+        val caseOnly = CaseOnlyRename.applies(abs, dest)
+        if (!caseOnly) {
+            if (dest == abs) return RenameOutcome(false, "The new name is the same as the current one.")
+            if (Files.exists(dest)) return RenameOutcome(false, "'$name' already exists here.")
+        }
         return runCatching {
-            Files.move(abs, dest)
+            if (caseOnly) CaseOnlyRename.move(abs, dest) else Files.move(abs, dest)
             events.fileMoved(abs, dest) // reaction: re-key overlays, invalidate analyzers, re-sync
             RenameOutcome(true, "Renamed to '$name'", newPath = dest.toString())
         }.getOrElse { RenameOutcome(false, "Rename failed: ${it.message}") }
