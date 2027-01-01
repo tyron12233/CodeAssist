@@ -104,8 +104,10 @@ class StoreSearchSnapshot {
     @Test
     fun scrollingAsksForTheNextPage() {
         val backend = FakeBackend()
-        // Tall enough that the first page does not fill it, so the list reaches its prefetch threshold.
-        renderTo(backend, dark = true, height = 4000, name = null)
+        // Tall enough that the whole first page is on screen, so the list is past its prefetch threshold
+        // however the host's text measures. At 4000 the last row showing was one either side of the threshold:
+        // a row is 157px here and on Windows, where that put row 23 last and the threshold at 24.
+        renderTo(backend, dark = true, height = 6000, name = null)
         val offsets = backend.fake.calls.map { it.third }
         assertTrue(offsets.size > 1, "a list scrolled to its end must ask for more, got $offsets")
         assertEquals(0, offsets[0])
