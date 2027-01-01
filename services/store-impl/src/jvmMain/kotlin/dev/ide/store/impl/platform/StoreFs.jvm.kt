@@ -12,7 +12,7 @@ actual object StoreFs {
     actual fun delete(path: String): Boolean = File(path).delete()
     actual fun deleteRecursively(path: String): Boolean = File(path).deleteRecursively()
     actual fun canonicalPath(path: String): String =
-        runCatching { File(path).canonicalPath }.getOrElse { File(path).absolutePath }
+        runCatching { File(path).canonicalPath }.getOrElse { File(path).absolutePath }.portable()
     actual fun rename(from: String, to: String): Boolean = File(from).renameTo(File(to))
     actual fun copyRecursively(from: String, to: String): Boolean =
         runCatching { File(from).copyRecursively(File(to), overwrite = false) }.getOrDefault(false)
@@ -29,6 +29,13 @@ actual object StoreFs {
     actual fun tempPath(prefix: String, suffix: String): String {
         val file = File.createTempFile(prefix, suffix)
         file.delete()
-        return file.absolutePath
+        return file.absolutePath.portable()
     }
+
+    /**
+     * A path the JDK answered, as this seam promises one: separated by `/`. A no-op except on Windows, where
+     * the extractor's containment check (the target starts with the staging directory and a `/`) otherwise
+     * refused every entry of every archive as an unsafe path.
+     */
+    private fun String.portable(): String = replace(File.separatorChar, '/')
 }

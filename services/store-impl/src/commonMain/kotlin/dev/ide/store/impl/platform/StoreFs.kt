@@ -78,6 +78,19 @@ expect object StoreFs {
 fun joinPath(parent: String, child: String): String =
     if (parent.endsWith('/')) parent + child.removePrefix("/") else "$parent/${child.removePrefix("/")}"
 
-/** Everything before the last separator, or null for a bare name. */
-fun parentPath(path: String): String? =
-    path.trimEnd('/').substringBeforeLast('/', "").takeIf { it.isNotEmpty() }
+/**
+ * Everything before the last separator, or null for a bare name.
+ *
+ * A path that starts at a Windows drive is folded to `/` first. The desktop host names its cache files with
+ * `File.absolutePath`, which is `C:\Users\...` there, and a parent that could not be found was a directory
+ * never created: the feed cache, the install history and the announcements were silently not kept on
+ * Windows. Nothing else is folded, so a `\` inside a name on any other platform is still part of the name.
+ */
+fun parentPath(path: String): String? {
+    val folded = if (startsAtWindowsDrive(path)) path.replace('\\', '/') else path
+    return folded.trimEnd('/').substringBeforeLast('/', "").takeIf { it.isNotEmpty() }
+}
+
+/** `C:\` or `C:/`: the one shape an absolute path has on Windows and on no other platform this runs on. */
+private fun startsAtWindowsDrive(path: String): Boolean =
+    path.length >= 3 && path[0].isLetter() && path[1] == ':' && (path[2] == '\\' || path[2] == '/')

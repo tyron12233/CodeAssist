@@ -122,8 +122,9 @@ class StoreMediaCacheTrimTest {
             val cache = StoreMediaCache(StoreCatalogSource.Unconfigured, root = { root.absolutePath })
 
             kotlinx.coroutines.runBlocking {
-                assertEquals(shot.absolutePath, cache.screenshot("a/b.png"))
-                assertEquals(avatar.absolutePath, cache.avatar(url))
+                // As files, not strings: the cache joins with `/`, and `absolutePath` answers `\` on Windows.
+                assertEquals(shot.absoluteFile, cache.screenshot("a/b.png")?.let { File(it).absoluteFile })
+                assertEquals(avatar.absoluteFile, cache.avatar(url)?.let { File(it).absoluteFile })
             }
 
             assertTrue(shot.lastModified() > twoDaysAgo + day, "the hit did not move the screenshot's clock")
