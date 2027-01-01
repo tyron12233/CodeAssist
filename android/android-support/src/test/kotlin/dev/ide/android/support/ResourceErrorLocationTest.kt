@@ -129,7 +129,7 @@ class ResourceErrorLocationTest {
 
             assertFalse(outcome.succeeded, "the broken reference should fail the link:\n$log")
             assertTrue("${manifest.toAbsolutePath().normalize()}:5: error" in log, "the error should name the user's manifest at the reference:\n$log")
-            assertFalse(log.lines().any { "error:" in it && "AndroidManifest.xml" in it && "/src/main/" !in it }, "no error should name a generated manifest:\n$log")
+            assertFalse(log.lines().any { "error:" in it && "AndroidManifest.xml" in it && "/src/main/" !in it.replace('\\', '/') }, "no error should name a generated manifest:\n$log")
         }
     }
 

@@ -1,6 +1,8 @@
 package dev.ide.android.support.tools
 
 import dev.ide.testkit.withTempDir
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
@@ -107,8 +109,12 @@ class ToolArgFileTest {
         }
     }
 
-    /** A `dalvikvm64` stand-in that records its argv, one argument per line, and a copy of its `@` file. */
+    /**
+     * A `dalvikvm64` stand-in that records its argv, one argument per line, and a copy of its `@` file. It is a
+     * shell script, so a test that launches it is skipped where nothing can run one (a Windows desktop).
+     */
     private fun fakeLauncher(tmp: Path): Path {
+        assumeTrue(File("/bin/sh").exists(), "no /bin/sh to run the stand-in launcher; skipping")
         val script = tmp.resolve("fake-vm.sh")
         Files.writeString(
             script,

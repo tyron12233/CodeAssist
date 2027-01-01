@@ -32,13 +32,26 @@ class ZipOracleTest {
             .filter { it.isFile && it.name.endsWith(".jar") }
             .sortedBy { it.name }
 
+    /**
+     * The newest `android.jar` of the SDK this machine has: the one the environment names, else wherever
+     * Android Studio installs one on this OS (macOS, Windows, Linux).
+     */
     private fun androidJar(): File? {
-        val home = System.getenv("ANDROID_HOME")
-            ?: System.getenv("ANDROID_SDK_ROOT")
-            ?: "${System.getProperty("user.home")}/Library/Android/sdk"
-        return File(home, "platforms").listFiles().orEmpty()
-            .mapNotNull { File(it, "android.jar").takeIf(File::isFile) }
-            .maxByOrNull { it.parentFile.name }
+        val userHome = System.getProperty("user.home")
+        val homes = listOfNotNull(
+            System.getenv("ANDROID_HOME"),
+            System.getenv("ANDROID_SDK_ROOT"),
+            "$userHome/Library/Android/sdk",
+            System.getenv("LOCALAPPDATA")?.let { "$it/Android/Sdk" },
+            "$userHome/Android/Sdk",
+        )
+        return homes.asSequence()
+            .map { home ->
+                File(home, "platforms").listFiles().orEmpty()
+                    .mapNotNull { File(it, "android.jar").takeIf(File::isFile) }
+                    .maxByOrNull { it.parentFile.name }
+            }
+            .firstOrNull { it != null }
     }
 
     @Test

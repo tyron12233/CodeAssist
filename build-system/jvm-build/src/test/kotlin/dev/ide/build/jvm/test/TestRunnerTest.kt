@@ -82,7 +82,8 @@ class TestRunnerTest {
             results += Result(event, cls, method, ms, msg)
             i = p
         }
-        return results to rest.toString()
+        // The program prints with the host's line separator; the assertions below are written against `\n`.
+        return results to rest.toString().replace("\r\n", "\n")
     }
 
     private fun List<Result>.final(cls: String, method: String): Result =

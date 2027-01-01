@@ -1,6 +1,8 @@
 package dev.ide.android.support.tools
 
 import dev.ide.testkit.withTempDir
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.Paths
 import kotlin.test.Test
@@ -15,8 +17,12 @@ import kotlin.test.assertTrue
  */
 class ForkedDexPolicyTest {
 
+    /** The forked VM is played by `/bin/sh`, so these run where there is one (not on a Windows desktop). */
+    private fun assumeShell() = assumeTrue(File("/bin/sh").exists(), "no /bin/sh to stand in for the forked VM; skipping")
+
     @Test
     fun aSignalDeathIsAProcessFailure() {
+        assumeShell()
         // `kill -ABRT $$` ends the shell the way ART's abort ends dalvikvm64: exit status 128 + 6.
         val r = Subprocess.run(listOf("/bin/sh", "-c", "kill -ABRT $$"))
         assertFalse(r.success)
@@ -52,6 +58,7 @@ class ForkedDexPolicyTest {
 
     @Test
     fun aVmThatCannotLinkTheToolIsAProcessFailure() {
+        assumeShell()
         // Both as reported: Android 12's ART mis-dispatching an interface call inside R8 during a dex merge, and
         // R8 calling a JDK method no Android release has. Neither says anything about the project being built.
         val misdispatch = "Error: java.lang.IncompatibleClassChangeError: Class 'com.android.tools.r8.internal.a73' does " +
@@ -85,6 +92,7 @@ class ForkedDexPolicyTest {
 
     @Test
     fun aToolThatReportsAnErrorIsNotAProcessFailure() {
+        assumeShell()
         val r = Subprocess.run(listOf("/bin/sh", "-c", "echo 'Error: Type a.B is defined multiple times'; exit 1"))
         assertFalse(r.success)
         assertFalse(r.processFailed, "an ordinary non-zero exit is the tool's verdict and must be reported as is")
