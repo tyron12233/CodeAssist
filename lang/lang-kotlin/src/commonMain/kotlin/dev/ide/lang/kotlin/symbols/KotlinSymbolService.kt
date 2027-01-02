@@ -156,6 +156,10 @@ class KotlinSymbolService(
     @Volatile
     private var focalKey: Pair<String, Int>? = null
 
+    /** Whether [focalSource] was read from completion's copy of the text [focalKey] names: the one with a marker
+     *  spliced in at the caret, whose declarations are not the text's own when the caret is in one's header. */
+    private var focalHasMarker = false
+
     // A monotonic content version per source file, bumped whenever its effective (overlay/focal) text changes.
     // Lets a file's analyze cache detect that a DIFFERENT file it depends on changed — cross-file invalidation
     // (editing a class in one file must refresh a dependent file's diagnostics). Only edited files are tracked.
@@ -697,14 +701,23 @@ class KotlinSymbolService(
      * OVERRIDES the disk/overlay version of its path in the model, so a class/member declared in the buffer
      * being edited resolves immediately (same-file freshness), even before the file is saved/indexed. Keyed by
      * (path, textHash): a repeated query on unchanged text is a no-op.
+     *
+     * [withMarker] is completion's call. It builds from a copy of that text with a marker at the caret, and in a
+     * declaration's header the marker is part of the declaration: `class Point constructor|(val x: Int)` reads
+     * as a class with no constructor. Completion is content with a file already registered for the text, but a
+     * caller that read the text itself is not content with completion's copy: on a keystroke completion comes
+     * first, and the analysis after it reported `Point(1).x` as unresolved in a file with nothing wrong in it.
+     * The rebuild this costs is a carried-over one, and with the caret in a body (the usual place) the
+     * declarations come out the same, so the memos below are kept.
      */
-    fun syncFocal(path: String, textHash: Int, build: () -> SourceFile?) {
+    fun syncFocal(path: String, textHash: Int, withMarker: Boolean = false, build: () -> SourceFile?) {
         stateLock.withLock {
-            if (focalKey == path to textHash) return@withLock
+            if (focalKey == path to textHash && (withMarker || !focalHasMarker)) return@withLock
             val previous = focalSource.takeIf { focalKey?.first == path }
             val next = runCatching { build() }.getOrNull()
             focalSource = next
             focalKey = path to textHash
+            focalHasMarker = withMarker
             // The model always takes the new focal file: its declarations point into the new tree, and body
             // inference reads through those pointers.
             cachedModel = null

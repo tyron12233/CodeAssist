@@ -194,10 +194,12 @@ class KotlinCompletion(
         val parsed = KotlinParsedFile(kt, document.file, document.version)
         // Same-file freshness: a class/member declared in THIS buffer (`with(LocalClass()) { … }`) resolves from
         // the live PSI. Keyed by the marker-free text hash so it shares the focal entry analyze/highlight set
-        // (a no-op when already synced); the marker sits at the caret, leaving referenced declarations intact.
+        // (a no-op when already synced). Built here, it is built from the tree with the marker in it, which is
+        // said so ([KotlinSymbolService.syncFocal]'s `withMarker`): in a declaration's header the marker changes
+        // the declaration, and the analysis of this text must not take that for the text's own.
         KotlinPerf.span("focal") {
             runCatching {
-                service.syncFocal(document.file.path, original.hashCode()) {
+                service.syncFocal(document.file.path, original.hashCode(), withMarker = true) {
                     SourceIndexBuilder.extractFrom(
                         kt, parsed, document.file.path
                     )
