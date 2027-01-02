@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="{{ site.lang | default: "en" }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {% seo %}
+    <link rel="stylesheet" href="{{ "/assets/css/style.css" | relative_url }}">
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="site-header-inner">
+        <a class="site-brand" href="{{ "/" | relative_url }}">
+          <span class="site-brand-mark" aria-hidden="true">&lt;/&gt;</span>
+          <span>CodeAssist <span class="site-brand-docs">Docs</span></span>
+        </a>
+        <nav class="site-nav" aria-label="Site">
+          <a href="{{ "/" | relative_url }}">Documentation</a>
+          <a href="https://github.com/tyron12233/CodeAssist">GitHub</a>
+          <a href="https://github.com/tyron12233/CodeAssist/releases">Releases</a>
+        </nav>
+      </div>
+    </header>
+    <main class="site-main">
+      <article class="markdown-body">
+        {{ content }}
+      </article>
+    </main>
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <span>CodeAssist — an IDE for building Android applications on Android.</span>
+        <a href="https://github.com/tyron12233/CodeAssist">Source on GitHub</a>
+      </div>
+    </footer>
+  </body>
+</html>

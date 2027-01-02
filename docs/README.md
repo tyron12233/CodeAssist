@@ -3,10 +3,15 @@
 Public documentation for the on-device Android/Java IDE framework. Start with the architecture overview
 and follow the links into each subsystem.
 
+## Overview
+
 - [architecture.md](architecture.md) — the project model, the two-level graph, the build-system
   abstraction, the concurrency model, and how extension points fit together.
 - [modules.md](modules.md) — the module map: every module, its package(s), and its responsibility,
   with the acyclic dependency direction.
+
+## Plugins and templates
+
 - [writing-plugins.md](writing-plugins.md) — the step-by-step guide to writing a plugin: the `Plugin`
   SPI, extension points, scoped services, events and logging, settings pages, actions, Compose UI
   contributions (tool windows, screens, overlays), shipping a plugin as its own installable app, and the
@@ -31,6 +36,9 @@ and follow the links into each subsystem.
 - [extension-points.md](extension-points.md) — the extension-point registry and every published
   extension point (module types, build systems, language backends, indexing, analysis, icons,
   templates, block mappings), plus the language-backend SPI.
+
+## Languages and editor
+
 - [language-support.md](language-support.md) — the backend-neutral DOM, code completion, the Java/XML/
   Kotlin backends, indexing, analysis/diagnostics/quick-fixes, and block editing.
 - [custom-language-support.md](custom-language-support.md) — the step-by-step guide to adding a language:
@@ -43,6 +51,9 @@ and follow the links into each subsystem.
   format, where schemes are stored, and how a language adds colors of its own.
 - [block-editing.md](block-editing.md) — how the projectional (block) editor projects the shared DOM and
   round-trips block edits back to byte-for-byte source.
+
+## Build and ship
+
 - [build-system.md](build-system.md) — the `BuildSystem` SPI, the incremental task engine, the native
   Java and Android pipelines, and the Gradle compatibility layer.
 - [github-action.md](github-action.md) — building CodeAssist projects in CI: the `codeassist` headless

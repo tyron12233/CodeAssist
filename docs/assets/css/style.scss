@@ -1,0 +1,182 @@
+---
+---
+
+@import "{{ site.theme }}";
+
+:root {
+  --ca-bg: #ffffff;
+  --ca-surface: #f6f8fa;
+  --ca-border: #d8dee4;
+  --ca-text: #1f2328;
+  --ca-muted: #59636e;
+  --ca-accent: #6e40c9;
+  --ca-accent-soft: #f3efff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ca-bg: #0d1117;
+    --ca-surface: #161b22;
+    --ca-border: #30363d;
+    --ca-text: #e6edf3;
+    --ca-muted: #9ea7b3;
+    --ca-accent: #bc8cff;
+    --ca-accent-soft: #211a33;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--ca-bg);
+  color: var(--ca-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  line-height: 1.6;
+}
+
+.site-header {
+  border-bottom: 1px solid var(--ca-border);
+  background: var(--ca-surface);
+}
+
+.site-header-inner,
+.site-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0.85rem 1.25rem;
+}
+
+.site-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--ca-text);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.site-brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.55rem;
+  background: var(--ca-accent);
+  color: #ffffff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+}
+
+.site-brand-docs { color: var(--ca-accent); }
+
+.site-nav {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.site-nav a,
+.site-footer a {
+  color: var(--ca-muted);
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+
+.site-nav a:hover,
+.site-footer a:hover { color: var(--ca-accent); }
+
+.site-main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 2.25rem 1.25rem 3.5rem;
+}
+
+.markdown-body {
+  color: var(--ca-text);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.markdown-body h1 {
+  padding-bottom: 0.4em;
+  border-bottom: 1px solid var(--ca-border);
+  font-size: 2rem;
+  letter-spacing: -0.02em;
+}
+
+.markdown-body h2 {
+  margin-top: 2.2em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--ca-border);
+  font-size: 1.35rem;
+}
+
+.markdown-body a { color: var(--ca-accent); }
+.markdown-body code { background: var(--ca-accent-soft); }
+.markdown-body pre {
+  background: var(--ca-surface);
+  border: 1px solid var(--ca-border);
+  border-radius: 0.65rem;
+}
+.markdown-body table th,
+.markdown-body table td { border-color: var(--ca-border); }
+.markdown-body table tr { background: var(--ca-bg); border-top-color: var(--ca-border); }
+.markdown-body table tr:nth-child(2n) { background: var(--ca-surface); }
+.markdown-body blockquote { color: var(--ca-muted); border-left-color: var(--ca-border); }
+.markdown-body hr { background: var(--ca-border); }
+
+/* Documentation index: the grouped link lists read as cards. Scoped to the
+   index section headings so lists inside documents keep their normal style. */
+.markdown-body h2#overview + ul,
+.markdown-body h2#plugins-and-templates + ul,
+.markdown-body h2#languages-and-editor + ul,
+.markdown-body h2#build-and-ship + ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 0.85rem;
+  padding-left: 0;
+  list-style: none;
+}
+
+.markdown-body h2#overview + ul > li,
+.markdown-body h2#plugins-and-templates + ul > li,
+.markdown-body h2#languages-and-editor + ul > li,
+.markdown-body h2#build-and-ship + ul > li {
+  margin: 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--ca-border);
+  border-radius: 0.8rem;
+  background: var(--ca-surface);
+}
+
+.markdown-body h2#overview + ul > li > a:first-child,
+.markdown-body h2#plugins-and-templates + ul > li > a:first-child,
+.markdown-body h2#languages-and-editor + ul > li > a:first-child,
+.markdown-body h2#build-and-ship + ul > li > a:first-child {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+}
+
+.site-footer {
+  border-top: 1px solid var(--ca-border);
+  color: var(--ca-muted);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 640px) {
+  .site-header-inner,
+  .site-footer-inner {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .site-nav { justify-content: flex-start; }
+  .site-main { padding-top: 1.5rem; }
+  .markdown-body h1 { font-size: 1.65rem; }
+}
