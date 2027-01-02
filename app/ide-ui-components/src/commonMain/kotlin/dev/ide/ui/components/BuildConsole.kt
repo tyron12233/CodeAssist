@@ -10,6 +10,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import dev.ide.ui.LtrContent
+import dev.ide.ui.itemsKeyed
 import dev.ide.ui.clipForClipboard
 import dev.ide.ui.theme.Ide
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +25,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,7 +43,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -161,6 +163,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -174,6 +177,10 @@ import kotlin.time.Duration.Companion.milliseconds
  *  - **Steps**: the task-engine graph with real per-task status.
  * Surface-agnostic — it draws no background of its own, so it reads correctly both as a persistent right
  * pane and as a phone bottom-sheet. The caller sizes it via [modifier]; the active tab fills the rest.
+ *
+ * The console is taken off screen whenever it is collapsed, and each tab whenever another is picked. What the
+ * user had set up (the tab, the filters, where each list was scrolled to) lives in [memory], so a caller that
+ * keeps one [BuildConsoleMemory] for as long as the project is open gives the console back as it was left.
  */
 @Composable
 fun BuildConsole(
@@ -197,6 +204,8 @@ fun BuildConsole(
      * own controls. False is the phone sheet's stacked layout.
      */
     wide: Boolean = false,
+    /** What the console keeps while it is off screen. The default lasts only as long as this composition. */
+    memory: BuildConsoleMemory = remember { BuildConsoleMemory() },
 ) {
     val running = buildState.status == RunStatus.Running
     val errors = buildState.diagnostics.count { it.severity == UiSeverity.Error }
@@ -207,8 +216,8 @@ fun BuildConsole(
     // built-in tabs are unchanged. Needs a backend for the tool-window context, so gated on it.
     val pluginTabs = if (backend != null) ToolWindowRegistry.forAnchor(ToolWindowAnchor.BOTTOM) else emptyList()
 
-    var tab by remember { mutableStateOf(BuildTab.Log) }
-    var activePluginTab by remember { mutableStateOf<String?>(null) }
+    var tab by memory::tab
+    var activePluginTab by memory::pluginTab
     // The debugger's tab, once a Debug run has started; it comes forward whenever the program pauses.
     val debug = backend?.debug
     val debugState by (debug?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(UiDebugState()) }).collectAsState()
@@ -219,11 +228,17 @@ fun BuildConsole(
             activePluginTab = null
         }
     }
-    // Pull the errors front-and-center the moment a build fails (but never override the user otherwise).
-    LaunchedEffect(buildState.status) {
-        if (buildState.status == RunStatus.Failed && (errors > 0 || warnings > 0)) {
-            tab = BuildTab.Problems
-            activePluginTab = null
+    // Pull the errors front-and-center the moment a build fails (but never override the user otherwise). Once
+    // per failed build: the console coming back on screen is not the build failing again, and it returns to the
+    // tab it was left on.
+    val run = buildRunOf(buildState.log)
+    LaunchedEffect(buildState.status, run) {
+        if (buildState.status == RunStatus.Failed && memory.failureShown != run) {
+            memory.failureShown = run
+            if (errors > 0 || warnings > 0) {
+                tab = BuildTab.Problems
+                activePluginTab = null
+            }
         }
     }
 
@@ -282,10 +297,10 @@ fun BuildConsole(
                 // level and tag columns, indented snippets and stack traces. An RTL locale would mirror those
                 // columns and strand each line's indent on the wrong edge, so they opt out of RTL while the
                 // console's own chrome (tabs, filters, header) stays mirrored with the rest of the app.
-                BuildTab.Problems -> LtrContent { Box(Modifier.chromePadding()) { ProblemsTab(buildState.diagnostics, onOpenDiagnostic) } }
-                BuildTab.Log -> LtrContent { LogTab(buildState.log, running) }
+                BuildTab.Problems -> LtrContent { Box(Modifier.chromePadding()) { ProblemsTab(buildState.diagnostics, memory, onOpenDiagnostic) } }
+                BuildTab.Log -> LtrContent { LogTab(buildState.log, running, memory.log) }
                 BuildTab.Steps -> Box(Modifier.chromePadding()) { StepsTab(buildState.steps) }
-                BuildTab.Logcat -> LtrContent { LogcatTab(appLog) { backend?.build?.clearAppLog() } }
+                BuildTab.Logcat -> LtrContent { LogcatTab(appLog, memory.logcat) { backend?.build?.clearAppLog() } }
                 BuildTab.Debug -> if (debug != null) LtrContent { Box(Modifier.chromePadding()) { DebugPanel(debug, debugState) } }
             }
         }
@@ -320,7 +335,102 @@ private fun Modifier.consoleListSurface(): Modifier =
 /** The filter field's width in a wide toolbar, where filling the row would leave a search box ~1,700px long. */
 private val WideSearchWidth = 260.dp
 
-private enum class BuildTab { Problems, Log, Steps, Logcat, Debug }
+internal enum class BuildTab { Problems, Log, Steps, Logcat, Debug }
+
+/**
+ * What a [BuildConsole] keeps while it is not on screen: the tab that was open, each tab's filters, and where its
+ * lists were scrolled to. The console is removed from the screen when it is collapsed (and on a phone it covers
+ * the editor, so it is collapsed often); with one of these kept by the host for as long as the project is open, it
+ * comes back as it was left and not on the top of a fresh Log tab.
+ */
+@Stable
+class BuildConsoleMemory {
+    internal var tab by mutableStateOf(BuildTab.Log)
+    internal var pluginTab by mutableStateOf<String?>(null)
+
+    /** The failed build whose problems were already brought forward (see [buildRunOf]). */
+    internal var failureShown: Any? = null
+
+    internal var problemFilter by mutableStateOf(ProblemFilter.All)
+    internal val problems = LazyListState()
+    internal val log = LogTabMemory()
+    internal val logcat = LogcatMemory()
+}
+
+/** The Log tab's part of a [BuildConsoleMemory]. */
+@Stable
+internal class LogTabMemory {
+    var level by mutableStateOf(LogLevelFilter.All)
+    var query by mutableStateOf("")
+    var grouped by mutableStateOf(true)
+    var verbose by mutableStateOf(false)
+    val collapsed = mutableStateMapOf<String, Boolean>()
+    val list = TailedList()
+
+    /** The build the scroll position belongs to, and how much of its log has been seen. */
+    var run: Any? = null
+    var seen = 0
+}
+
+/** The Logcat tab's part of a [BuildConsoleMemory]. */
+@Stable
+internal class LogcatMemory {
+    var level by mutableStateOf(LogLevelFilter.All)
+    var query by mutableStateOf("")
+    val list = TailedList()
+}
+
+/**
+ * A growing list's scroll, and whether it is [following] its end.
+ *
+ * The scroll state is the object itself, handed to whichever `LazyColumn` shows the list next, so the position
+ * outlives the list leaving the screen. [following] is what tailing asks before it moves anything: true while the
+ * reader is at the end, false from the moment they scroll back to read, true again when they return to the end.
+ */
+@Stable
+internal class TailedList {
+    val state = LazyListState()
+    var following by mutableStateOf(true)
+}
+
+/**
+ * Something that is the same for every state of one build and different for the next: its first log line. A new
+ * build starts a new log, which is what tells a console that was off screen that its old scroll position is about
+ * another build's output.
+ */
+private fun buildRunOf(log: List<BuildLogLine>): Any? = log.firstOrNull()?.let { it.timestampMs to it.message }
+
+private fun LazyListState.showsItsEnd(): Boolean {
+    val info = layoutInfo
+    val last = info.visibleItemsInfo.lastOrNull() ?: return true
+    return last.index >= info.totalItemsCount - 1
+}
+
+/**
+ * Keeps [list] on its last row while [tailing] (a build is running, an app is connected), unless the reader has
+ * scrolled away from the end. Before, every new line scrolled to the end whatever the reader was doing, so a log
+ * could not be read while it grew.
+ */
+@Composable
+private fun FollowTail(list: TailedList, count: Int, tailing: Boolean) {
+    val state = list.state
+    // A finger on the list stops the tailing at once, so the next line does not pull the list from under it.
+    val dragged by state.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(dragged) { if (dragged) list.following = false }
+    LaunchedEffect(state) {
+        // The first value is only the state when this list came on screen, not a scroll that ended.
+        snapshotFlow { state.isScrollInProgress }.drop(1).collect { scrolling ->
+            if (scrolling) return@collect
+            // Ending on the last row follows again. Ending anywhere else stops following only when the scroll went
+            // backwards: our own scroll to the end, cut short by the next line arriving, also ends short of it.
+            if (state.showsItsEnd()) list.following = true
+            else if (state.lastScrolledBackward) list.following = false
+        }
+    }
+    LaunchedEffect(count, tailing) {
+        if (tailing && list.following && count > 0) runCatching { state.animateScrollToItem(count - 1) }
+    }
+}
 
 /** The tab's display name, shared by its tab chip and its copy button's label/tooltip. */
 private val BuildTab.label: StringResource
@@ -744,8 +854,8 @@ private fun TabItem(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun ProblemsTab(diagnostics: List<BuildDiagnosticUi>, onOpen: (BuildDiagnosticUi) -> Unit) {
-    var filter by remember { mutableStateOf(ProblemFilter.All) }
+private fun ProblemsTab(diagnostics: List<BuildDiagnosticUi>, memory: BuildConsoleMemory, onOpen: (BuildDiagnosticUi) -> Unit) {
+    var filter by memory::problemFilter
     // Counting, filtering and sorting by file walk every diagnostic, and a build can stream thousands: in the
     // background, one pass at a time, as the log tab does.
     val inputs by rememberUpdatedState(diagnostics to filter)
@@ -803,6 +913,7 @@ private fun ProblemsTab(diagnostics: List<BuildDiagnosticUi>, onOpen: (BuildDiag
             // ties the selectable to the item's own composition lifecycle, so there is never a stale id.
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
+                state = memory.problems,
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 for ((file, items) in groups) {
@@ -814,7 +925,7 @@ private fun ProblemsTab(diagnostics: List<BuildDiagnosticUi>, onOpen: (BuildDiag
     }
 }
 
-private enum class ProblemFilter { All, Errors, Warnings }
+internal enum class ProblemFilter { All, Errors, Warnings }
 
 private fun ProblemFilter.keep(s: UiSeverity): Boolean = when (this) {
     ProblemFilter.All -> true
@@ -935,16 +1046,30 @@ private fun severityColor(s: UiSeverity): Color = when (s) {
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun LogTab(log: List<BuildLogLine>, running: Boolean) {
-    var level by remember { mutableStateOf(LogLevelFilter.All) }
-    var query by remember { mutableStateOf("") }
-    var grouped by remember { mutableStateOf(true) }
+private fun LogTab(log: List<BuildLogLine>, running: Boolean, memory: LogTabMemory) {
+    var level by memory::level
+    var query by memory::query
+    var grouped by memory::grouped
     // Off by default: the build's own bookkeeping (cache hits, per-class dex accounting, a crashed tool's
     // stack frames) is logged at DEBUG and stays out of the way until someone is actually diagnosing the
     // build rather than their code. The header's Copy always takes the whole log, verbose or not, so a bug
     // report carries the detail without the user having to find this switch first.
-    var verbose by remember { mutableStateOf(false) }
-    val collapsed = remember { mutableStateMapOf<String, Boolean>() }
+    var verbose by memory::verbose
+    val collapsed = memory.collapsed
+
+    // A new build starts a new log. Where the last one was being read says nothing about this one: back to its
+    // end, following it. (The log of one build only grows, so a shorter one is also a new build.)
+    val run = buildRunOf(log)
+    LaunchedEffect(run, log.size) {
+        if (memory.run != run || log.size < memory.seen) {
+            if (memory.run != null || memory.seen > 0) {
+                memory.list.following = true
+                memory.list.state.requestScrollToItem(0)
+            }
+            memory.run = run
+        }
+        memory.seen = log.size
+    }
 
     val q = query.trim()
     // Filtering and grouping walk the whole log, and a build appends to it many times a second: done on the
@@ -1024,9 +1149,9 @@ private fun LogTab(log: List<BuildLogLine>, running: Boolean) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else if (v.grouped) {
-                LogList(v.items, running) { task -> collapsed[task] = !(collapsed[task] ?: false) }
+                LogList(v.items, running, memory.list) { task -> collapsed[task] = !(collapsed[task] ?: false) }
             } else {
-                LogList(v.items, running) {}
+                LogList(v.items, running, memory.list) {}
             }
         }
     }
@@ -1048,58 +1173,64 @@ private class LogTabView(val anyShown: Boolean, val grouped: Boolean, val items:
 private fun logTabView(inputs: LogTabInputs): LogTabView {
     val q = inputs.query
     val hidden = if (inputs.verbose) 0 else inputs.log.count { it.level == UiLogLevel.Debug }
-    val filtered = inputs.log.filter {
+    // With each line's place in the whole log: what the list knows the row by (see [LogDisplay.key]).
+    val filtered = inputs.log.withIndex().filter { (_, it) ->
         (inputs.verbose || it.level != UiLogLevel.Debug) && inputs.level.keep(it.level) &&
             (q.isEmpty() || plainMessage(it.message).contains(q, true) || (it.task?.contains(q, true) == true))
     }
     val items = if (inputs.grouped) buildGroups(filtered, inputs.collapsed)
-    else filtered.map { LogDisplay.Line(it, showTask = true, showTime = true) }
+    else filtered.map { LogDisplay.Line(it.value, showTask = true, showTime = true, index = it.index) }
     return LogTabView(filtered.isNotEmpty(), inputs.grouped, items, hidden)
 }
 
-private enum class LogLevelFilter(val label: StringResource, val keep: (UiLogLevel) -> Boolean) {
+internal enum class LogLevelFilter(val label: StringResource, val keep: (UiLogLevel) -> Boolean) {
     All(Res.string.buildc_loglevel_all, { true }),
     Warnings(Res.string.buildc_loglevel_warnings, { it == UiLogLevel.Warn || it == UiLogLevel.Error }),
     Errors(Res.string.buildc_loglevel_errors, { it == UiLogLevel.Error }),
 }
 
 private sealed interface LogDisplay {
-    data class Header(val task: String, val count: Int, val expanded: Boolean) : LogDisplay
-    data class Line(val line: BuildLogLine, val showTask: Boolean, val showTime: Boolean) :
-        LogDisplay
+    /**
+     * What the list knows this row by, the same for as long as the build runs: a line's place in the whole log
+     * (which only grows), a group's task. A row the reader is on then stays put when lines are added above it,
+     * as they are all the time in the grouped log, where a task's new output joins its group and not the end.
+     */
+    val key: Any
+
+    data class Header(val task: String, val count: Int, val expanded: Boolean) : LogDisplay {
+        override val key: Any get() = "task:$task"
+    }
+
+    data class Line(val line: BuildLogLine, val showTask: Boolean, val showTime: Boolean, val index: Int) : LogDisplay {
+        override val key: Any get() = index
+    }
 }
 
 /** Group lines by the task that produced them (first-appearance order); a collapsed group shows only its header. */
 private fun buildGroups(
-    lines: List<BuildLogLine>,
+    lines: List<IndexedValue<BuildLogLine>>,
     collapsed: Map<String, Boolean>
 ): List<LogDisplay> {
-    val groups = LinkedHashMap<String, MutableList<BuildLogLine>>()
-    for (l in lines) groups.getOrPut(l.task ?: "") { ArrayList() }.add(l)
+    val groups = LinkedHashMap<String, MutableList<IndexedValue<BuildLogLine>>>()
+    for (l in lines) groups.getOrPut(l.value.task ?: "") { ArrayList() }.add(l)
     return buildList {
         for ((task, ls) in groups) {
             val expanded = collapsed[task] != true
             add(LogDisplay.Header(task, ls.size, expanded))
             if (expanded) ls.forEach {
-                add(
-                    LogDisplay.Line(
-                        it,
-                        showTask = false,
-                        showTime = false
-                    )
-                )
+                add(LogDisplay.Line(it.value, showTask = false, showTime = false, index = it.index))
             }
         }
     }
 }
 
 @Composable
-private fun LogList(items: List<LogDisplay>, running: Boolean, onToggle: (String) -> Unit) {
-    val listState = rememberLazyListState()
-    // Tail the output while a build runs; once it settles, leave the scroll where the user put it.
-    LaunchedEffect(items.size, running) {
-        if (running && items.isNotEmpty()) runCatching { listState.animateScrollToItem(items.lastIndex) }
-    }
+private fun LogList(items: List<LogDisplay>, running: Boolean, list: TailedList, onToggle: (String) -> Unit) {
+    val listState = list.state
+    // Tail the output while a build runs, for as long as the reader stays at its end; once it settles, leave the
+    // scroll where the user put it. The state is the console's own (see [TailedList]), so it is also where the
+    // list opens the next time it is shown.
+    FollowTail(list, items.size, tailing = running)
     // Mobile hides the timestamp to reclaim width; drag the rows sideways to peek it (it snaps back).
     // Desktop keeps it inline. See [PeekTimestampReveal].
     PeekTimestampReveal(TimeSlotWidth, Modifier.fillMaxSize()) { reveal, slotPx ->
@@ -1119,9 +1250,9 @@ private fun LogColumn(
     // scrolling would otherwise leave the outer SelectionManager with a stale selectable id -> NoSuchElement
     // crash. Whole-log copy is the tab's Copy button.
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-        itemsIndexed(items) { _, item ->
-            // Keyed by the row's content: a slot reused for another line (the list trimmed, a group toggled) gets a
-            // fresh SelectionContainer. Changing the text under a live selection fails Compose's
+        itemsKeyed(items, key = { it.key }) { item ->
+            // Keyed by the row's content as well: a slot reused for another line (a new build's log, a group
+            // toggled) gets a fresh SelectionContainer. Changing the text under a live selection fails Compose's
             // "miss-crossed selection" check and crashes mid-drag.
             key(item) { SelectionContainer {
                 when (item) {
@@ -1292,14 +1423,14 @@ private fun shortTask(task: String): String = task.substringAfterLast(':').ifEmp
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun LogcatTab(appLog: AppLogUi, onClear: () -> Unit) {
+private fun LogcatTab(appLog: AppLogUi, memory: LogcatMemory, onClear: () -> Unit) {
     // Filter/search + full-screen state are hoisted so the inline view and the full-screen overlay share them
     // (same active filter, same query, same live buffer) — toggling full-screen never loses the user's context.
-    var level by remember { mutableStateOf(LogLevelFilter.All) }
-    var query by remember { mutableStateOf("") }
+    var level by memory::level
+    var query by memory::query
     var fullScreen by remember { mutableStateOf(false) }
 
-    LogcatBody(appLog, level, { level = it }, query, { query = it }, onClear, fullScreen) { fullScreen = !fullScreen }
+    LogcatBody(appLog, level, { level = it }, query, { query = it }, onClear, fullScreen, memory.list) { fullScreen = !fullScreen }
 
     // Full-screen overlay: the same live Logcat filling the whole window. Back / scrim tap dismisses.
     if (fullScreen) {
@@ -1309,7 +1440,9 @@ private fun LogcatTab(appLog: AppLogUi, onClear: () -> Unit) {
         ) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                 Box(Modifier.fillMaxSize().padding(14.dp)) {
-                    LogcatBody(appLog, level, { level = it }, query, { query = it }, onClear, fullScreen = true) { fullScreen = false }
+                    // Its own scroll: two lists on screen at once cannot share one position.
+                    val overlayList = remember { TailedList() }
+                    LogcatBody(appLog, level, { level = it }, query, { query = it }, onClear, fullScreen = true, overlayList) { fullScreen = false }
                 }
             }
         }
@@ -1327,6 +1460,7 @@ private fun LogcatBody(
     onQuery: (String) -> Unit,
     onClear: () -> Unit,
     fullScreen: Boolean,
+    list: TailedList,
     onToggleFullScreen: () -> Unit,
 ) {
     val q = query.trim()
@@ -1396,7 +1530,7 @@ private fun LogcatBody(
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
-                LogcatList(filtered, appLog.connected)
+                LogcatList(filtered, appLog.connected, list)
             }
         }
     }
@@ -1418,13 +1552,12 @@ private fun LogcatStatus(appLog: AppLogUi) {
 }
 
 @Composable
-private fun LogcatList(lines: List<AppLogLineUi>, connected: Boolean) {
-    val listState = rememberLazyListState()
+private fun LogcatList(lines: List<AppLogLineUi>, connected: Boolean, list: TailedList) {
+    val listState = list.state
     val hScroll = rememberScrollState()
-    // Tail while an app is connected; once it disconnects, leave the scroll where the user put it.
-    LaunchedEffect(lines.size, connected) {
-        if (connected && lines.isNotEmpty()) runCatching { listState.animateScrollToItem(lines.lastIndex) }
-    }
+    // Tail while an app is connected and the reader is at the end; once it disconnects, leave the scroll where the
+    // user put it.
+    FollowTail(list, lines.size, tailing = connected)
     // Android-Studio Logcat behavior: soft-wrap OFF. Each entry stays on ONE line; a long line extends to the
     // right and the whole list scrolls horizontally (swipe sideways) instead of wrapping onto extra rows.
     // Per-row selection (see LogColumn): auto-tailing disposes selected rows, so an outer SelectionContainer

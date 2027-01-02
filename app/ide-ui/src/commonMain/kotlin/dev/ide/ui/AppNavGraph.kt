@@ -627,7 +627,7 @@ private fun AppRoute(
             onBack = { app.navigateTo(Screen.Editor) },
             onOpenDiagnostic = { d ->
                 d.file?.let {
-                    state.openAtLine(it, d.line, d.column)
+                    state.openAtLine(it, d.line, d.column, d.detail)
                     app.navigateTo(Screen.Editor)
                 }
             },

@@ -319,6 +319,17 @@ class IdeUiState(
      * first show. Held here (not a param through EditorScreen) so it rides the per-project state rebuild.
      */
     var pendingGradleConvertPrompt by mutableStateOf(initialGradleConvertPrompt)
+
+    private val viewMemories = HashMap<String, Any>()
+
+    /**
+     * What a panel keeps between being closed and shown again: the object [create] makes the first time [key] is
+     * asked for, the same one from then on for as long as the project is open. A panel that is removed from the
+     * screen while it is hidden (the build console under the phone's editor, a tool window that is switched
+     * away from) loses everything it `remember`s; what it puts here it finds again. Main thread only.
+     */
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> viewMemory(key: String, create: () -> T): T = viewMemories.getOrPut(key, create) as T
     /** Which shape the file tree takes — curated Project view vs the raw All-Files view (IntelliJ-style). */
     var treeMode by mutableStateOf(TreeViewMode.Project)
         private set
@@ -578,7 +589,7 @@ class IdeUiState(
                 marked = session
                 session?.let {
                     it.executionLine = line - 1
-                    it.setCaret(it.doc.lineStart((line - 1).coerceIn(0, it.doc.lineCount - 1)))
+                    it.navigateTo(it.doc.lineStart((line - 1).coerceIn(0, it.doc.lineCount - 1)))
                 }
             }
             // The console opens once a session, at its first pause: after that it stays as the user leaves it.
@@ -1413,7 +1424,7 @@ class IdeUiState(
         if (here != null && here.path == tab.path && here.line == tab.session.doc.lineForOffset(offset)) return false
         recordPlace()
         panes.reveal(tab)
-        tab.session.setCaret(offset)
+        tab.session.navigateTo(offset)
         return true
     }
 
@@ -1449,7 +1460,7 @@ class IdeUiState(
         val name = place.path.substringAfterLast('/').substringAfterLast('\\')
         scope.launch {
             openSuspend(place.path, name)
-            active?.takeIf { it.path == place.path }?.session?.setCaret(place.offset) // setCaret coerces into the buffer
+            active?.takeIf { it.path == place.path }?.session?.navigateTo(place.offset) // coerced into the buffer
         }
         return true
     }
@@ -1505,7 +1516,7 @@ class IdeUiState(
         val name = path.substringAfterLast('/').substringAfterLast('\\')
         scope.launch {
             openSuspend(path, name)
-            active?.session?.setCaret(offset) // setCaret coerces into the buffer
+            active?.session?.navigateTo(offset) // coerced into the buffer
         }
     }
 
@@ -1549,13 +1560,12 @@ class IdeUiState(
             val before = if (i > 0) text[i - 1] else ' '
             val after = if (i + name.length < text.length) text[i + name.length] else ' '
             if (!before.isLetterOrDigit() && before != '_' && !after.isLetterOrDigit() && after != '_') {
-                session.setCaret(i); return
+                session.navigateTo(i); return
             }
             from = i + name.length
         }
     }
 
-    /** Open [path] and move the caret to 1-based [line]/[column] — the build console's jump-to-diagnostic. */
     /**
      * Apply [edits] to the active tab, returning false when there is no editable tab. This is how a
      * full-screen tool (the Icon Manager) contributes source to the editor: it drives the same session the
@@ -1581,14 +1591,18 @@ class IdeUiState(
         return true
     }
 
-    fun openAtLine(path: String, line: Int, column: Int) {
+    /**
+     * Open [path] and move the caret to 1-based [line]/[column]: the build console's jump to a problem.
+     * [snippet] is the source line the tool quoted with it; when the file changed since the build, the jump
+     * follows that line to where it is now (see [diagnosticOffset]).
+     */
+    fun openAtLine(path: String, line: Int, column: Int, snippet: String? = null) {
         recordPlace()
         val name = path.substringAfterLast('/').substringAfterLast('\\')
         scope.launch {
             openSuspend(path, name)
             val session = active?.session ?: return@launch
-            val base = session.doc.lineStart((line - 1).coerceAtLeast(0))
-            session.setCaret(base + (column - 1).coerceAtLeast(0)) // setCaret coerces into the buffer
+            session.navigateTo(diagnosticOffset(session.doc, line, column, snippet))
         }
     }
 

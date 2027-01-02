@@ -75,6 +75,15 @@ class EditorSession(
      */
     var viewportTopLine by mutableIntStateOf(0)
     /**
+     * Set by [navigateTo] and cleared by the editor showing this buffer once it has brought the caret to the
+     * middle of its view. A tab that is not on screen keeps it until it is shown, and while it is set the tab's
+     * saved scroll ([viewportTopLine]) is not restored: the jump decides what the tab shows, not where it was left.
+     */
+    var revealPending by mutableStateOf(false)
+    /** Bumped by every [navigateTo], so a jump to where the caret already is still brings it into view. */
+    var revealRequest by mutableIntStateOf(0)
+        private set
+    /**
      * State a view of this buffer keeps while another view of it is showing (the Blocks view's open function,
      * zoom and palette while the tab is switched to Code), keyed by view. Lives as long as the tab's session.
      */
@@ -1232,6 +1241,18 @@ class EditorSession(
 
     fun setCaret(offset: Int) {
         updateSelectionAndComposing(TextRange(offset.coerceIn(0, doc.length)), null)
+    }
+
+    /**
+     * Move the caret to [offset] as the end of a jump from somewhere else: a build error, a definition, a search
+     * hit. Unlike [setCaret], which only nudges the view until the caret is on its edge, the editor then shows the
+     * line in the middle, and does so even when the tab was scrolled elsewhere or is not on screen yet
+     * (see [revealPending]).
+     */
+    fun navigateTo(offset: Int) {
+        setCaret(offset)
+        revealPending = true
+        revealRequest++
     }
 
     /** Bookmarked lines (0-based). They move with edits like diagnostics do: a line added above shifts them down,

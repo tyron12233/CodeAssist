@@ -508,11 +508,34 @@ internal fun rememberEditorGeometry(
     val scrollRestored = remember(session) { mutableStateOf(false) }
     LaunchedEffect(session, state.viewport.value) {
         if (scrollRestored.value || state.viewport.value == IntSize.Zero) return@LaunchedEffect
-        if (restoreScrollLine > 0) {
+        // A tab brought forward by a jump shows the jump's line, not where it was left (the effect below).
+        if (restoreScrollLine > 0 && !(session.revealPending && !passive)) {
             val top = metrics.padTop + state.vlayout.topRow(restoreScrollLine) * metrics.lineHeight
             vOffset.floatValue = top.coerceIn(0f, state.maxV())
         }
         scrollRestored.value = true
+    }
+
+    // ---- a jump (EditorSession.navigateTo) ends with its line in the middle of the view ----
+    // The into-view effect above stops as soon as the caret is on the edge of the viewport, which is right for
+    // typing and wrong for arriving from a build error: the line sat on the last row, under whatever covers the
+    // bottom of the editor. A line already well inside the view is left where it is. Declared after the restore
+    // so that a tab first shown by the jump ends on the jump's line.
+    LaunchedEffect(session, session.revealRequest, state.viewport.value, passive) {
+        if (!session.revealPending || passive || state.viewport.value == IntSize.Zero) return@LaunchedEffect
+        val doc = session.doc
+        val line = doc.lineForOffset(session.selection.end)
+        val subTop = if (wordWrap) {
+            val layout = render.layoutFor(line)
+            val vcol = layout.clampColumn(render.renderCache.rawToVisual(line, session.selection.end - doc.lineStart(line)))
+            layout.getLineTop(layout.getLineForOffset(vcol))
+        } else 0f
+        val top = metrics.padTop + state.vlayout.topRow(line) * metrics.lineHeight + subTop
+        val vh = state.viewport.value.height.toFloat()
+        val margin = minOf(REVEAL_MARGIN_LINES * metrics.lineHeight, (vh - metrics.lineHeight) / 2f).coerceAtLeast(0f)
+        val inView = top >= vOffset.floatValue + margin && top + metrics.lineHeight <= vOffset.floatValue + vh - margin
+        if (!inView) vOffset.floatValue = (top - (vh - metrics.lineHeight) / 2f).coerceIn(0f, state.maxV())
+        session.revealPending = false
     }
     // Keep the session's scroll anchor current as the user scrolls, so the next session save persists it. A
     // fling changes vOffset every frame; debounce to the settled top line (a plain snapshot Int write, no
@@ -567,6 +590,9 @@ internal fun rememberEditorGeometry(
 // same work, one frame earlier, for no gain. So the prefetch waits for the scroll to settle and then warms the
 // text just outside the viewport, in chunks that yield between them, cancelled the instant the user moves
 // again. It costs nothing while anything is happening and leaves the first flick with its lines already shaped.
+
+/** A jump leaves a line where it is when at least this many lines show on either side of it; otherwise it is centred. */
+internal const val REVEAL_MARGIN_LINES = 2
 
 /** How long the scroll must be still before warming anything — long enough that a fling never triggers it. */
 internal const val PREFETCH_IDLE_MS = 150L

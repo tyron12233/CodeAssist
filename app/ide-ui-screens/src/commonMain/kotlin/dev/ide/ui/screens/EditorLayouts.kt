@@ -101,6 +101,7 @@ import dev.ide.ui.backend.AdPlacement
 import dev.ide.ui.components.ActivityRail
 import dev.ide.ui.components.FooterAdSlot
 import dev.ide.ui.components.BuildConsole
+import dev.ide.ui.components.BuildConsoleMemory
 import dev.ide.ui.components.BuildDock
 import dev.ide.ui.components.DockBarHeight
 import dev.ide.ui.components.FileNavigator
@@ -743,10 +744,11 @@ private fun consoleWindows(
                     onCollapse = { state.consoleOpen = false },
                     modifier = if (roomy) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(10.dp),
                     wide = roomy,
-                    onOpenDiagnostic = { d -> d.file?.let { state.openAtLine(it, d.line, d.column) } },
+                    onOpenDiagnostic = { d -> d.file?.let { state.openAtLine(it, d.line, d.column, d.detail) } },
                     backend = state.backend,
                     activeFilePath = state.active?.path,
                     appLog = appLog,
+                    memory = state.buildConsoleMemory(),
                 )
             }
         })
@@ -755,7 +757,7 @@ private fun consoleWindows(
                 RunScreen(
                     backend = state.backend,
                     onBack = {},
-                    onOpenDiagnostic = { d -> d.file?.let { state.openAtLine(it, d.line, d.column) } },
+                    onOpenDiagnostic = { d -> d.file?.let { state.openAtLine(it, d.line, d.column, d.detail) } },
                     modifier = Modifier.fillMaxSize(),
                     onHide = { state.runOpen = false },
                     onOpenSource = { path, offset -> state.openAt(path, offset) },
@@ -991,10 +993,11 @@ internal fun CompactLayout(
                         modifier = Modifier.fillMaxWidth().weight(1f).padding(14.dp)
                             .onFocusChanged { consoleFocused = it.hasFocus },
                         // On phone the console covers the editor; jump to the file and collapse the dock.
-                        onOpenDiagnostic = { d -> d.file?.let { state.openAtLine(it, d.line, d.column); state.consoleOpen = false } },
+                        onOpenDiagnostic = { d -> d.file?.let { state.openAtLine(it, d.line, d.column, d.detail); state.consoleOpen = false } },
                         backend = state.backend,
                         activeFilePath = state.active?.path,
                         appLog = appLog,
+                        memory = state.buildConsoleMemory(),
                     )
                 }
             }
@@ -1041,3 +1044,10 @@ private fun ColumnScope.ChromeFade(visible: Boolean, content: @Composable () -> 
             androidx.compose.animation.fadeOut(tween(Motion.FAST)),
     ) { content() }
 }
+
+/**
+ * The build console's tab, filters and scroll positions, kept with the project and not with the console: the
+ * docked pane and the phone's sheet are both taken off screen when the console is collapsed, and either one comes
+ * back where it was left.
+ */
+private fun IdeUiState.buildConsoleMemory(): BuildConsoleMemory = viewMemory("buildConsole") { BuildConsoleMemory() }
