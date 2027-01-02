@@ -3,6 +3,7 @@ package dev.ide.android.support.tools
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.Handle
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 import java.io.BufferedInputStream
@@ -20,7 +21,13 @@ import java.util.zip.ZipOutputStream
  * passes only reach classes dexed INTO the app at build time, whereas a KSP processor's jars are extracted +
  * dexed at runtime, so they need their own ART fix-up here.
  *
- * The only method handled today is `java.lang.reflect.AccessibleObject.trySetAccessible()` — a JDK-9 API that
+ * Two methods are handled today. `java.nio.file.Path.of(...)` (both overloads) is a JDK-11 API that only
+ * reached ART in Android 14 (API 34); bundled KSP/processor bytecode calling it dies on Android 13 and below
+ * with `No static method of(...) in class Ljava/nio/file/Path;` (issue #1872). It is rewritten to the
+ * ART-present `java.nio.file.Paths.get(...)`, which has identical descriptors — including `Path.of` method
+ * handles (constant-dynamic / lambda bootstrap arguments and `ldc` handles), not just direct calls.
+ *
+ * The other is `java.lang.reflect.AccessibleObject.trySetAccessible()` — a JDK-9 API that
  * is absent on many ART versions. androidx.room's XProcessing (`KSTypeJavaPoetExt`) calls it on a private
  * JavaPoet constructor, which crashes Room's KSP processor on device with:
  * `NoSuchMethodError: No virtual method trySetAccessible()Z in class Ljava/lang/reflect/Constructor;`.
@@ -37,8 +44,24 @@ import java.util.zip.ZipOutputStream
  */
 object ArtReflectionRewrite {
 
+    /** Bump whenever the rewrite set changes: loaders mix this into their dex cache key, so a device that
+     *  already cached dex patched by an older rewrite set re-dexes instead of reusing the stale cache. */
+    const val CACHE_VERSION = 2
+
     private const val METHOD = "trySetAccessible"
     private val METHOD_BYTES = METHOD.toByteArray(Charsets.UTF_8)
+
+    private const val PATH_OWNER = "java/nio/file/Path"
+    private const val PATHS_OWNER = "java/nio/file/Paths"
+    private val PATH_OF_DESCRIPTORS = setOf(
+        "(Ljava/lang/String;[Ljava/lang/String;)Ljava/nio/file/Path;",
+        "(Ljava/net/URI;)Ljava/nio/file/Path;",
+    )
+    private val PATH_OWNER_BYTES = PATH_OWNER.toByteArray(Charsets.UTF_8)
+    // The constant-pool Utf8 entry for the bare name `of` (2-byte length prefix + bytes), so a class that
+    // merely mentions the Path type or an unrelated `of` elsewhere is less likely to be rewritten needlessly.
+    private val OF_NAME_BYTES = byteArrayOf(0, 2, 'o'.code.toByte(), 'f'.code.toByte())
+    private val PATH_OF_DESCRIPTOR_BYTES = PATH_OF_DESCRIPTORS.map { it.toByteArray(Charsets.UTF_8) }
 
     // `setAccessible(boolean)` is declared on AccessibleObject but callable via any subclass owner, so we emit
     // the replacement with the SAME owner the original `trySetAccessible` call used — a valid inherited-method
@@ -65,12 +88,12 @@ object ArtReflectionRewrite {
             if (references(jar)) rewriteInto(jar, outDir, "$index-${jar.fileName}") else jar
         }
 
-    /** True if any `.class` entry of [jar] mentions [METHOD] in its (decompressed) constant pool. */
+    /** True if any `.class` entry of [jar] mentions [METHOD] or a `Path.of` overload in its constant pool. */
     private fun references(jar: Path): Boolean {
         ZipInputStream(BufferedInputStream(Files.newInputStream(jar))).use { zis ->
             var entry = zis.nextEntry
             while (entry != null) {
-                if (!entry.isDirectory && entry.name.endsWith(".class") && containsBytes(zis.readBytes(), METHOD_BYTES)) {
+                if (!entry.isDirectory && entry.name.endsWith(".class") && needsRewrite(zis.readBytes())) {
                     return true
                 }
                 zis.closeEntry()
@@ -80,7 +103,7 @@ object ArtReflectionRewrite {
         return false
     }
 
-    /** Stream [jar] into [outDir]/[name], rewriting each `.class` entry that references [METHOD]; everything
+    /** Stream [jar] into [outDir]/[name], rewriting each `.class` entry that references a handled method; everything
      *  else is copied byte-for-byte. */
     private fun rewriteInto(jar: Path, outDir: Path, name: String): Path {
         Files.createDirectories(outDir)
@@ -92,7 +115,7 @@ object ArtReflectionRewrite {
                     if (!entry.isDirectory) {
                         val content = zis.readBytes()
                         val bytes =
-                            if (entry.name.endsWith(".class") && containsBytes(content, METHOD_BYTES))
+                            if (entry.name.endsWith(".class") && needsRewrite(content))
                                 rewriteClass(content)
                             else content
                         zos.putNextEntry(ZipEntry(entry.name)) // fresh entry: CRC/size/compression recomputed
@@ -106,6 +129,11 @@ object ArtReflectionRewrite {
         }
         return out
     }
+
+    private fun needsRewrite(classBytes: ByteArray): Boolean =
+        containsBytes(classBytes, METHOD_BYTES) ||
+            (containsBytes(classBytes, PATH_OWNER_BYTES) && containsBytes(classBytes, OF_NAME_BYTES) &&
+                PATH_OF_DESCRIPTOR_BYTES.any { containsBytes(classBytes, it) })
 
     private fun rewriteClass(bytes: ByteArray): ByteArray {
         // COMPUTE_MAXS only (not COMPUTE_FRAMES): the inlined `iconst_1` transiently deepens the stack by one,
@@ -125,6 +153,11 @@ object ArtReflectionRewrite {
                 override fun visitMethodInsn(
                     opcode: Int, owner: String?, mName: String?, mDesc: String?, isInterface: Boolean,
                 ) {
+                    if (opcode == Opcodes.INVOKESTATIC && owner == PATH_OWNER && mName == "of" && mDesc in PATH_OF_DESCRIPTORS) {
+                        // Paths.get has the identical descriptor for both overloads, so the stack is unchanged.
+                        super.visitMethodInsn(Opcodes.INVOKESTATIC, PATHS_OWNER, "get", mDesc, false)
+                        return
+                    }
                     if (opcode == Opcodes.INVOKEVIRTUAL && mName == METHOD && mDesc == "()Z" && owner in REFLECT_OWNERS) {
                         // The receiver (an AccessibleObject subtype) is already on the stack. Replace the call
                         // with `setAccessible(true)` and leave `true` as its result — same net stack effect.
@@ -135,9 +168,32 @@ object ArtReflectionRewrite {
                     }
                     super.visitMethodInsn(opcode, owner, mName, mDesc, isInterface)
                 }
+
+                override fun visitInvokeDynamicInsn(
+                    name: String?, descriptor: String?, bootstrapMethodHandle: Handle?,
+                    vararg bootstrapMethodArguments: Any?,
+                ) {
+                    // A `Path.of` method reference (e.g. `Path::of`) rides here as a bootstrap argument,
+                    // not as a method instruction — remap it too or it still resolves against Path on ART.
+                    super.visitInvokeDynamicInsn(
+                        name, descriptor,
+                        bootstrapMethodHandle?.let { remapHandle(it) },
+                        *bootstrapMethodArguments.map { if (it is Handle) remapHandle(it) else it }.toTypedArray(),
+                    )
+                }
+
+                override fun visitLdcInsn(value: Any?) {
+                    super.visitLdcInsn(if (value is Handle) remapHandle(value) else value)
+                }
             }
         }
     }
+
+    private fun remapHandle(handle: Handle): Handle =
+        if (handle.tag == Opcodes.H_INVOKESTATIC && handle.owner == PATH_OWNER && handle.name == "of" &&
+            handle.desc in PATH_OF_DESCRIPTORS
+        ) Handle(handle.tag, PATHS_OWNER, "get", handle.desc, handle.isInterface)
+        else handle
 
     /** Naive substring scan — fine for a one-shot per-class gate on a short [needle]. */
     private fun containsBytes(haystack: ByteArray, needle: ByteArray): Boolean {
