@@ -501,6 +501,9 @@ internal class KotlinSemanticChecks(
         KotlinChecker(KtStringTemplateExpression::class) { psi ->
             KotlinPerf.span("sem.template") { reportAll(redundantTemplateBraces(psi as KtStringTemplateExpression)) }
         },
+        KotlinChecker(KtPrimaryConstructor::class) { psi ->
+            KotlinPerf.span("sem.ctorKeyword") { report(redundantConstructorKeyword(psi as KtPrimaryConstructor)) }
+        },
         // Conflicting declarations within a scope below the file: a parameter list, a block (locals), or a
         // class body. (Top-level conflicts are a file-level check in fileLevelDiagnostics.)
         KotlinChecker(KtParameterList::class) { psi ->
@@ -1973,6 +1976,19 @@ internal class KotlinSemanticChecks(
         "kotlin.String", "kotlin.Boolean", "kotlin.Char",
         "kotlin.Int", "kotlin.Long", "kotlin.Short", "kotlin.Byte", "kotlin.Double", "kotlin.Float",
     )
+
+    /** `class A constructor(x: Int)` → `class A(x: Int)`: the keyword is there to hang a modifier or an
+     *  annotation on (`private constructor`, `@Inject constructor`), and with neither it says nothing. Purely
+     *  syntactic. A constructor without its parameter list is still being written and is left alone. */
+    private fun redundantConstructorKeyword(ctor: KtPrimaryConstructor): Diagnostic? {
+        val keyword = ctor.constructorKeyword ?: return null
+        if (ctor.modifierList != null || ctor.valueParameterList == null) return null
+        val r = keyword.textRange
+        return Diagnostic(
+            TextRange(r.startOffset, r.endOffset), Severity.HINT,
+            "Redundant 'constructor' keyword", KotlinDiagnosticCodes.REDUNDANT_CONSTRUCTOR_KEYWORD,
+        )
+    }
 
     /** `"${name}"` → `"$name"`: a block template entry wrapping a BARE name, where dropping the braces wouldn't
      *  merge into the following text (no identifier char follows). Purely syntactic — never a false positive. */

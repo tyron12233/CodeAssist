@@ -205,7 +205,7 @@ and tests key on). Categories, with representative codes:
   `kt.conflictingProjection`, `kt.redundantProjection`.
 - **Redundancy / style (warnings/hints)** — `kt.unusedImport`, `kt.unusedPrivate`, `kt.unusedLocal`,
   `kt.unusedParameter`, `kt.varCouldBeVal`, `kt.uselessCast`, `kt.castNeverSucceeds`, `kt.uselessIsCheck`,
-  `kt.incomparableEquality`, `kt.usePropertyAccess`, `kt.redundantStringTemplate`, `kt.unusedExpression`,
+  `kt.incomparableEquality`, `kt.usePropertyAccess`, `kt.redundantStringTemplate`, `kt.redundantConstructorKeyword`, `kt.unusedExpression`,
   `kt.nameShadowing`, `kt.assignmentInExpression`, `kt.variableExpected`, `kt.deprecation`.
 - **Compose** — `kt.composableInvocation`, `kt.suspendContext`, plus the preview checks
   `kt.previewNotComposable` / `kt.previewParameters`.

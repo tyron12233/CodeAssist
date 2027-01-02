@@ -613,6 +613,9 @@ class KtEnumEntry internal constructor(session: KtTreeSession, node: LightNode) 
 class KtPrimaryConstructor internal constructor(session: KtTreeSession, node: LightNode) :
     KtDeclaration(session, node), KtFunction {
     override val valueParameterList: KtParameterList? get() = firstChildOfType()
+
+    /** The `constructor` keyword, when it is written: it is only needed to carry a modifier or an annotation. */
+    val constructorKeyword: KtElement? get() = child(KtTokens.CONSTRUCTOR_KEYWORD)
     override val valueParameters: List<KtParameter> get() = valueParameterList?.parameters.orEmpty()
 
     /** A primary constructor never has a body; its initialization lives in the class's initializers. */

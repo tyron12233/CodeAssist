@@ -54,6 +54,7 @@ internal object KotlinQuickFixes {
         KotlinDiagnosticCodes.USELESS_ELVIS,
         KotlinDiagnosticCodes.REDUNDANT_STRING_TEMPLATE,
         KotlinDiagnosticCodes.REDUNDANT_PROJECTION,
+        KotlinDiagnosticCodes.REDUNDANT_CONSTRUCTOR_KEYWORD,
         KotlinDiagnosticCodes.USE_PROPERTY_ACCESS,
         KotlinDiagnosticCodes.UNSAFE_NULLABLE,
         KotlinDiagnosticCodes.OVERRIDE_REQUIRED,
@@ -81,6 +82,7 @@ internal object KotlinQuickFixes {
             KotlinDiagnosticCodes.USELESS_ELVIS -> listOfNotNull(f.removeElvis())
             KotlinDiagnosticCodes.REDUNDANT_STRING_TEMPLATE -> listOfNotNull(f.removeTemplateBraces())
             KotlinDiagnosticCodes.REDUNDANT_PROJECTION -> listOfNotNull(f.removeProjection())
+            KotlinDiagnosticCodes.REDUNDANT_CONSTRUCTOR_KEYWORD -> listOfNotNull(f.removeConstructorKeyword())
             KotlinDiagnosticCodes.USE_PROPERTY_ACCESS -> listOfNotNull(f.usePropertyAccess(message))
             KotlinDiagnosticCodes.UNSAFE_NULLABLE -> f.nullSafety()
             KotlinDiagnosticCodes.OVERRIDE_REQUIRED -> listOfNotNull(f.addOverride())
@@ -270,6 +272,20 @@ internal object KotlinQuickFixes {
             val name = t.substring(2, t.length - 1).trim()
             if (name.isEmpty() || !name.all { it.isLetterOrDigit() || it == '_' }) return null
             return edit("Remove redundant braces", DocumentEdit(start, end - start, "\$$name"))
+        }
+
+        /** `class A constructor(x: Int)` → `class A(x: Int)`: the keyword goes with the blanks around it, so the
+         *  parameter list ends up against the name. A line break before it stays (it may end a comment), and
+         *  with anything but blanks between the keyword and its `(` there is nothing safe to remove. */
+        fun removeConstructorKeyword(): KotlinImportFix? {
+            if (rangeText != "constructor") return null
+            var e = end
+            while (e < text.length && text[e].isWhitespace()) e++
+            if (e >= text.length || text[e] != '(') return null
+            var s = start
+            while (s > 0 && (text[s - 1] == ' ' || text[s - 1] == '\t')) s--
+            if (s > 0 && (text[s - 1] == '\n' || text[s - 1] == '\r')) s = start
+            return edit("Remove redundant 'constructor' keyword", DocumentEdit(s, e - s, ""))
         }
 
         fun removeProjection(): KotlinImportFix? {

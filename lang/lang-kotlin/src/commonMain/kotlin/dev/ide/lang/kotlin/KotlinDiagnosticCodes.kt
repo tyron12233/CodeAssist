@@ -172,6 +172,9 @@ object KotlinDiagnosticCodes {
     /** A use-site projection matching the type parameter's declaration-site variance, so it adds nothing
      *  (`List<out String>` where `List<out E>`, `Comparable<in T>` where `Comparable<in T>`) — REDUNDANT_PROJECTION. */
     const val REDUNDANT_PROJECTION = "kt.redundantProjection"
+    /** A primary constructor's `constructor` keyword with no modifier or annotation before it
+     *  (`class A constructor(x: Int)` → `class A(x: Int)`). */
+    const val REDUNDANT_CONSTRUCTOR_KEYWORD = "kt.redundantConstructorKeyword"
 
     /** An `==`/`!=` between two unrelated final types that can never be equal (`"x" == 5`, `ColorA == ColorB`). */
     const val INCOMPARABLE_EQUALITY = "kt.incomparableEquality"

@@ -4,6 +4,7 @@ import dev.ide.lang.dom.Diagnostic
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Path
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -228,6 +229,28 @@ class KotlinExpressionDiagnosticsTest {
     fun unusedLambdaParameterIsFlagged() {
         val diags = diagnose("Lam.kt", "package demo\nfun f() { listOf(1).forEach { x -> println(\"hi\") } }")
         assertTrue(diags.any { it.code == "kt.unusedParameter" && it.message.contains("'x'") }, "got $diags")
+    }
+
+    @Test
+    fun aConstructorKeywordThatCarriesNothingIsFlagged() {
+        val code = "package demo\nclass Calss_1 constructor(x: Int) {\n}"
+        val d = diagnose("Ctor.kt", code).singleOrNull { it.code == "kt.redundantConstructorKeyword" }
+        assertTrue(d != null, "expected one hint on the keyword; got ${diagnose("Ctor.kt", code)}")
+        assertEquals("constructor", code.substring(d.range.start, d.range.end))
+    }
+
+    @Test
+    fun aConstructorKeywordThatCarriesAModifierOrAnAnnotationIsNeeded() {
+        for (decl in listOf(
+            "class A private constructor(x: Int)",
+            "class A internal constructor(x: Int)",
+            "annotation class Mark\nclass A @Mark constructor(x: Int)",
+            "class A(x: Int)",
+            "class A { constructor(x: Int) }", // a secondary constructor is spelled with the keyword
+        )) {
+            val diags = diagnose("CtorOk.kt", "package demo\n$decl")
+            assertTrue(diags.none { it.code == "kt.redundantConstructorKeyword" }, "$decl: got $diags")
+        }
     }
 
     @Test

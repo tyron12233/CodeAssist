@@ -139,6 +139,25 @@ class KotlinDiagnosticFixesTest {
     }
 
     @Test
+    fun removesARedundantConstructorKeyword() {
+        val title = "Remove redundant 'constructor' keyword"
+        assertEquals(
+            "package demo\nclass Point(val x: Int) {\n}\n",
+            fixed("package demo\nclass Point constructor(val x: Int) {\n}\n", KotlinDiagnosticCodes.REDUNDANT_CONSTRUCTOR_KEYWORD, title),
+        )
+        // Type parameters stay against the name, and blanks on either side of the keyword go with it.
+        assertEquals(
+            "package demo\nclass Box<T>(val v: T)\n",
+            fixed("package demo\nclass Box<T>  constructor (val v: T)\n", KotlinDiagnosticCodes.REDUNDANT_CONSTRUCTOR_KEYWORD, title),
+        )
+        // A keyword on a line of its own leaves the line break, which may be what ends a comment.
+        assertEquals(
+            "package demo\nclass Late // why\n(val x: Int)\n",
+            fixed("package demo\nclass Late // why\nconstructor(val x: Int)\n", KotlinDiagnosticCodes.REDUNDANT_CONSTRUCTOR_KEYWORD, title),
+        )
+    }
+
+    @Test
     fun removesRedundantTemplateBraces() {
         val code = "package demo\nfun f(n: String) = \"a \${n} b\"\n"
         assertEquals("package demo\nfun f(n: String) = \"a \$n b\"\n", fixed(code, KotlinDiagnosticCodes.REDUNDANT_STRING_TEMPLATE, "Remove redundant braces"))
