@@ -7,6 +7,8 @@ import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Handle
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
+import org.objectweb.asm.Type
+import java.lang.invoke.MethodHandle
 import java.lang.reflect.Constructor
 import java.net.URI
 import java.nio.file.Files
@@ -65,8 +67,9 @@ class ArtReflectionRewriteTest {
         return cw.toByteArray()
     }
 
-    /** Calls both `Path.of` overloads and loads a `Path.of` method handle — the shapes bundled processor
-     *  bytecode uses that crash on Android 13 and below (issue #1872). */
+    /** Calls both `Path.of` overloads, loads a `Path.of` method handle and makes a `Path::of` reference — the
+     *  shapes bundled processor bytecode uses that crash on Android 13 and below (issue #1872). Written as
+     *  javac writes them: `Path` is an interface, so each is an INTERFACE method reference. */
     private fun pathProbeClassBytes(): ByteArray {
         val cw = ClassWriter(0)
         cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, PATH_PROBE, null, "java/lang/Object", null)
@@ -80,7 +83,7 @@ class ArtReflectionRewriteTest {
         mv.visitTypeInsn(Opcodes.ANEWARRAY, "java/lang/String")
         mv.visitMethodInsn(
             Opcodes.INVOKESTATIC, "java/nio/file/Path", "of",
-            "(Ljava/lang/String;[Ljava/lang/String;)Ljava/nio/file/Path;", false,
+            "(Ljava/lang/String;[Ljava/lang/String;)Ljava/nio/file/Path;", true,
         )
         mv.visitInsn(Opcodes.ARETURN)
         mv.visitMaxs(2, 1)
@@ -93,7 +96,7 @@ class ArtReflectionRewriteTest {
         mv.visitVarInsn(Opcodes.ALOAD, 0)
         mv.visitMethodInsn(
             Opcodes.INVOKESTATIC, "java/nio/file/Path", "of",
-            "(Ljava/net/URI;)Ljava/nio/file/Path;", false,
+            "(Ljava/net/URI;)Ljava/nio/file/Path;", true,
         )
         mv.visitInsn(Opcodes.ARETURN)
         mv.visitMaxs(1, 1)
@@ -106,8 +109,30 @@ class ArtReflectionRewriteTest {
         mv.visitLdcInsn(
             Handle(
                 Opcodes.H_INVOKESTATIC, "java/nio/file/Path", "of",
-                "(Ljava/lang/String;[Ljava/lang/String;)Ljava/nio/file/Path;", false,
+                "(Ljava/lang/String;[Ljava/lang/String;)Ljava/nio/file/Path;", true,
             ),
+        )
+        mv.visitInsn(Opcodes.ARETURN)
+        mv.visitMaxs(1, 0)
+        mv.visitEnd()
+        // `Function<URI, Path> f = Path::of`: the handle is an argument of the lambda bootstrap.
+        mv = cw.visitMethod(
+            Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC, "reference",
+            "()Ljava/util/function/Function;", null, null,
+        )
+        mv.visitCode()
+        mv.visitInvokeDynamicInsn(
+            "apply", "()Ljava/util/function/Function;",
+            Handle(
+                Opcodes.H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory",
+                "(Ljava/lang/invoke/MethodHandles\$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;" +
+                    "Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)" +
+                    "Ljava/lang/invoke/CallSite;",
+                false,
+            ),
+            Type.getType("(Ljava/lang/Object;)Ljava/lang/Object;"),
+            Handle(Opcodes.H_INVOKESTATIC, "java/nio/file/Path", "of", "(Ljava/net/URI;)Ljava/nio/file/Path;", true),
+            Type.getType("(Ljava/net/URI;)Ljava/nio/file/Path;"),
         )
         mv.visitInsn(Opcodes.ARETURN)
         mv.visitMaxs(1, 0)
@@ -116,7 +141,8 @@ class ArtReflectionRewriteTest {
         return cw.toByteArray()
     }
 
-    /** (owner, name, descriptor) of every INVOKESTATIC, plus every `ldc` method handle, in this class. */
+    /** (owner, name, descriptor) of every INVOKESTATIC, plus every method handle (`ldc`, or an argument of an
+     *  `invokedynamic` bootstrap), in this class. */
     private fun staticCallsAndHandles(bytes: ByteArray): Pair<List<Triple<String, String, String>>, List<Handle>> {
         val calls = mutableListOf<Triple<String, String, String>>()
         val handles = mutableListOf<Handle>()
@@ -129,6 +155,10 @@ class ArtReflectionRewriteTest {
 
                     override fun visitLdcInsn(value: Any?) {
                         if (value is Handle) handles += value
+                    }
+
+                    override fun visitInvokeDynamicInsn(n: String?, d: String?, bsm: Handle?, vararg bsmArgs: Any?) {
+                        handles += bsmArgs.filterIsInstance<Handle>()
                     }
                 }
         }, 0)
@@ -240,6 +270,36 @@ class ArtReflectionRewriteTest {
             )
             val uri = URI.create("file:///tmp/x")
             assertEquals(Path.of(uri), cls.getMethod("uri", URI::class.java).invoke(null, uri))
+        }
+    }
+
+    /**
+     * `Path` is an interface and `Paths` is a class, so a handle moved from `Path.of` to `Paths.get` must stop
+     * saying its owner is an interface. Left saying so, the handle is written as an interface method reference
+     * to a class, and resolving it fails with `IncompatibleClassChangeError` the first time it is used.
+     */
+    @Test
+    fun aPathOfMethodHandleAndMethodReferenceStillWorkAfterTheRewrite() {
+        withTempDir("art-path-of-handle") { tmp ->
+            val src = jarOf(tmp, "processor.jar", mapOf("$PATH_PROBE.class" to pathProbeClassBytes()))
+            val patched = ArtReflectionRewrite.patch(listOf(src), tmp.resolve("art-safe"))
+            val rewritten = classEntry(patched[0], "$PATH_PROBE.class")
+
+            val (_, handles) = staticCallsAndHandles(rewritten)
+            val moved = handles.filter { it.owner == "java/nio/file/Paths" }
+            assertEquals(2, moved.size, "the ldc handle and the method reference's handle: $handles")
+            assertTrue(moved.none { it.isInterface }, "Paths is a class, not an interface: $moved")
+
+            val cls = object : ClassLoader(javaClass.classLoader) {
+                fun define(b: ByteArray): Class<*> = defineClass(PATH_PROBE, b, 0, b.size)
+            }.define(rewritten)
+            val handle = cls.getMethod("handle").invoke(null) as MethodHandle
+            // A handle to a `String...` method collects its trailing arguments, as a direct call does.
+            assertEquals(Path.of("a", "b"), handle.invokeWithArguments("a", "b"))
+            @Suppress("UNCHECKED_CAST")
+            val reference = cls.getMethod("reference").invoke(null) as java.util.function.Function<URI, Path>
+            val uri = URI.create("file:///tmp/x")
+            assertEquals(Path.of(uri), reference.apply(uri))
         }
     }
 

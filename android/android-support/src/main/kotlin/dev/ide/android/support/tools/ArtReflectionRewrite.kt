@@ -189,10 +189,13 @@ object ArtReflectionRewrite {
         }
     }
 
+    // `Path` is an interface and `Paths` a class, so the moved handle says "not an interface" whatever the
+    // original said (javac writes `Path.of` as an interface method reference). Carried over, the handle would
+    // be an interface method reference to a class: IncompatibleClassChangeError the first time it is resolved.
     private fun remapHandle(handle: Handle): Handle =
         if (handle.tag == Opcodes.H_INVOKESTATIC && handle.owner == PATH_OWNER && handle.name == "of" &&
             handle.desc in PATH_OF_DESCRIPTORS
-        ) Handle(handle.tag, PATHS_OWNER, "get", handle.desc, handle.isInterface)
+        ) Handle(handle.tag, PATHS_OWNER, "get", handle.desc, false)
         else handle
 
     /** Naive substring scan — fine for a one-shot per-class gate on a short [needle]. */
