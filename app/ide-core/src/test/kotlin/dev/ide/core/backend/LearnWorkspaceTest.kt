@@ -1,8 +1,14 @@
 package dev.ide.core.backend
 
 import dev.ide.core.IdeServicesBackend
+import dev.ide.core.build.BuildRunner
 import dev.ide.core.project.ProjectManager
 import dev.ide.testkit.withTempDir
+import dev.ide.ui.backend.ConsoleChunk
+import dev.ide.ui.backend.ConsoleChunkKind
+import dev.ide.ui.backend.RunConsoleUi
+import dev.ide.ui.backend.RunPhase
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import java.nio.file.Paths
@@ -81,6 +87,50 @@ class LearnWorkspaceTest {
                     val javaLesson = LearnContent.tracks.flatMap { it.lessons }.first { it.id == "java-basics-capstone" }
                     val javaStep = javaLesson.steps.filterIsInstance<LearnStepDef.Interactive>().single()
                     assertNull(learn.prepareStep(javaLesson.id, javaStep.id))
+                } finally {
+                    manager.dispose()
+                }
+            }
+        }
+    }
+
+    /**
+     * On Android the program runs in the build process, and its console reaches the IDE through the runner that
+     * talks to that process: the engine's own build service never hears of the run. "Run it" has to pass there,
+     * including after the step is opened again on the way back from the full-screen console.
+     */
+    @Test
+    fun aRunInAnotherProcessCountsForTheRunStep() {
+        runBlocking {
+            withTempDir("learn-run-elsewhere") { home ->
+                val projects = home.resolve("projects")
+                Files.createDirectories(projects)
+                val manager = ProjectManager.desktop(projects)
+                // What the other process reports, whichever engine it built for.
+                val console = MutableStateFlow<RunConsoleUi?>(null)
+                try {
+                    val backend = IdeServicesBackend(
+                        manager = manager,
+                        buildRunnerFactory = { ide -> object : BuildRunner by ide.buildRunner { override val runConsole = console } },
+                    )
+                    val learn = backend.learn
+                    assertTrue(learn.openWorkspace("ca-bu-run"))
+                    assertNotNull(learn.prepareStep("ca-bu-run", "ca-bu-run-i"))
+                    val before = learn.check("ca-bu-run", "ca-bu-run-i", "")
+                    assertFalse(before.passed, "nothing has run yet: ${before.output}")
+
+                    console.value = RunConsoleUi(
+                        id = 1, moduleName = "app", mainClass = "MainKt", phase = RunPhase.Finished, exitCode = 0,
+                        transcript = listOf(
+                            ConsoleChunk("Your name? ", ConsoleChunkKind.OUTPUT),
+                            ConsoleChunk("Sam\n", ConsoleChunkKind.INPUT),
+                            ConsoleChunk("Hello, Sam!\n", ConsoleChunkKind.OUTPUT),
+                        ),
+                    )
+                    // Back from the console: the lesson banner is on screen again and opens its step.
+                    learn.prepareStep("ca-bu-run", "ca-bu-run-i")
+                    val after = learn.check("ca-bu-run", "ca-bu-run-i", "")
+                    assertTrue(after.passed, "${after.message}\n${after.output}")
                 } finally {
                     manager.dispose()
                 }

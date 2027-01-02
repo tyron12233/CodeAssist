@@ -519,11 +519,18 @@ internal class LearnBackend(
             setPref(KEY_WORKSPACE_STEP + key, marker)
             setPref(KEY_WORKSPACE_START + key, System.currentTimeMillis().toString())
         }
-        runBaseline.stepOpened(key, entered, services.build.runConsole.value?.id)
+        runBaseline.stepOpened(key, entered, runConsoleOf(services)?.id)
         return step.openFile?.let { root.resolve(it).toString() }
     }
 
     private val runBaseline = RunBaselines()
+
+    /**
+     * The console of the program the learner last ran, asked of the runner the Run button uses. On Android that
+     * is the build process's: the engine's own [IdeServices.build] runs nothing there, so its console stays
+     * empty however often the program is run, and a step that waits for a run never saw one.
+     */
+    private fun runConsoleOf(services: IdeServices) = ctx.buildRunnerFor(services).runConsole.value
 
     /** [WorkspaceProbe] over the active tour workspace. */
     private fun probeFor(services: IdeServices, language: String): WorkspaceProbe {
@@ -541,7 +548,7 @@ internal class LearnBackend(
             }
 
             override fun runOutputSinceStep(): String? {
-                val rc = services.build.runConsole.value ?: return null
+                val rc = runConsoleOf(services) ?: return null
                 if (!runBaseline.ranSince(key, rc.id)) return null
                 return stripAnsi(rc.transcript.joinToString("") { it.text })
             }
