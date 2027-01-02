@@ -103,6 +103,14 @@ dependencies {
 }
 ```
 
+If you instead open that out-of-tree project **inside CodeAssist** to build it on-device, it opens in
+Gradle compatibility mode (build files read statically) and the BOM + versionless root artifacts above
+do not resolve — the SPI root artifacts are Kotlin Multiplatform modules with no Android variant, so
+`dev.ide.*` imports come up unresolved. Use the plain-jar `-jvm` artifacts with explicit versions there
+(`io.github.tyron12233:plugin-api-jvm:3.12.0`, `platform-core-jvm`, `plugin-ui-api-jvm`, …), and write
+the Compose versions out too. See
+[docs/writing-plugins.md](../../docs/writing-plugins.md#15-ship-your-plugin-as-its-own-app).
+
 Declare `apiVersion = 4` in the manifest to match, as this sample's own does: `PLUGIN_API_VERSION` is `4`
 for SPI `3.0.0` and `3.1.0`, and the loader compares the manifest's value with the host's on strict equality.
 
