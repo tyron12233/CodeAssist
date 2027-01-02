@@ -1143,7 +1143,11 @@ internal class DexArchiveBuilderTask(
             property("minApi", minApi)
             property("release", release)
             property("androidJar", androidJar.toString())
-            desugarConfigKey().takeIf { it.isNotEmpty() }?.let { property("desugarConfig", it) }
+            // ":stamped": the library roots carry the configuration they were archived under since
+            // [SharedLibraryDexer.retireOlderArchives] holds it. A project archived before that may hold
+            // libraries converted under another runtime, or under none, and is up to date as far as its other
+            // inputs go: the suffix runs it once more, which is when the roots are checked.
+            desugarConfigKey().takeIf { it.isNotEmpty() }?.let { property("desugarConfig", "$it:stamped") }
         }
     override val outputs: TaskOutputs
         get() = TaskOutputsImpl().apply {
@@ -2062,6 +2066,9 @@ internal class DexMergeTask(
      *  the merged layer is dexed once per machine and reused across builds/cleans/projects — the per-lib archives
      *  already survive a clean, but the merge did not. Null = no shared merge cache (per-project only). */
     private val mergeCacheRoot: Path? = null,
+    /** The core-library desugaring configuration the archives were made with (null = none). The shared merge
+     *  cache is looked up by library, and the same libraries dex differently with and without it. */
+    private val desugaredLibConfig: Path? = null,
 ) : Task {
     /**
      * The archive *buckets* under [roots]: a per-class archive ([DexArchiveBuilderTask]) lays its `.dex` out
@@ -2091,6 +2098,10 @@ internal class DexMergeTask(
             property("minApi", minApi)
             property("release", release)
             property("perBucket", groupPerBucket)
+            // What [mergeCacheKey] adds. The archives usually change with the configuration and bring the merge
+            // back by themselves; this also brings it back for a project whose merge was taken from the shared
+            // cache before the key knew the configuration, over archives that were right all along.
+            SharedLibraryDexer.desugarConfigKey(desugaredLibConfig).takeIf { it.isNotEmpty() }?.let { property("desugarConfig", it) }
         }
     override val outputs: TaskOutputs get() = TaskOutputsImpl().apply { dirPath("dex", outDexDir) }
 
@@ -2120,9 +2131,18 @@ internal class DexMergeTask(
     }
 
     /** Cache key for the merged output: the (order-independent) set of input bucket dir names — which are the
-     *  per-library content hashes for the ext scope — folded with the dexing params + format stamp. */
-    private fun mergeCacheKey(buckets: List<Path>): String =
-        DexArchives.digestOf(buckets.map { it.fileName.toString() } + listOf("minApi$minApi", if (release) "rel" else "dbg", DEX_CACHE_FORMAT, DEX_MERGE_FORMAT))
+     *  per-library content hashes for the ext scope — folded with the dexing params + format stamp, and with the
+     *  core-library desugaring configuration when there is one: a bucket's name is the library, not its dex, so
+     *  without it a merge made before desugaring was switched on (or under another runtime) was handed back.
+     *  Nothing is added when there is none, which leaves every other project's key as it was. */
+    private fun mergeCacheKey(buckets: List<Path>): String {
+        val cfg = SharedLibraryDexer.desugarConfigKey(desugaredLibConfig)
+        return DexArchives.digestOf(
+            buckets.map { it.fileName.toString() } +
+                listOf("minApi$minApi", if (release) "rel" else "dbg", DEX_CACHE_FORMAT, DEX_MERGE_FORMAT) +
+                (if (cfg.isEmpty()) emptyList() else listOf("cfg:$cfg")),
+        )
+    }
 
     private suspend fun runMerge(ctx: TaskContext, buckets: List<Path>, perBucketDexes: List<List<Path>>): TaskResult {
         if (groupPerBucket) {

@@ -224,9 +224,21 @@ class SharedLibraryDexer(
         pack.fetch(wanted, tagDir, log)
     }
 
+    /**
+     * Empty [root] when its buckets were made another way than this build makes them.
+     *
+     * A bucket is named by its library's content and nothing else, so a bucket that is there is taken as it is.
+     * What it was desugared with has to be held against the whole root instead: a library converted before
+     * core-library desugaring was switched on, or under another runtime (`desugar_jdk_libs` has no
+     * `java.net.URLDecoder`, `desugar_jdk_libs_nio` does), still calls the platform's own class, and the app
+     * ends with a NoSuchMethodError on the phones the runtime was added for. The shared cache needs none of
+     * this: its folders are named by the configuration already ([cacheTag]).
+     */
     private fun retireOlderArchives(root: Path, u: Universe) {
         val stamp = root.resolve(".dex-format")
-        val current = if (u.desugaringNeeded) "$DEX_CACHE_FORMAT:$DESUGAR_CLASSPATH_RULES" else DEX_CACHE_FORMAT
+        val cfg = desugarConfigKey()
+        val current = (if (u.desugaringNeeded) "$DEX_CACHE_FORMAT:$DESUGAR_CLASSPATH_RULES" else DEX_CACHE_FORMAT) +
+            (if (cfg.isEmpty()) "" else ":cfg$cfg")
         if (runCatching { String(Files.readAllBytes(stamp)).trim() }.getOrNull() == current) return
         DexArchives.clearDir(root); Files.createDirectories(root)
         runCatching { Files.write(stamp, current.toByteArray()) }

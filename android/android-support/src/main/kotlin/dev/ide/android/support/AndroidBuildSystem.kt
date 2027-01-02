@@ -928,7 +928,7 @@ class AndroidBuildSystem(
                     DexMergeTask(minifyTask, listOf(layout.rArchives), sdk.androidJar, dexApi, release, layout.rDex, mergeDexer, mergeChunk = mergeBatch),
                     DexMergeTask(minifyTask, listOf(layout.extArchives), sdk.androidJar, dexApi, release, layout.extDex, mergeDexer,
                         groupPerBucket = externalJars.size <= extMergeThreshold(dexApi), mergeChunk = mergeBatch,
-                        mergeCacheRoot = dexCacheRoot?.resolve("merged-ext")),
+                        mergeCacheRoot = dexCacheRoot?.resolve("merged-ext"), desugaredLibConfig = desugarJson),
                 )
                 R8LibraryFallback(
                     libraryPrograms = (externalJars + listOf(layout.rJar)).toSet(), // listOf: a Path is itself an Iterable<Path>
@@ -1038,7 +1038,7 @@ class AndroidBuildSystem(
                     tasks.task(mergeExtDex, listOf(dexBuilder)) {
                         // External libs are immutable + pinned, so their MERGED dex is content-addressable and
                         // reused across builds/cleans/projects (mergeCacheRoot) — not just the per-lib archives.
-                        DexMergeTask(mergeExtDex, listOf(layout.extArchives), sdk.androidJar, dexApi, release, layout.extDex, mergeDexer, groupPerBucket = perLib, mergeChunk = mergeBatch, mergeCacheRoot = dexCacheRoot?.resolve("merged-ext"))
+                        DexMergeTask(mergeExtDex, listOf(layout.extArchives), sdk.androidJar, dexApi, release, layout.extDex, mergeDexer, groupPerBucket = perLib, mergeChunk = mergeBatch, mergeCacheRoot = dexCacheRoot?.resolve("merged-ext"), desugaredLibConfig = desugarJson)
                     }
                     dirs.add(layout.extDex); deps.add(mergeExtDex)
                 }

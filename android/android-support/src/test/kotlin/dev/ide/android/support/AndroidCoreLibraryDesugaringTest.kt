@@ -1,6 +1,7 @@
 package dev.ide.android.support
 
 import dev.ide.android.support.tools.DebugKeystore
+import dev.ide.android.support.tools.AndroidSdk
 import dev.ide.android.support.tools.DesugarLib
 import dev.ide.build.BuildGoal
 import dev.ide.build.BuildRequest
@@ -62,6 +63,113 @@ class AndroidCoreLibraryDesugaringTest {
     fun theNioFlavourDesugarsJavaNioFile() =
         buildAndAssert("debug", minify = false, runtime = jars("desugar.nio.lib.path"), source = NIO_ACTIVITY, expect = "Lj$/nio/file/")
 
+    /**
+     * At a minSdk where nothing is left to desugar in the language (26 and up), the runtime still stands in for
+     * the APIs the platform got later. `URLDecoder.decode(String, Charset)` is API 33: a library calling it is a
+     * NoSuchMethodError on Android 9 unless its call goes to `j$`, whether the library was dexed for this build
+     * or came out of the dex cache.
+     */
+    @Test
+    fun atAMinSdkWithNoLanguageDesugaringALibraryStillGetsTheBackportedApis() =
+        buildAndAssert(
+            "debug", minify = false, runtime = jars("desugar.nio.lib.path"), source = URL_ACTIVITY, expect = "Lj$/net/URLDecoder;",
+            builds = 2, minSdk = 28, library = ::urlLibrary, libraryExpect = "Lj$/net/URLDecoder;",
+        )
+
+    @Test
+    fun atAMinSdkWithNoLanguageDesugaringAReleaseBuildGivesALibraryTheBackportedApis() =
+        buildAndAssert(
+            "release", minify = true, runtime = jars("desugar.nio.lib.path"), source = URL_ACTIVITY, expect = "Lj$/net/URLDecoder;",
+            minSdk = 28, library = ::urlLibrary, libraryExpect = "Lj$/net/URLDecoder;",
+        )
+
+    /**
+     * Desugaring switched on for a project that has been built before. Its libraries were converted for the
+     * earlier build, with nothing sending their calls to `j$`, and that dex is still in the project's build
+     * folder: taken for the new build, the library calls an API the phone does not have (the NoSuchMethodError
+     * of a `URLDecoder.decode(String, Charset)` on Android 9). Below minSdk 26 the folder looks the same with
+     * and without the runtime, so both sides of that line are built here.
+     */
+    @Test
+    fun switchedOnAfterABuildWithoutItTheLibrariesAreConvertedAgain() = switchOnBetweenBuilds(minSdk = 21)
+
+    @Test
+    fun switchedOnAfterABuildWithoutItAtAMinSdkWithNoLanguageDesugaring() = switchOnBetweenBuilds(minSdk = 28)
+
+    /**
+     * The runtime swapped for another flavour, as in the report this came from: switching desugaring on declares
+     * `desugar_jdk_libs`, which has nothing for `java.net.URLDecoder`; `desugar_jdk_libs_nio` does. What the
+     * first one left alone, the second has to rewrite, in libraries that were converted under the first.
+     */
+    @Test
+    fun aRuntimeSwappedForTheNioFlavourConvertsTheLibrariesAgain() {
+        val sdk = assumeAndroidSdk()
+        val standard = jars("desugar.lib.path")
+        val nio = jars("desugar.nio.lib.path")
+        assumeTrue(standard != null && nio != null, "desugar_jdk_libs artifacts not on the test classpath; skipping")
+        assumeTrue(ToolProvider.getSystemJavaCompiler() != null, "no system javac; skipping")
+        testEnv("android-desugar-swap") { env ->
+            val dir = env.dir
+            val store = appProject(dir, env.platform, minify = false, runtime = standard, library = urlLibrary(dir), minSdk = 28)
+            store.workspace.libraryTable.create("desugar-nio").apply {
+                kind = LibraryKind.JAR; nio!!.forEach { addClassesRoot(store.vfs.fileFor(it)) }; commit()
+            }
+            val build = debugBuilds(dir, sdk, store, URL_ACTIVITY)
+            val before = build()
+            assertTrue("Ljava/net/URLDecoder;" in before && "Lj$/net/URLDecoder;" !in before, "the standard runtime leaves URLDecoder alone: $before")
+            store.workspace.projects.single().beginModification().apply {
+                module(ModuleId("app")).apply {
+                    removeDependency(LibraryDependency(LibraryRef("desugar"), DependencyScope.CORE_LIBRARY_DESUGARING))
+                    addDependency(LibraryDependency(LibraryRef("desugar-nio"), DependencyScope.CORE_LIBRARY_DESUGARING))
+                }
+                commit()
+            }
+            val after = build()
+            assertTrue("Lj$/net/URLDecoder;" in after && "Ljava/net/URLDecoder;" !in after, "with the nio runtime the library's URLDecoder call goes to j$: $after")
+        }
+    }
+
+    private fun switchOnBetweenBuilds(minSdk: Int) {
+        val sdk = assumeAndroidSdk()
+        val runtime = jars("desugar.nio.lib.path")
+        assumeTrue(runtime != null, "desugar_jdk_libs artifacts not on the test classpath; skipping")
+        assumeTrue(ToolProvider.getSystemJavaCompiler() != null, "no system javac; skipping")
+        testEnv("android-desugar-switch-$minSdk") { env ->
+            val dir = env.dir
+            val store = appProject(dir, env.platform, minify = false, runtime = runtime, library = urlLibrary(dir), minSdk = minSdk, desugaring = false)
+            val build = debugBuilds(dir, sdk, store, URL_ACTIVITY)
+            val before = build()
+            assertTrue("Ljava/net/URLDecoder;" in before && "Lj$/net/URLDecoder;" !in before, "with desugaring off nothing goes to j$: $before")
+            store.workspace.projects.single().beginModification().apply {
+                module(ModuleId("app")).putFacet(androidFacet(minSdk, minify = false, desugaring = true))
+                commit()
+            }
+            val after = build()
+            assertTrue("Lj$/net/URLDecoder;" in after && "Ljava/net/URLDecoder;" !in after, "switched on, the library's URLDecoder call goes to j$: $after")
+        }
+    }
+
+    /** Debug builds of the project in [dir], one a call, each giving the types the program's dex in its APK refers to. */
+    private fun debugBuilds(dir: Path, sdk: AndroidSdk, store: dev.ide.model.impl.ProjectModelStore, source: String): () -> Set<String> {
+        dir.writeSource("app/src/main/AndroidManifest.xml", MANIFEST)
+        dir.writeSource("app/src/main/res/values/strings.xml", STRINGS)
+        dir.writeSource("app/src/main/java/com/example/app/MainActivity.java", source)
+        val signing = DebugKeystore.getOrCreate(dir.resolve(".keystore/debug.ks"), sdk.keytool)
+        val buildSystem = AndroidBuildSystem.inProcess(sdk, signing, dexCacheRoot = dir.resolve(".caches/dex"))
+        val request = BuildRequest(listOf(ModuleId("app")), VariantSelector("debug"), BuildGoal.PACKAGE)
+        val executor = TaskExecutorImpl(BuildCache(dir.resolve(".caches/build")))
+        var n = 0
+        return {
+            n++
+            val log = StringBuilder()
+            val outcome = runBlocking {
+                executor.execute(buildSystem.createBuildGraph(store.workspace.projects.single(), request), SimpleTaskContext(log = { log.appendLine(it) }), 2)
+            }
+            assertTrue(outcome.succeeded, "build $n failed:\n$log")
+            programTypes(apkDexFiles(dir.resolve("app/build/outputs/apk/debug/app-debug.apk")).map(::DexTypes))
+        }
+    }
+
     @Test
     fun switchedOnWithNoRuntimeTheBuildSaysSo() {
         val sdk = assumeAndroidSdk()
@@ -110,16 +218,19 @@ class AndroidCoreLibraryDesugaringTest {
         assertEquals(null, DesugarLib.fromJars(listOf(pair.runtimeJar)), "a runtime without its configuration is no pair")
     }
 
-    private fun buildAndAssert(variant: String, minify: Boolean, runtime: List<Path>?, source: String, expect: String, builds: Int = 1) {
+    private fun buildAndAssert(
+        variant: String, minify: Boolean, runtime: List<Path>?, source: String, expect: String, builds: Int = 1,
+        minSdk: Int = 21, library: (Path) -> Path = ::timeLibrary, libraryExpect: String = "Lj$/time/Duration;",
+    ) {
         val sdk = assumeAndroidSdk()
         assumeTrue(runtime != null, "desugar_jdk_libs artifacts not on the test classpath; skipping")
         val javac = ToolProvider.getSystemJavaCompiler()
         assumeTrue(javac != null, "no system javac; skipping")
 
-        testEnv("android-desugar-$variant-${expect.length}") { env ->
+        testEnv("android-desugar-$variant-$minSdk-${expect.length}") { env ->
             val dir = env.dir
-            val library = timeLibrary(dir)
-            val store = appProject(dir, env.platform, minify, runtime, library)
+            val library = library(dir)
+            val store = appProject(dir, env.platform, minify, runtime, library, minSdk)
             dir.writeSource("app/src/main/AndroidManifest.xml", MANIFEST)
             dir.writeSource("app/src/main/res/values/strings.xml", STRINGS)
             val activity = "app/src/main/java/com/example/app/MainActivity.java"
@@ -147,16 +258,21 @@ class AndroidCoreLibraryDesugaringTest {
                 val dex = apkDexFiles(apk).map(::DexTypes)
                 val defined = dex.flatMapTo(HashSet()) { it.defined }
                 val referenced = dex.flatMapTo(HashSet()) { it.referenced }.filter { it.startsWith("Lj$/") }
-                assertTrue(referenced.any { it.startsWith(expect) }, "the app's calls must be rewritten to $expect: ${referenced.take(20)}")
-                // The library's own java.time call, dexed apart from the app, is rewritten too.
-                assertTrue("Lj$/time/Duration;" in referenced, "the library's java.time.Duration call must be desugared")
+                // What the app and its libraries refer to: the runtime's own dex names every j$ type it holds.
+                val program = programTypes(dex)
+                assertTrue(program.any { it.startsWith(expect) }, "the app's calls must be rewritten to $expect: ${program.filter { it.startsWith("Lj$/") }.take(20)}")
+                // The library's own call, dexed apart from the app, is rewritten too.
+                assertTrue(libraryExpect in program, "build ${n + 1}: the library's call must be desugared to $libraryExpect: ${program.filter { it.startsWith("Lj$/") }.take(20)}")
                 val missing = referenced.filterNot { it in defined }
                 assertTrue(missing.isEmpty(), "build ${n + 1}: j$ types referenced but not in the APK: ${missing.take(20)}")
             }
         }
     }
 
-    private fun appProject(dir: Path, platform: dev.ide.platform.impl.PlatformCore, minify: Boolean, runtime: List<Path>?, library: Path?): dev.ide.model.impl.ProjectModelStore {
+    private fun appProject(
+        dir: Path, platform: dev.ide.platform.impl.PlatformCore, minify: Boolean, runtime: List<Path>?, library: Path?, minSdk: Int = 21,
+        desugaring: Boolean = true,
+    ): dev.ide.model.impl.ProjectModelStore {
         val store = ProjectModel.open(dir, platform, FacetCodecRegistry().register(AndroidFacetCodec))
         ModuleTypeRegistry(platform.extensions).register(AndroidAppModuleType, AndroidSupport.PLUGIN)
         val appType = ModuleTypeRegistry(platform.extensions).resolve("android-app")
@@ -175,16 +291,7 @@ class AndroidCoreLibraryDesugaringTest {
                 // and android.jar ("accessible from more than one module") on the desktop host. Desugaring is
                 // gated on minSdk, not language level, so level 8 still exercises the rewrite.
                 languageLevel = LanguageLevel.JAVA_8
-                putFacet(
-                    AndroidFacet(
-                        namespace = "com.example.app", compileSdk = 34, minSdk = 21, targetSdk = 34,
-                        coreLibraryDesugaringEnabled = true,
-                        buildTypes = listOf(
-                            BuildType("debug", debuggable = true, minifyEnabled = false),
-                            BuildType("release", debuggable = false, minifyEnabled = minify),
-                        ),
-                    ),
-                )
+                putFacet(androidFacet(minSdk, minify, desugaring))
                 if (runtime != null) addDependency(LibraryDependency(LibraryRef("desugar"), DependencyScope.CORE_LIBRARY_DESUGARING))
                 if (library != null) addDependency(LibraryDependency(LibraryRef("timelib"), DependencyScope.IMPLEMENTATION))
             }
@@ -192,6 +299,15 @@ class AndroidCoreLibraryDesugaringTest {
         }
         return store
     }
+
+    private fun androidFacet(minSdk: Int, minify: Boolean, desugaring: Boolean) = AndroidFacet(
+        namespace = "com.example.app", compileSdk = 34, minSdk = minSdk, targetSdk = 34,
+        coreLibraryDesugaringEnabled = desugaring,
+        buildTypes = listOf(
+            BuildType("debug", debuggable = true, minifyEnabled = false),
+            BuildType("release", debuggable = false, minifyEnabled = minify),
+        ),
+    )
 
     /** A library jar (Java 8 bytecode) whose code calls `java.time`, as a real dependency would. */
     private fun timeLibrary(dir: Path): Path {
@@ -205,6 +321,22 @@ class AndroidCoreLibraryDesugaringTest {
         }
     }
 
+    /** A library jar (Java 11 bytecode) that decodes a URL with a charset, the overload Android got in API 33. */
+    private fun urlLibrary(dir: Path): Path {
+        val src = dir.resolve("urllib-src/com/example/lib/Urls.java")
+        Files.createDirectories(src.parent)
+        Files.writeString(
+            src,
+            "package com.example.lib; public class Urls { public static String decode(String s) { " +
+                "return java.net.URLDecoder.decode(s, java.nio.charset.StandardCharsets.UTF_8); } }",
+        )
+        val classes = Files.createDirectories(dir.resolve("urllib-classes"))
+        check(ToolProvider.getSystemJavaCompiler().run(null, null, null, "--release", "11", "-d", classes.toString(), src.toString()) == 0) { "library compile failed" }
+        return TestJars.buildJar(Files.createDirectories(dir.resolve("libs")).resolve("urllib.jar")) {
+            entry("com/example/lib/Urls.class", Files.readAllBytes(classes.resolve("com/example/lib/Urls.class")))
+        }
+    }
+
     /** The jars a `-D<property>` classpath names (the build script resolves them), or null when unset. */
     private fun jars(property: String): List<Path>? =
         System.getProperty(property)?.split(File.pathSeparator)?.map { Paths.get(it) }?.filter { Files.exists(it) }?.ifEmpty { null }
@@ -215,6 +347,13 @@ class AndroidCoreLibraryDesugaringTest {
     }
 
     /** The type descriptors one dex file refers to (its `type_ids`) and the classes it defines (`class_defs`). */
+    /**
+     * The types the app's own dex and its libraries' refer to, leaving out the desugaring runtime's dex (the files
+     * that define `j$` classes): that one names `j$.net.URLDecoder` whether or not anything calls it.
+     */
+    private fun programTypes(dex: List<DexTypes>): Set<String> =
+        dex.filter { d -> d.defined.none { it.startsWith("Lj$/") } }.flatMapTo(HashSet()) { it.referenced }
+
     private class DexTypes(dex: ByteArray) {
         val referenced: List<String>
         val defined: List<String>
@@ -263,6 +402,18 @@ class AndroidCoreLibraryDesugaringTest {
                     super.onCreate(b);
                     java.nio.file.Path p = java.nio.file.Paths.get(getFilesDir().getPath(), "x.txt");
                     android.util.Log.i("app", "exists=" + java.nio.file.Files.exists(p) + " " + com.example.lib.Timer.seconds());
+                }
+            }
+        """
+        // Only the library decodes, as in the report: the app itself uses nothing the runtime backports.
+        val URL_ACTIVITY = """
+            package com.example.app;
+            import android.app.Activity;
+            import android.os.Bundle;
+            public class MainActivity extends Activity {
+                @Override protected void onCreate(Bundle b) {
+                    super.onCreate(b);
+                    android.util.Log.i("app", com.example.lib.Urls.decode("c%20d"));
                 }
             }
         """
