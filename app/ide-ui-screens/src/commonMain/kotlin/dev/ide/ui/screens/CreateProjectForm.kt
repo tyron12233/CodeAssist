@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.ide.ui.itemsKeyed
 import dev.ide.ui.backend.UiProjectTemplate
 import dev.ide.ui.backend.UiSdkPackage
 import dev.ide.ui.backend.UiTemplateParam
@@ -312,8 +313,7 @@ private fun LevelStrip(param: UiTemplateParam.Choice, picked: UiTemplateParam.Ch
         contentPadding = PaddingValues(horizontal = CardPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(param.options.size, key = { param.options[it].value }) { i ->
-            val option = param.options[i]
+        itemsKeyed(param.options, key = { it.value }) { option ->
             LevelTile(option, selected = option.value == picked?.value) { onPick(option.value) }
         }
     }
