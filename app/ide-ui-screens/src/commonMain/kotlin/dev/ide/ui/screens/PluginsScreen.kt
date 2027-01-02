@@ -113,7 +113,12 @@ import dev.ide.ui.generated.resources.plugins_detail_depends
 import dev.ide.ui.generated.resources.plugins_chip_needs
 import dev.ide.ui.generated.resources.plugins_chip_works_with
 import dev.ide.ui.generated.resources.plugins_detail_works_with
+import dev.ide.ui.generated.resources.plugins_chip_not_enabled
+import dev.ide.ui.generated.resources.plugins_get_not_listed
 import dev.ide.ui.generated.resources.plugins_uses_get
+import dev.ide.ui.generated.resources.plugins_uses_go_to
+import dev.ide.ui.generated.resources.plugins_uses_optional_not_enabled
+import dev.ide.ui.generated.resources.plugins_uses_required_not_enabled
 import dev.ide.ui.generated.resources.plugins_uses_optional
 import dev.ide.ui.generated.resources.plugins_uses_required
 import dev.ide.ui.generated.resources.plugins_uses_title
@@ -324,7 +329,9 @@ fun PluginsScreen(
                             onOpenApp = detail.app?.takeIf { it.canOpen }?.let { { backend.settings.openPluginApp(detail.id) } },
                             onOpenAppInfo = detail.app?.let { { backend.settings.openPluginAppInfo(detail.id) } },
                             published = published,
+                            allPlugins = plugins,
                             onGet = getPlugin,
+                            onGoTo = { detailId = it },
                             onOpenUrl = onOpenUrl,
                         )
                     }
@@ -375,6 +382,7 @@ fun PluginsScreen(
                                             PluginCard(
                                                 p,
                                                 published = published,
+                                                allPlugins = plugins,
                                                 onOpen = { detailId = p.id },
                                                 onReview = { asking = p },
                                                 onToggle = { enabled -> answer { backend.settings.setPluginEnabled(p.id, enabled) } },
@@ -633,12 +641,23 @@ private fun statusOf(p: UiPluginInfo): Pair<String, androidx.compose.ui.graphics
     else -> stringResource(Res.string.plugins_status_off) to MaterialTheme.colorScheme.outline
 }
 
+/** A dependency that is on this device but not running: turned off, or installed and not allowed yet. */
+internal fun inactivePluginDependencies(
+    plugin: UiPluginInfo,
+    all: List<UiPluginInfo>,
+): Pair<List<UiPluginInfo>, List<UiPluginInfo>> {
+    val byId = all.associateBy { it.id }
+    fun inactive(ids: List<String>) = ids.mapNotNull { byId[it] }.filter { !it.enabled || it.needsConsent }
+    return inactive(plugin.dependsOn) to inactive(plugin.optionalDependsOn)
+}
+
 /** A plugin in the list: its face, what it is, its state, and the one control it needs. Tapping opens its page. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PluginCard(
     p: UiPluginInfo,
     published: List<UiPluginDownload>,
+    allPlugins: List<UiPluginInfo> = emptyList(),
     onOpen: () -> Unit,
     onReview: () -> Unit,
     onToggle: (Boolean) -> Unit,
@@ -686,6 +705,8 @@ private fun PluginCard(
                     val c = MaterialTheme.colorScheme
                     p.missingRequired.firstOrNull()?.let {
                         Chip(stringResource(Res.string.plugins_chip_needs, pluginName(it, published)), fill = c.errorContainer, textColor = c.onErrorContainer)
+                    } ?: inactivePluginDependencies(p, allPlugins).first.firstOrNull()?.let {
+                        Chip(stringResource(Res.string.plugins_chip_not_enabled, it.name), fill = c.errorContainer, textColor = c.onErrorContainer)
                     } ?: p.missingOptional.firstOrNull()?.let {
                         Chip(stringResource(Res.string.plugins_chip_works_with, pluginName(it, published)), fill = c.secondaryContainer, textColor = c.onSecondaryContainer)
                     }
@@ -732,7 +753,9 @@ private fun PluginDetail(
     onOpenApp: (() -> Unit)?,
     onOpenAppInfo: (() -> Unit)?,
     published: List<UiPluginDownload> = emptyList(),
+    allPlugins: List<UiPluginInfo> = emptyList(),
     onGet: (String) -> Unit = {},
+    onGoTo: (String) -> Unit = {},
     onOpenUrl: ((String) -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
@@ -785,12 +808,19 @@ private fun PluginDetail(
         p.error?.let { error ->
             Notice(CaSymbols.error, stringResource(Res.string.plugins_detail_problem), stringResource(Res.string.plugins_failed, error), c.errorContainer, c.onErrorContainer)
         }
-        // The plugins it uses that this device does not have, each one tap from the Get tab: the required ones
-        // first, since this plugin does not load without them.
-        if (p.missingRequired.isNotEmpty() || p.missingOptional.isNotEmpty()) {
+        // The plugins it uses that are not running here: the ones this device does not have, each one tap from
+        // the Get tab, and the ones it has but that are turned off or not allowed yet, each one tap from that
+        // plugin's own page where it can be turned on. Required first, since this plugin does not load without
+        // them (#1862, #1863).
+        val (inactiveRequired, inactiveOptional) = inactivePluginDependencies(p, allPlugins)
+        if (p.missingRequired.isNotEmpty() || p.missingOptional.isNotEmpty() ||
+            inactiveRequired.isNotEmpty() || inactiveOptional.isNotEmpty()
+        ) {
             Section(title = stringResource(Res.string.plugins_uses_title)) {
                 p.missingRequired.forEach { MissingPluginRow(it, required = true, published, onGet) }
+                inactiveRequired.forEach { InactivePluginRow(it, required = true, onGoTo) }
                 p.missingOptional.forEach { MissingPluginRow(it, required = false, published, onGet) }
+                inactiveOptional.forEach { InactivePluginRow(it, required = false, onGoTo) }
             }
         }
         if (p.needsConsent) {
@@ -944,6 +974,29 @@ private fun MissingPluginRow(id: String, required: Boolean, published: List<UiPl
         }
         FilledTonalButton({ onGet(id) }, contentPadding = PaddingValues(horizontal = 14.dp)) {
             Text(stringResource(Res.string.plugins_uses_get))
+        }
+    }
+}
+
+/** A plugin another one uses that is installed but not enabled: what it is, and a way to its own page to turn it on. */
+@Composable
+private fun InactivePluginRow(dep: UiPluginInfo, required: Boolean, onGoTo: (String) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PluginGlyph(dep.name, dep.id, size = 40.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(dep.name, style = MaterialTheme.typography.titleSmall, color = c.onSurface)
+            Text(
+                stringResource(
+                    if (required) Res.string.plugins_uses_required_not_enabled
+                    else Res.string.plugins_uses_optional_not_enabled
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (required) c.error else c.onSurfaceVariant,
+            )
+        }
+        FilledTonalButton({ onGoTo(dep.id) }, contentPadding = PaddingValues(horizontal = 14.dp)) {
+            Text(stringResource(Res.string.plugins_uses_go_to))
         }
     }
 }
@@ -1112,6 +1165,11 @@ private fun GetPlugins(backend: IdeBackend, onOpenUrl: ((String) -> Unit)?, focu
                         Text(stringResource(Res.string.plugins_get_offline), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                         TextButton({ result = null; attempt++ }) { Text(stringResource(Res.string.plugins_get_retry)) }
                     }
+                }
+                // Asked for one plugin (another plugin's Get button) that the store does not list: say so,
+                // rather than landing on the whole list with nothing to show for the tap (#1862).
+                if (focus != null && r.plugins.none { it.id == focus }) {
+                    EmptyNote(stringResource(Res.string.plugins_get_not_listed, focus))
                 }
                 // The list arrives after a fetch, so it staggers in when it lands rather than with the screen.
                 // The plugin another one's page asked for leads, outlined, so it is the first thing seen.
