@@ -6,6 +6,7 @@ import dev.ide.android.support.AndroidFacet
 import dev.ide.android.support.AndroidFacetCodec
 import dev.ide.android.support.AndroidLibModuleType
 import dev.ide.android.support.AndroidSupport
+import dev.ide.android.support.ProductFlavor
 import dev.ide.android.support.tools.AndroidSdk
 import dev.ide.android.support.tools.DebugKeystore
 import dev.ide.build.BuildGoal
@@ -127,6 +128,52 @@ class AndroidGeneratedKotlinBuildTest {
         }
     }
 
+    /** Records what a generator is asked to read for `app`, and generates nothing. */
+    private class RecordingGenerator : SourceGenerator {
+        var request: SourceGenRequest? = null
+        override val id = "recording"
+        override fun appliesTo(request: SourceGenRequest) = request.moduleName == "app"
+        override fun generate(request: SourceGenRequest): SourceGenResult {
+            this.request = request
+            return SourceGenResult.OK
+        }
+    }
+
+    /**
+     * A flavor's folder is not a declared source root: the compile finds `src/<flavor>/java` by convention. The
+     * generators were given only the declared roots, so KSP never saw a flavor's classes, and Room failed a
+     * database whose entity used one with `[MissingType]`, while it was shown the other build type's folder,
+     * which the compile of this variant never reads.
+     */
+    @Test
+    fun aFlavorBuildShowsItsGeneratorsThatVariantsSourcesAndNoOthers() {
+        val sdk = installedSdk()
+        testEnv("android-gen-flavor") { env ->
+            val dir = env.dir
+            val flavors = listOf(ProductFlavor("github", dimension = "store"), ProductFlavor("play", dimension = "store"))
+            val project = project(dir, env.platform, withLib = false, flavors = flavors)
+            fun store(name: String) = "package com.example.store;\npublic class Store { public static final String NAME = \"$name\"; }\n"
+            dir.writeSource("app/src/main/java/com/example/app/MainActivity.java", activity("com.example.store.Store.NAME"))
+            dir.writeSource("app/src/github/java/com/example/store/Store.java", store("github"))
+            dir.writeSource("app/src/play/java/com/example/store/Store.java", store("play"))
+            dir.writeSource("app/src/debug/java/com/example/app/DebugOnly.java", "package com.example.app;\nclass DebugOnly {}\n")
+            dir.writeSource("app/src/release/java/com/example/app/ReleaseOnly.java", "package com.example.app;\nclass ReleaseOnly {}\n")
+
+            val generator = RecordingGenerator()
+            build(sdk, dir, project, generator, variant = "githubDebug")
+
+            val request = generator.request ?: error("the generator did not run")
+            val read = request.javaSources.map { dir.relativize(it).toString().replace('\\', '/') }.sorted()
+            assertTrue("app/src/github/java/com/example/store/Store.java" in read, "the flavor's own class is not read: $read")
+            assertTrue("app/src/main/java/com/example/app/MainActivity.java" in read, "main is not read: $read")
+            assertTrue("app/src/debug/java/com/example/app/DebugOnly.java" in read, "the build type's folder is not read: $read")
+            assertFalse(read.any { "/play/" in it }, "the other flavor's class is read: $read")
+            assertFalse(read.any { "/release/" in it }, "the other build type's class is read: $read")
+            val roots = request.sourceRoots.map { dir.relativize(it).toString().replace('\\', '/') }
+            assertTrue("app/src/github/java" in roots, "the flavor's folder is not a source root for the generator: $roots")
+        }
+    }
+
     /** A plain `java-lib` in an Android build gets its generators run, as it does when built on its own. */
     @Test
     fun aPlainJavaModuleOfAnAndroidAppPackagesItsGeneratedKotlin() {
@@ -150,7 +197,13 @@ class AndroidGeneratedKotlinBuildTest {
         return sdk!!
     }
 
-    private fun project(dir: Path, platform: PlatformCore, withLib: Boolean, libType: String = "android-lib"): Project {
+    private fun project(
+        dir: Path,
+        platform: PlatformCore,
+        withLib: Boolean,
+        libType: String = "android-lib",
+        flavors: List<ProductFlavor> = emptyList(),
+    ): Project {
         val store = ProjectModel.open(dir, platform, FacetCodecRegistry().register(AndroidFacetCodec))
         val types = ModuleTypeRegistry(platform.extensions)
         types.register(AndroidAppModuleType, AndroidSupport.PLUGIN)
@@ -174,7 +227,12 @@ class AndroidGeneratedKotlinBuildTest {
             }
             addModule("app", types.resolve("android-app")).apply {
                 languageLevel = LanguageLevel.JAVA_8
-                putFacet(AndroidFacet(namespace = "com.example.app", compileSdk = 34, minSdk = 24, targetSdk = 34))
+                putFacet(
+                    AndroidFacet(
+                        namespace = "com.example.app", compileSdk = 34, minSdk = 24, targetSdk = 34,
+                        flavorDimensions = flavors.mapNotNull { it.dimension }.distinct(), productFlavors = flavors,
+                    ),
+                )
                 addDependency(stdlib)
                 if (withLib) addDependency(ModuleDependency(ModuleId("lib"), DependencyScope.IMPLEMENTATION))
             }
@@ -185,12 +243,12 @@ class AndroidGeneratedKotlinBuildTest {
     }
 
     /** Builds the debug APK and returns the tasks that ran. */
-    private fun build(sdk: AndroidSdk, dir: Path, project: Project, generator: SourceGenerator): List<String> {
+    private fun build(sdk: AndroidSdk, dir: Path, project: Project, generator: SourceGenerator, variant: String = "debug"): List<String> {
         val signing = DebugKeystore.getOrCreate(dir.resolve(".keystore/debug.ks"), sdk.keytool)
         val build = AndroidBuildSystem.subprocess(
             sdk, signing, kotlin = IncrementalKotlinCompiler(KotlinJvmCompiler()), generators = listOf(generator),
         )
-        val request = BuildRequest(listOf(ModuleId("app")), VariantSelector("debug"), BuildGoal.PACKAGE)
+        val request = BuildRequest(listOf(ModuleId("app")), VariantSelector(variant), BuildGoal.PACKAGE)
         val log = StringBuilder()
         val outcome = runBlocking {
             TaskExecutorImpl(BuildCache(dir.resolve(".caches/build")))

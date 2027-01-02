@@ -525,7 +525,11 @@ class AndroidBuildSystem(
         val generateSources: TaskName? = if (generators.isNotEmpty()) {
             val gs = step("generateSources")
             tasks.task(gs, directDepCompiles + directDepKotlin) {
-                GenerateSourcesTask(app, gs, generators, layout.kspGen, { kotlinClasspath }, acceptedGeneratorWarnings(app))
+                GenerateSourcesTask(
+                    app, gs, generators, layout.kspGen, { kotlinClasspath }, acceptedGeneratorWarnings(app),
+                    // The variant's own sources, as the compile below reads them: its flavors' folders included.
+                    sourceRoots = { contentRoots(app, variant, ContentRole.SOURCE) },
+                )
             }
             gs
         } else null
@@ -1361,7 +1365,12 @@ class AndroidBuildSystem(
             val gs = TaskName(":${m.name}:generateSources")
             val genClasspath = classpath.toList()
             val gsDeps = compileDeps.toList()
-            tasks.task(gs, gsDeps) { GenerateSourcesTask(m, gs, generators, kspGen, { genClasspath }, acceptedGeneratorWarnings(m)) }
+            tasks.task(gs, gsDeps) {
+                GenerateSourcesTask(
+                    m, gs, generators, kspGen, { genClasspath }, acceptedGeneratorWarnings(m),
+                    sourceRoots = { srcRoots(ContentRole.SOURCE) },
+                )
+            }
             compileDeps.add(gs)
             gs
         } else null

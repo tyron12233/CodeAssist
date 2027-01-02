@@ -108,7 +108,15 @@ class KspSourceGenerator(
         val resOut = File(genRoot, "resources")
         val sidecar = request.outputDir.resolveSibling("${request.outputDir.fileName}.ksp").toFile()
         val classOut = File(sidecar, "classes")
-        val caches = File(sidecar, "caches")
+        // KSP saves its bookkeeping (`symbols`, `sealed`, …) here on the way out of a run whose processors
+        // reported errors, and opens those files without making the folder: all it ever creates is
+        // `caches/logs`, with a `mkdirs()` whose failure it ignores. So a folder that could not be made, or is
+        // gone by then, turned an ordinary processor error into "ksp error: crashed for app: …/caches/symbols:
+        // open failed: ENOENT" and a stack trace above the message that said what was wrong. Made here, where a
+        // failure can be seen, with a scratch folder to fall back on: nothing in it is read again (the run is
+        // not incremental).
+        val wantedCaches = File(sidecar, "caches")
+        val caches = kspCachesDir(wantedCaches)
 
         val cl = loader.load(if (providerFactory != null) runner else runner + processorJars)
         // Read each processor's SymbolProcessorProvider from its jar's META-INF/services descriptor, then load
@@ -143,7 +151,18 @@ class KspSourceGenerator(
             processorOptions = this@KspSourceGenerator.processorOptions(request)
         }.build()
 
+        /** The run's failure as the errors its processors reported: the summary line and the version-skew hint. */
+        fun reportErrors() {
+            val summary = "ksp: ${logger.errorCount} error(s) reported; failing source generation for ${request.moduleName}"
+            messages += summary
+            log(summary)
+            // A processor that CATCHES the version-skew failure reports it as an error line rather
+            // than crashing, so the hint has to be attached from the reported text too.
+            staleRuntimeHint(messages.joinToString("\n"))?.let { messages += it; log(it) }
+        }
+
         return runCatching { runKsp(cl, config, providers, logger) }
+            .also { if (caches != wantedCaches) runCatching { caches.deleteRecursively() } }
             .fold(
                 onSuccess = { ok ->
                     // A logged error must FAIL generateSources even when KSP's exit code came back OK: KSP2's
@@ -152,14 +171,7 @@ class KspSourceGenerator(
                     // aborted its code generation. Continuing then compiles against incomplete generated sources
                     // and surfaces a confusing downstream error (a missing generated class) instead of the real
                     // cause — so hard-stop here on any reported error, with the error lines as the failure reason.
-                    if (ok && logger.errorCount > 0) {
-                        val summary = "ksp: ${logger.errorCount} error(s) reported; failing source generation for ${request.moduleName}"
-                        messages += summary
-                        log(summary)
-                        // A processor that CATCHES the version-skew failure reports it as an error line rather
-                        // than crashing, so the hint has to be attached from the reported text too.
-                        staleRuntimeHint(messages.joinToString("\n"))?.let { messages += it; log(it) }
-                    }
+                    if (ok && logger.errorCount > 0) reportErrors()
                     kspOutcome(ok, logger.errorCount, messages, request.moduleName)
                 },
                 onFailure = { e ->
@@ -167,6 +179,14 @@ class KspSourceGenerator(
                     // own message is null ("crashed for app: null"). Unwrap to the real cause and report its type
                     // + message (the type alone is informative when the message is null, e.g. a bare NPE).
                     val root = unwrapReflection(e)
+                    // The processors already said what is wrong and KSP then failed to save its caches: the
+                    // errors are the outcome. Reported as a crash, the save took the first line and a stack
+                    // trace, and the error that needed fixing read as a consequence of it.
+                    if (logger.errorCount > 0 && isKspCacheWriteFailure(root, caches)) {
+                        log("ksp: its caches could not be saved (${root.message}); the errors above are why this failed")
+                        reportErrors()
+                        return@fold kspOutcome(false, logger.errorCount, messages, request.moduleName)
+                    }
                     val detail = root.message?.takeIf { it.isNotBlank() } ?: "(${root.javaClass.name}; no message)"
                     // `ksp error:` so the console files it under Errors and the failed step names it; `ksp:` lines
                     // read as chatter, which left a crashed KSP run as a bare "Failed" with no reason shown.
@@ -294,6 +314,23 @@ class KspSourceGenerator(
         /** Cap on emitted crash-trace lines (chain headers + frames), to keep the build console readable. */
         const val MAX_TRACE_LINES = 60
     }
+}
+
+/**
+ * The folder KSP keeps its caches in: [wanted] when it is there or can be made, else a scratch folder of its own
+ * (which the caller deletes after the run). KSP writes into this folder without creating it, so it has to exist
+ * before the run and cannot be left to chance.
+ */
+internal fun kspCachesDir(wanted: File): File {
+    if (wanted.isDirectory || wanted.mkdirs() || wanted.isDirectory) return wanted
+    return Files.createTempDirectory("ksp-caches").toFile()
+}
+
+/** True when [t] is KSP failing to read or write a file of its own in [caches], not a processor failing. */
+internal fun isKspCacheWriteFailure(t: Throwable, caches: File): Boolean {
+    if (t !is java.io.IOException) return false
+    val message = t.message?.replace('\\', '/') ?: return false
+    return caches.path.replace('\\', '/') in message
 }
 
 /**

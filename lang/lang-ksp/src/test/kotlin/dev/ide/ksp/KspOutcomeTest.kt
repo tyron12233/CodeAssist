@@ -53,4 +53,38 @@ class KspOutcomeTest {
         assertFalse(r.success)
         assertEquals(listOf("ksp: processing failed for app"), r.messages, "a generic reason when nothing was logged")
     }
+
+    @Test
+    fun theCachesFolderIsMadeAndAScratchOneStandsInWhenItCannotBe() {
+        val root = java.nio.file.Files.createTempDirectory("ksp-caches-test").toFile()
+        try {
+            val wanted = java.io.File(root, "debug.ksp/caches")
+            assertEquals(wanted, kspCachesDir(wanted))
+            assertTrue(wanted.isDirectory, "KSP writes into it without creating it, so it is made up front")
+
+            // A file where the folder's parent should be: nothing can be created there.
+            java.io.File(root, "blocked.ksp").writeText("in the way")
+            val blocked = java.io.File(root, "blocked.ksp/caches")
+            val standIn = kspCachesDir(blocked)
+            try {
+                assertFalse(standIn == blocked)
+                assertTrue(standIn.isDirectory)
+            } finally {
+                standIn.deleteRecursively()
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun onlyKspFailingOnItsOwnCacheFilesCountsAsACacheFailure() {
+        val caches = java.io.File("/p/app/build/generated/ksp/githubDebug.ksp/caches")
+        val android = java.io.FileNotFoundException("${caches.path.replace('\\', '/')}/symbols: open failed: ENOENT (No such file or directory)")
+        val windows = java.io.FileNotFoundException("${caches.path}\\symbols (The system cannot find the path specified)")
+        assertTrue(isKspCacheWriteFailure(android, caches))
+        assertTrue(isKspCacheWriteFailure(windows, caches))
+        assertFalse(isKspCacheWriteFailure(java.io.FileNotFoundException("/p/app/src/main/java/A.kt: open failed: ENOENT"), caches))
+        assertFalse(isKspCacheWriteFailure(IllegalStateException("${caches.path}/symbols"), caches), "a processor's own failure")
+    }
 }

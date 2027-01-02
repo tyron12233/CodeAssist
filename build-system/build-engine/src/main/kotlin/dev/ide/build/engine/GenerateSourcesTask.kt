@@ -40,16 +40,28 @@ class GenerateSourcesTask(
      *  Supplied by the build system that builds this task, which is the layer that can read the module's
      *  facet; the engine only forwards it. */
     private val acceptedWarnings: Set<String> = emptySet(),
+    /**
+     * The hand-written source roots the generators read, when the pipeline that made this task knows them better
+     * than the module's declared source sets do. An Android build does: it compiles one variant, whose sources
+     * are `main` plus that variant's build type and flavors, and a flavor's folder (`src/<flavor>/java`) is found
+     * by convention, not declared. Read from the declared sets, a flavor's classes were never shown to KSP, so
+     * Room reported `[MissingType]` for an entity that used one, while the other build type's folder was shown
+     * to it although the compile that follows never sees it. Null reads the declared sets, which is right for a
+     * module with no variants. Never the generated root.
+     */
+    private val sourceRoots: (() -> List<Path>)? = null,
 ) : Task {
 
     /** The module's `ContentRole.SOURCE` root directories (excludes the generated root, so a generator never
      *  sees its own output as an input and can't ping-pong the up-to-date check). */
-    private fun sourceRootDirs(): List<Path> = module.sourceSets
-        .filter { it.scope.onCompile || it.scope.onRuntime }   // never a test-only set; see sourceRootDirs
-        .flatMap { it.contentRoots }
-        .filter { ContentRole.SOURCE in it.roles }
-        .map { Paths.get(it.dir.path) }
-        .filter { Files.isDirectory(it) }
+    private fun sourceRootDirs(): List<Path> = (
+        sourceRoots?.invoke()
+            ?: module.sourceSets
+                .filter { it.scope.onCompile || it.scope.onRuntime }   // never a test-only set; see sourceRootDirs
+                .flatMap { it.contentRoots }
+                .filter { ContentRole.SOURCE in it.roles }
+                .map { Paths.get(it.dir.path) }
+        ).filter { Files.isDirectory(it) }
 
     /** The module's hand-written source files of [ext] (SOURCE roots only; excludes the generated root). */
     private fun handWritten(ext: String): List<Path> = module.derivedOutputDirs().let { excluded ->
