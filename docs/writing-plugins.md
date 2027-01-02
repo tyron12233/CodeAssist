@@ -3305,6 +3305,26 @@ dependencies {
 }
 ```
 
+**Building the plugin inside CodeAssist itself?** A plugin project opened in the IDE (it has a root
+`settings.gradle.kts`) opens in Gradle compatibility mode: the build files are read statically, not run,
+and dependencies are resolved by the IDE's own resolver. There the BOM form above does not resolve: the
+versionless root artifacts (`plugin-api`, `platform-core`, …) are Kotlin Multiplatform modules whose
+published variants are metadata/iOS/JVM — there is no Android variant for the IDE's Android-module
+resolver to pick — so every `dev.ide.*` import reports as unresolved. In that case write the plain-jar
+`-jvm` artifacts with explicit versions instead (this also works with real Gradle):
+
+```kotlin
+dependencies {
+    compileOnly("io.github.tyron12233:plugin-api-jvm:3.12.0")
+    compileOnly("io.github.tyron12233:platform-core-jvm:3.12.0")
+    // plus the -jvm form of any other SPI artifact you use, e.g. plugin-ui-api-jvm
+}
+```
+
+The same applies to the Compose coordinates: write their versions out rather than taking them from the
+BOM. (A project scaffolded inside the IDE already does this; this note is for a project authored
+elsewhere and then opened in the IDE.)
+
 Upgrading a plugin built against `2.10.0`? See
 [Migrating a plugin to SPI 3.0.0](plugin-spi-3.0-migration.md): `PLUGIN_API_VERSION` moved to `4`, so an
 older plugin is refused at the gate instead of failing mid-session, and recompiling is usually the whole
