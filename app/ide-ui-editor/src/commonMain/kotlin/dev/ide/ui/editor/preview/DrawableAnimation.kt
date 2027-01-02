@@ -239,6 +239,9 @@ object DrawableAnimation {
                     trimPathStart = num("trimPathStart", node.trimPathStart),
                     trimPathEnd = num("trimPathEnd", node.trimPathEnd),
                     trimPathOffset = num("trimPathOffset", node.trimPathOffset),
+                    // An animated colour replaces the paint it animates, a gradient included.
+                    fillGradient = node.fillGradient.takeUnless { v["fillColor"] is UiAnimatedValue.Color },
+                    strokeGradient = node.strokeGradient.takeUnless { v["strokeColor"] is UiAnimatedValue.Color },
                 )
             }
         }

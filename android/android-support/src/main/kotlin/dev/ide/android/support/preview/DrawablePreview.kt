@@ -107,6 +107,32 @@ enum class StrokeCap { BUTT, ROUND, SQUARE }
 /** A stroke's corner shape (`android:strokeLineJoin`). */
 enum class StrokeJoin { MITER, ROUND, BEVEL }
 
+/** What a vector gradient paints outside its own extent (`android:tileMode`). */
+enum class GradientTile { CLAMP, REPEAT, MIRROR }
+
+/**
+ * A gradient used as a `<path>`'s fill or stroke colour: the `<gradient>` a `<aapt:attr name="android:fillColor">`
+ * child inlines, or a `res/color` file holding one. It is not a `<shape>`'s [GradientSpec]: its geometry is
+ * written in the vector's viewport units, in the path's own coordinate space, not as fractions of the bounds.
+ *
+ * [colors] and [offsets] are the stops, one offset (0..1) per colour, in the order written. A linear gradient
+ * runs from ([startX], [startY]) to ([endX], [endY]); a radial one is centred on ([centerX], [centerY]) with
+ * [radius]; a sweep one turns about the centre.
+ */
+data class VectorGradient(
+    val kind: GradientKind,
+    val colors: List<Long>,
+    val offsets: List<Float>,
+    val startX: Float = 0f,
+    val startY: Float = 0f,
+    val endX: Float = 0f,
+    val endY: Float = 0f,
+    val centerX: Float = 0f,
+    val centerY: Float = 0f,
+    val radius: Float = 0f,
+    val tile: GradientTile = GradientTile.CLAMP,
+)
+
 /**
  * A node in a `<vector>`'s tree: a drawn [VectorPath], or a [VectorGroup] that transforms and optionally
  * clips its children. Real icons (and anything converted from SVG) nest transforms, so flattening the tree
@@ -132,6 +158,10 @@ data class VectorPath(
     val trimPathStart: Float = 0f,
     val trimPathEnd: Float = 1f,
     val trimPathOffset: Float = 0f,
+    /** A gradient fill, which is drawn in place of [fillColor] when set. */
+    val fillGradient: VectorGradient? = null,
+    /** A gradient stroke, which is drawn in place of [strokeColor] when set. */
+    val strokeGradient: VectorGradient? = null,
 ) : VectorNode
 
 /**

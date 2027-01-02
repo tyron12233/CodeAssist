@@ -84,6 +84,25 @@ data class UiGradient(
     val radiusFraction: Float,
 )
 
+/**
+ * A gradient a vector path is filled or stroked with. Its geometry is in the vector's viewport units, in the
+ * path's own coordinate space. [colors] and [offsets] are the stops, one offset (0..1) per colour.
+ */
+data class UiVectorGradient(
+    val kind: String, // "linear" | "radial" | "sweep"
+    val colors: List<Long>,
+    val offsets: List<Float>,
+    val startX: Float = 0f,
+    val startY: Float = 0f,
+    val endX: Float = 0f,
+    val endY: Float = 0f,
+    val centerX: Float = 0f,
+    val centerY: Float = 0f,
+    val radius: Float = 0f,
+    /** "clamp" | "repeat" | "mirror": what is painted outside the gradient's own extent. */
+    val tile: String = "clamp",
+)
+
 /** A node of a [UiDrawable.Vector]'s tree: a drawn [UiVectorPath], or a [UiVectorGroup] over its children. */
 sealed interface UiVectorNode
 
@@ -106,6 +125,10 @@ data class UiVectorPath(
     val trimPathStart: Float = 0f,
     val trimPathEnd: Float = 1f,
     val trimPathOffset: Float = 0f,
+    /** A gradient fill, drawn in place of [fillColor] when set. */
+    val fillGradient: UiVectorGradient? = null,
+    /** A gradient stroke, drawn in place of [strokeColor] when set. */
+    val strokeGradient: UiVectorGradient? = null,
 ) : UiVectorNode
 
 /**

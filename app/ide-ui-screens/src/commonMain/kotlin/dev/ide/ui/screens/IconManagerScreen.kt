@@ -916,6 +916,9 @@ private fun collectColors(nodes: List<UiVectorNode>, out: MutableSet<Long>) {
         is UiVectorPath -> {
             node.fillColor?.let { out += it }
             node.strokeColor?.let { out += it }
+            // A gradient is artwork with colours of its own, never the single "unstyled" black or white.
+            node.fillGradient?.let { out += it.colors }
+            node.strokeGradient?.let { out += it.colors }
         }
 
         is UiVectorGroup -> collectColors(node.children, out)

@@ -8,6 +8,7 @@ import dev.ide.android.support.preview.FillRule
 import dev.ide.android.support.preview.GradientSpec
 import dev.ide.android.support.preview.Layer
 import dev.ide.android.support.preview.StateLayer
+import dev.ide.android.support.preview.VectorGradient
 import dev.ide.android.support.preview.VectorGroup
 import dev.ide.android.support.preview.VectorNode
 import dev.ide.android.support.preview.VectorPath
@@ -21,6 +22,7 @@ import dev.ide.ui.backend.UiKeyframe
 import dev.ide.ui.backend.UiGradient
 import dev.ide.ui.backend.UiLayer
 import dev.ide.ui.backend.UiStateLayer
+import dev.ide.ui.backend.UiVectorGradient
 import dev.ide.ui.backend.UiVectorGroup
 import dev.ide.ui.backend.UiVectorNode
 import dev.ide.ui.backend.UiVectorPath
@@ -100,6 +102,8 @@ object DrawableMapping {
             trimPathStart = n.trimPathStart,
             trimPathEnd = n.trimPathEnd,
             trimPathOffset = n.trimPathOffset,
+            fillGradient = n.fillGradient?.let(::toUiVectorGradient),
+            strokeGradient = n.strokeGradient?.let(::toUiVectorGradient),
         )
 
         is VectorGroup -> UiVectorGroup(
@@ -111,6 +115,14 @@ object DrawableMapping {
             name = n.name,
         )
     }
+
+    private fun toUiVectorGradient(g: VectorGradient) = UiVectorGradient(
+        kind = g.kind.name.lowercase(),
+        colors = g.colors, offsets = g.offsets,
+        startX = g.startX, startY = g.startY, endX = g.endX, endY = g.endY,
+        centerX = g.centerX, centerY = g.centerY, radius = g.radius,
+        tile = g.tile.name.lowercase(),
+    )
 
     private fun toUiAnimator(a: AnimatorSpec): UiAnimator = when (a) {
         is AnimatorSpec.Set -> UiAnimator.Set(a.children.map(::toUiAnimator), a.sequential)

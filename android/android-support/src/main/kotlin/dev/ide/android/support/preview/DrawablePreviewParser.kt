@@ -179,10 +179,14 @@ object DrawablePreviewParser {
 
     private fun parseVectorPath(el: Element, r: DrawableResolver): VectorPath? {
         val data = pathData(androidAttr(el, "pathData"), r) ?: return null
+        val fill = vectorPaint(el, "fillColor", r)
+        val stroke = vectorPaint(el, "strokeColor", r)
         return VectorPath(
             pathData = data,
-            fillColor = colorToken(androidAttr(el, "fillColor"), r),
-            strokeColor = colorToken(androidAttr(el, "strokeColor"), r),
+            fillColor = fill.color,
+            strokeColor = stroke.color,
+            fillGradient = fill.gradient,
+            strokeGradient = stroke.gradient,
             strokeWidthVp = androidAttr(el, "strokeWidth")?.toFloatOrNull() ?: 0f,
             fillAlpha = androidAttr(el, "fillAlpha")?.toFloatOrNull() ?: 1f,
             strokeAlpha = androidAttr(el, "strokeAlpha")?.toFloatOrNull() ?: 1f,
@@ -204,6 +208,81 @@ object DrawablePreviewParser {
             trimPathEnd = androidAttr(el, "trimPathEnd")?.toFloatOrNull() ?: 1f,
             trimPathOffset = androidAttr(el, "trimPathOffset")?.toFloatOrNull() ?: 0f,
         )
+    }
+
+    /** A path's fill or stroke: a flat colour, a gradient, or neither. */
+    private class VectorPaint(val color: Long? = null, val gradient: VectorGradient? = null)
+
+    /**
+     * The paint [attr] (`fillColor`/`strokeColor`) gives a path. Besides a colour literal or a `@color` value,
+     * Android takes a "complex colour" here: a `<gradient>` or a colour `<selector>`, either inlined by a
+     * `<aapt:attr name="android:fillColor">` child or kept in a `res/color` file the attribute refers to. Read
+     * as a flat colour only, a gradient-filled path had no fill at all and was drawn as nothing.
+     */
+    private fun vectorPaint(el: Element, attr: String, r: DrawableResolver): VectorPaint {
+        val raw = androidAttr(el, attr)
+        colorToken(raw, r)?.let { return VectorPaint(color = it) }
+        // The attribute wins over an inline child, as it does for aapt (which rejects having both).
+        val complex = if (raw != null) {
+            raw.trim().takeIf { it.startsWith("@") && !it.contains("android:") }?.let { xmlRoot(r.resolveXml(it)) }
+        } else inlineAttr(el, attr)
+        return when (complex?.tagName?.substringAfterLast(':')) {
+            "gradient" -> parseVectorGradient(complex, r)?.let { VectorPaint(gradient = it) } ?: VectorPaint()
+            "selector" -> VectorPaint(color = defaultStateColor(complex, r))
+            else -> VectorPaint()
+        }
+    }
+
+    /**
+     * A `<gradient>` used as a colour, read as `android.content.res.GradientColor` reads it: the stops are its
+     * `<item>`s when it has any, else `startColor`, an optional `centerColor` halfway, and `endColor`; every
+     * coordinate defaults to 0. Null when it has no stop the preview can resolve.
+     */
+    private fun parseVectorGradient(el: Element, r: DrawableResolver): VectorGradient? {
+        fun f(name: String) = androidAttr(el, name)?.trim()?.toFloatOrNull() ?: 0f
+        val colors = ArrayList<Long>()
+        val offsets = ArrayList<Float>()
+        for (item in elements(el)) {
+            if (item.tagName.substringAfterLast(':') != "item") continue
+            val color = colorToken(androidAttr(item, "color"), r) ?: continue
+            colors += color
+            offsets += (androidAttr(item, "offset")?.trim()?.toFloatOrNull() ?: 0f).coerceIn(0f, 1f)
+        }
+        if (colors.isEmpty()) {
+            val start = colorToken(androidAttr(el, "startColor"), r)
+            val center = colorToken(androidAttr(el, "centerColor"), r)
+            val end = colorToken(androidAttr(el, "endColor"), r)
+            if (start == null && center == null && end == null) return null
+            // An omitted end of the range is transparent black, as the platform's default of 0 is.
+            colors += start ?: 0L; offsets += 0f
+            if (center != null) { colors += center; offsets += 0.5f }
+            colors += end ?: 0L; offsets += 1f
+        }
+        return VectorGradient(
+            kind = when (androidAttr(el, "type")?.lowercase()) {
+                "radial" -> GradientKind.RADIAL
+                "sweep" -> GradientKind.SWEEP
+                else -> GradientKind.LINEAR
+            },
+            colors = colors, offsets = offsets,
+            startX = f("startX"), startY = f("startY"), endX = f("endX"), endY = f("endY"),
+            centerX = f("centerX"), centerY = f("centerY"), radius = f("gradientRadius"),
+            tile = when (androidAttr(el, "tileMode")?.lowercase()) {
+                "repeat" -> GradientTile.REPEAT
+                "mirror" -> GradientTile.MIRROR
+                else -> GradientTile.CLAMP
+            },
+        )
+    }
+
+    /** The colour a colour `<selector>` has with no state set: its first item that asks for none. */
+    private fun defaultStateColor(el: Element, r: DrawableResolver): Long? {
+        val items = elements(el).filter { it.tagName.substringAfterLast(':') == "item" }
+        fun stateless(item: Element): Boolean {
+            val attrs = item.attributes
+            return (0 until attrs.length).none { attrs.item(it).nodeName.substringAfterLast(':').startsWith("state_") }
+        }
+        return (items.firstOrNull(::stateless) ?: items.lastOrNull())?.let { colorToken(androidAttr(it, "color"), r) }
     }
 
     private fun parseVectorGroup(el: Element, r: DrawableResolver, depth: Int): VectorGroup = VectorGroup(

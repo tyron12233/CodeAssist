@@ -1,8 +1,11 @@
 package dev.ide.android.support.icons
 
 import dev.ide.android.support.preview.FillRule
+import dev.ide.android.support.preview.GradientKind
+import dev.ide.android.support.preview.GradientTile
 import dev.ide.android.support.preview.StrokeCap
 import dev.ide.android.support.preview.StrokeJoin
+import dev.ide.android.support.preview.VectorGradient
 import dev.ide.android.support.preview.VectorGroup
 import dev.ide.android.support.preview.VectorNode
 import dev.ide.android.support.preview.VectorPath
@@ -17,6 +20,7 @@ import dev.ide.android.support.preview.VectorSpec
 object VectorDrawableWriter {
 
     private const val NS = "http://schemas.android.com/apk/res/android"
+    private const val AAPT_NS = "http://schemas.android.com/aapt"
 
     /**
      * [spec] as VectorDrawable XML. [tint] is written as `android:tint` (a literal `#AARRGGBB` or a
@@ -26,6 +30,10 @@ object VectorDrawableWriter {
     fun write(spec: VectorSpec, tint: String? = null, autoMirrored: Boolean = false): String {
         val sb = StringBuilder(256)
         sb.append("<vector xmlns:android=\"").append(NS).append("\"\n")
+        // A gradient paint is inlined through <aapt:attr>, which needs its namespace on the root.
+        if (spec.paths.any { it.fillGradient != null || it.strokeGradient != null }) {
+            sb.append("    xmlns:aapt=\"").append(AAPT_NS).append("\"\n")
+        }
         sb.append("    android:width=\"").append(num(spec.widthDp)).append("dp\"\n")
         sb.append("    android:height=\"").append(num(spec.heightDp)).append("dp\"\n")
         sb.append("    android:viewportWidth=\"").append(num(spec.viewportWidth)).append("\"\n")
@@ -71,10 +79,11 @@ object VectorDrawableWriter {
         val pad = "    ".repeat(indent)
         val attrs = ArrayList<String>(10)
         attrs += "android:pathData=\"${escape(p.pathData)}\""
-        p.fillColor?.let { attrs += "android:fillColor=\"${hex(it)}\"" }
+        // A gradient is written as a child element below; aapt rejects the attribute next to it.
+        if (p.fillGradient == null) p.fillColor?.let { attrs += "android:fillColor=\"${hex(it)}\"" }
         if (p.fillAlpha != 1f) attrs += "android:fillAlpha=\"${num(p.fillAlpha)}\""
         if (p.fillRule == FillRule.EVEN_ODD) attrs += "android:fillType=\"evenOdd\""
-        p.strokeColor?.let { attrs += "android:strokeColor=\"${hex(it)}\"" }
+        if (p.strokeGradient == null) p.strokeColor?.let { attrs += "android:strokeColor=\"${hex(it)}\"" }
         if (p.strokeWidthVp != 0f) attrs += "android:strokeWidth=\"${num(p.strokeWidthVp)}\""
         if (p.strokeAlpha != 1f) attrs += "android:strokeAlpha=\"${num(p.strokeAlpha)}\""
         if (p.strokeCap != StrokeCap.BUTT) attrs += "android:strokeLineCap=\"${p.strokeCap.name.lowercase()}\""
@@ -83,7 +92,52 @@ object VectorDrawableWriter {
 
         sb.append(pad).append("<path")
         appendAttrs(sb, attrs, pad)
-        sb.append("/>\n")
+        if (p.fillGradient == null && p.strokeGradient == null) {
+            sb.append("/>\n")
+            return
+        }
+        sb.append(">\n")
+        p.fillGradient?.let { writeGradient(sb, "fillColor", it, indent + 1) }
+        p.strokeGradient?.let { writeGradient(sb, "strokeColor", it, indent + 1) }
+        sb.append(pad).append("</path>\n")
+    }
+
+    /** A gradient paint as the `<aapt:attr name="android:[attr]">` child that inlines it. */
+    private fun writeGradient(sb: StringBuilder, attr: String, g: VectorGradient, indent: Int) {
+        val pad = "    ".repeat(indent)
+        val inner = pad + "    "
+        val attrs = ArrayList<String>(6)
+        when (g.kind) {
+            GradientKind.LINEAR -> {
+                attrs += "android:type=\"linear\""
+                attrs += "android:startX=\"${num(g.startX)}\""
+                attrs += "android:startY=\"${num(g.startY)}\""
+                attrs += "android:endX=\"${num(g.endX)}\""
+                attrs += "android:endY=\"${num(g.endY)}\""
+            }
+            GradientKind.RADIAL -> {
+                attrs += "android:type=\"radial\""
+                attrs += "android:centerX=\"${num(g.centerX)}\""
+                attrs += "android:centerY=\"${num(g.centerY)}\""
+                attrs += "android:gradientRadius=\"${num(g.radius)}\""
+            }
+            GradientKind.SWEEP -> {
+                attrs += "android:type=\"sweep\""
+                attrs += "android:centerX=\"${num(g.centerX)}\""
+                attrs += "android:centerY=\"${num(g.centerY)}\""
+            }
+        }
+        if (g.tile != GradientTile.CLAMP) attrs += "android:tileMode=\"${g.tile.name.lowercase()}\""
+        sb.append(pad).append("<aapt:attr name=\"android:").append(attr).append("\">\n")
+        sb.append(inner).append("<gradient")
+        appendAttrs(sb, attrs, inner)
+        sb.append(">\n")
+        for (i in g.colors.indices) {
+            sb.append(inner).append("    <item android:offset=\"").append(num(g.offsets.getOrElse(i) { 0f }))
+                .append("\" android:color=\"").append(hex(g.colors[i])).append("\"/>\n")
+        }
+        sb.append(inner).append("</gradient>\n")
+        sb.append(pad).append("</aapt:attr>\n")
     }
 
     /** One attribute stays on the tag line; several go one per line, indented under it (AGP's own style). */

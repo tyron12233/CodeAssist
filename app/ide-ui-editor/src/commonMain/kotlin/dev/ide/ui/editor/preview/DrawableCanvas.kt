@@ -11,8 +11,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.ide.ui.backend.UiDrawable
 import dev.ide.ui.backend.UiGradient
+import dev.ide.ui.backend.UiVectorGradient
 import dev.ide.ui.backend.UiVectorGroup
 import dev.ide.ui.backend.UiVectorNode
 import dev.ide.ui.backend.UiVectorPath
@@ -192,13 +195,13 @@ private fun DrawScope.drawVectorPath(p: UiVectorPath, rootAlpha: Float, parsePat
     val parsed = parsePath(p.pathData, p.fillRule == "evenOdd")
     // Like VectorDrawable, an offset alone does not trim: only a start or end short of the whole path does.
     val path = if (p.trimPathStart != 0f || p.trimPathEnd != 1f) trimmed(parsed, p) else parsed
-    p.fillColor?.let {
-        drawPath(path, argbColor(it), alpha = (p.fillAlpha * rootAlpha).coerceIn(0f, 1f), style = Fill)
+    vectorBrush(p.fillGradient, p.fillColor)?.let {
+        drawPath(path, it, alpha = (p.fillAlpha * rootAlpha).coerceIn(0f, 1f), style = Fill)
     }
-    val stroke = p.strokeColor
-    if (stroke != null && p.strokeWidthVp > 0f) {
+    val stroke = if (p.strokeWidthVp > 0f) vectorBrush(p.strokeGradient, p.strokeColor) else null
+    if (stroke != null) {
         drawPath(
-            path, argbColor(stroke),
+            path, stroke,
             alpha = (p.strokeAlpha * rootAlpha).coerceIn(0f, 1f),
             style = Stroke(
                 width = p.strokeWidthVp,
@@ -215,6 +218,39 @@ private fun DrawScope.drawVectorPath(p: UiVectorPath, rootAlpha: Float, parsePat
                 },
             ),
         )
+    }
+}
+
+/** What a path's fill or stroke is painted with: its [gradient] when it has one, else its flat [color]. */
+private fun vectorBrush(gradient: UiVectorGradient?, color: Long?): Brush? =
+    if (gradient != null) vectorGradientBrush(gradient) else color?.let { SolidColor(argbColor(it)) }
+
+/**
+ * A vector path's gradient as a brush. The scope is already in the path's own coordinates (viewport units,
+ * inside its groups' transforms), which is the space the gradient's points are written in, so they are used
+ * as they stand. Null for a gradient that paints nothing: no stops, or a radial one with no radius, which the
+ * platform refuses to inflate.
+ */
+internal fun vectorGradientBrush(g: UiVectorGradient): Brush? {
+    if (g.colors.isEmpty()) return null
+    // A platform gradient shader needs two stops; one stop is that colour everywhere.
+    if (g.colors.size == 1) return SolidColor(argbColor(g.colors[0]))
+    var last = 0f
+    val stops = Array(g.colors.size) { i ->
+        // Stops are taken in the order written; one that steps backwards sits on the stop before it.
+        last = maxOf(last, g.offsets.getOrElse(i) { 1f }.coerceIn(0f, 1f))
+        last to argbColor(g.colors[i])
+    }
+    val tile = when (g.tile) {
+        "repeat" -> TileMode.Repeated
+        "mirror" -> TileMode.Mirror
+        else -> TileMode.Clamp
+    }
+    val center = Offset(g.centerX, g.centerY)
+    return when (g.kind) {
+        "radial" -> if (g.radius > 0f) Brush.radialGradient(*stops, center = center, radius = g.radius, tileMode = tile) else null
+        "sweep" -> Brush.sweepGradient(*stops, center = center)
+        else -> Brush.linearGradient(*stops, start = Offset(g.startX, g.startY), end = Offset(g.endX, g.endY), tileMode = tile)
     }
 }
 
