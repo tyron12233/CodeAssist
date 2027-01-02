@@ -12,6 +12,7 @@ import dev.ide.ui.backend.UiJdkInfo
 import dev.ide.ui.backend.UiSdkDownload
 import dev.ide.ui.backend.UiSdkManagerState
 import dev.ide.ui.backend.UiSdkPackage
+import dev.ide.ui.backend.UiSdkPlatform
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -149,6 +150,45 @@ class SdkManagerService(
      */
     fun installedPlatforms(): Map<Int, Path> =
         runCatching { AndroidSdkInstaller.installedPlatforms(androidSdkRoot()) }.getOrDefault(emptyMap())
+
+    /**
+     * Every API level there is a platform for: the installed ones, and the ones the repository offers, each
+     * with the package to download when it is not installed yet. Several packages can hold one level
+     * (`android-36` and `android-36.1`); the plain one is taken, then the newest minor, as
+     * [AndroidSdkInstaller.installedPlatforms] picks among installed ones.
+     *
+     * The repository is asked once a session and remembered; when it cannot be reached (offline) the answer
+     * is the installed platforms alone, so a level the user already has is always offered.
+     */
+    suspend fun platforms(): List<UiSdkPlatform> = withContext(Dispatchers.IO) {
+        val installed = installedPlatforms().keys
+        val repo = repository ?: runCatching { fetchRepository() }.getOrNull()
+        val offered = HashMap<Int, AndroidSdkInstaller.RepoPackage>()
+        repo?.packages.orEmpty().forEach { pkg ->
+            if (pkg.category != AndroidSdkInstaller.Category.PLATFORMS || pkg.archiveUrl == null) return@forEach
+            val level = AndroidSdkInstaller.platformLevel(pkg.path) ?: return@forEach
+            val current = offered[level]
+            if (current == null || platformRank(pkg.path) > platformRank(current.path)) offered[level] = pkg
+        }
+        (installed + offered.keys).sorted().map { level ->
+            val pkg = offered[level]?.takeIf { level !in installed }
+            UiSdkPlatform(
+                level = level,
+                installed = level in installed,
+                download = pkg?.let {
+                    UiSdkPackage(
+                        it.path, it.displayName, it.category.name, it.sizeBytes, installed = false, installable = true,
+                        license = it.license,
+                        licenseAccepted = it.license.let { id -> id == null || isLicenseAccepted(id, repo?.licenses?.get(id)) },
+                    )
+                },
+            )
+        }
+    }
+
+    /** `platforms;android-36` above every `platforms;android-36.N`, and a higher N above a lower one. */
+    private fun platformRank(path: String): Int =
+        path.substringAfterLast('-').substringAfter('.', "").toIntOrNull() ?: Int.MAX_VALUE
 
     /** Start downloading one Android source or platform package by its sdkmanager id (`sources;android-34`,
      *  `platforms;android-34`) on the background scope. A package under a license needs [acceptLicense]

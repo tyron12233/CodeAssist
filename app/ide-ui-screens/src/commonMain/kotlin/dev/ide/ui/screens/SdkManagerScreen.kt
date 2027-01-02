@@ -296,7 +296,7 @@ private fun FailureBlock(
 
 /** The plain-language sentence for [failure]. */
 @Composable
-private fun failureSentence(failure: UiSdkFailure): String = when (failure.kind) {
+internal fun failureSentence(failure: UiSdkFailure): String = when (failure.kind) {
     SdkFailureKind.OFFLINE -> stringResource(Res.string.sdk_fail_offline)
     SdkFailureKind.STORAGE_FULL -> stringResource(Res.string.sdk_fail_storage)
     SdkFailureKind.NOT_FOUND -> stringResource(Res.string.sdk_fail_not_found)
@@ -467,7 +467,7 @@ private fun JdkSection(state: SdkManagerState) {
 
 /** The license a package needs accepted before it installs, shown in full with Accept and Decline. */
 @Composable
-private fun LicenseDialog(prompt: LicensePrompt, onAccept: () -> Unit, onDecline: () -> Unit) {
+internal fun LicenseDialog(prompt: LicensePrompt, onAccept: () -> Unit, onDecline: () -> Unit) {
     CenteredDialog(visible = true, onDismiss = onDecline) {
         Column(
             Modifier.widthIn(max = 520.dp).padding(horizontal = 16.dp)

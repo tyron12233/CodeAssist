@@ -15,6 +15,12 @@ interface SdkService {
      *  Manager can put the platforms the project needs first. */
     suspend fun sdkProjectPlatformLevels(): Set<Int> = emptySet()
 
+    /**
+     * The Android platforms a module can be built against: the installed ones, and the ones the SDK repository
+     * offers for download. With the repository out of reach it is the installed ones alone.
+     */
+    suspend fun sdkPlatforms(): List<UiSdkPlatform> = emptyList()
+
     /** Start downloading one Android package by id; returns immediately. */
     suspend fun installSdkPackage(path: String): String = "Not supported."
 

@@ -258,6 +258,17 @@
     <string name="package_name">اسم الحزمة</string>
     <string name="creating">جاري الإنشاء…</string>
     <string name="create_project">إنشاء مشروع</string>
+    <string name="create_project_and_download">إنشاء وتنزيل</string>
+    <string name="create_next">التالي</string>
+    <string name="create_step_of">الخطوة %1$d من %2$d</string>
+    <string name="create_card_project">المشروع</string>
+    <string name="create_card_project_hint">اسم المشروع وكيفية تسمية كوده.</string>
+    <string name="create_name_hint">يظهر في قائمة مشاريعك. يمكنك إعادة تسميته لاحقًا.</string>
+    <string name="create_package_hint">الحزمة الأساسية لكود البداية، وتكون عادةً نطاقًا معكوسًا.</string>
+    <string name="create_card_options">خيارات</string>
+    <string name="create_download_option">تنزيل</string>
+    <string name="create_download_note">%1$s غير مثبَّت. سيُنزَّل عند إنشاء المشروع.</string>
+    <string name="create_download_note_sized">%1$s غير مثبَّت. سيُنزَّل عند إنشاء المشروع (%2$s).</string>
     <string name="no_templates_available">لا توجد قوالب متاحة.</string>
     <string name="compatibility">التوافق</string>
 
@@ -2856,6 +2867,7 @@
     <string name="sdk_license_decline">رفض</string>
     <string name="sdk_license_unavailable">تعذّر تحميل نص الترخيص. تحقق من اتصالك وحاول مرة أخرى.</string>
     <string name="modcfg_platform_missing">لم يُثبَّت compileSdk %1$d، لذا تُترجَم هذه الوحدة ويُكمَل كودها مقابل API %2$d. ثبّت Android SDK Platform %1$d من مدير SDK.</string>
+    <string name="modcfg_platform_download_sized">تنزيل (%1$s)</string>
     <!-- Editor color scheme -->
     <string name="colors_title">ألوان المحرر</string>
     <string name="colors_scheme">النظام اللوني</string>

@@ -116,6 +116,7 @@ class BackendTextCoverageTest {
                             is UiTemplateParam.Toggle -> Unit
                         }
                     }
+                    t.sections.forEach { s -> add(s.title); add(s.description) }
                 }
                 add("Other")
                 // Plugins screen: a bundled plugin's name and description.

@@ -435,6 +435,9 @@ internal class ModuleSettingsState(
         }
     }
 
+    /** Read the module again after something outside this screen changed what it shows (a platform installed). */
+    fun refresh() = reload()
+
     private fun reload() {
         scope.launch {
             loading = true

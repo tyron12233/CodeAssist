@@ -6,6 +6,7 @@ import dev.ide.model.template.TemplateArgs
 import dev.ide.model.template.TemplateCategory
 import dev.ide.model.template.TemplateId
 import dev.ide.model.template.TemplateParameter
+import dev.ide.model.template.TemplateSection
 import dev.ide.templates.TemplateSupport
 import dev.ide.core.gradle.GradleKmp
 import dev.ide.core.kmp.KmpNative
@@ -26,6 +27,10 @@ internal object KmpTemplateSupport {
 
     const val IOS = "ios"
     const val GRADLE = "gradle"
+
+    /** One card for both switches: they are the same question, what the project is built with and for. */
+    val sections: List<TemplateSection> =
+        listOf(TemplateSection("Build setup", "How the project is built and which targets it has.", listOf(GRADLE, IOS)))
 
     val parameters: List<TemplateParameter> = listOf(
         TemplateParameter.Toggle(
@@ -167,6 +172,8 @@ object KmpComposeAppTemplate : ProjectTemplate {
     override val iconId = "kotlin"
 
     override fun parameters(): List<TemplateParameter> = KmpTemplateSupport.parameters
+
+    override fun sections(): List<TemplateSection> = KmpTemplateSupport.sections
 
     override fun generate(scaffold: ProjectScaffold, args: TemplateArgs) {
         val pkg = args.packageName
@@ -441,6 +448,8 @@ object KmpLibraryTemplate : ProjectTemplate {
     override val iconId = "kotlin"
 
     override fun parameters(): List<TemplateParameter> = KmpTemplateSupport.parameters
+
+    override fun sections(): List<TemplateSection> = KmpTemplateSupport.sections
 
     override fun generate(scaffold: ProjectScaffold, args: TemplateArgs) {
         val pkg = args.packageName

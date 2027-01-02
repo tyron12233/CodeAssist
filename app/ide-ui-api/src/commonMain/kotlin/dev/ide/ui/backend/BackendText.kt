@@ -191,4 +191,5 @@ fun UiProjectTemplate.localized(t: BackendText): UiProjectTemplate = if (t.isEmp
             is UiTemplateParam.Toggle -> p.copy(label = t.tr(p.label), help = t.trOrNull(p.help))
         }
     },
+    sections = sections.map { it.copy(title = t.tr(it.title), description = t.trOrNull(it.description)) },
 )

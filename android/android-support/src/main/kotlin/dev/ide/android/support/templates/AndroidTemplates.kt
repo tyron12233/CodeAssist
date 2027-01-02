@@ -10,6 +10,7 @@ import dev.ide.model.template.TemplateCategory
 import dev.ide.model.template.TemplateDependency
 import dev.ide.model.template.TemplateId
 import dev.ide.model.template.TemplateParameter
+import dev.ide.model.template.TemplateSection
 
 /** Shared helpers for the built-in Android templates. */
 internal object AndroidTemplateSupport {
@@ -42,7 +43,7 @@ internal object AndroidTemplateSupport {
     /** The targetSdk picker: the API level the app is tested/optimised against, newest by default (Play
      *  requires a current target, and an old one opts the app into compatibility behaviour). */
     val targetSdkParam = TemplateParameter.Choice(
-        key = "targetSdk",
+        key = AndroidApiLevels.TARGET_SDK_PARAMETER,
         label = "Target SDK",
         options = options(AndroidApiLevels.TARGET_SDK_LEVELS),
         defaultIndex = AndroidApiLevels.TARGET_SDK_LEVELS.lastIndex,
@@ -63,6 +64,29 @@ internal object AndroidTemplateSupport {
 
     /** What every built-in template compiles against: the newest level the IDE ships support for. */
     const val COMPILE_SDK = AndroidApiLevels.LATEST
+
+    /**
+     * The compileSdk of a new module that targets [targetSdk]: [COMPILE_SDK], or the target itself when that
+     * is newer (a platform the user installed, or picked to download), since a module cannot target a level
+     * it does not compile against.
+     */
+    fun compileSdkFor(targetSdk: Int): Int = maxOf(COMPILE_SDK, targetSdk)
+
+    /** [languageParam], asked on the first step with the project's name: it is part of what the project is. */
+    val languageSection = TemplateSection(
+        "Language", "Language of the starter source files.", listOf(languageParam.key), withProject = true,
+    )
+
+    /** The step for the API levels a template asks for, each a point on the scale of Android versions. */
+    val sdkSection = TemplateSection(
+        title = "Android versions",
+        description = "Which versions of Android the app runs on and is built for.",
+        parameters = listOf(minSdkParam.key, targetSdkParam.key),
+        scale = true,
+    )
+
+    /** The language and the API levels, for a template that asks for both. */
+    val sections: List<TemplateSection> = listOf(languageSection, sdkSection)
 
     /** Google's Material Components for Android — the library behind Material You theming + the FAB/Snackbar. */
     const val MATERIAL_COORDINATE = "com.google.android.material:material:1.14.0"
@@ -111,6 +135,8 @@ object AndroidAppTemplate : ProjectTemplate {
         AndroidTemplateSupport.targetSdkParam,
     )
 
+    override fun sections(): List<TemplateSection> = AndroidTemplateSupport.sections
+
     override fun generate(scaffold: ProjectScaffold, args: TemplateArgs) {
         val pkg = args.packageName
         val minSdk = args.int("minSdk", 26)
@@ -128,7 +154,7 @@ object AndroidAppTemplate : ProjectTemplate {
                     AndroidFacet(
                         nonTransitiveRClass = true,   // AGP 8's default for new projects
                         namespace = pkg,
-                        compileSdk = AndroidTemplateSupport.COMPILE_SDK,
+                        compileSdk = AndroidTemplateSupport.compileSdkFor(targetSdk),
                         minSdk = minSdk,
                         targetSdk = targetSdk,
                     ),
@@ -267,6 +293,8 @@ object MaterialYouAppTemplate : ProjectTemplate {
         AndroidTemplateSupport.targetSdkParam,
     )
 
+    override fun sections(): List<TemplateSection> = AndroidTemplateSupport.sections
+
     override fun dependencies(args: TemplateArgs): List<TemplateDependency> =
         listOf(TemplateDependency(module = "app", coordinate = AndroidTemplateSupport.MATERIAL_COORDINATE))
 
@@ -286,7 +314,7 @@ object MaterialYouAppTemplate : ProjectTemplate {
                     AndroidFacet(
                         nonTransitiveRClass = true,   // AGP 8's default for new projects
                         namespace = pkg,
-                        compileSdk = AndroidTemplateSupport.COMPILE_SDK,
+                        compileSdk = AndroidTemplateSupport.compileSdkFor(targetSdk),
                         minSdk = minSdk,
                         targetSdk = targetSdk,
                     ),
@@ -480,6 +508,8 @@ object AndroidLibraryTemplate : ProjectTemplate {
         AndroidTemplateSupport.languageParam,
         AndroidTemplateSupport.minSdkParam,
     )
+
+    override fun sections(): List<TemplateSection> = AndroidTemplateSupport.sections
 
     override fun generate(scaffold: ProjectScaffold, args: TemplateArgs) {
         val pkg = args.packageName

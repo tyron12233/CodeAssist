@@ -130,7 +130,7 @@ Three control kinds, and one validation hint the screen applies client-side:
 | Control | Renders as |
 | --- | --- |
 | `TemplateParameter.Text` | A text field, optionally validated as `IDENTIFIER`, `PACKAGE_NAME` or `PROJECT_NAME` |
-| `TemplateParameter.Choice` | Segmented chips or a dropdown over `options`, defaulting to `defaultIndex` |
+| `TemplateParameter.Choice` | A segmented row for two or three short options, radio rows for a handful, a menu beyond that, defaulting to `defaultIndex` |
 | `TemplateParameter.Toggle` | An on/off switch |
 
 Read them back through `TemplateArgs`, always with a default, because a value can be absent or blank:
@@ -145,6 +145,27 @@ val pkg = args.packageName            // reserved: the base package / Android na
 
 A single-option `Choice` is a control the user cannot change. If a value is fixed, hard-code it rather than
 rendering a chip that does nothing.
+
+### Grouping inputs into steps
+
+With nothing more said, every parameter is on one page under the project's name. Override `sections()` to
+group them: each `TemplateSection` is a step of its own after the one that names the project, under its
+title and a line saying what its settings are for.
+
+```kotlin
+override fun sections(): List<TemplateSection> = listOf(
+    TemplateSection("Game", "What the starter game is built with.", listOf("mainClass", "box2d")),
+    TemplateSection("Android versions", "Which versions of Android the game runs on.", listOf("minSdk"), scale = true),
+)
+```
+
+- `parameters` names the section's parameters by key, in the order they are shown. A parameter no section
+  names stays on the first step.
+- `withProject = true` keeps the section on the first step, for a choice that is part of what the project is
+  (its language).
+- `scale = true` says the section's choices are points on one ordered scale, such as API levels. Each is
+  shown as a strip of levels to pick from. Label such options in two parts around a middle dot
+  (`"API 36 · Android 16"`): the strip shows the number large and the name under it.
 
 ## 5. Step 3: author the model
 
@@ -502,11 +523,12 @@ Everything here is in `project-model-api`, package `dev.ide.model.template` unle
 
 | Type | What it is |
 | --- | --- |
-| `ProjectTemplate` | The template: identity, `parameters()`, `generate()`, `dependencies()` |
+| `ProjectTemplate` | The template: identity, `parameters()`, `sections()`, `generate()`, `dependencies()` |
 | `ProjectTemplateExtensionPoint` | `platform.projectTemplate`, where a template is contributed |
 | `TemplateId` | The template's stable id |
 | `TemplateCategory` | `ANDROID` / `JAVA` / `KOTLIN` / `PLUGIN` / `OTHER` |
 | `TemplateParameter` | `Text` / `Choice` / `Toggle`, one control each |
+| `TemplateSection` | A group of parameters shown as one step: `title`, `description`, `parameters`, `scale`, `withProject` |
 | `TextValidation` | `NONE` / `IDENTIFIER` / `PACKAGE_NAME` / `PROJECT_NAME` |
 | `TemplateArgs` | The collected values: `string`/`int`/`bool`, plus `name` and `packageName` |
 | `ProjectScaffold` | `workspace`, `rootDir`, `languageLevel`, `moduleType(id)`, `writeText`, `writeBytes` |

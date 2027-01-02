@@ -112,6 +112,17 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="package_name">Nama paket</string>
     <string name="creating">Membuat…</string>
     <string name="create_project">Buat Proyek</string>
+    <string name="create_project_and_download">Buat dan unduh</string>
+    <string name="create_next">Berikutnya</string>
+    <string name="create_step_of">Langkah %1$d dari %2$d</string>
+    <string name="create_card_project">Proyek</string>
+    <string name="create_card_project_hint">Nama proyek dan penamaan kodenya.</string>
+    <string name="create_name_hint">Ditampilkan di daftar proyek Anda. Anda bisa mengganti namanya nanti.</string>
+    <string name="create_package_hint">Paket dasar kode awal, biasanya berupa domain terbalik.</string>
+    <string name="create_card_options">Opsi</string>
+    <string name="create_download_option">Unduh</string>
+    <string name="create_download_note">%1$s belum terpasang. Akan diunduh saat Anda membuat proyek.</string>
+    <string name="create_download_note_sized">%1$s belum terpasang. Akan diunduh saat Anda membuat proyek (%2$s).</string>
     <string name="no_templates_available">Tidak ada templat yang tersedia.</string>
     <string name="compatibility">Kompatibilitas</string>
 
@@ -2416,6 +2427,7 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="modcfg_unsaved_changes">Perubahan belum disimpan</string>
     <string name="modcfg_discard">Buang</string>
     <string name="modcfg_platform_missing">compileSdk %1$d belum terpasang, jadi modul ini dikompilasi dan dilengkapi dengan API %2$d. Pasang Android SDK Platform %1$d di SDK Manager.</string>
+    <string name="modcfg_platform_download_sized">Unduh (%1$s)</string>
     <string name="set_editor_hscrollbar">Bilah gulir horizontal</string>
     <string name="set_editor_hscrollbar_desc">Tampilkan bilah yang dapat diseret di tepi bawah saat baris melewati tampilan (bungkus kata tidak menyisakan apa pun untuk digulir)</string>
     <string name="set_editor_scroll_gutter">Gulir nomor baris bersama kode</string>

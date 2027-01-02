@@ -567,6 +567,8 @@ private fun ModuleDetail(
 ) {
     val settings = rememberModuleSettingsState(backend, moduleName)
     val config = settings.config
+    // For the "compileSdk N is not installed" line: its Download button, and the re-read once it lands.
+    val platformDownload = rememberPlatformDownloadState(backend, onInstalled = settings::refresh)
     // Discard re-derives every edit from the loaded config, the same way a fresh load does.
     var revision by remember(config) { mutableStateOf(0) }
     val draft = remember(config, revision) { config?.let(::ModuleDraft) }
@@ -609,13 +611,13 @@ private fun ModuleDetail(
                     }
                     draft == null -> Box(pane) { PaneNotApplicable(stringResource(Res.string.modcfg_couldnt_load_config)) }
                     current == ModulesTab.App && draft.android != null -> ModulePage(pane, keys = listOf(SettingAnchor.IDENTITY, SettingAnchor.SDK, SettingAnchor.VERSION), jump = jump) { twoColumn ->
-                        androidAppSections(draft.android, draft.config.missingPlatform, codeFont, twoColumn)
+                        androidAppSections(draft.android, draft.config.missingPlatform, platformDownload, codeFont, twoColumn)
                     }
                     current == ModulesTab.Build && draft.android != null -> BuildPage(backend, moduleName, draft.android, settings, codeFont, onOpenKeystoreManager, jump, pane)
                     current == ModulesTab.Advanced && draft.android != null -> PackagingPane(
                         backend, moduleName, codeFont, pane, jump = jump, leadingKeys = listOf(SettingAnchor.ADVANCED),
                     ) { androidAdvancedSections(draft.android, codeFont) }
-                    else -> CodePage(backend, draft, settings, android == true, codeFont, jump, pane)
+                    else -> CodePage(backend, draft, settings, platformDownload, android == true, codeFont, jump, pane)
                 }
                 // Under every page, not at the foot of one form: an edit on any of them is unsaved until this is
                 // pressed, and it slides in the moment anything differs from what was loaded.
@@ -634,6 +636,9 @@ private fun ModuleDetail(
             onAdd = settings::addSourceRoot,
         )
         ConfigToastHost(settings.toast, Modifier.align(Alignment.BottomCenter))
+        platformDownload.licensePrompt?.let { prompt ->
+            LicenseDialog(prompt, onAccept = platformDownload::acceptLicense, onDecline = platformDownload::declineLicense)
+        }
     }
 }
 
@@ -663,8 +668,8 @@ private fun BuildPage(
 /** How the code is compiled: language level and SDK, what runs, where the sources are, and what is switched on. */
 @Composable
 private fun CodePage(
-    backend: IdeBackend, draft: ModuleDraft, settings: ModuleSettingsState, android: Boolean, codeFont: FontFamily,
-    jump: SettingJump?, modifier: Modifier,
+    backend: IdeBackend, draft: ModuleDraft, settings: ModuleSettingsState, platformDownload: PlatformDownloadState,
+    android: Boolean, codeFont: FontFamily, jump: SettingJump?, modifier: Modifier,
 ) {
     val config = draft.config
     // Only an Android module has build features and compiler plugins to switch; asking for them elsewhere
@@ -688,7 +693,7 @@ private fun CodePage(
     Box(modifier) {
         ModulePage(Modifier.fillMaxSize(), keys = keys, jump = jump) { twoColumn ->
             if (jvm) item(SettingAnchor.GENERAL) {
-                GeneralCard(config, draft.level, { draft.level = it }, draft.sdk, { draft.sdk = it }, codeFont, backend.project.rootPath, twoColumn)
+                GeneralCard(config, draft.level, { draft.level = it }, draft.sdk, { draft.sdk = it }, platformDownload, codeFont, backend.project.rootPath, twoColumn)
             }
             if (config.kmpTargets.size > 1) item("kmp") { KmpTargetCard(config.kmpTargets, config.kmpActiveTarget, settings::switchTarget) }
             config.runConfig?.let { rc -> item(SettingAnchor.RUN) { RunConfigCard(rc, draft.mainClass, codeFont, runsClass = jvm) } }
@@ -1121,6 +1126,7 @@ private fun GeneralCard(
     onLevel: (String) -> Unit,
     sdk: String,
     onSdk: (String) -> Unit,
+    platformDownload: PlatformDownloadState,
     codeFont: FontFamily,
     projectRoot: String,
     twoColumn: Boolean,
@@ -1160,6 +1166,7 @@ private fun GeneralCard(
         }
         config.missingPlatform?.let { mp ->
             Notice(stringResource(Res.string.modcfg_platform_missing, mp.compileSdk, mp.usedLevel), error = true)
+            MissingPlatformDownload(mp.compileSdk, platformDownload)
         }
     }
 }

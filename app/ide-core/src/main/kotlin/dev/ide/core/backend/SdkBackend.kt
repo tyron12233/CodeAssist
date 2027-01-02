@@ -7,6 +7,7 @@ import dev.ide.ui.backend.UiAndroidSourcesInfo
 import dev.ide.ui.backend.UiJdkInfo
 import dev.ide.ui.backend.UiSdkManagerState
 import dev.ide.ui.backend.UiSdkPackage
+import dev.ide.ui.backend.UiSdkPlatform
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,8 @@ internal class SdkBackend(private val ctx: BackendContext) : SdkService {
     override suspend fun sdkProjectPlatformLevels(): Set<Int> =
         ctx.servicesOrNull?.modules()?.mapNotNullTo(HashSet()) { it.facets.get(AndroidFacet.KEY)?.compileSdk }
             ?: emptySet()
+    override suspend fun sdkPlatforms(): List<UiSdkPlatform> = ctx.sdkManager?.platforms() ?: emptyList()
+
     override suspend fun installSdkPackage(path: String): String =
         ctx.sdkManager?.installAndroidPackage(path) ?: "No SDK manager available."
     override suspend fun sdkLicenseText(id: String): String? = ctx.sdkManager?.licenseText(id)

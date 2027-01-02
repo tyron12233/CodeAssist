@@ -114,6 +114,17 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="package_name">Nome do pacote</string>
     <string name="creating">Criando…</string>
     <string name="create_project">Criar Projeto</string>
+    <string name="create_project_and_download">Criar e baixar</string>
+    <string name="create_next">Próximo</string>
+    <string name="create_step_of">Etapa %1$d de %2$d</string>
+    <string name="create_card_project">Projeto</string>
+    <string name="create_card_project_hint">Como ele se chama e como o código é nomeado.</string>
+    <string name="create_name_hint">Aparece na sua lista de projetos. Você pode renomeá-lo depois.</string>
+    <string name="create_package_hint">O pacote base do código inicial, normalmente um domínio invertido.</string>
+    <string name="create_card_options">Opções</string>
+    <string name="create_download_option">Baixar</string>
+    <string name="create_download_note">%1$s não está instalado. O download é feito ao criar o projeto.</string>
+    <string name="create_download_note_sized">%1$s não está instalado. O download é feito ao criar o projeto (%2$s).</string>
     <string name="no_templates_available">Nenhum modelo disponível.</string>
     <string name="compatibility">Compatibilidade</string>
 
@@ -2529,6 +2540,7 @@ Nunca coletamos seu código, nomes de arquivos ou projetos, o que você digita o
     <string name="modcfg_unsaved_changes">Alterações não salvas</string>
     <string name="modcfg_discard">Descartar</string>
     <string name="modcfg_platform_missing">O compileSdk %1$d não está instalado, então este módulo compila e recebe sugestões com a API %2$d. Instale a Android SDK Platform %1$d no Gerenciador de SDK.</string>
+    <string name="modcfg_platform_download_sized">Baixar (%1$s)</string>
     <string name="set_editor_hscrollbar">Barra de rolagem horizontal</string>
     <string name="set_editor_hscrollbar_desc">Mostrar uma barra arrastável na borda inferior quando uma linha passa da área visível (com quebra de linha não há o que rolar)</string>
     <string name="set_editor_scroll_gutter">Rolar os números de linha com o código</string>

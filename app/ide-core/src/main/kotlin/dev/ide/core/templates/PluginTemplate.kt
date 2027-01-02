@@ -10,6 +10,7 @@ import dev.ide.model.template.TemplateCategory
 import dev.ide.model.template.TemplateDependency
 import dev.ide.model.template.TemplateId
 import dev.ide.model.template.TemplateParameter
+import dev.ide.model.template.TemplateSection
 import dev.ide.model.template.TemplateRepository
 import dev.ide.model.template.TextValidation
 import dev.ide.plugin.PLUGIN_API_VERSION
@@ -47,6 +48,9 @@ class CodeAssistPluginTemplate(
         "A plugin for this IDE, packaged as its own app. Adds a command, a settings page, or a UI panel."
     override val category = TemplateCategory.PLUGIN
     override val iconId = "pkg"
+
+    override fun sections(): List<TemplateSection> =
+        listOf(TemplateSection("Plugin", "What the plugin is and what it adds to the IDE.", listOf(PLUGIN_ID, CONTRIBUTES)))
 
     override fun parameters(): List<TemplateParameter> = listOf(
         TemplateParameter.Text(

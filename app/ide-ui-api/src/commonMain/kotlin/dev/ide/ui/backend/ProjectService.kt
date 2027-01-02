@@ -37,6 +37,13 @@ interface ProjectService {
     /** The templates the Create-Project gallery offers. */
     fun projectTemplates(): List<UiProjectTemplate> = emptyList()
 
+    /**
+     * [templateId]'s parameters with what only a lookup can tell: an Android template's Target SDK also lists
+     * the platforms that are installed, and the ones the SDK repository offers for download. Null when there is
+     * nothing to add to what [projectTemplates] gave (an unknown template, or a host with no SDK manager).
+     */
+    suspend fun templateParameters(templateId: String): List<UiTemplateParam>? = null
+
     /** Create a new project from [templateId] with [args]; becomes active (bumps [projectEpoch]). */
     suspend fun createProject(templateId: String, args: Map<String, String>): UiProjectResult =
         UiProjectResult(false, "Project creation not supported by this backend")

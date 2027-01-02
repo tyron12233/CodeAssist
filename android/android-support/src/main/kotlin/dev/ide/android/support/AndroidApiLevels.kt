@@ -40,8 +40,9 @@ object AndroidApiLevels {
      * It tracks the `android.jar` that `:ide-android` bundles, which is the compile ceiling on device (a
      * device build has no other platform to compile against). Desktop resolves whatever is installed
      * (`AndroidSdk.detect` takes the highest platform present), so a module that sets a higher level by hand
-     * still builds there. Android 17 (API 37) is therefore NOT offered yet: raising this means bundling the
-     * API 37 jar first, which costs about 15 MB of APK.
+     * still builds there. Android 17 (API 37) is therefore not in [LEVELS]: raising this means bundling the
+     * API 37 jar first, which costs about 15 MB of APK. A newer level is offered all the same once its
+     * platform is installed, or can be downloaded ([newerTargetLevels]).
      */
     const val LATEST: Int = 36
 
@@ -62,8 +63,26 @@ object AndroidApiLevels {
      */
     const val DEFAULT_MIN_SDK: Int = 26
 
-    /** "API 36 · Android 16" for a known level, else just the number. */
-    fun label(api: Int): String = LEVELS.firstOrNull { it.api == api }?.label ?: "API $api"
+    /**
+     * Releases newer than [LATEST] that are known by name. Not in [LEVELS]: a new project is only offered one
+     * of these when the host has its platform, or can download it ([newerTargetLevels]).
+     */
+    private val NEWER_RELEASES: Map<Int, String> = mapOf(37 to "17")
+
+    /** "API 36 · Android 16" for a level known by name, else just the number. */
+    fun label(api: Int): String =
+        LEVELS.firstOrNull { it.api == api }?.label ?: NEWER_RELEASES[api]?.let { Level(api, it).label } ?: "API $api"
+
+    /** The key of the Target SDK choice the Android templates ask for, whose options [newerTargetLevels] extends. */
+    const val TARGET_SDK_PARAMETER: String = "targetSdk"
+
+    /**
+     * The levels among [platforms] (the API levels the host has a platform for, or can get one for) that a new
+     * project can target beyond the ones every install offers: those newer than [LATEST], ascending. An older
+     * platform adds nothing, since [TARGET_SDK_LEVELS] already lists what is worth targeting and the module
+     * compiles against [LATEST] either way.
+     */
+    fun newerTargetLevels(platforms: Collection<Int>): List<Int> = platforms.filter { it > LATEST }.distinct().sorted()
 
     /**
      * The API level of the platform [androidJar] comes from: its `platforms/android-<level>` dir (a minor

@@ -221,6 +221,17 @@
     <string name="package_name">パッケージ名</string>
     <string name="creating">作成中…</string>
     <string name="create_project">プロジェクトを作成</string>
+    <string name="create_project_and_download">作成してダウンロード</string>
+    <string name="create_next">次へ</string>
+    <string name="create_step_of">ステップ %1$d/%2$d</string>
+    <string name="create_card_project">プロジェクト</string>
+    <string name="create_card_project_hint">プロジェクトの名前と、コードの名前の付け方です。</string>
+    <string name="create_name_hint">プロジェクト一覧に表示されます。あとで名前を変更できます。</string>
+    <string name="create_package_hint">スターターコードのベースパッケージです。通常は逆順のドメイン名です。</string>
+    <string name="create_card_options">オプション</string>
+    <string name="create_download_option">ダウンロード</string>
+    <string name="create_download_note">%1$sはインストールされていません。プロジェクトの作成時にダウンロードされます。</string>
+    <string name="create_download_note_sized">%1$sはインストールされていません。プロジェクトの作成時にダウンロードされます（%2$s）。</string>
     <string name="no_templates_available">利用できるテンプレートはありません。</string>
     <string name="compatibility">互換性</string>
     <string name="block_cannot_project">このファイルはまだブロックとして表示できません。</string>
@@ -2269,6 +2280,7 @@
     <string name="modcfg_platform_sdk">プラットフォームSDK</string>
     <string name="modcfg_platform_sdk_auto">自動（%1$s）</string>
     <string name="modcfg_platform_missing">compileSdk %1$dがインストールされていないため、このモジュールはAPI %2$dでコンパイルと補完を行います。SDKマネージャーでAndroid SDK Platform %1$dをインストールしてください。</string>
+    <string name="modcfg_platform_download_sized">ダウンロード（%1$s）</string>
     <string name="set_page_appearance">外観</string>
     <string name="set_page_editor">エディター</string>
     <string name="set_page_completion">コード補完</string>

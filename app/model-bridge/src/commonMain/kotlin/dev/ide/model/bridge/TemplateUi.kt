@@ -5,6 +5,7 @@ import dev.ide.model.template.TemplateParameter
 import dev.ide.model.template.TextValidation
 import dev.ide.ui.backend.UiProjectTemplate
 import dev.ide.ui.backend.UiTemplateParam
+import dev.ide.ui.backend.UiTemplateSection
 
 /**
  * A project template as the Create-Project gallery sees it.
@@ -21,6 +22,8 @@ fun ProjectTemplate.toUi(): UiProjectTemplate = UiProjectTemplate(
     category = category.displayName,
     iconId = iconId,
     parameters = parameters().map { it.toUi() },
+    usesPackageName = usesPackageName,
+    sections = sections().map { UiTemplateSection(it.title, it.description, it.parameters, it.scale, it.withProject) },
 )
 
 fun TemplateParameter.toUi(): UiTemplateParam = when (this) {

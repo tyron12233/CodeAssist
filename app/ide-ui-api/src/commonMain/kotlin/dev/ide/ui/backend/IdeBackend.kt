@@ -167,6 +167,23 @@ data class UiProjectTemplate(
     val parameters: List<UiTemplateParam>,
     /** Whether the configure form asks for a base package. */
     val usesPackageName: Boolean = true,
+    /** The cards the configure form puts [parameters] in, in order. A parameter no section names goes in a
+     *  last card of its own, so a template that declares none still gets a form. */
+    val sections: List<UiTemplateSection> = emptyList(),
+)
+
+/**
+ * One group of a template's settings in the create flow: a [title], a line saying what the settings in it are
+ * for, and the [keys] of the parameters it holds. Each is a step of its own after the one that names the
+ * project, unless it is [withProject], which puts it on that first step. [scale] says its choices are points
+ * on one ordered scale (an Android app's minimum and target levels), to show as a scale to pick a point on.
+ */
+data class UiTemplateSection(
+    val title: String,
+    val description: String? = null,
+    val keys: List<String> = emptyList(),
+    val scale: Boolean = false,
+    val withProject: Boolean = false,
 )
 
 /** One configurable input of a template, neutral to the model layer that produced it. */
@@ -192,7 +209,10 @@ sealed interface UiTemplateParam {
         val defaultIndex: Int = 0,
         override val help: String? = null,
     ) : UiTemplateParam {
-        data class Option(val value: String, val label: String)
+        /** [download] is the SDK package picking this option needs and the device does not have yet (an
+         *  Android platform that is not installed): the form says so, and fetches it when the project is
+         *  created. Null for an option that needs nothing. */
+        data class Option(val value: String, val label: String, val download: UiSdkPackage? = null)
     }
 
     data class Toggle(
@@ -2329,6 +2349,12 @@ data class UiSdkPackage(
     val license: String? = null,
     val licenseAccepted: Boolean = true,
 )
+
+/**
+ * An Android API [level] there is a platform for. [installed]: a module can be built against it now.
+ * Otherwise [download] is the package that provides it.
+ */
+data class UiSdkPlatform(val level: Int, val installed: Boolean, val download: UiSdkPackage? = null)
 
 /** The active JDK and whether its sources are available for docs. [androidRuntime] = true on ART, where the
  *  "JDK" is the Android runtime (`/apex/com.android.art`, version `0`) — the UI labels it as such, not "JDK 0". */

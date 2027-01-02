@@ -38,6 +38,8 @@ object JetpackComposeAppTemplate : ProjectTemplate {
         AndroidTemplateSupport.targetSdkParam,
     )
 
+    override fun sections(): List<dev.ide.model.template.TemplateSection> = listOf(AndroidTemplateSupport.sdkSection)
+
     override fun dependencies(args: TemplateArgs): List<TemplateDependency> =
         dev.ide.android.support.AndroidFeatureDependencies.COMPOSE.map { TemplateDependency("app", it) }
 
@@ -56,7 +58,7 @@ object JetpackComposeAppTemplate : ProjectTemplate {
                     AndroidFacet(
                         nonTransitiveRClass = true,   // AGP 8's default for new projects
                         namespace = pkg,
-                        compileSdk = AndroidTemplateSupport.COMPILE_SDK,
+                        compileSdk = AndroidTemplateSupport.compileSdkFor(targetSdk),
                         minSdk = minSdk,
                         targetSdk = targetSdk,
                         buildFeatures = BuildFeatures(compose = true),

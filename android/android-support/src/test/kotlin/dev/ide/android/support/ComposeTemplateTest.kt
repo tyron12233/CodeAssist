@@ -66,6 +66,28 @@ class ComposeTemplateTest {
         assertTrue(picker.options.any { it.value == "23" }, "23 stays selectable")
     }
 
+    /**
+     * A target the user picked past the platform the IDE ships with (one they installed, or chose to download)
+     * is also what the module compiles against: targeting a level it was not built against is the one
+     * combination that is always wrong.
+     */
+    @Test
+    fun aTargetNewerThanTheBundledPlatformIsAlsoTheCompileSdk() {
+        val newer = AndroidApiLevels.LATEST + 1
+        withScaffold { scaffold, _ ->
+            JetpackComposeAppTemplate.generate(scaffold, args(mapOf("targetSdk" to newer.toString())))
+            val facet = scaffold.workspace.projects.first().modules.first { it.name == "app" }.facets.get(AndroidFacet.KEY)!!
+            assertEquals(newer, facet.targetSdk)
+            assertEquals(newer, facet.compileSdk)
+        }
+        withScaffold { scaffold, _ ->
+            JetpackComposeAppTemplate.generate(scaffold, args(mapOf("targetSdk" to "34")))
+            val facet = scaffold.workspace.projects.first().modules.first { it.name == "app" }.facets.get(AndroidFacet.KEY)!!
+            assertEquals(34, facet.targetSdk)
+            assertEquals(AndroidApiLevels.LATEST, facet.compileSdk, "an older target still compiles against the newest platform")
+        }
+    }
+
     // --- support ---
 
     private fun args(extra: Map<String, String> = emptyMap()) = TemplateArgs(

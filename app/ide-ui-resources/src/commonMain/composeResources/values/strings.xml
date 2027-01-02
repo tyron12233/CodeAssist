@@ -229,6 +229,17 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="package_name">Package name</string>
     <string name="creating">Creating…</string>
     <string name="create_project">Create Project</string>
+    <string name="create_project_and_download">Create and download</string>
+    <string name="create_next">Next</string>
+    <string name="create_step_of">Step %1$d of %2$d</string>
+    <string name="create_card_project">Project</string>
+    <string name="create_card_project_hint">What it is called and how its code is named.</string>
+    <string name="create_name_hint">Shown in your project list. You can rename it later.</string>
+    <string name="create_package_hint">The base package of the starter code, usually a reversed domain.</string>
+    <string name="create_card_options">Options</string>
+    <string name="create_download_option">Download</string>
+    <string name="create_download_note">%1$s is not installed. It downloads when you create the project.</string>
+    <string name="create_download_note_sized">%1$s is not installed. It downloads when you create the project (%2$s).</string>
     <string name="no_templates_available">No templates available.</string>
     <string name="compatibility">Compatibility</string>
 
@@ -2343,6 +2354,7 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="modcfg_platform_sdk">Platform SDK</string>
     <string name="modcfg_platform_sdk_auto">Auto (%1$s)</string>
     <string name="modcfg_platform_missing">compileSdk %1$d is not installed, so this module compiles and completes against API %2$d. Install Android SDK Platform %1$d in the SDK Manager.</string>
+    <string name="modcfg_platform_download_sized">Download (%1$s)</string>
 
     <!-- AI coding agent -->
 

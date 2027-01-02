@@ -109,10 +109,13 @@ internal class AndroidDraft(initial: AndroidConfig) {
 
 // ---- App page: identity, SDK levels, version ---------------------------------------------------------
 
-internal fun LazyListScope.androidAppSections(draft: AndroidDraft, missingPlatform: UiMissingPlatform?, codeFont: FontFamily, twoColumn: Boolean) {
+internal fun LazyListScope.androidAppSections(
+    draft: AndroidDraft, missingPlatform: UiMissingPlatform?, platformDownload: PlatformDownloadState,
+    codeFont: FontFamily, twoColumn: Boolean,
+) {
     // The version first: it is the one thing here that changes with every release, and the rest is set once.
     item(SettingAnchor.VERSION) { VersionCard(draft, codeFont, twoColumn) }
-    item(SettingAnchor.SDK) { SdkLevelsCard(draft, missingPlatform, twoColumn) }
+    item(SettingAnchor.SDK) { SdkLevelsCard(draft, missingPlatform, platformDownload, twoColumn) }
     item(SettingAnchor.IDENTITY) { IdentityCard(draft, codeFont) }
 }
 
@@ -141,7 +144,7 @@ private fun IdentityCard(draft: AndroidDraft, codeFont: FontFamily) {
 }
 
 @Composable
-private fun SdkLevelsCard(draft: AndroidDraft, missingPlatform: UiMissingPlatform?, twoColumn: Boolean) {
+private fun SdkLevelsCard(draft: AndroidDraft, missingPlatform: UiMissingPlatform?, platformDownload: PlatformDownloadState, twoColumn: Boolean) {
     val c = draft.value
     ConfigCard(stringResource(Res.string.modcfg_sdk_title), stringResource(Res.string.modcfg_sdk_hint)) {
         val min = @Composable { m: Modifier ->
@@ -159,7 +162,10 @@ private fun SdkLevelsCard(draft: AndroidDraft, missingPlatform: UiMissingPlatfor
             min(Modifier.weight(1f)); target(Modifier.weight(1f)); compile(Modifier.weight(1f))
         }
         draft.issuesIn(ConfigArea.SDK).forEach { ProblemLine(it) }
-        missingPlatform?.let { ProblemLine(stringResource(Res.string.modcfg_platform_missing, it.compileSdk, it.usedLevel), blocking = true) }
+        missingPlatform?.let {
+            ProblemLine(stringResource(Res.string.modcfg_platform_missing, it.compileSdk, it.usedLevel), blocking = true)
+            MissingPlatformDownload(it.compileSdk, platformDownload)
+        }
     }
 }
 

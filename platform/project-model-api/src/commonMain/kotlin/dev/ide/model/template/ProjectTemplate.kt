@@ -33,6 +33,13 @@ interface ProjectTemplate {
     fun parameters(): List<TemplateParameter>
 
     /**
+     * How the Create-Project form groups [parameters] into cards, in order: a template for an Android app
+     * puts its API levels in one card and its language in another. A parameter no section names goes in a
+     * last card of its own, so the default (no sections) is one card holding them all.
+     */
+    fun sections(): List<TemplateSection> = emptyList()
+
+    /**
      * Whether the screen asks for a base package. False for a template whose language has none; its
      * [TemplateArgs.PACKAGE] is then derived from the project's name.
      */
@@ -59,6 +66,24 @@ interface ProjectTemplate {
      */
     fun repositories(args: TemplateArgs): List<TemplateRepository> = emptyList()
 }
+
+/**
+ * One group of a template's settings in the Create-Project flow: a [title], a line saying what the settings
+ * in it are for, and the [parameters] (by [TemplateParameter.key]) it holds. Each section is a step of its
+ * own after the one that names the project, unless it is [withProject].
+ *
+ * @property scale the section's choices are points on one ordered scale (an app's minimum and target API
+ *   levels), shown as a scale to pick a point on rather than as a list of unrelated options.
+ * @property withProject shown on the first step, under the project's name, instead of as a step of its own:
+ *   for a choice so basic it is part of what the project is (its language).
+ */
+data class TemplateSection(
+    val title: String,
+    val description: String? = null,
+    val parameters: List<String>,
+    val scale: Boolean = false,
+    val withProject: Boolean = false,
+)
 
 /** A custom Maven repository a [ProjectTemplate] asks the new project to resolve from. */
 data class TemplateRepository(val name: String, val url: String)

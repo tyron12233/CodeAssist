@@ -115,6 +115,17 @@
     <string name="package_name">Имя пакета</string>
     <string name="creating">Создание…</string>
     <string name="create_project">Создать проект</string>
+    <string name="create_project_and_download">Создать и скачать</string>
+    <string name="create_next">Далее</string>
+    <string name="create_step_of">Шаг %1$d из %2$d</string>
+    <string name="create_card_project">Проект</string>
+    <string name="create_card_project_hint">Как он называется и как именуется его код.</string>
+    <string name="create_name_hint">Отображается в списке проектов. Позже его можно переименовать.</string>
+    <string name="create_package_hint">Базовый пакет стартового кода, обычно домен в обратном порядке.</string>
+    <string name="create_card_options">Параметры</string>
+    <string name="create_download_option">Скачать</string>
+    <string name="create_download_note">%1$s не установлен. Он скачается при создании проекта.</string>
+    <string name="create_download_note_sized">%1$s не установлен. Он скачается при создании проекта (%2$s).</string>
     <string name="no_templates_available">Шаблоны недоступны.</string>
     <string name="compatibility">Совместимость</string>
 
@@ -2538,6 +2549,7 @@
     <string name="modcfg_unsaved_changes">Несохранённые изменения</string>
     <string name="modcfg_discard">Отменить</string>
     <string name="modcfg_platform_missing">compileSdk %1$d не установлен, поэтому модуль компилируется и получает автодополнение с API %2$d. Установите Android SDK Platform %1$d в менеджере SDK.</string>
+    <string name="modcfg_platform_download_sized">Скачать (%1$s)</string>
     <string name="set_editor_hscrollbar">Горизонтальная полоса прокрутки</string>
     <string name="set_editor_hscrollbar_desc">Показывать перетаскиваемую полосу вдоль нижнего края, когда строка выходит за пределы экрана (при переносе строк прокручивать нечего)</string>
     <string name="set_editor_scroll_gutter">Прокручивать номера строк вместе с кодом</string>

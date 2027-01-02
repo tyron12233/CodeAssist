@@ -18,6 +18,9 @@ import dev.ide.ui.backend.UiConfigField
 import dev.ide.ui.backend.UiFacetConfig
 import dev.ide.ui.backend.UiModuleConfig
 import dev.ide.ui.backend.UiModuleFeature
+import dev.ide.ui.backend.UiMissingPlatform
+import dev.ide.ui.backend.UiSdkPackage
+import dev.ide.ui.backend.UiSdkPlatform
 import dev.ide.ui.backend.UiModuleRef
 import dev.ide.ui.backend.UiModuleTypeOption
 import dev.ide.ui.backend.UiRunConfig
@@ -118,8 +121,24 @@ class ModuleConfigScreenSnapshot {
         ),
     )
 
-    private inner class FakeBackend(private val moduleRefs: List<UiModuleRef> = MODULES) : StubBackend() {
+    /** [missingPlatform]: the app module asks for a compileSdk whose platform is not installed but can be downloaded. */
+    private inner class FakeBackend(
+        private val moduleRefs: List<UiModuleRef> = MODULES,
+        private val missingPlatform: Int? = null,
+    ) : StubBackend() {
         override fun configurableModules(): List<UiModuleRef> = moduleRefs
+        override suspend fun sdkPlatforms(): List<UiSdkPlatform> = listOfNotNull(
+            UiSdkPlatform(36, installed = true),
+            missingPlatform?.let { level ->
+                UiSdkPlatform(
+                    level, installed = false,
+                    download = UiSdkPackage(
+                        "platforms;android-$level", "Android SDK Platform $level", "PLATFORMS", 68L shl 20,
+                        installed = false, installable = true, license = "android-sdk-license", licenseAccepted = true,
+                    ),
+                )
+            },
+        )
         override fun availableModuleTypes(): List<UiModuleTypeOption> = listOf(
             UiModuleTypeOption("java-lib", "Java Library", listOf("JAVA_11", "JAVA_17", "JAVA_21"), "JAVA_17", emptyList()),
             UiModuleTypeOption("android-lib", "Android Library", listOf("JAVA_11", "JAVA_17"), "JAVA_17", emptyList()),
@@ -127,7 +146,7 @@ class ModuleConfigScreenSnapshot {
         override suspend fun getModuleConfig(moduleName: String): UiModuleConfig = when (moduleName) {
             "cli" -> javaConfig
             "shared" -> kmpConfig
-            else -> androidConfig
+            else -> if (missingPlatform == null) androidConfig else androidConfig.copy(missingPlatform = UiMissingPlatform(missingPlatform, 36))
         }
         override suspend fun previewBuildConfig(android: Map<String, Any?>, buildType: String, flavors: List<String>): String =
             "package com.example.playground;\n\npublic final class BuildConfig {\n  public static final boolean DEBUG = Boolean.parseBoolean(\"true\");\n" +
@@ -151,6 +170,12 @@ class ModuleConfigScreenSnapshot {
     @Test
     fun phoneApp() {
         render("modules-phone-app.png", PHONE_W, PHONE_H, FakeBackend(), initialModule = "app")
+    }
+
+    /** A compileSdk with no platform installed: the problem line, and the button that downloads it from here. */
+    @Test
+    fun phoneAppWithAPlatformToDownload() {
+        render("modules-phone-app-platform.png", PHONE_W, PHONE_H, FakeBackend(missingPlatform = 37), initialModule = "app")
     }
 
     /** Build types, flavors, constants with the generated class, placeholders: tall, to see the whole page. */

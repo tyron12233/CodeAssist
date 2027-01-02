@@ -2,16 +2,24 @@
 
 package dev.ide.ui.screens
 
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import dev.ide.ui.LocalBackendText
 import dev.ide.ui.distinctKeys
 import dev.ide.ui.itemsKeyed
 import dev.ide.ui.backend.localized
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import dev.ide.ui.generated.resources.create_next
+import dev.ide.ui.generated.resources.create_step_of
+import dev.ide.ui.platform.PlatformBackHandler
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -35,7 +43,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,9 +59,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -70,11 +77,10 @@ import dev.ide.ui.generated.resources.Res
 import dev.ide.ui.generated.resources.back
 import dev.ide.ui.generated.resources.choose_start_point
 import dev.ide.ui.generated.resources.create_project
+import dev.ide.ui.generated.resources.create_project_and_download
 import dev.ide.ui.generated.resources.creating
 import dev.ide.ui.generated.resources.new_project
 import dev.ide.ui.generated.resources.no_templates_available
-import dev.ide.ui.generated.resources.package_name
-import dev.ide.ui.generated.resources.project_name
 import dev.ide.ui.icons.CaIcons
 import dev.ide.ui.icons.TreeIcon
 import dev.ide.ui.icons.TreeIcons
@@ -85,8 +91,9 @@ import dev.ide.ui.theme.eyebrow
 
 /**
  * The Create-Project flow: a template gallery ([TemplateGallery], from [IdeBackend.projectTemplates]) followed
- * by a configure step whose form is driven entirely by the chosen template's [UiTemplateParam]s, so a new
- * template contributes its own fields with no UI change.
+ * by the steps that configure the chosen template: one that names the project, then one for each section the
+ * template declares. The form is driven entirely by the template's [UiTemplateParam]s and sections, so a new
+ * template contributes its own fields and steps with no UI change.
  * On success the backend swaps the active project and [onCreated] fires; [onCancel] backs out.
  */
 @Composable
@@ -115,16 +122,23 @@ fun CreateProjectScreen(
                 onPick = { selected = it },
             )
         } else {
+            val state = rememberCreateProjectFormState(backend, sel)
+            // Past the first step the system back is a step back, like the arrow; on the first it leaves as before.
+            PlatformBackHandler(enabled = state.step > 0) { state.back() }
             Column(
                 // The gallery's own gutter and top inset, so the header does not jump between the two steps.
                 Modifier.widthIn(max = 640.dp).fillMaxSize().padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 24.dp),
             ) {
                 Configure(
-                    backend = backend,
                     template = sel,
-                    onBack = { selected = null },
+                    state = state,
+                    onBack = { if (!state.back()) selected = null },
                     onCreated = onCreated,
                 )
+            }
+            // Over the whole screen, not inside the form's column, where it would take the cards' place.
+            state.licensePrompt?.let { prompt ->
+                LicenseDialog(prompt, onAccept = { state.acceptLicense(onCreated) }, onDecline = state::declineLicense)
             }
         }
     }
@@ -386,64 +400,62 @@ private val GalleryMaxWidth = 1120.dp
 /** The narrowest a card gets before the grid drops a column: one column on a phone, two or three on desktop. */
 private val TemplateCardMinWidth = 260.dp
 
-// ---- step 2: configure ----
+// ---- the configure steps ----
 
+/**
+ * The steps that configure the chosen template: the one on screen between the header, which says where in
+ * the flow it is, and the bar that moves on. The last step's button creates the project.
+ */
 @Composable
 private fun ColumnScope.Configure(
-    backend: IdeBackend,
     template: UiProjectTemplate,
+    state: CreateProjectFormState,
     onBack: () -> Unit,
     onCreated: () -> Unit,
 ) {
-    val state = rememberCreateProjectFormState(backend, template)
-
-    Header(title = template.displayName, subtitle = template.description, onBack = onBack)
+    val steps = state.steps
+    val current = state.step.coerceIn(0, steps.lastIndex)
+    Header(template = template, step = current, steps = steps.size, onBack = onBack)
     Spacer(Modifier.height(20.dp))
-    Column(
-        Modifier.weight(1f).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        FormField(stringResource(Res.string.project_name), state.name, "MyProject", onChange = state::updateName)
-        if (template.usesPackageName) FormField(stringResource(Res.string.package_name), state.packageName, "com.example.app", onChange = state::updatePackage)
-        template.parameters.forEach { p ->
-            ParamControl(p, value = state.paramValues[p.key] ?: defaultValue(p), onChange = { state.updateParam(p.key, it) })
-        }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-    }
-    Spacer(Modifier.height(16.dp))
-    PrimaryButton(
-        text = stringResource(if (state.busy) Res.string.creating else Res.string.create_project),
-        onClick = { state.create(onCreated) },
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
-
-@Composable
-private fun ParamControl(param: UiTemplateParam, value: String, onChange: (String) -> Unit) {
-    when (param) {
-        is UiTemplateParam.Text -> FormField(param.label, value, param.placeholder, onChange)
-        is UiTemplateParam.Choice -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            FieldLabel(param.label)
-            // FlowRow wraps the chips onto further lines on a narrow (phone) screen instead of squishing
-            // them into a single overflowing row.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                param.options.forEach { opt ->
-                    Chip(opt.label, selected = value == opt.value, onClick = { onChange(opt.value) })
-                }
+    AnimatedContent(
+        targetState = current,
+        modifier = Modifier.weight(1f).fillMaxWidth(),
+        transitionSpec = {
+            // Forward comes in from the end and back from the start, so the steps read as a row of pages.
+            val forward = targetState > initialState
+            (slideInHorizontally { if (forward) it / 4 else -it / 4 } + fadeIn()) togetherWith
+                (slideOutHorizontally { if (forward) -it / 4 else it / 4 } + fadeOut())
+        },
+    ) { shown ->
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            CreateProjectStep(template, state, steps[shown.coerceIn(0, steps.lastIndex)])
+            if (shown == steps.lastIndex) {
+                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             }
         }
-        is UiTemplateParam.Toggle -> Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(param.label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
-            val on = value.toBooleanStrictOrNull() ?: false
-            Switch(checked = on, onCheckedChange = { onChange(it.toString()) }, modifier = Modifier.semantics { contentDescription = param.label })
+    }
+    Spacer(Modifier.height(16.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (current > 0) {
+            OutlinedButton(onClick = onBack, modifier = Modifier.height(38.dp), shape = MaterialTheme.shapes.small) {
+                Text(stringResource(Res.string.back), style = MaterialTheme.typography.labelLarge)
+            }
         }
+        PrimaryButton(
+            text = stringResource(
+                when {
+                    state.busy -> Res.string.creating
+                    !state.isLastStep -> Res.string.create_next
+                    state.downloads.isNotEmpty() -> Res.string.create_project_and_download
+                    else -> Res.string.create_project
+                },
+            ),
+            onClick = { if (state.isLastStep) state.create(onCreated) else state.next() },
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -463,26 +475,42 @@ private fun Header(title: String, subtitle: String, onBack: () -> Unit) {
     }
 }
 
+/**
+ * The template being configured, with its icon and name as the gallery card showed them. A template with
+ * more than one step says which of them is on screen and shows the flow as a row of segments; one with a
+ * single step says what it makes instead.
+ */
 @Composable
-private fun FormField(label: String, value: String, placeholder: String, onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        label = { Text(label) },
-        placeholder = { Text(placeholder) },
-        singleLine = true,
-        shape = RoundedCornerShape(Ca.radius.control),
-        modifier = Modifier.fillMaxWidth(),
-    )
+private fun Header(template: UiProjectTemplate, step: Int, steps: Int, onBack: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Pulled left by the button's own padding, so the arrow lines up with the cards below it.
+            IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
+                Icon(CaIcons.arrowLeft, stringResource(Res.string.back), Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface)
+            }
+            TemplateGlyph(template.iconId)
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(template.displayName, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (steps > 1) stringResource(Res.string.create_step_of, step + 1, steps) else template.description,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (steps > 1) {
+            Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                repeat(steps) { i ->
+                    val fill by animateColorAsState(
+                        if (i <= step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    )
+                    Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(Ca.radius.pill)).background(fill))
+                }
+            }
+        }
+    }
 }
-
-@Composable
-private fun FieldLabel(text: String) {
-    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-}
-
-@Composable
-private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) = Chip(label, count = null, selected, onClick)
 
 /** A pill choice; [count], when given, trails the label in a quieter tone (the gallery's category chips). */
 @Composable

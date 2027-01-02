@@ -1,6 +1,8 @@
 package dev.ide.android.support
 
+import dev.ide.android.support.templates.AndroidAppTemplate
 import dev.ide.android.support.templates.AndroidTemplateSupport
+import dev.ide.android.support.templates.JetpackComposeAppTemplate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -53,5 +55,38 @@ class AndroidApiLevelsTest {
         assertEquals("API 21 · Android 5.0", AndroidApiLevels.label(21))
         // A level the table doesn't name (a preview, or one a project set by hand) still formats.
         assertEquals("API 99", AndroidApiLevels.label(99))
+    }
+
+    @Test fun aLevelNewerThanTheBundledPlatformIsNamedButNotInTheFixedList() {
+        // Android 17 is offered to a new project only when its platform is installed or can be downloaded, so
+        // it has a name without being one of the levels every install lists.
+        assertEquals("API 37 · Android 17", AndroidApiLevels.label(37))
+        assertTrue(AndroidApiLevels.LEVELS.none { it.api > AndroidApiLevels.LATEST })
+    }
+
+    @Test fun onlyPlatformsNewerThanTheBundledOneAddTargetLevels() {
+        val latest = AndroidApiLevels.LATEST
+        assertEquals(
+            listOf(latest + 1, latest + 2),
+            AndroidApiLevels.newerTargetLevels(listOf(latest + 2, 21, latest, latest + 1, latest + 1)),
+        )
+        assertEquals(emptyList(), AndroidApiLevels.newerTargetLevels(listOf(26, latest)))
+    }
+
+    @Test fun aModuleCompilesAgainstANewerTargetAndNeverBelowTheBundledPlatform() {
+        val latest = AndroidApiLevels.LATEST
+        assertEquals(latest + 1, AndroidTemplateSupport.compileSdkFor(latest + 1))
+        assertEquals(latest, AndroidTemplateSupport.compileSdkFor(latest))
+        assertEquals(latest, AndroidTemplateSupport.compileSdkFor(30), "an older target still compiles against the newest platform")
+    }
+
+    @Test fun theFormsCardsNameParametersTheTemplatesHave() {
+        for (template in listOf(AndroidAppTemplate, JetpackComposeAppTemplate)) {
+            val keys = template.parameters().map { it.key }.toSet()
+            val named = template.sections().flatMap { it.parameters }
+            assertTrue(keys.all { it in named }, "${template.id.value}: every parameter has a card, $keys vs $named")
+            assertTrue(named.all { it in keys }, "${template.id.value}: no card names a parameter it lacks, $named vs $keys")
+        }
+        assertEquals(AndroidApiLevels.TARGET_SDK_PARAMETER, AndroidTemplateSupport.targetSdkParam.key)
     }
 }

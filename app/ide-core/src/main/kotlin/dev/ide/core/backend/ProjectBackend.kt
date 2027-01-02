@@ -43,6 +43,10 @@ import dev.ide.ui.backend.UiStorageProject
 import dev.ide.ui.backend.UiStorageReport
 import dev.ide.ui.backend.UiSyncResult
 import dev.ide.ui.backend.UiTemplateParam
+import dev.ide.ui.backend.UiTemplateSection
+import dev.ide.ui.backend.UiSdkPlatform
+import dev.ide.android.support.AndroidApiLevels
+import dev.ide.model.template.TemplateCategory
 import dev.ide.ui.backend.UiUnrecognizedProject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +60,27 @@ private const val TAB_FORMAT_V2 = "#v2"
 
 /** Ceiling on an image read for a UI preview (the export screen's screenshot thumbnails). */
 private const val MAX_PREVIEW_IMAGE_BYTES = 8L * 1024 * 1024
+
+/**
+ * [target] (an Android template's Target SDK) with a level for each of [platforms] that is newer than the ones
+ * every install offers: plain when the platform is installed, with its package as the option's download when
+ * it still has to be fetched. The default moves to the newest level that needs no download, so a platform the
+ * user installed is what a new app targets, and one they have not is never picked for them.
+ */
+internal fun targetSdkWithPlatforms(target: UiTemplateParam.Choice, platforms: List<UiSdkPlatform>): UiTemplateParam.Choice {
+    val byLevel = platforms.associateBy { it.level }
+    val known = target.options.mapTo(HashSet()) { it.value }
+    val added = AndroidApiLevels.newerTargetLevels(byLevel.keys).filter { it.toString() !in known }.mapNotNull { level ->
+        val platform = byLevel.getValue(level)
+        // Neither installed nor downloadable: nothing to build against, so not a level to offer.
+        if (!platform.installed && platform.download == null) null
+        else UiTemplateParam.Choice.Option(level.toString(), AndroidApiLevels.label(level), platform.download.takeUnless { platform.installed })
+    }
+    if (added.isEmpty()) return target
+    val options = target.options + added
+    val default = options.indexOfLast { it.download == null }.takeIf { it >= 0 } ?: target.defaultIndex
+    return target.copy(options = options, defaultIndex = default)
+}
 
 /** The picker's folder kinds, as the project manager reports them. */
 internal fun ImportableKind.toUi(): UiProjectFolderKind = when (this) {
@@ -131,6 +156,28 @@ internal class ProjectBackend(
     // so the picker's Create-Project gallery enumerates templates BEFORE any project is open.
     override fun projectTemplates(): List<UiProjectTemplate> =
         (ctx.servicesOrNull?.projectTemplates() ?: ctx.manager?.projectTemplates() ?: emptyList()).map(::toUiTemplate)
+
+    /**
+     * An Android template's Target SDK with the levels newer than the ones every install offers: a platform
+     * the user installed is one more level to pick, and one the repository offers is picked with the
+     * download it needs ([UiTemplateParam.Choice.Option.download]). The newest installed level becomes the
+     * default, as the newest level always was; one that still has to be downloaded never is.
+     */
+    override suspend fun templateParameters(templateId: String): List<UiTemplateParam>? {
+        val template = (ctx.servicesOrNull?.projectTemplates() ?: ctx.manager?.projectTemplates()).orEmpty()
+            .firstOrNull { it.id.value == templateId } ?: return null
+        val sdk = ctx.sdkManager ?: return null
+        val parameters = template.parameters()
+        if (template.category != TemplateCategory.ANDROID ||
+            parameters.none { it is TemplateParameter.Choice && it.key == AndroidApiLevels.TARGET_SDK_PARAMETER }
+        ) return null
+        val platforms = runCatching { sdk.platforms() }.getOrDefault(emptyList())
+        if (AndroidApiLevels.newerTargetLevels(platforms.map { it.level }).isEmpty()) return null
+        return parameters.map { p ->
+            val ui = toUiParam(p)
+            if (ui is UiTemplateParam.Choice && ui.key == AndroidApiLevels.TARGET_SDK_PARAMETER) targetSdkWithPlatforms(ui, platforms) else ui
+        }
+    }
 
     override suspend fun createProject(templateId: String, args: Map<String, String>): UiProjectResult {
         val mgr = ctx.manager ?: return UiProjectResult(false, "Project creation not supported by this backend")
@@ -658,6 +705,7 @@ internal class ProjectBackend(
         iconId = t.iconId,
         parameters = t.parameters().map(::toUiParam),
         usesPackageName = t.usesPackageName,
+        sections = t.sections().map { UiTemplateSection(it.title, it.description, it.parameters, it.scale, it.withProject) },
     )
 
     private fun toUiParam(p: TemplateParameter): UiTemplateParam = when (p) {
