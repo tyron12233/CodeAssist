@@ -2,6 +2,7 @@ package dev.ide.android
 
 import android.os.Binder
 import android.os.IBinder
+import android.os.IInterface
 import android.os.Parcel
 
 /**
@@ -16,6 +17,17 @@ internal class CallbackRelay(@Volatile private var target: IBinder?) : Binder() 
     fun close() {
         target = null
     }
+
+    /**
+     * Never a local implementation: whoever wraps this with `Stub.asInterface` is to get the proxy, whose calls
+     * come through [onTransact].
+     *
+     * Answered here and not left to [Binder], which before Android 9 compares the descriptor it is asked for
+     * with its own without checking that it has one, and this has none. `asInterface` threw there, under a
+     * `runCatching`, so the other process was never given the callback and everything it sent back was lost:
+     * on Android 8 a build stayed at "Starting" until the watchdog gave up on it.
+     */
+    override fun queryLocalInterface(descriptor: String): IInterface? = null
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean =
         target?.transact(code, data, reply, flags) ?: true

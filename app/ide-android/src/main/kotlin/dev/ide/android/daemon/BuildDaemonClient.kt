@@ -112,7 +112,9 @@ class BuildDaemonClient(
             connectThread.execute {
                 if (closed) return@execute
                 runCatching { service?.linkToDeath(deathRecipient, 0) }
+                // Without it the daemon has nobody to report to, and the build it is asked for never shows.
                 runCatching { d.registerCallback(IBuildCallback.Stub.asInterface(relay)) }
+                    .onFailure { log.warn("ui(pid=${Process.myPid()}): couldn't give the daemon its callback", it) }
                 daemonPid = runCatching { d.pid() }.getOrDefault(-1)
                 log.info(
                     "ui(pid=${Process.myPid()}): connected to daemon(pid=$daemonPid) — " +
