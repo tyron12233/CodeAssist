@@ -305,11 +305,14 @@ internal fun SelectionBar(
     var moreOpen by androidx.compose.runtime.remember { mutableStateOf(false) }
     Row(
         // The bar is drawn over the list, so it paints its own backdrop and takes every touch that lands on it
-        // (the gaps around the pill included) rather than letting them reach the rows underneath.
+        // (the gaps around the pill included) rather than letting them reach the rows underneath. Being hit is
+        // what keeps a touch from the rows; the press is consumed so nothing further out acts on it either.
+        // Only the press: a finger shifts while it is down, and a button whose move was consumed here, after it
+        // had seen it, took that for something else claiming the gesture and gave up its click.
         modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
             .pointerInput(Unit) {
-                awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+                awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() }
             }
             .padding(horizontal = 6.dp, vertical = 4.dp)
             .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(14.dp))
